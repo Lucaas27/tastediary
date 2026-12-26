@@ -6,6 +6,7 @@ import { type Place, type PlaceInfo, samePlace, usePlaces, useWants, type Want }
 import { type Area, distance, mapStart, useSearchArea } from "../search-area";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
+import { placeWords } from "../voice-words";
 import { finds, savePlacesAround, searchUkPlaces } from "../uk-places";
 import { Button } from "./button";
 import { Field } from "./field";
@@ -92,7 +93,7 @@ function options(
 export function PlaceSearch({
   label,
   text,
-  shared,
+  lookFirst,
   onArea,
   onText,
   onPick,
@@ -100,8 +101,8 @@ export function PlaceSearch({
 }: {
   label: string;
   text: string;
-  /** Where a maps app said the place is, to look there first. */
-  shared?: Position;
+  /** Where a maps app or someone's words said the place is. Give it a `key` that changes with it. */
+  lookFirst?: Area;
   /** Hears where it is looking, once it is. */
   onArea?: (position: Position | undefined) => void;
   onText: (text: string) => void;
@@ -112,7 +113,7 @@ export function PlaceSearch({
   const { colours } = useTheme();
   const router = useRouter();
   const saved = [...usePlaces(), ...useWants()];
-  const { area, location, locate, choose } = useSearchArea(shared);
+  const { area, location, locate, choose } = useSearchArea(lookFirst);
   const typed = text.trim();
   // Until you answer about location, there's no point downloading Manchester unless you search.
   const waiting = location === "ask" && area?.around === "Manchester" && !typed;
@@ -131,6 +132,7 @@ export function PlaceSearch({
       you: "near you",
       chosen: "in the area you chose",
       shared: "near there",
+      said: placeWords.near(area.name ?? ""),
       Manchester: "near central Manchester",
     }[area.around];
 
@@ -170,7 +172,7 @@ export function PlaceSearch({
           <Text size={15} colour={colours.muted} style={{ flex: 1 }}>
             {waiting ? "Or choose where to look" : `Places ${near}`}
           </Text>
-          {location === "on" && (area.around === "chosen" || area.around === "shared") ? (
+          {location === "on" && area.around !== "you" ? (
             <TextButton label="Near me" onPress={locate} />
           ) : null}
           {location === "off" && area.around === "chosen" ? (

@@ -30,6 +30,9 @@ function towns() {
   return all;
 }
 
+/** Every town with its name as it is compared, the biggest first. */
+export const listedTowns = () => towns().map(({ town, words }) => ({ town, plain: words.name }));
+
 /** How well each town matches, from above 0 to 1, with the biggest first. */
 export function matchTowns(text: string) {
   const match = finder(text);

@@ -22,6 +22,7 @@ export type Area = {
 type SmallArea = [name: string, within: string, latitude: number, longitude: number];
 type Listed = { area: SmallArea; words: ReturnType<typeof searchable> };
 const smallAreas: Listed[] = [];
+const smallByName = new Map<string, SmallArea[]>();
 let listing: Promise<void> | undefined;
 /** In small steps, because doing all of them at once would swallow what someone is typing. */
 export function loadSmallAreas() {
@@ -31,11 +32,30 @@ export function loadSmallAreas() {
     for (let from = 0; from < areas.length; from += step) {
       await new Promise((next) => setTimeout(next, 0));
       for (const area of areas.slice(from, from + step)) {
-        smallAreas.push({ area, words: searchable(area[0], area[1]) });
+        const words = searchable(area[0], area[1]);
+        smallAreas.push({ area, words });
+        const same = smallByName.get(words.name);
+        if (same) same.push(area);
+        else smallByName.set(words.name, [area]);
       }
     }
   })();
   return listing;
+}
+
+/** The smaller areas with exactly this name, in small letters, from what has been loaded so far. */
+export const smallAreasNamed = (plain: string) =>
+  (smallByName.get(plain) ?? []).map(([name, within, latitude, longitude]) => ({
+    name,
+    within,
+    position: { latitude, longitude },
+  }));
+
+/** Where the first half of a postcode is. */
+export function findDistrict(code: string): Position | undefined {
+  const districts = require("./postcode-districts.json") as [string, number, number][];
+  const found = districts.find(([name]) => name === code);
+  return found && { latitude: found[1], longitude: found[2] };
 }
 
 let pack: Promise<Uint8Array> | undefined;

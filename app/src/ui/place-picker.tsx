@@ -11,7 +11,8 @@ import {
   type Want,
 } from "../places";
 import type { MapPlace } from "../maps-link";
-import { mapStart } from "../search-area";
+import { type Area, mapStart } from "../search-area";
+import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
 import { recentUkPlace } from "../uk-places";
@@ -72,6 +73,7 @@ export function PlacePicker({
   onChoice,
   savedNote,
   shared,
+  said,
   onArea,
 }: {
   label: string;
@@ -81,6 +83,8 @@ export function PlacePicker({
   savedNote?: string;
   /** What a maps app said about the place, for the search and for adding it by hand. */
   shared?: MapPlace;
+  /** The town that someone said, to look there first. */
+  said?: SaidArea;
   /** Hears where the search is looking. */
   onArea?: (position: Position | undefined) => void;
 }) {
@@ -89,11 +93,15 @@ export function PlacePicker({
 
   if (choice.step === "search" || (choice.step === "saved" && !saved)) {
     const text = choice.step === "search" ? choice.text : "";
+    const first: Area | undefined = said
+      ? { around: "said", name: said.name, position: said.position }
+      : shared?.position && { around: "shared", position: shared.position };
     return (
       <PlaceSearch
+        key={said && JSON.stringify(said.position)}
         label={label}
         text={text}
-        shared={shared?.position}
+        lookFirst={first}
         onArea={onArea}
         onText={search}
         onPick={(place, known) =>

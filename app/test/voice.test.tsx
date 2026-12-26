@@ -5,10 +5,11 @@ import { renderRouter } from "expo-router/testing-library";
 import { openBrowserAsync } from "expo-web-browser";
 import { Alert, Linking } from "react-native";
 import { readAccount, signIn } from "../src/account";
+import { loadSmallAreas } from "../src/areas";
 import { db } from "../src/db";
 import { reloadPlaces, saveVisit } from "../src/places";
 import { readRecords } from "../src/records";
-import { forgetChosenArea } from "../src/search-area";
+import { forgetChosenArea, mapStart } from "../src/search-area";
 import { forgetSetting, readSetting, saveSetting } from "../src/settings";
 import { type PlaceRow, squareAt } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
@@ -77,6 +78,8 @@ const row = (name: string, metres: number): PlaceRow => [
 ];
 const sent = () => asked.filter(({ path, method }) => path === "/voice" && method === "POST");
 
+// It loads in small steps, and a test that ends halfway would stop it for good.
+beforeAll(loadSmallAreas);
 beforeEach(async () => {
   db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
   reloadPlaces();
@@ -583,6 +586,197 @@ describe("when it doesn't work", () => {
     await speak("The gyoza was okay");
     expect(await button("Shorten the note to save")).toBeDisabled();
     expect(note()).toContain("The gyoza was okay");
+  });
+});
+
+describe("a place in another town", () => {
+  const leeds = { latitude: 53.796, longitude: -1.548 };
+  const york = { latitude: 53.958, longitude: -1.082 };
+  const bristol = { latitude: 51.454, longitude: -2.588 };
+  const norwich = { latitude: 52.628, longitude: 1.297 };
+  const rowIn = ({ latitude, longitude }: typeof leeds, name: string, metres: number): PlaceRow => [
+    `made-up-${name}-${latitude}-${metres}`,
+    name,
+    "Restaurant",
+    `${metres} Far St`,
+    longitude,
+    latitude + metres / 111_195,
+    0.9,
+  ];
+  const bodies = () => sent().map(({ body }) => (body as { places: string[] }).places);
+  const squaresAsked = () => asked.filter(({ path }) => path.includes("/places/v1/")).length;
+
+  it("opens the form with it, and sends no other name from there", async () => {
+    // Two kilometres out, with more than forty places closer to the middle.
+    const others = Array.from({ length: 60 }, (_, index) =>
+      rowIn(leeds, `Far ${index} Diner`, index),
+    );
+    near = [...near, ...others, rowIn(leeds, "Crooked Lantern", 2000)];
+    read = () => Response.json({ ...answer, place: "Crooked Lantern", score: 9 });
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("I went to Crooked Lantern in Leeds last night, a nine", "Say it instead");
+    expect(await button("Save visit")).toBeOnTheScreen();
+    expect(screen.getByText("Crooked Lantern")).toBeOnTheScreen();
+    expect(screen.getByText(/2000 Far St/)).toBeOnTheScreen();
+    expect(screen.queryByText("Check")).toBeNull();
+    expect(bodies()).toEqual([["Crooked Lantern"]]);
+  });
+
+  it("asks which branch before anything is sent, then fills in the form", async () => {
+    near = [...near, rowIn(york, "Test Chain", 50), rowIn(york, "Test Chain", 900)];
+    read = () => Response.json({ ...answer, score: 7 });
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("Test Chain in York, a seven", "Say it instead");
+    expect(await screen.findByText("Which place was it?")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+    await pick(/900 Far St/);
+    expect(await button("Save visit")).toBeOnTheScreen();
+    expect(bodies()).toEqual([["Test Chain"]]);
+  });
+
+  it("moves the search there when no name was said, and fills in the form after a choice", async () => {
+    near = [...near, rowIn(bristol, "Harbour Lights", 100)];
+    read = () => Response.json({ ...answer, score: 8 });
+    await openLog();
+    await screen.findByText("Kiln House");
+    const before = mapStart();
+    await speak("I went to this place in Bristol, an eight", "Say it instead");
+    expect(await screen.findByText("Places near Bristol")).toBeOnTheScreen();
+    expect(screen.getByText("Choose the place to carry on.")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+    await fireEvent.press(await screen.findByText("Harbour Lights"));
+    expect(await button("Save visit")).toBeOnTheScreen();
+    expect(bodies()).toEqual([["Harbour Lights"]]);
+
+    // The next visit starts where they are again.
+    expect(mapStart()).toEqual(before);
+    await screen.unmount();
+    await openLog();
+    expect(await screen.findByText("Places near you")).toBeOnTheScreen();
+  });
+
+  it("never sends a list of names from a town that was said", async () => {
+    near = [...near, rowIn(bristol, "Harbour Lights", 100)];
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("I went to this place in Bristol, an eight", "Say it instead");
+    await screen.findByText("Places near Bristol");
+    await speak("Lovely dinner last night", "Say it instead");
+    expect(await screen.findByText("Choose the place to carry on.")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+  });
+
+  it("sends no list from Manchester when it is said and the phone doesn't know where it is", async () => {
+    const manchester = { latitude: 53.4808, longitude: -2.2426 };
+    near = [rowIn(manchester, "Harbour Lights", 100), rowIn(manchester, "Copper Ladle", 200)];
+    jest
+      .mocked(Location.getForegroundPermissionsAsync)
+      .mockResolvedValue({ granted: false, canAskAgain: false } as never);
+    await openLog();
+    await screen.findByText("Harbour Lights");
+    await speak("I went to this place in Manchester, an eight", "Say it instead");
+    expect(await screen.findByText("Places near Manchester")).toBeOnTheScreen();
+    expect(screen.getByText("Choose the place to carry on.")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+  });
+
+  it("knows your own places there", async () => {
+    saveVisit({
+      place: {
+        name: "Secret supper club",
+        kind: "Restaurant",
+        position: { ...norwich, latitude: norwich.latitude + 0.01 },
+      },
+      score: 6,
+    });
+    read = () => Response.json({ ...answer, score: 9 });
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("Secret Supper Club in Norwich, a nine", "Say it instead");
+    expect(await button("Save visit")).toBeOnTheScreen();
+    expect(screen.getByText("Secret supper club")).toBeOnTheScreen();
+    expect(bodies()).toEqual([["Secret supper club"]]);
+  });
+
+  it("takes the one in the town over the same name nearby, and asks when the town is a weak sign", async () => {
+    const derby = { latitude: 52.922, longitude: -1.477 };
+    near = [...near, rowIn(derby, "Kiln House", 300)];
+    read = () => Response.json({ ...answer, score: 9 });
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("Kiln House in Derby, a nine", "Say it instead");
+    expect(await button("Save visit")).toBeOnTheScreen();
+    expect(screen.getByText(/300 Far St/)).toBeOnTheScreen();
+
+    for (const words of ["Kiln House Derby, a nine", "Kiln House, we had met in Derby first"]) {
+      await screen.unmount();
+      await openLog();
+      await screen.findByText("Kiln House");
+      await speak(words, "Say it instead");
+      expect(await screen.findByText("Which place was it?")).toBeOnTheScreen();
+      expect(screen.getAllByRole("button", { name: /300 Far St/ }).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole("button", { name: /40 Example St/ }).length).toBeGreaterThan(0);
+    }
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("asks about your own place without a pin, which could be anywhere", async () => {
+    saveVisit({ place: { name: "Nan’s kitchen", kind: "Restaurant" }, score: 6 });
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("Nan's kitchen in Carlisle, an eight", "Say it instead");
+    expect(await screen.findByText("Which place was it?")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+  });
+
+  it("offers the one nearby when the town has none and only came up", async () => {
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("Kiln House, we had met in Gloucester first", "Say it instead");
+    expect(await screen.findByText("Which place was it?")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+    await press("Another place");
+    expect(await screen.findByText("Places near Gloucester")).toBeOnTheScreen();
+  });
+
+  it("looks nowhere else when the town isn't where it was", async () => {
+    await openLog();
+    await screen.findByText("Kiln House");
+    await waitFor(() => expect(squaresAsked()).toBe(9));
+    read = () => Response.json({ ...answer, score: 9 });
+    await speak("Kiln House, the Bakewell tart was lovely, a nine", "Say it instead");
+    expect(await button("Save visit")).toBeOnTheScreen();
+    expect(bodies()).toEqual([["Kiln House"]]);
+    expect(squaresAsked()).toBe(9);
+  });
+
+  it("keeps the words when the town takes too long to load", async () => {
+    const answered = jest.mocked(globalThis.fetch).getMockImplementation()!;
+    await openLog();
+    await screen.findByText("Kiln House");
+    jest
+      .mocked(globalThis.fetch)
+      .mockImplementation(async (address, options) =>
+        String(address).includes("/places/v1/")
+          ? new Promise<Response>(() => undefined)
+          : answered(address, options),
+      );
+    await press("Say it instead");
+    await say("Crooked Lantern in Exeter, a nine");
+    jest.useFakeTimers();
+    await press("Done");
+    await act(async () => jest.advanceTimersByTimeAsync(3_500));
+    expect(screen.getByText("Filling in the form…")).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByText("Places near Exeter")).toBeOnTheScreen();
+    expect(screen.getByText("Choose the place to carry on.")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+    jest.useRealTimers();
+    await waitFor(() =>
+      expect(JSON.stringify(readSetting("draft"))).toContain("Crooked Lantern in Exeter"),
+    );
   });
 });
 

@@ -15,6 +15,8 @@ import {
   useWants,
   type Want,
 } from "../places";
+import { manchester } from "../search-area";
+import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
 import { metresBetween, searchUkPlaces } from "../uk-places";
@@ -47,7 +49,11 @@ const nearest = 40;
 const notFar = 5000;
 
 /** The places someone could mean: those that the search shows, and their own around there. */
-function placesToSay(saved: (Place | Want)[], area: Position | undefined): Candidate[] {
+function placesToSay(
+  saved: (Place | Want)[],
+  area: Position | undefined,
+  isElsewhere: boolean,
+): Candidate[] {
   const near = area ? searchUkPlaces("", area, nearest) : [];
   const metresTo = (place: Place | Want) =>
     area && place.position && metresBetween(area, place.position);
@@ -59,7 +65,8 @@ function placesToSay(saved: (Place | Want)[], area: Position | undefined): Candi
       place,
       saved: saved.find((other) => samePlace(other, place)),
       metresAway,
-      isPrivate: false,
+      // We say that we get the names of places nearby, not of those in a town that was only said.
+      isPrivate: isElsewhere,
     })),
     ...mine.map((place) => ({
       place,
@@ -105,12 +112,19 @@ export default function LogVisitScreen() {
   const noteArea = useCallback((position: Position | undefined) => {
     area.current = position;
   }, []);
+  /** Another town that they said. Only for this visit: the next one starts where they are again. */
+  const [town, setTown] = useState<SaidArea>();
+  const isInTown = () => area.current !== undefined && area.current === town?.position;
   const mine = [...usePlaces(), ...useWants()];
   const isChosen = chosen.place && choice.step !== "search" && choice.step !== "hand";
   const voice = useVoice({
     draft,
     place: isChosen ? chosen.place?.name : undefined,
-    candidates: () => placesToSay(mine, area.current),
+    candidates: () => placesToSay(mine, area.current, isInTown()),
+    saved: mine,
+    // Central Manchester is only where the search starts when it doesn't know where they are.
+    area: () => (isInTown() || area.current === manchester ? undefined : area.current),
+    onTown: setTown,
     onPlace: ({ place, saved: known }) =>
       setChoice(known ? { step: "saved", id: known.id } : { step: "found", place }),
   });
@@ -147,6 +161,7 @@ export default function LogVisitScreen() {
         onChoice={setChoice}
         missing={chosen.missing}
         voice={voice}
+        town={town}
         onArea={noteArea}
         onUse={() => chosen.place && setChoice({ step: "found", place: chosen.place })}
         onClose={close}
@@ -189,6 +204,7 @@ function WhichPlace({
   onChoice,
   missing,
   voice,
+  town,
   onArea,
   onUse,
   onClose,
@@ -197,6 +213,7 @@ function WhichPlace({
   onChoice: (choice: PlaceChoice) => void;
   missing: string | undefined;
   voice: Voice;
+  town: SaidArea | undefined;
   onArea: (position: Position | undefined) => void;
   onUse: () => void;
   onClose: () => void;
@@ -223,6 +240,7 @@ function WhichPlace({
           label="Where did you go?"
           choice={choice}
           onChoice={onChoice}
+          said={town}
           onArea={onArea}
           savedNote="This is already on your list, so the visit will be added to it."
         />

@@ -1,8 +1,8 @@
 # Build status
 
 - **Step:** live
-- **Latest on TestFlight:** v1.32.0, since 26 December 2026: the Taste page's second look. The owner has v1.31.0 on their iPhone. What is still to try from later versions is in [Before launch](launch.md#2-tried-on-a-real-iphone).
-- **Change in progress:** logging a visit by voice. The server has it on since 26 December 2026, with the privacy policy's new words. The owner approved a TestFlight build with it.
+- **Latest on TestFlight:** v1.33.0, since 26 December 2026: logging a visit by voice. The owner has it on their iPhone, and says that voice works really well. What is still to try from later versions is in [Before launch](launch.md#2-tried-on-a-real-iphone).
+- **Change in progress:** logging by voice finds a place in another town when someone says which, as in "Kiln House in Leeds". The owner missed it on v1.33.0. Nothing changes on the server or in the privacy policy.
 - **Next:** what is left in [Before launch](launch.md). The trade mark search comes first there, because the final address and the store page wait for the name.
 - **Suggested small changes to the diary:** sort by what is nearest, and filter the list by kind, as the map already can.
 - **Suggested, for the owner to confirm:** drop "good for" tags. The spec still lists them.
