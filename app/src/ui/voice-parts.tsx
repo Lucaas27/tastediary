@@ -31,9 +31,13 @@ import { Sheet } from "./sheet";
 import { Text } from "./text";
 import type { Voice } from "./use-voice";
 
+/** Whether the letters are too big for two buttons beside each other. Then each gets its own line. */
+export const useIsBigText = () => useWindowDimensions().fontScale > 1.2;
+
 /** Starts listening. On the form it is only a microphone, beside the button that saves. */
 export function VoiceButton({ voice, isSmall = false }: { voice: Voice; isSmall?: boolean }) {
   const { colours } = useTheme();
+  const isBigText = useIsBigText();
   if (!voice.isShown) return null;
   const { needsAccount } = voice;
   if (isSmall) {
@@ -54,7 +58,8 @@ export function VoiceButton({ voice, isSmall = false }: { voice: Voice; isSmall?
     );
   }
   return (
-    <View style={{ flex: 1, gap: 6 }}>
+    // On a line of its own, a share of the height would be no height at all.
+    <View style={{ flex: isBigText ? undefined : 1, gap: 6 }}>
       <Button
         label={buttonWords.say}
         accessibilityLabel={
@@ -63,7 +68,7 @@ export function VoiceButton({ voice, isSmall = false }: { voice: Voice; isSmall?
         icon={Mic}
         height={50}
         onPress={voice.tap}
-        style={{ borderRadius: 14, paddingHorizontal: 8 }}
+        style={{ borderRadius: 14, paddingHorizontal: 4 }}
       />
       {needsAccount ? (
         <Text accessible={false} size={13} colour={colours.muted} style={{ textAlign: "center" }}>
@@ -91,8 +96,7 @@ export function VoiceProblem({ voice: { problem } }: { voice: Voice }) {
 export function VoiceFoot({ voice, children }: { voice: Voice; children?: ReactNode }) {
   const { colours } = useTheme();
   const insets = useSafeAreaInsets();
-  // Big letters don't fit in half the width.
-  const isBigText = useWindowDimensions().fontScale > 1.2;
+  const isBigText = useIsBigText();
   if (voice.isOpen) return <VoicePanel voice={voice} />;
   if (!voice.isShown && !voice.problem && !children) return null;
   return (
@@ -104,9 +108,7 @@ export function VoiceFoot({ voice, children }: { voice: Voice; children?: ReactN
     >
       <VoiceProblem voice={voice} />
       <View
-        style={
-          isBigText ? { gap: 10 } : { flexDirection: "row", alignItems: "flex-start", gap: 10 }
-        }
+        style={isBigText ? { gap: 10 } : { flexDirection: "row", alignItems: "flex-start", gap: 8 }}
       >
         {children}
         <VoiceButton voice={voice} />
@@ -397,7 +399,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  foot: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 11 },
+  foot: { borderTopWidth: 1, paddingHorizontal: 20, paddingTop: 11 },
   panel: {
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

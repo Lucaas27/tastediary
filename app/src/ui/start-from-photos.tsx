@@ -1,12 +1,5 @@
 import { Image as ImageIcon, Plus } from "lucide-react-native";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
 import { firstDetails } from "../photo-details";
 import { maxPhotos } from "../photos";
 import { dayName } from "../places";
@@ -16,21 +9,25 @@ import { PhotoProblem } from "./photo-picker";
 import { TextButton } from "./place-search";
 import { Text } from "./text";
 import type { VisitDraft } from "./visit-form";
+import { useIsBigText } from "./voice-parts";
 
 /** Starts a visit from photos in the library, which can say when and where it was. */
 export function FromPhotosButton({ draft }: { draft: VisitDraft }) {
   const { adding } = draft.photos;
-  const isBigText = useWindowDimensions().fontScale > 1.2;
+  const isBigText = useIsBigText();
   return (
-    <Button
-      label={adding ? "Adding…" : "From photos"}
-      icon={ImageIcon}
-      tone="soft"
-      height={50}
-      disabled={adding}
-      onPress={() => void draft.addFirstPhotos()}
-      style={[styles.button, isBigText ? undefined : { flex: 1 }]}
-    />
+    // The room inside a button counts towards its share of a row, so the share is a box around it.
+    <View style={isBigText ? undefined : { flex: 1 }}>
+      <Button
+        label={adding ? "Adding…" : "From photos"}
+        icon={ImageIcon}
+        tone="soft"
+        height={50}
+        disabled={adding}
+        onPress={() => void draft.addFirstPhotos()}
+        style={styles.button}
+      />
+    </View>
   );
 }
 
@@ -104,7 +101,7 @@ export function StartPhotos({ draft }: { draft: VisitDraft }) {
 }
 
 const styles = StyleSheet.create({
-  button: { borderRadius: 14, paddingHorizontal: 8 },
+  button: { borderRadius: 14, paddingHorizontal: 4 },
   card: { borderRadius: 22, padding: 14, gap: 10 },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   photo: { width: 64, height: 64, borderRadius: 16 },

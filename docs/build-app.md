@@ -1,7 +1,7 @@
 # Build status
 
 - **Step:** live
-- **Latest on TestFlight:** v1.33.0, since 26 December 2026: logging a visit by voice. v1.32.0, the same day, was the Taste page's second look. The owner was last known to have v1.31.0 on their iPhone. What is still to try from later versions is in [Before launch](launch.md#2-tried-on-a-real-iphone).
+- **Latest on TestFlight:** v1.33.0, since 26 December 2026: logging a visit by voice. v1.32.0, the same day, was the Taste page's second look. The owner has v1.33.0 on their iPhone. What is still to try from later versions is in [Before launch](launch.md#2-tried-on-a-real-iphone).
 - **Next:** what is left in [Before launch](launch.md). The trade mark search comes first there, because the final address and the store page wait for the name.
 - **Suggested, for the owner to confirm:** drop "good for" tags. The spec still lists them.
 - **Change in progress:** starting a visit from photos, with the day and nearby places filled in, on the branch `log-from-photos`. The owner approved the [mockups](../design/v1.34/). It waits for the owner's yes to the privacy page's new sentence, which must be live before the app part is released.
