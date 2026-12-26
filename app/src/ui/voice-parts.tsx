@@ -1,5 +1,5 @@
 import { Mic } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -63,7 +63,7 @@ export function VoiceButton({ voice, isSmall = false }: { voice: Voice; isSmall?
         icon={Mic}
         height={50}
         onPress={voice.tap}
-        style={{ borderRadius: 14 }}
+        style={{ borderRadius: 14, paddingHorizontal: 8 }}
       />
       {needsAccount ? (
         <Text accessible={false} size={13} colour={colours.muted} style={{ textAlign: "center" }}>
@@ -84,12 +84,17 @@ export function VoiceProblem({ voice: { problem } }: { voice: Voice }) {
   ) : null;
 }
 
-/** The foot of the place screen: the button, which stays while the list scrolls, or the panel. */
-export function VoiceFoot({ voice }: { voice: Voice }) {
+/**
+ * The foot of the place screen: the button, which stays while the list scrolls, or the panel.
+ * `children` is another way to start, beside it.
+ */
+export function VoiceFoot({ voice, children }: { voice: Voice; children?: ReactNode }) {
   const { colours } = useTheme();
   const insets = useSafeAreaInsets();
+  // Big letters don't fit in half the width.
+  const isBigText = useWindowDimensions().fontScale > 1.2;
   if (voice.isOpen) return <VoicePanel voice={voice} />;
-  if (!voice.isShown && !voice.problem) return null;
+  if (!voice.isShown && !voice.problem && !children) return null;
   return (
     <View
       style={[
@@ -98,7 +103,12 @@ export function VoiceFoot({ voice }: { voice: Voice }) {
       ]}
     >
       <VoiceProblem voice={voice} />
-      <View style={{ flexDirection: "row", gap: 10 }}>
+      <View
+        style={
+          isBigText ? { gap: 10 } : { flexDirection: "row", alignItems: "flex-start", gap: 10 }
+        }
+      >
+        {children}
         <VoiceButton voice={voice} />
       </View>
     </View>

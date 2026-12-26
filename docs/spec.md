@@ -46,6 +46,13 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - If the signal drops, the visit is kept on the phone and tried again later. Nothing shows for the first three days, because it nearly always mends itself. After that, a card on the profile says that it isn't backed up yet.
 - An account holds up to 10,000 visits and places to try, and 5,000 photos. When it is full, the diary still works on the phone, and a card on the profile says what isn't backed up. One person can put up to 500 of them in a list.
 
+#### From photos
+
+- **From photos,** at the foot of the place screen, opens the photo library. Pick up to six, and they are on the visit. The day is filled in from the first photo that says it, marked "From your photos", and the list shows places near the first one that says where. You still pick the place, and can change the day.
+- When no photo says where, the list stays near you. When none says a day, the visit is today.
+- When you add a photo to a visit you have already begun, or one you are changing, and it is from another day, the form offers that day. It never changes it by itself.
+- The phone reads this from the photo by itself. Where a photo was taken is never saved with the visit.
+
 #### By voice
 
 - **Say it instead,** at the foot of the place screen, and a microphone beside Save visit. Your iPhone turns your speech into words by itself, and shows them while you speak. **Done** has an AI on our server turn the words into fields, and the form fills in. Nothing is saved until Save visit.
