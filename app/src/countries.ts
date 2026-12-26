@@ -75,7 +75,8 @@ function distance({ rings }: Country, { longitude, latitude }: Position) {
     for (let i = 0; i < ring.length; i += 2) {
       const x = (ring[i]! - longitude) * narrow;
       const y = ring[i + 1]! - latitude;
-      least = Math.min(least, x * x + y * y);
+      const squared = x * x + y * y;
+      if (squared < least) least = squared;
     }
   }
   return Math.sqrt(least);
