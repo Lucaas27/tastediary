@@ -9,7 +9,6 @@ import type { Area } from "../areas";
 import { mapStart } from "../search-area";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
-import { townsBeen } from "../towns-been";
 import { type Bounds, savePlacesAround, type UkPlace, ukPlacesWithin } from "../uk-places";
 import { RimCredit } from "./base-map";
 import { Button } from "./button";
@@ -23,13 +22,13 @@ import { RimWithSeat, SideFact, StatusBarOverPicture } from "./rim";
 import { ScoreCup } from "./score-cup";
 import { WantMark } from "./want-mark";
 
-/** Your places on a map, among all the others nearby. With `towns`, it opens on those there. */
-export function DiaryMap({ towns = [] }: { towns?: string[] }) {
+/** Your places on a map, among all the others nearby. With `start`, it opens on the places with those IDs. */
+export function DiaryMap({ start = [] }: { start?: string[] }) {
   const [bounds, setBounds] = useState<Bounds>();
   const [failed, setFailed] = useState(false);
   const [tapped, setTapped] = useState<Pinned | UkPlace>();
   /** From the first tap on, the map no longer moves to you by itself. */
-  const [isInUse, setIsInUse] = useState(towns.length > 0);
+  const [isInUse, setIsInUse] = useState(start.length > 0);
   const [isSearching, setIsSearching] = useState(false);
   /** The postcode searched for, until the next search. */
   const [found, setFound] = useState<Area>();
@@ -46,11 +45,7 @@ export function DiaryMap({ towns = [] }: { towns?: string[] }) {
   const pinned = all.filter(hasPosition);
   // Only the map's first view needs these.
   const [first] = useState(() =>
-    towns.length === 0
-      ? []
-      : townsBeen(places)
-          .towns.filter(({ id }) => towns.includes(id))
-          .flatMap((town) => town.places.flatMap((place) => (hasPosition(place) ? [place] : []))),
+    places.flatMap((place) => (start.includes(place.id) && hasPosition(place) ? [place] : [])),
   );
   const around = useOthers(bounds, kind);
   // One of yours stays out even if you gave it another kind.

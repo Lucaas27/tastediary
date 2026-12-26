@@ -1,9 +1,8 @@
 # Build status
 
 - **Step:** live
-- **Latest on TestFlight:** v1.29.0, since 26 December 2026: sorting the diary by rating, "Discover" as the new name of Public in the menu, and deleting the old "Would I go back?" answers. The owner has v1.29.0 on their iPhone. What is still to try from later versions is in [Before launch](launch.md#2-tried-on-a-real-iphone).
-- **Change in progress:** shorter dish lists on a place's page, which the owner chose from drawings.
-- **Change in progress:** My lists moves into Discover, and a Taste page takes its place in the menu. The owner approved the [mockups](../design/v1.30/).
+- **Latest on TestFlight:** v1.31.0, since 26 December 2026: shorter lists of dishes. v1.30.0, the same day, brought the Taste page and the new Discover. The owner has v1.30.0 on their iPhone. What is still to try from later versions is in [Before launch](launch.md#2-tried-on-a-real-iphone).
+- **Change in progress:** the Taste page's second look, with a table of the places visited most and maps of the whole UK and world. The owner approved the [mockups](../design/v1.32/), with at most eight plates.
 - **Next:** what is left in [Before launch](launch.md). The trade mark search comes first there, because the final address and the store page wait for the name.
 - **Suggested small changes to the diary:** sort by what is nearest, and filter the list by kind, as the map already can.
 - **Suggested, for the owner to confirm:** drop "good for" tags. The spec still lists them.

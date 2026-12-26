@@ -74,7 +74,7 @@ export default function DiaryScreen() {
   if (ask.turn !== shown.turn) {
     setShown(ask);
     setTab("been");
-    setView(ask.towns ? "map" : "month");
+    setView("map");
     backToTop();
   }
 
@@ -100,9 +100,9 @@ export default function DiaryScreen() {
           nearby={nearby}
         />
       ) : view === "month" ? (
-        <MonthView key={shown.turn} start={shown.month} />
+        <MonthView />
       ) : (
-        <DiaryMap key={shown.turn} towns={shown.towns} />
+        <DiaryMap key={shown.turn} start={shown.places} />
       )}
       <View pointerEvents="box-none" style={[styles.top, { top: insets.top + 4 }]}>
         {/* Places to try have no day, so they have no month either. */}

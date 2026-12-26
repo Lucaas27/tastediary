@@ -3,7 +3,7 @@ import { Heart, type LucideIcon, Plus, Repeat2, Soup, UsersRound } from "lucide-
 import { type ReactNode, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { capital, countOf, type Entry, kindWords, today, useEntries } from "../../places";
+import { capital, countOf, type Entry, kindWords, useEntries } from "../../places";
 import {
   enoughVisits,
   firstPeriod,
@@ -29,7 +29,7 @@ import {
 import { ScoreCup } from "../../ui/score-cup";
 import { Text } from "../../ui/text";
 import { WhereBeen } from "../../ui/where-been";
-import { YearInMeals } from "../../ui/year-in-meals";
+import { YourTable } from "../../ui/your-table";
 
 /** What the diary says about you. Only you see it, and the phone works it out by itself. */
 export default function TasteScreen() {
@@ -95,7 +95,8 @@ function TooSoon({ visits, height }: { visits: number; height: number }) {
             : `${words[left]} more visit${left === 1 ? "" : "s"} to go`}
         </Text>
         <Text colour={colours.muted} style={{ textAlign: "center", lineHeight: 24 }}>
-          Then you’ll see the dishes you love, where you keep going back, and your year in meals.
+          Then you’ll see the dishes you love, where you keep going back, and your table for the
+          year.
         </Text>
         <Button
           label="Log a visit"
@@ -114,8 +115,7 @@ function YourTaste({ entries, height }: { entries: Entry[]; height: number }) {
   // A year whose last visit was just deleted is gone.
   const period =
     picked === "all" || (picked && years.includes(picked)) ? picked : firstPeriod(entries);
-  const now = today();
-  const taste = useMemo(() => tasteOf(entries, period, now), [entries, period, now]);
+  const taste = useMemo(() => tasteOf(entries, period), [entries, period]);
   return (
     <>
       <RimWithSeat
@@ -153,7 +153,8 @@ function YourTaste({ entries, height }: { entries: Entry[]; height: number }) {
       <View style={styles.body}>
         {taste.loved.length > 0 ? <DishesYouLove loved={taste.loved.slice(0, 3)} /> : null}
         <Habits taste={taste} />
-        {taste.months.length > 0 ? <YearInMeals {...taste} /> : null}
+        {/* Another year starts with its own first plate. */}
+        <YourTable key={period} {...taste} period={period} />
         <WhereBeen places={taste.places} />
       </View>
     </>
@@ -193,17 +194,18 @@ function DishesYouLove({ loved }: { loved: LovedDish[] }) {
         Dishes you love
       </Text>
       {loved.map(({ name, times, place, photo }) => {
-        const often = times === 1 ? "Once" : `${times} times`;
-        const count = (
+        // Once says nothing about a habit.
+        const often = times > 1 ? `${times} times` : undefined;
+        const count = often ? (
           <Text weight={600} size={15}>
             {often}
           </Text>
-        );
+        ) : null;
         return (
           <ToPlace
             key={`${place.id} ${name}`}
             id={place.id}
-            label={`${name} at ${place.name}, ${often.toLowerCase()}`}
+            label={`${name} at ${place.name}${often ? `, ${often}` : ""}`}
           >
             {photo ? (
               <Photo name={photo} kind={place.kind} style={styles.dish} />

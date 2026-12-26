@@ -2,8 +2,10 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import { renderRouter } from "expo-router/testing-library";
 import { db } from "../src/db";
 import { type Entry, type Place, reloadPlaces, saveVisit, today, type Visit } from "../src/places";
-import { busiestMonths, firstPeriod, tasteOf, yearsOf } from "../src/taste";
-import { drawTowns, townsBeen } from "../src/towns-been";
+import { countryAt } from "../src/countries";
+import { layTable } from "../src/table";
+import { firstPeriod, tasteOf, yearsOf } from "../src/taste";
+import { drawUk, drawWorld, whereBeen } from "../src/towns-been";
 import { cityAt } from "../src/towns";
 
 const manchester = { longitude: -2.24, latitude: 53.48 };
@@ -57,15 +59,12 @@ describe("what a diary says", () => {
       ["Corner Cup", { visitedOn: "2026-01-05", score: 8 }],
       ["Corner Cup", { visitedOn: "2025-12-30", score: 2, people: ["Mum", "Priya"] }],
     );
-    const taste = tasteOf(entries, "2026", "2026-04-10");
+    const taste = tasteOf(entries, "2026");
     expect(taste).toMatchObject({ visits: 3, average: 8.5, newPlaces: 1 });
     expect(taste.mostVisited).toMatchObject({ place: { name: "Corner Cup" }, visits: 2 });
     expect(taste.mostWith).toEqual({ name: "Sam", visits: 2 });
-    // The year so far.
-    expect(taste.months.map(({ visits }) => visits)).toEqual([1, 1, 1, 0]);
-    expect(tasteOf(entries, "2025", "2026-04-10").months).toHaveLength(12);
-    const all = tasteOf(entries, "all", "2026-04-10");
-    expect(all).toMatchObject({ visits: 4, newPlaces: 2, months: [] });
+    const all = tasteOf(entries, "all");
+    expect(all).toMatchObject({ visits: 4, newPlaces: 2 });
     expect(yearsOf(entries)).toEqual(["2026", "2025"]);
     // Neither year has enough by itself.
     expect(firstPeriod(entries)).toBe("all");
@@ -87,25 +86,58 @@ describe("what a diary says", () => {
       ["Cup", { visitedOn: "2026-02-01", dishes: ["Mocha"], dishRatings: loved("Mocha") }],
       ["Loaf", { dishes: ["Croissant"], dishRatings: loved("croissant"), photos: ["a.jpg"] }],
     );
-    const dishes = tasteOf(entries, "2026", "2026-05-10").loved;
+    const dishes = tasteOf(entries, "2026").loved;
     expect(dishes.map(({ name, times, photo }) => [name, times, photo])).toEqual([
       ["ramen", 2, undefined],
       ["Croissant", 1, "a.jpg"],
     ]);
   });
 
-  it("shows a month by its best photo, and says which was busiest unless many were", () => {
+  it("lays the table by visits, then score, each place with its best photo", () => {
     const entries = diary(
-      ["Plain", { visitedOn: "2026-02-03", score: 10 }],
-      ["Good", { visitedOn: "2026-02-02", score: 8, photos: ["good.jpg"] }],
-      ["Poor", { visitedOn: "2026-02-01", score: 3, photos: ["poor.jpg"] }],
-      ["Plain", { visitedOn: "2026-01-01", score: 5 }],
+      ["Once", { visitedOn: "2026-04-01", score: 6 }],
+      ["Often", { visitedOn: "2026-03-01", score: 9, photos: [] }],
+      ["Often", { visitedOn: "2026-02-02", score: 5, photos: ["poor.jpg"] }],
+      ["Often", { visitedOn: "2026-02-01", score: 8, photos: ["good.jpg", "more.jpg"] }],
+      ["Better", { visitedOn: "2026-01-01", score: 7 }],
+      ["Often", { visitedOn: "2025-01-01", score: 10, photos: ["before.jpg"] }],
     );
-    const { months } = tasteOf(entries, "2026", "2026-03-01");
-    expect(months.map(({ best }) => best?.place.name)).toEqual(["Plain", "Good", undefined]);
-    expect(busiestMonths(months)).toEqual(["2026-02"]);
-    expect(busiestMonths(months.map((month) => ({ ...month, visits: 4 })))).toEqual([]);
-    expect(busiestMonths(months.map((month) => ({ ...month, visits: 1 })))).toEqual([]);
+    const { table } = tasteOf(entries, "2026");
+    expect(table.map(({ place, ...plate }) => [place.name, plate])).toEqual([
+      ["Often", { visits: 3, last: "2026-03-01", photo: "good.jpg" }],
+      ["Better", { visits: 1, last: "2026-01-01", photo: undefined }],
+      ["Once", { visits: 1, last: "2026-04-01", photo: undefined }],
+    ]);
+  });
+});
+
+describe("the table", () => {
+  it.each([
+    ["one place", [4]],
+    ["all the same", [1, 1, 1, 1, 1, 1, 1, 1]],
+    ["one favourite", [40, 1, 1, 1, 1, 1, 1, 1]],
+    ["many favourites", [9, 9, 9, 9, 9, 9, 9, 1]],
+    ["a few", [4, 3, 2]],
+  ])("has room for every plate with %s", (_, visits) => {
+    for (const width of [280, 353, 400]) {
+      const { plates, height } = layTable(
+        visits.map((times) => ({ visits: times })),
+        width,
+      );
+      expect(plates).toHaveLength(visits.length);
+      expect(height).toBeLessThan(520);
+      plates.forEach(({ x, y, radius }, index) => {
+        // Big enough for a finger.
+        expect(radius).toBeGreaterThanOrEqual(22);
+        expect(x - radius).toBeGreaterThanOrEqual(-0.01);
+        expect(x + radius).toBeLessThanOrEqual(width + 0.01);
+        expect(y - radius).toBeGreaterThanOrEqual(-0.01);
+        expect(y + radius).toBeLessThanOrEqual(height + 0.01);
+        for (const other of plates.slice(index + 1)) {
+          expect(Math.hypot(other.x - x, other.y - y)).toBeGreaterThan(other.radius + radius);
+        }
+      });
+    }
   });
 });
 
@@ -113,53 +145,84 @@ describe("towns", () => {
   const at = (name: string, position?: Place["position"], score = 7) =>
     diary([name, { score }, { position }])[0]!.place;
 
-  it("says London for all of London, and nothing for abroad", () => {
+  it("says London for all of London", () => {
     expect(cityAt({ longitude: -0.136, latitude: 51.513 })?.name).toBe("London");
     expect(cityAt({ longitude: -2.231, latitude: 53.417 })?.name).toBe("Manchester");
     expect(cityAt({ longitude: -3.1, latitude: 54.45 })?.name).toBe("Ambleside");
-    expect(cityAt(lisbon)).toBeUndefined();
   });
 
-  it("puts places in their towns, the town with the most first", () => {
-    const { towns, elsewhere } = townsBeen([
+  it.each([
+    ["United Kingdom", london],
+    // On the beach, on a pier, and close to other countries.
+    ["United Kingdom", { longitude: -0.137, latitude: 50.815 }],
+    ["United Kingdom", { longitude: 0.72, latitude: 51.516 }],
+    ["United Kingdom", { longitude: 1.313, latitude: 51.126 }],
+    ["United Kingdom", { longitude: -6.34, latitude: 54.175 }],
+    ["United Kingdom", { longitude: -1.145, latitude: 60.155 }],
+    ["France", { longitude: 1.858, latitude: 50.951 }],
+    ["Ireland", { longitude: -6.26, latitude: 53.35 }],
+    ["Portugal", lisbon],
+    ["Isle of Man", { longitude: -4.48, latitude: 54.15 }],
+    ["San Marino", { longitude: 12.46, latitude: 43.94 }],
+    ["Singapore", { longitude: 103.85, latitude: 1.285 }],
+    ["United States", { longitude: -74.006, latitude: 40.713 }],
+    ["New Zealand", { longitude: 174.763, latitude: -36.848 }],
+    [undefined, { longitude: -30, latitude: 40 }],
+  ])("knows %s", (name, position) => {
+    expect(countryAt(position)?.name).toBe(name);
+  });
+
+  it("puts places in their towns and countries, the one with the most first", () => {
+    const { towns, countries, unplaced } = whereBeen([
       at("Soho", london),
       at("Fine", manchester, 6),
       at("Best", manchester, 9),
       at("Abroad", lisbon),
       at("By hand"),
     ]);
-    expect(towns.map(({ name, places }) => [name, places.map((place) => place.name)])).toEqual([
+    const named = (all: typeof towns) =>
+      all.map(({ name, places }) => [name, places.map((place) => place.name)]);
+    expect(named(towns)).toEqual([
       ["Manchester", ["Best", "Fine"]],
       ["London", ["Soho"]],
     ]);
-    expect(elsewhere).toBe(2);
+    expect(named(countries)).toEqual([
+      ["United Kingdom", ["Best", "Soho", "Fine"]],
+      ["Portugal", ["Abroad"]],
+    ]);
+    expect(unplaced).toBe(1);
   });
 
-  it("fits every town on the map, and joins those too close to tell apart", () => {
-    const size = { width: 353, height: 300 };
-    const { towns } = townsBeen([
+  it("draws the whole UK, and joins towns too close to tell apart", () => {
+    const width = 353;
+    const { towns } = whereBeen([
       at("A", manchester),
       at("B", manchester),
       at("C", { longitude: -2.16, latitude: 53.41 }),
       at("D", { longitude: -2.978, latitude: 53.411 }),
       at("E", london),
-      at("F", { longitude: -3.196, latitude: 55.952 }),
+      at("F", { longitude: -5.537, latitude: 50.118 }),
+      at("G", { longitude: -1.145, latitude: 60.155 }),
     ]);
-    const { circles, zoom } = drawTowns(towns, size);
-    expect(circles.reduce((sum, { places }) => sum + places, 0)).toBe(6);
+    const { circles, height, lit, land } = drawUk(towns, width);
+    expect(circles.reduce((sum, { places }) => sum + places, 0)).toBe(7);
     expect(circles.length).toBeLessThan(towns.length);
-    for (const { x, y, size: across } of circles) {
-      expect(x - across / 2).toBeGreaterThanOrEqual(0);
-      expect(x + across / 2).toBeLessThanOrEqual(size.width);
-      expect(y - across / 2).toBeGreaterThanOrEqual(0);
-      expect(y + across / 2).toBeLessThanOrEqual(size.height);
+    for (const { x, y, size } of circles) {
+      expect(x - size / 2).toBeGreaterThanOrEqual(0);
+      expect(x + size / 2).toBeLessThanOrEqual(width);
+      expect(y - size / 2).toBeGreaterThanOrEqual(0);
+      expect(y + size / 2).toBeLessThanOrEqual(height);
     }
-    expect(zoom).toBeLessThan(6);
-    // One town alone is close up, in the middle.
-    const alone = drawTowns(townsBeen([at("A", manchester)]).towns, size);
-    expect(alone).toMatchObject({ zoom: 9.5, circles: [{ x: 176.5, y: 150 }] });
-    expect(alone.centre.longitude).toBeCloseTo(-2.24);
-    expect(alone.centre.latitude).toBeCloseTo(53.48);
+    // However few towns there are, the rest of the country is still there.
+    expect(drawUk([], width).land).toHaveLength(land.length + lit.length);
+  });
+
+  it("lights up a country, even one too small for a dot", () => {
+    const dots = (places: Place[]) =>
+      drawWorld(whereBeen(places).countries).lit.split("M").length - 1;
+    expect(dots([])).toBe(0);
+    expect(dots([at("A", { longitude: 103.85, latitude: 1.285 })])).toBe(1);
+    expect(dots([at("A", { longitude: -74.006, latitude: 40.713 })])).toBeGreaterThan(50);
   });
 });
 
@@ -221,44 +284,80 @@ describe("the page", () => {
     expect(screen.getByLabelText("You go back most to Corner Cup, 5 visits")).toBeOnTheScreen();
     expect(screen.getByLabelText("You go out most to Coffee places, 5 visits")).toBeOnTheScreen();
     expect(screen.getByLabelText("Most often with Sam, 5 visits")).toBeOnTheScreen();
-    expect(screen.getByText("You went out most in August.")).toBeOnTheScreen();
-    expect(screen.getByLabelText(`July ${lastYear}, no visits`)).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: `Your ${lastYear} table` })).toBeOnTheScreen();
+    expect(screen.getByText("5 visits to 1 place.")).toBeOnTheScreen();
     expect(screen.getByText("1 town, 1 place")).toBeOnTheScreen();
 
     await press("All time");
     expect(screen.getByText("You give 7.5 on average")).toBeOnTheScreen();
     expect(screen.getByLabelText("Places, 2")).toBeOnTheScreen();
-    expect(screen.queryByText("A year in meals")).toBeNull();
+    expect(screen.getByRole("header", { name: "Your table" })).toBeOnTheScreen();
     expect(screen.getByText("2 towns, 2 places")).toBeOnTheScreen();
   });
 
-  it("opens a month in the calendar and a town on the map, every time", async () => {
+  it("says how often you had a dish you love only from the second time", async () => {
     for (let day = 1; day <= 5; day++) {
-      saveVisit({ place: cup, score: 8, visitedOn: `${lastYear}-08-0${day}` });
-      saveVisit({ place: arch, score: 6, visitedOn: `${lastYear}-03-0${day}` });
+      const dish = day === 1 ? "Ramen" : "Gyoza";
+      saveVisit({
+        place: arch,
+        score: 8,
+        visitedOn: `${lastYear}-08-0${day}`,
+        dishes: [dish],
+        dishRatings: [{ dish, rating: "loved" }],
+      });
     }
     await open();
-    await press(`August ${lastYear}, 5 visits`);
-    expect(screen).toHavePathname("/");
-    expect(await button("Month")).toBeSelected();
-    expect(screen.getByRole("header", { name: `August ${lastYear}` })).toBeOnTheScreen();
-    await press("Next month");
+    expect(await screen.findByLabelText("Gyoza at Arch, 4 times")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Ramen at Arch")).toBeOnTheScreen();
+    expect(screen.queryByText("Once")).toBeNull();
+  });
 
-    await fireEvent.press(screen.getByRole("tab", { name: "Your taste" }));
-    await press(`August ${lastYear}, 5 visits`);
-    expect(screen.getByRole("header", { name: `August ${lastYear}` })).toBeOnTheScreen();
+  it("shows eight plates, the one you tap below them, and every place on its own page", async () => {
+    for (let index = 0; index < 10; index++) {
+      const place = { ...cup, name: `Cup ${index}`, overtureId: `cup-${index}` };
+      saveVisit({ place, score: 9 - index / 2, visitedOn: `${lastYear}-08-01` });
+      if (index === 3) saveVisit({ place, score: 7, visitedOn: `${lastYear}-08-02` });
+    }
+    await open();
+    expect(
+      await screen.findByText("11 visits to 10 places. Here are the 8 you went to most."),
+    ).toBeOnTheScreen();
+    expect(await button("Cup 3, 2 visits")).toBeSelected();
+    expect(await button("Cup 7, 1 visit")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Cup 8, 1 visit" })).toBeNull();
+    await press("Cup 0, 1 visit");
+    expect(screen.getByLabelText(/^Cup 0, 1 visit, on 1 Aug/)).toBeOnTheScreen();
+    await press("See all 10 places");
+    expect(screen).toHavePathname("/table");
+    expect(
+      await screen.findByRole("header", { name: `Your places in ${lastYear}` }),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText(/^Cup 9, 1 visit, on 1 Aug/));
+    expect(screen.getByRole("header", { name: "Cup 9" })).toBeOnTheScreen();
+  });
 
-    await fireEvent.press(screen.getByRole("tab", { name: "Your taste" }));
+  it("opens a town and a country on the map, every time", async () => {
+    const bar = { ...cup, name: "Bar", overtureId: undefined, position: lisbon };
+    for (let day = 1; day <= 5; day++) {
+      saveVisit({ place: arch, score: 6, visitedOn: `${lastYear}-03-0${day}` });
+    }
+    saveVisit({ place: bar, score: 9, visitedOn: `${lastYear}-03-09` });
+    const start = () => screen.getByTestId("camera").props.initialViewState;
+    await open();
+    expect(await screen.findByText("1 town, 1 place")).toBeOnTheScreen();
     await press(/^London, Arch/);
     expect(await button("Map")).toBeSelected();
-    const camera = screen.getByTestId("camera").props.initialViewState;
-    expect(camera.center).toEqual([london.longitude, london.latitude]);
+    expect(start().center).toEqual([london.longitude, london.latitude]);
+
+    await fireEvent.press(screen.getByRole("tab", { name: "Your taste" }));
+    await press("World");
+    expect(screen.getByText("2 countries, 2 places")).toBeOnTheScreen();
+    await press(/^Portugal, Bar/);
+    expect(start().center).toEqual([lisbon.longitude, lisbon.latitude]);
 
     // Going there by yourself opens it as it always does.
     await press("List");
     await press("Map");
-    expect(screen.getByTestId("camera").props.initialViewState.bounds).toBeDefined();
-    await press("Month");
-    expect(screen.queryByRole("header", { name: `August ${lastYear}` })).toBeNull();
+    expect(start().bounds).toBeDefined();
   });
 });

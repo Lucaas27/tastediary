@@ -14,9 +14,13 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
-    "typescript": "~6.0.3"
+    "topojson-client": "^3.1.0",
+    "typescript": "~6.0.3",
+    "world-atlas": "^2.0.2"
   },
   "allowScripts": {}
 }
