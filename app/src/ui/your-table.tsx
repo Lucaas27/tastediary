@@ -49,6 +49,32 @@ export function YourTable({
             onPress={() => setTapped(plate.place.id)}
           />
         ))}
+        {/* After every plate, so that none of them covers a number. */}
+        {plates.map(({ place, visits: times }, index) => {
+          if (times === 1) return null;
+          const { x, y, radius } = laid.plates[index]!;
+          return (
+            <View
+              key={place.id}
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[
+                styles.count,
+                {
+                  right: width - x - radius,
+                  top: y + radius - countSize,
+                  backgroundColor: colours.accent,
+                  borderColor: colours.background,
+                },
+              ]}
+            >
+              <Text weight={700} size={14} colour={colours.onAccent} maxFontSizeMultiplier={1}>
+                {times}
+              </Text>
+            </View>
+          );
+        })}
       </View>
       <View style={styles.key}>
         {kinds.map(({ kind, visits: times }) => {
@@ -135,18 +161,6 @@ function OnePlate({
           <Drawing kind={place.kind} style={food} />
         )}
       </View>
-      {visits > 1 ? (
-        <View
-          style={[
-            styles.count,
-            { backgroundColor: colours.accent, borderColor: colours.background },
-          ]}
-        >
-          <Text weight={700} size={14} colour={colours.onAccent} maxFontSizeMultiplier={1}>
-            {visits}
-          </Text>
-        </View>
-      ) : null}
     </Pressable>
   );
 }
@@ -184,17 +198,17 @@ export function PlateRow({ plate: { place, visits, last, photo } }: { plate: Pla
   );
 }
 
+const countSize = 32;
+
 const styles = StyleSheet.create({
   plate: { position: "absolute", alignItems: "center", justifyContent: "center" },
   rim: { borderWidth: 3, alignItems: "center", justifyContent: "center" },
   count: {
     position: "absolute",
-    right: 0,
-    bottom: 0,
-    minWidth: 32,
-    height: 32,
+    minWidth: countSize,
+    height: countSize,
     paddingHorizontal: 6,
-    borderRadius: 16,
+    borderRadius: countSize / 2,
     borderWidth: 3,
     alignItems: "center",
     justifyContent: "center",

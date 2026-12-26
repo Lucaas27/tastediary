@@ -123,7 +123,7 @@ const touches = (a: Box, b: Box) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 /** How far a town lights up the dots around it. */
-const glow = 15;
+const glow = 19;
 
 /**
  * The whole UK in the middle of a picture this wide, lit up around each town, with a circle for each.

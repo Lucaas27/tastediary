@@ -18,7 +18,7 @@ import { Button } from "./button";
 import { ScoreCup } from "./score-cup";
 import { Text } from "./text";
 
-/** The list starts with this many. */
+/** The list starts with this many. The button is never for just one more. */
 const few = 5;
 type Area = "uk" | "world";
 
@@ -37,6 +37,7 @@ export function WhereBeen({ places }: { places: Place[] }) {
   };
   const shown = view === "uk" ? towns : countries;
   const count = shown.reduce((sum, been) => sum + been.places.length, 0);
+  const isShort = !isLong && shown.length > few + 1;
   const [one, many] = view === "uk" ? ["town", "towns"] : ["country", "countries"];
   return (
     <View style={{ gap: 18 }}>
@@ -62,12 +63,12 @@ export function WhereBeen({ places }: { places: Place[] }) {
       {view === "uk" ? <UkMap towns={towns} onOpen={open} /> : <WorldMap countries={countries} />}
       {shown.length > 0 ? (
         <View>
-          {(isLong ? shown : shown.slice(0, few)).map((been, index) => (
+          {(isShort ? shown.slice(0, few) : shown).map((been, index) => (
             <Row key={been.id} been={been} isFirst={index === 0} onPress={() => open([been])} />
           ))}
         </View>
       ) : null}
-      {shown.length > few && !isLong ? (
+      {isShort ? (
         <Button
           label={`Show all ${shown.length} ${many}`}
           tone="card"
@@ -173,7 +174,13 @@ function Dots({
   const { colours } = useTheme();
   return (
     <Svg width={width} height={height} viewBox={viewBox}>
-      <Path d={land} stroke={colours.saucer} strokeWidth={2.9} strokeLinecap="round" />
+      <Path
+        d={land}
+        stroke={colours.muted}
+        strokeOpacity={0.38}
+        strokeWidth={2.9}
+        strokeLinecap="round"
+      />
       <Path d={lit} stroke={colours.accent} strokeWidth={litSize} strokeLinecap="round" />
     </Svg>
   );
