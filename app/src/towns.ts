@@ -61,19 +61,28 @@ export function nearestTown(position: Position) {
   return best!.town;
 }
 
-/** Further than this from any town, it isn't in the UK. */
-const abroad = 60_000;
+const kmPerDegree = 111.2;
 
-/** The biggest town that reaches this far, as people would call it: Soho is in London. */
-export function cityAt(position: Position) {
-  let nearest: { town: Town; metres: number } | undefined;
+/** The biggest town that reaches this far, as people would call it: Soho is in London. Only for the UK. */
+export function cityAt({ longitude, latitude }: Position) {
+  // Flat sums without square roots, because a big diary asks this thousands of times. Over the UK
+  // they are near enough.
+  const north = kmPerDegree;
+  const east = kmPerDegree * Math.cos((latitude * Math.PI) / 180);
+  let nearest: Town | undefined;
+  let least = Infinity;
   for (const { town } of towns()) {
-    const metres = metresBetween(position, town);
+    const x = (town.longitude - longitude) * east;
+    const y = (town.latitude - latitude) * north;
+    const squared = x * x + y * y;
     // The biggest come first.
-    if (metres < town.km * 1000) return town;
-    if (!nearest || metres < nearest.metres) nearest = { town, metres };
+    if (squared < town.km * town.km) return town;
+    if (squared < least) {
+      nearest = town;
+      least = squared;
+    }
   }
-  return nearest && nearest.metres < abroad ? nearest.town : undefined;
+  return nearest!;
 }
 
 const nameInFull = ({ name, county }: Town) => `${name}, ${county}`;

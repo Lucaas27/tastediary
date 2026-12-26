@@ -35,6 +35,12 @@ Browsing public lists needs a list of UK towns to choose from. `app/src/towns.js
 
 To bring it up to date, about once a year, download `cities500.zip` and `admin2Codes.txt` from `https://download.geonames.org/export/dump/` into a folder, unzip the first, then run `node src/towns.ts <folder>` in `place-data/`.
 
+## Countries
+
+"Where you've been" on the Taste page needs the shapes of countries. `place-data/src/world.ts` makes two files that come with the app: `app/src/countries.json`, which says what country a place is in, and `app/src/map-dots.json`, the dots that draw the UK and the world. The shapes are from [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), through the `world-atlas` package. They are in the public domain and need no credit, but the credits page names them.
+
+They only change when a border does. Then update `world-atlas` and run `node src/world.ts` in `place-data/`.
+
 ## Postcodes and smaller areas
 
 The diary's map can go to a town, a smaller area or a postcode. `place-data/src/areas.ts` makes the files, which come with the app:

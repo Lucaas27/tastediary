@@ -84,6 +84,7 @@ export function Credits({ onClose }: { onClose: () => void }) {
         <Text>
           Map data © OpenStreetMap contributors, available under the Open Database Licence.
         </Text>
+        <Text>The shapes of countries are from Natural Earth.</Text>
         <CreditLink label="OpenFreeMap" url="https://openfreemap.org" />
         <CreditLink label="OpenMapTiles" url="https://www.openmaptiles.org/" />
         <CreditLink label="OpenStreetMap copyright" url="https://www.openstreetmap.org/copyright" />

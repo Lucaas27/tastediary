@@ -113,11 +113,11 @@ What your diary says about you. The phone works it out from your own visits, and
 - It needs five visits. Before that, the page says how many are to go.
 - It opens on the latest year with at least five visits. With visits in more than one year, you can pick another, or all time.
 - **At the top:** the score you give on average, how many visits, and how many places were new to you.
-- **Dishes you love:** up to three you marked as loved, those you had most often first. A dish you have since rated lower isn't one of them. It is hidden while there are none.
+- **Dishes you love:** up to three you marked as loved, those you had most often first. How often shows from the second time. A dish you have since rated lower isn't one of them. It is hidden while there are none.
 - **Your habits:** the place you go back to most, the kind of place you go out to most, and who is with you most often.
-- **A year in meals:** a picture for each month up to now, with the best photo from it and how many visits. The busiest month stands out, unless more than two share it. A month opens in the diary's calendar. Below it is how many visits were to each kind of place.
-- **Where you’ve been:** a circle for each town on a map that doesn't move, with how many places. Towns too close to tell apart share one. Below it are the towns with the best place in each, five at first. A town opens on the diary's map.
-- A town is the biggest one whose area a place is in, so Soho counts as London. A place abroad, or one with no position, isn't in a town, and the page says how many there are.
+- **Your 2026 table:** a round plate with your best photo for each of the eight places you went to most, bigger the more you went. Its rim shows the kind of place. Places with as many visits go by score. Tap a plate to see the place below. With more than eight, a button opens a page with all of them.
+- **Where you’ve been:** the whole UK or the whole world, drawn in dots by the app itself, so it needs no signal. The dots light up around each town, with a circle for how many places. Towns too close to tell apart share one. In the world, whole countries light up. Below are the towns or countries with the best place in each, five at first. One opens on the diary's map.
+- A town is the biggest one whose area a place is in, so Soho counts as London. A place with no pin isn't on either map, and the page says how many there are.
 
 ### 6. Account and settings
 
