@@ -1,5 +1,15 @@
 # What's new in TasteDiary
 
+## 1.31.0 (2026-12-26)
+
+### New
+
+- See what to order again at a glance, with shorter lists of dishes
+
+### Fixed
+
+- Show the whole place name when logging a visit with large text
+
 ## 1.30.0 (2026-12-26)
 
 ### New
