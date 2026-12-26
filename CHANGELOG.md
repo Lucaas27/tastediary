@@ -1,5 +1,11 @@
 # What's new in TasteDiary
 
+## 1.33.0 (2026-12-26)
+
+### New
+
+- Log a visit by saying it
+
 ## 1.32.0 (2026-12-26)
 
 ### New
