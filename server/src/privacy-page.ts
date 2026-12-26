@@ -103,7 +103,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <h2>Your phone</h2>
 <ul>
 <li><strong>Location.</strong> If you allow it, the app uses your location to show places near you. To do that it asks our server for an area about 3 km across, never your exact position. We keep no record of which one. It also tells you when a place you want to try is near. That is worked out on your phone.</li>
-<li><strong>Photos and camera.</strong> The app gets only the photos you choose or take. It removes hidden details, such as where a photo was taken, before saving it. Photos of menus are read on your phone and never sent.</li>
+<li><strong>Photos and camera.</strong> The app gets only the photos you choose or take. When you add photos to a visit, your phone reads when and where they were taken, to fill in the day and list places nearby. For that list, it asks our server for an area about 3 km across, never the exact spot. It removes hidden details, such as where a photo was taken, before saving it. Photos of menus are read on your phone and never sent.</li>
 <li><strong>Microphone.</strong> Your iPhone listens only after you tap the microphone, and turns speech into words itself. We never get a recording.</li>
 <li><strong>Logging by voice.</strong> If you turn it on, we get the words you say, and the names of places near you or the place you chose. Nearby names show roughly where you are. AI on Cloudflare, which may be outside the UK, reads them to fill in the form. We don’t keep them, and they aren’t used to train AI. Names from your diary aren’t sent unless you say them. We count your uses each day to stop misuse, and delete the count within two days.</li>
 </ul>
