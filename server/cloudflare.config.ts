@@ -51,10 +51,9 @@ export default defineConfig(({ mode }) => {
 				// number, change it here and merge. The app needs no new version. Days and months are in
 				// UTC. 0 in any of the three switches it off for everyone, and the app then hides the microphone.
 				//
-				// It is off on the live server until the owner approves the words about it on the privacy
-				// page. The numbers agreed for then are 20 a day each, 1,000 a day in all and $10 a month.
+				// The owner agreed these numbers for the live server on 26 December 2026.
 				AI: bindings.ai({ dev: { remote: true } }),
-				VOICE_A_DAY_EACH: bindings.text(isTest ? "20" : "0"),
+				VOICE_A_DAY_EACH: bindings.text("20"),
 				VOICE_A_DAY_IN_ALL: bindings.text(isTest ? "100" : "1000"),
 				VOICE_DOLLARS_A_MONTH: bindings.text(isTest ? "0.50" : "10"),
 				// For one person in a minute.
