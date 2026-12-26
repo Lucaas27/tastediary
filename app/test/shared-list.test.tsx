@@ -416,7 +416,22 @@ describe("a place in the list", () => {
     expect(await screen.findByRole("button", { name: /^Sam, / })).toBeOnTheScreen();
   });
 
-  it("shows each visit with its dishes, date and whether they'd go back", async () => {
+  it("starts someone's visit with four dishes, and opens the rest in the same place", async () => {
+    entries = [
+      entry("sam", "s1", "Noodle Arch", { dishes: ["D1", "D2", "D3", "D4", "D5", "D6"] }),
+      entry("sam", "s2", "Noodle Arch", { dishes: ["E1", "E2", "E3", "E4", "E5"] }),
+    ];
+    await open(placeUrl("Noodle Arch"));
+    expect(await screen.findByText(/, D1, D2, D3, D4$/)).toBeOnTheScreen();
+    expect(screen.getByText(/, E4, E5$/)).toBeOnTheScreen();
+    const more = screen.getByRole("button", { name: "2 more dishes" });
+    expect(more).toBeCollapsed();
+    await fireEvent.press(more);
+    expect(screen.getByText(/, D4, D5, D6$/)).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Show less" })).toBeExpanded();
+  });
+
+  it("shows each visit with its dishes and date", async () => {
     entries = [
       entry("alex", "a1", "Noodle Arch", { visitedOn: today(), score: 9.4, dishes: ["Ramen"] }),
       entry("sam", "s1", "Noodle Arch", {

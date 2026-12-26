@@ -25,6 +25,7 @@ import { ScoreCup } from "./score-cup";
 import { myScoreLabel, otherScoreLabel } from "./score-pair";
 import { PhotoViewer } from "./photo-viewer";
 import { SharedPhoto, type Shot } from "./shared-photo";
+import { mostDishes, useFew } from "./show-more";
 import { Text } from "./text";
 import { useWork } from "./work";
 
@@ -64,8 +65,10 @@ export function SharedReview({
   const name = nameOf(group, personId);
   const at = { listId, personId, id: entry.id };
   const day = visit && dateName(visit.visitedOn, "short");
+  // As many as in your own visits.
+  const { shown, more } = useFew(visit?.dishes ?? [], mostDishes);
   const about = visit
-    ? [capital(day ?? ""), ...visit.dishes].filter(Boolean).join(", ")
+    ? [capital(day ?? ""), ...shown].filter(Boolean).join(", ")
     : `${isMine ? "Want" : "Wants"} to try it`;
   const wait = waitFrom(entry.photosWait);
   const comments = entry.comments.length;
@@ -143,6 +146,7 @@ export function SharedReview({
             />
           )}
         </View>
+        {more ? <View style={styles.more}>{more}</View> : null}
         {visit?.note ? <Text>{visit.note}</Text> : null}
         {visit && visit.photos.length > 0 ? (
           <View style={styles.photos}>
@@ -477,6 +481,8 @@ function ago(at: number) {
 const styles = StyleSheet.create({
   review: { gap: 12, paddingVertical: 20, marginHorizontal: 20, borderTopWidth: 1 },
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
+  // Below the dishes, which start after the face.
+  more: { marginTop: -12, marginLeft: 54, alignItems: "flex-start" },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   // Up to three in a row, sharing the width.
   photo: { flexGrow: 1, flexBasis: "30%", height: 116, borderRadius: 16 },

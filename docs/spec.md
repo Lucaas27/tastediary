@@ -50,8 +50,10 @@ People who enjoy eating and drinking out and want their own record, not stranger
 
 - Photos, score, address, small map and a button that opens Google Maps, or Apple Maps on a phone without it.
 - Your first and last visit.
-- **Order again**, **Not again** and **Also had**: your dishes there, by your latest rating of each. Earlier ratings show below it. Until you rate something, it shows what you ordered most.
-- Each dish of a visit shows its rating, or **Rate** if it has none, for old visits too. A tap saves it at once.
+- **Order again** and **Not again**: your dishes there as small tags, by your latest rating of each, with "3×" for one you had more than once. Each starts with five, and "+2 more" opens the rest in the same place.
+- **See all 14 dishes** opens every dish you had there, loved ones first, with your earlier ratings. It shows only when some dish isn't in the tags. Until you rate something, it is all there is.
+- Each visit shows its dishes side by side, with a symbol for the rating. It starts with four, and "+4 more" opens the rest. Someone else's visit in a list does the same, without ratings. "More" never hides just one dish.
+- A tap on a dish of any visit asks "How was it?", and saves the answer at once. A dashed circle marks a dish without a rating, and "Tap a dish to rate it" shows once.
 - Every visit, newest first, on a timeline with the time between them: what you had, who with, price, note and photos.
 - In a shared list of two, both scores are shown side by side: "You 9, Sam 6". With three or more, the second one is the group's average. It includes your score, and each person counts once. A small badge on each says whose it is, because colour alone doesn't: the person's photo or initial, or a people icon for the average. Screen readers say it in words. This page also shows everyone's own score.
 - If you haven't been to a place in a shared list, a "+" takes the place of your score, to add your review.

@@ -69,6 +69,12 @@ export function dishesAt({ visits }: Place): DishHad[] {
     .sort((a, b) => b.times - a.times);
 }
 
+/** Loved first, then OK, those without a rating, and Not again. In a group they keep their order. */
+export function bestFirst(dishes: DishHad[]) {
+  const order: DishHad["rating"][] = ["loved", "ok", undefined, "not-again"];
+  return [...dishes].sort((a, b) => order.indexOf(a.rating) - order.indexOf(b.rating));
+}
+
 /** "Loved it 3 times, rated OK once before". Empty when there is nothing before. */
 export function beforeLine(before: DishHad["before"]) {
   if (before.length === 0) return "";
