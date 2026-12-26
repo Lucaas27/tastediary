@@ -1,5 +1,15 @@
 # What's new in TasteDiary
 
+## 1.32.0 (2026-12-26)
+
+### New
+
+- See the places you go to most on a table, and where you've been in the UK and the world
+
+### Fixed
+
+- Open the Taste page quickly with thousands of places
+
 ## 1.31.0 (2026-12-26)
 
 ### New
