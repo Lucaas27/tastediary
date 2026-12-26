@@ -24,6 +24,11 @@ export default defineConfig({
 					"no-console": ["error", { allow: ["log", "warn", "error"] }],
 				},
 			},
+			{
+				// It is run by hand, and prints how it went.
+				files: ["try-voice/**"],
+				rules: { "no-console": "off" },
+			},
 		],
 	},
 });

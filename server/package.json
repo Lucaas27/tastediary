@@ -10,6 +10,7 @@
 		"format": "vp fmt",
 		"safety": "node safety/run.ts",
 		"test": "vp test",
+		"try-voice": "vp test --config try-voice/vitest.config.ts",
 		"typecheck": "cf workers types && vp check --no-fmt --no-lint"
 	},
 	"dependencies": {

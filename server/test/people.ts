@@ -31,7 +31,10 @@ export const flags: Verdict = { isFlagged: true, said: "not fine" };
 look.mockResolvedValue(clears);
 service.isReady = () => true;
 service.judge = async (_env, photo) => look(photo);
-export const testEnv = { ...env, EMAIL: { send: mail } };
+/** Stands in for the AI, so that no test ever asks or pays the real one. */
+export const think = vi.fn<(...asked: Array<unknown>) => Promise<object>>();
+const AI = Object.assign(env.AI, { run: think });
+export const testEnv = { ...env, EMAIL: { send: mail }, AI };
 
 let calls = 0;
 export async function request(
