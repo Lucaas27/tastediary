@@ -107,7 +107,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <li><strong>Microphone.</strong> Your iPhone listens only after you tap the microphone, and turns speech into words itself. We never get a recording.</li>
 <li><strong>Logging by voice.</strong> If you turn it on, we get the words you say, and the names of places near you or the place you chose. Nearby names show roughly where you are. AI on Cloudflare, which may be outside the UK, reads them to fill in the form. We don’t keep them, and they aren’t used to train AI. Names from your diary aren’t sent unless you say them. We count your uses each day to stop misuse, and delete the count within two days.</li>
 </ul>
-<p>You can change both at any time in your iPhone’s settings.</p>
+<p>You can change these at any time in your iPhone’s settings.</p>
 
 <h2>Companies that help us</h2>
 <ul>
