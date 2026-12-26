@@ -1,12 +1,23 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { X } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { draftFrom, type Start, startOf } from "../draft";
 import { readListContent } from "../lists";
-import { changeKind, type Kind, saveVisit } from "../places";
+import {
+  changeKind,
+  type Kind,
+  type Place,
+  samePlace,
+  saveVisit,
+  usePlaces,
+  useWants,
+  type Want,
+} from "../places";
+import type { Position } from "../squares";
 import { useTheme } from "../theme";
+import { metresBetween, searchUkPlaces } from "../uk-places";
 import { Button, RoundButton } from "../ui/button";
 import {
   choiceFromMap,
@@ -17,7 +28,9 @@ import {
 } from "../ui/place-picker";
 import { Text } from "../ui/text";
 import { useAskBeforeClosing, useKeptDraft } from "../ui/unsaved";
+import { type Candidate, useVoice, type Voice } from "../ui/use-voice";
 import { useVisitDraft, VisitForm } from "../ui/visit-form";
+import { VoiceFoot, VoiceSheets } from "../ui/voice-parts";
 
 function firstChoice({ placeId, overtureId, listId, from, entry }: Start): PlaceChoice {
   if (placeId) return { step: "saved", id: placeId };
@@ -26,6 +39,35 @@ function firstChoice({ placeId, overtureId, listId, from, entry }: Start): Place
   const place = entries.find(({ id, personId }) => id === entry && personId === from)?.place;
   // Someone who already has this place gets another visit to their own. See `useChosenPlace`.
   return place ? { step: "found", place } : { step: "search", text: "" };
+}
+
+/** As many names as may be sent. */
+const nearest = 40;
+/** How far away a place of your own can be and still be what you said, in metres. */
+const notFar = 5000;
+
+/** The places someone could mean: those that the search shows, and their own around there. */
+function placesToSay(saved: (Place | Want)[], area: Position | undefined): Candidate[] {
+  const near = area ? searchUkPlaces("", area, nearest) : [];
+  const metresTo = (place: Place | Want) =>
+    area && place.position && metresBetween(area, place.position);
+  const mine = saved.filter(
+    (place) => !near.some((other) => samePlace(other, place)) && (metresTo(place) ?? 0) <= notFar,
+  );
+  return [
+    ...near.map(({ metresAway, ...place }) => ({
+      place,
+      saved: saved.find((other) => samePlace(other, place)),
+      metresAway,
+      isPrivate: false,
+    })),
+    ...mine.map((place) => ({
+      place,
+      saved: place,
+      metresAway: metresTo(place),
+      isPrivate: true,
+    })),
+  ];
 }
 
 export default function LogVisitScreen() {
@@ -59,6 +101,20 @@ export default function LogVisitScreen() {
     onThrow: forget,
   });
 
+  const area = useRef<Position>(undefined);
+  const noteArea = useCallback((position: Position | undefined) => {
+    area.current = position;
+  }, []);
+  const mine = [...usePlaces(), ...useWants()];
+  const isChosen = chosen.place && choice.step !== "search" && choice.step !== "hand";
+  const voice = useVoice({
+    draft,
+    place: isChosen ? chosen.place?.name : undefined,
+    candidates: () => placesToSay(mine, area.current),
+    onPlace: ({ place, saved: known }) =>
+      setChoice(known ? { step: "saved", id: known.id } : { step: "found", place }),
+  });
+
   // A second tap can arrive before the screen has closed.
   const saved = useRef(false);
   const save = () => {
@@ -90,6 +146,8 @@ export default function LogVisitScreen() {
         choice={choice}
         onChoice={setChoice}
         missing={chosen.missing}
+        voice={voice}
+        onArea={noteArea}
         onUse={() => chosen.place && setChoice({ step: "found", place: chosen.place })}
         onClose={close}
       />
@@ -120,6 +178,7 @@ export default function LogVisitScreen() {
       action="Save visit"
       onSave={save}
       failed={failed}
+      voice={voice}
     />
   );
 }
@@ -129,12 +188,16 @@ function WhichPlace({
   choice,
   onChoice,
   missing,
+  voice,
+  onArea,
   onUse,
   onClose,
 }: {
   choice: PlaceChoice;
   onChoice: (choice: PlaceChoice) => void;
   missing: string | undefined;
+  voice: Voice;
+  onArea: (position: Position | undefined) => void;
   onUse: () => void;
   onClose: () => void;
 }) {
@@ -160,6 +223,7 @@ function WhichPlace({
           label="Where did you go?"
           choice={choice}
           onChoice={onChoice}
+          onArea={onArea}
           savedNote="This is already on your list, so the visit will be added to it."
         />
       </ScrollView>
@@ -173,7 +237,10 @@ function WhichPlace({
             style={{ borderRadius: 18 }}
           />
         </View>
-      ) : null}
+      ) : (
+        <VoiceFoot voice={voice} />
+      )}
+      <VoiceSheets voice={voice} />
     </View>
   );
 }

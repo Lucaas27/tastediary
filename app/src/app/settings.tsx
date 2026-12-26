@@ -16,8 +16,12 @@ import { useDownload } from "../ui/download";
 import { SettingsGroup, SettingsPage } from "../ui/settings-page";
 import { Sheet } from "../ui/sheet";
 import { Text } from "../ui/text";
+import { TurnOnSheet } from "../ui/voice-parts";
 import { useWork } from "../ui/work";
 import { openUpdate, useIsTooOld, version } from "../version";
+import { useCanSpeak } from "../voice";
+import { turnVoice, useVoiceOn } from "../voice-choice";
+import { turnOnWords } from "../voice-words";
 
 /** What isn't about the person: the look, what the app is made of, and leaving. */
 export default function SettingsScreen() {
@@ -30,6 +34,9 @@ export default function SettingsScreen() {
   const download = useDownload();
   const isTooOld = useIsTooOld();
   const [isDeleting, setDeleting] = useState(false);
+  const canSpeak = useCanSpeak();
+  const isVoiceOn = useVoiceOn();
+  const [isAskingVoice, setAskingVoice] = useState(false);
   const blocked = useBlockedCount(profile?.id);
   const toProfile = () => router.dismissTo("/profile");
 
@@ -99,6 +106,21 @@ export default function SettingsScreen() {
               style={{ alignSelf: "center" }}
             />
           </View>
+          {profile && (canSpeak || isVoiceOn) ? (
+            <View style={styles.row}>
+              <Text weight={500} style={{ flexShrink: 1 }}>
+                {turnOnWords.title}
+              </Text>
+              <Switch
+                accessibilityLabel={turnOnWords.title}
+                value={isVoiceOn}
+                onValueChange={(on) => (on ? setAskingVoice(true) : turnVoice(false))}
+                trackColor={{ true: colours.accent, false: colours.saucer }}
+                ios_backgroundColor={colours.saucer}
+                style={{ alignSelf: "center" }}
+              />
+            </View>
+          ) : null}
           {profile ? (
             <Row label="Notifications" onPress={() => router.push("/notifications")}>
               <ChevronRight size={18} color={colours.muted} />
@@ -166,6 +188,15 @@ export default function SettingsScreen() {
           </>
         ) : null}
       </SettingsPage>
+      {isAskingVoice ? (
+        <TurnOnSheet
+          onYes={() => {
+            turnVoice(true);
+            setAskingVoice(false);
+          }}
+          onClose={() => setAskingVoice(false)}
+        />
+      ) : null}
       {isDeleting ? (
         <DeleteSheet
           what={`${countOf(visits, "visit")} and ${countOf(photos, "photo")}`}

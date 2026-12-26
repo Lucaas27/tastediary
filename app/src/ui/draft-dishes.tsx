@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { type DishRating, type Rating, ratingOf, withRating } from "../dish-ratings";
+import { mostDishes } from "../fill-in";
 import { sameName } from "../names";
 import { RatingSheet } from "./rating-sheet";
 
-export const maxDishes = 20;
+export const maxDishes = mostDishes;
 
 /** What someone had and how it was, on a visit that isn't saved yet. */
 export function useDraftDishes(before: string[], rated: DishRating[]) {
@@ -18,6 +19,8 @@ export function useDraftDishes(before: string[], rated: DishRating[]) {
         // Two of the same dish share a rating, so adding the second without one leaves it.
         ratings: rating ? withRating(now.ratings, name, rating) : now.ratings,
       })),
+    /** What voice made of all of it. */
+    replace: (all: string[], allRated: DishRating[]) => set({ names: all, ratings: allRated }),
     /** Several at once, and none of them is asked about. */
     addAll: (more: string[]) => set((now) => ({ ...now, names: [...now.names, ...more] })),
     rate: (name: string, rating?: Rating) =>

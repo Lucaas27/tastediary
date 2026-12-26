@@ -1,0 +1,596 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import * as Apple from "expo-apple-authentication";
+import * as Location from "expo-location";
+import { renderRouter } from "expo-router/testing-library";
+import { openBrowserAsync } from "expo-web-browser";
+import { Alert, Linking } from "react-native";
+import { readAccount, signIn } from "../src/account";
+import { db } from "../src/db";
+import { reloadPlaces, saveVisit } from "../src/places";
+import { readRecords } from "../src/records";
+import { forgetChosenArea } from "../src/search-area";
+import { forgetSetting, readSetting, saveSetting } from "../src/settings";
+import { type PlaceRow, squareAt } from "../src/squares";
+import { signOutAndClear } from "../src/sync";
+import { whatIsSent } from "../src/voice";
+import { panelWords, problemWords, turnOnWords } from "../src/voice-words";
+
+/** A stand-in for the microphone and Apple's recognisers. */
+const mockListener = {
+  stateAsync: jest.fn(),
+  downloadAsync: jest.fn(),
+  startAsync: jest.fn(),
+  stopAsync: jest.fn(),
+  cancelAsync: jest.fn(async () => undefined),
+  addListener: (name: string, handler: (event: object) => void) => {
+    mockHandlers.set(name, handler);
+    return { remove: () => mockHandlers.delete(name) };
+  },
+};
+const mockHandlers = new Map<string, (event: object) => void>();
+jest.mock("expo", () => {
+  const expo = jest.requireActual("expo");
+  return {
+    ...expo,
+    requireOptionalNativeModule: (name: string) =>
+      name === "VisitListener"
+        ? {
+            stateAsync: () => mockListener.stateAsync(),
+            downloadAsync: () => mockListener.downloadAsync(),
+            startAsync: (expected: string[]) => mockListener.startAsync(expected),
+            stopAsync: () => mockListener.stopAsync(),
+            cancelAsync: () => mockListener.cancelAsync(),
+            addListener: (event: string, handler: (one: object) => void) =>
+              mockListener.addListener(event, handler),
+          }
+        : expo.requireOptionalNativeModule(name),
+  };
+});
+
+const answer = {
+  place: null as string | null,
+  day: null as string | null,
+  score: null as number | null,
+  price: null as number | null,
+  people: [] as string[],
+  dishes: [] as { name: string; rating: string | null }[],
+  note: null as string | null,
+  unsure: [] as string[],
+};
+
+let turn = 0;
+let here: { longitude: number; latitude: number };
+let near: PlaceRow[];
+let asked: { method: string; path: string; body: unknown }[];
+let voiceOn: () => Response;
+/** Answers what is asked about a visit. */
+let read: () => Response | Promise<Response>;
+
+const row = (name: string, metres: number): PlaceRow => [
+  `made-up-${name}-${metres}`,
+  name,
+  "Restaurant",
+  `${metres} Example St`,
+  here.longitude,
+  here.latitude + metres / 111_195,
+  0.9,
+];
+const sent = () => asked.filter(({ path, method }) => path === "/voice" && method === "POST");
+
+beforeEach(async () => {
+  db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
+  reloadPlaces();
+  forgetChosenArea();
+  here = { longitude: -4 + ++turn / 4, latitude: 53.5 };
+  near = [row("Kiln House", 40), row("Momo Shack", 80), row("Taverna Eleni", 120)];
+  asked = [];
+  voiceOn = () => Response.json({ on: true });
+  read = () => Response.json(answer);
+  mockHandlers.clear();
+  mockListener.stateAsync.mockResolvedValue({ canListen: true, needsDownload: false });
+  mockListener.downloadAsync.mockResolvedValue(undefined);
+  mockListener.startAsync.mockReset().mockResolvedValue("listening");
+  mockListener.stopAsync.mockReset().mockResolvedValue([]);
+  saveSetting("voice", "on");
+  saveSetting("voice-server", "on");
+  jest
+    .mocked(Location.getForegroundPermissionsAsync)
+    .mockResolvedValue({ granted: true, canAskAgain: true } as never);
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(null);
+  jest
+    .mocked(Location.getCurrentPositionAsync)
+    .mockImplementation(async () => ({ coords: here }) as never);
+  jest.mocked(Apple.signInAsync).mockResolvedValue({ identityToken: "apple-token" } as never);
+  jest.spyOn(globalThis, "fetch").mockImplementation(async (address, options) => {
+    const path = String(address).replace(/^https:\/\/[^/]+/, "");
+    const method = options?.method ?? "GET";
+    const body = typeof options?.body === "string" ? JSON.parse(options.body) : options?.body;
+    asked.push({ method, path, body });
+    if (path === "/voice") return method === "GET" ? voiceOn() : read();
+    if (path.includes("/places/")) {
+      const [, square] = path.split("/places/")[1]!.split("/");
+      const inSquare = near.filter(
+        ([, , , , longitude, latitude]) => squareAt({ longitude, latitude }) === square,
+      );
+      return Response.json(square ? { places: inSquare } : { version: "v1" });
+    }
+    const profile = { id: "p1", name: "Sam", photo: null, signIns: ["apple"] };
+    if (path === "/sign-in/code") return Response.json({ code: "one-time" });
+    if (path === "/sign-in") return Response.json({ key: "secret-key", profile });
+    if (path === "/me") return Response.json(profile);
+    if (path.startsWith("/diary/changes") && method === "GET") {
+      return Response.json({ changes: [], next: 0, more: false });
+    }
+    if (method === "GET") throw new Error("no signal");
+    return new Response(null, { status: 204 });
+  });
+});
+afterEach(async () => {
+  await act(signOutAndClear);
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+
+const button = (name: string | RegExp) => screen.findByRole("button", { name });
+const press = async (name: string | RegExp) => fireEvent.press(await button(name));
+/** The sheet comes after the list behind it. */
+const pick = async (name: RegExp) =>
+  fireEvent.press((await screen.findAllByRole("button", { name })).at(-1)!);
+const isGone = (name: string | RegExp) => expect(screen.queryByRole("button", { name })).toBeNull();
+
+async function openLog(path = "/log") {
+  if (!readAccount()) await signIn("apple");
+  await renderRouter("./src/app", { initialUrl: path });
+}
+/** The form of a place that is in the diary already. */
+async function openForm() {
+  saveVisit({ place: { name: "Kiln House", kind: "Restaurant" }, score: 6 });
+  const { id } = readRecords().places.find(({ name }) => name === "Kiln House")!;
+  await openLog(`/log?placeId=${id}`);
+}
+const say = async (words: string) => {
+  await screen.findByText(panelWords.listening);
+  await act(async () => mockHandlers.get("words")?.({ words }));
+  expect(screen.getByText(words)).toBeOnTheScreen();
+  mockListener.stopAsync.mockResolvedValue([words]);
+};
+const speak = async (words: string, microphone: string | RegExp = "Add or change by voice") => {
+  await press(microphone);
+  await say(words);
+  await press("Done");
+};
+const note = () => screen.getByLabelText("Note for future me").props.value;
+
+describe("the microphone", () => {
+  it("isn't shown when this iPhone can't do it, or when the server has it off", async () => {
+    mockListener.stateAsync.mockResolvedValue({ canListen: false, needsDownload: false });
+    await openLog();
+    await screen.findByText("Kiln House");
+    isGone(/Say it instead/);
+    expect(asked.some(({ path }) => path === "/voice")).toBe(false);
+
+    mockListener.stateAsync.mockResolvedValue({ canListen: true, needsDownload: false });
+    voiceOn = () => Response.json({ on: false });
+    await screen.unmount();
+    await openLog();
+    await waitFor(() => expect(readSetting("voice-server")).toBe("off"));
+    isGone(/Say it instead/);
+  });
+
+  it("keeps what the server said last time when there is no signal", async () => {
+    await openLog();
+    await button("Say it instead");
+    voiceOn = () => {
+      throw new Error("no signal");
+    };
+    await screen.unmount();
+    await openLog();
+    expect(await button("Say it instead")).toBeOnTheScreen();
+  });
+
+  it("says that it needs an account, and offers signing in", async () => {
+    await renderRouter("./src/app", { initialUrl: "/log" });
+    expect(await screen.findByText("Needs an account")).toBeOnTheScreen();
+    await press("Say it instead, Needs an account");
+    expect(screen.getByText("Logging by voice needs an account")).toBeOnTheScreen();
+    expect(mockListener.startAsync).not.toHaveBeenCalled();
+    await press("Sign in or create an account");
+    expect(screen).toHavePathname("/sign-in");
+  });
+});
+
+describe("turning it on", () => {
+  beforeEach(() => forgetSetting("voice"));
+
+  it("explains first, and listens only after a yes", async () => {
+    await openLog();
+    await press("Say it instead");
+    for (const text of turnOnWords.text) expect(screen.getByText(text)).toBeOnTheScreen();
+    await press("Privacy policy");
+    expect(openBrowserAsync).toHaveBeenCalledWith(
+      expect.stringMatching(/\/privacy$/),
+      expect.anything(),
+    );
+    await press("Not now");
+    expect(readSetting("voice")).toBeUndefined();
+    expect(mockListener.startAsync).not.toHaveBeenCalled();
+
+    await press("Say it instead");
+    await press("Turn on");
+    expect(await screen.findByText("Listening")).toBeOnTheScreen();
+    expect(readSetting("voice")).toBe("on");
+  });
+
+  it("has a switch in Settings, and signing out turns it off", async () => {
+    await openLog("/settings");
+    const control = () => screen.findByRole("switch", { name: "Log a visit by voice" });
+    await fireEvent(await control(), "valueChange", true);
+    expect((await control()).props.value).toBe(false);
+    await press("Turn on");
+    expect((await control()).props.value).toBe(true);
+    await fireEvent(await control(), "valueChange", false);
+    expect(readSetting("voice")).toBe("off");
+    await fireEvent(await control(), "valueChange", true);
+    await press("Turn on");
+    await act(signOutAndClear);
+    expect(readSetting("voice")).toBe("off");
+  });
+
+  it("offers Apple's download first, and waits for it", async () => {
+    saveSetting("voice", "on");
+    mockListener.stateAsync.mockResolvedValue({ canListen: true, needsDownload: true });
+    let finish: (() => void) | undefined;
+    mockListener.downloadAsync.mockRejectedValueOnce(new Error("no signal")).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    await openLog();
+    await press("Say it instead");
+    await press("Download");
+    expect(await screen.findByText("That didn’t download. Try again.")).toBeOnTheScreen();
+    await press("Download");
+    await act(async () => mockHandlers.get("download")?.({ part: 0.42 }));
+    expect(screen.getByText("Downloading… 42%")).toBeOnTheScreen();
+    expect(mockListener.startAsync).not.toHaveBeenCalled();
+    await act(async () => finish?.());
+    expect(await screen.findByText("Listening")).toBeOnTheScreen();
+  });
+
+  it("sends someone who said no to the microphone to Settings", async () => {
+    saveSetting("voice", "on");
+    mockListener.startAsync.mockResolvedValue("denied");
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const settings = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+    await openLog();
+    await press("Say it instead");
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(alert.mock.lastCall?.[0]).toBe("The microphone is off");
+    alert.mock.lastCall?.[2]?.[1]?.onPress?.();
+    expect(settings).toHaveBeenCalled();
+    expect(await button("Say it instead")).toBeOnTheScreen();
+  });
+});
+
+describe("saying where you went", () => {
+  it("finds the place, fills in the form and saves nothing", async () => {
+    read = () =>
+      Response.json({
+        ...answer,
+        place: "Kiln House",
+        score: 9,
+        price: 31.5,
+        dishes: [
+          { name: "miso cod", rating: "loved" },
+          { name: "gyoza", rating: null },
+        ],
+        note: "ask for the corner table",
+      });
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak(
+      "Kiln House, the miso cod was amazing, had gyoza too. Nine, thirty one fifty. Ask for the corner table",
+      "Say it instead",
+    );
+    expect(await button("Miso cod, Loved it")).toBeOnTheScreen();
+    expect(screen.getByText("Kiln House")).toBeOnTheScreen();
+    expect(await button("Gyoza, not rated")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Price").props.value).toBe("£31.50");
+    expect(note()).toBe("Ask for the corner table");
+    expect(screen.queryByText("Check")).toBeNull();
+    expect(readRecords().visits).toEqual([]);
+    // It was clear, so no other place's name went along.
+    expect(sent()[0]!.body).toEqual(expect.objectContaining({ places: ["Kiln House"] }));
+
+    await press("Save visit");
+    expect(readRecords().visits).toEqual([expect.objectContaining({ score: 9, pricePence: 3150 })]);
+  });
+
+  it("asks which place when it isn't sure", async () => {
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("Lovely dinner last night", "Say it instead");
+    expect(await screen.findByText("Which place was it?")).toBeOnTheScreen();
+    expect((sent()[0]!.body as { places: string[] }).places).toHaveLength(3);
+    await pick(/^Momo Shack/);
+    expect(screen.queryByText("Which place was it?")).toBeNull();
+    expect(screen.getByText("Momo Shack")).toBeOnTheScreen();
+  });
+
+  it("asks which branch when two share the name", async () => {
+    near = [row("Test Chain", 50), row("Test Chain", 900)];
+    await openLog();
+    await screen.findAllByText("Test Chain");
+    await speak("Test Chain, a nine", "Say it instead");
+    expect(await screen.findByText("Which place was it?")).toBeOnTheScreen();
+    await pick(/900 Example St/);
+    expect(await button(/^(Save visit|Pick a score to save)$/)).toBeOnTheScreen();
+    expect(screen.getByText(/900 Example St/)).toBeOnTheScreen();
+  });
+
+  it("asks for the place first when no name can be sent", async () => {
+    near = [];
+    saveVisit({ place: { name: "Nan’s kitchen", kind: "Restaurant" }, score: 6 });
+    read = () => Response.json({ ...answer, score: 8 });
+    await openLog();
+    await speak("Lovely dinner, an eight", "Say it instead");
+    expect(await screen.findByText("Choose the place to carry on.")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+    await fireEvent.press((await screen.findAllByText("Nan’s kitchen"))[0]!);
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]!.body).toEqual(expect.objectContaining({ places: ["Nan’s kitchen"] }));
+    expect(await button(/^(Save visit|Pick a score to save)$/)).toBeOnTheScreen();
+  });
+});
+
+describe("while it listens", () => {
+  it("stops when you tap elsewhere, and sends nothing until Done", async () => {
+    await openForm();
+    await press("Add or change by voice");
+    await say("An eight");
+    await fireEvent.press(screen.getByTestId("stop-listening", { includeHiddenElements: true }));
+    expect(await screen.findByText("Stopped listening")).toBeOnTheScreen();
+    expect(mockListener.stopAsync).toHaveBeenCalledTimes(1);
+    expect(sent()).toEqual([]);
+    await press("Done");
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    // The phone gives the words only once.
+    expect(mockListener.stopAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the words when a call, the background or a minute ends it", async () => {
+    await openForm();
+    await press("Add or change by voice");
+    await say("An eight");
+    await act(async () => mockHandlers.get("stopped")?.({ why: "time" }));
+    expect(screen.getByText("Stopped after a minute")).toBeOnTheScreen();
+    expect(screen.getByText("An eight")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+    // iOS may end the app here, so they are kept with the draft.
+    await waitFor(() => expect(JSON.stringify(readSetting("draft"))).toContain("An eight"));
+    await press("Done");
+    await waitFor(() => expect(sent()).toHaveLength(1));
+  });
+
+  it("forgets everything on Cancel", async () => {
+    await openForm();
+    await press("Add or change by voice");
+    await say("An eight");
+    await press("Cancel");
+    expect(mockListener.cancelAsync).toHaveBeenCalled();
+    expect(await button(/^(Save visit|Pick a score to save)$/)).toBeOnTheScreen();
+    expect(note()).toBe("");
+    expect(sent()).toEqual([]);
+  });
+
+  it("offers another try when it heard nothing, or can't start", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    mockListener.startAsync.mockRejectedValueOnce(new Error("no microphone"));
+    await openForm();
+    await press("Add or change by voice");
+    expect(await screen.findByText("The microphone couldn’t start.")).toBeOnTheScreen();
+    await press("Try again");
+    await screen.findByText("Listening");
+    await press("Done");
+    expect(await screen.findByText("Didn’t catch that")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+  });
+});
+
+describe("speaking on the form", () => {
+  it("only adds to what was typed, or changes what was mentioned", async () => {
+    read = () =>
+      Response.json({ ...answer, dishes: [{ name: "gyoza", rating: "ok" }], note: "loud" });
+    await openForm();
+    await press("9");
+    await fireEvent.changeText(screen.getByLabelText("Price"), "20");
+    await fireEvent.changeText(screen.getByLabelText("Note for future me"), "By the window");
+    await speak("The gyoza was okay, and it was loud");
+    expect(await button("Gyoza, OK")).toBeOnTheScreen();
+    expect(note()).toBe("By the window\nLoud");
+    expect(screen.getByLabelText("Price").props.value).toMatch(/20/);
+    await press("Save visit");
+    expect(readRecords().visits).toContainEqual(
+      expect.objectContaining({ score: 9, pricePence: 2000, dishes: ["Gyoza"] }),
+    );
+  });
+
+  it("keeps what is typed while the answer is on its way", async () => {
+    let arrive: ((response: Response) => void) | undefined;
+    read = () =>
+      new Promise<Response>((resolve) => {
+        arrive = resolve;
+      });
+    await openForm();
+    await speak("Twelve pounds, a four, and it was loud");
+    expect(await screen.findByText("Filling in the form…")).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText("Price"), "15");
+    await fireEvent.changeText(screen.getByLabelText("Note for future me"), "Cosy");
+    await waitFor(() => expect(arrive).toBeDefined());
+    await act(async () =>
+      arrive?.(Response.json({ ...answer, score: 4, price: 12, note: "loud" })),
+    );
+    expect(await button(/^(Save visit|Pick a score to save)$/)).toBeOnTheScreen();
+    expect(screen.getByLabelText("Price").props.value).toMatch(/15/);
+    expect(note()).toBe("Cosy\nLoud");
+  });
+
+  it("marks what it is unsure of in words, until someone looks", async () => {
+    read = () =>
+      Response.json({
+        ...answer,
+        score: 8,
+        dishes: [{ name: "bhindi", rating: null }],
+        unsure: ["bhindi", "score"],
+      });
+    await openForm();
+    await speak("Bhindi, an eight");
+    expect(await screen.findByText("Check the score")).toBeOnTheScreen();
+    await press("7");
+    expect(screen.queryByText("Check the score")).toBeNull();
+    await press("Bhindi, not rated, check");
+    await press("Loved it");
+    expect(await button("Bhindi, Loved it")).toBeOnTheScreen();
+    expect(screen.queryByText("Check")).toBeNull();
+  });
+
+  it("asks who it was when two people in the diary fit", async () => {
+    for (const people of [["Hanna"], ["Hana"]]) {
+      saveVisit({ place: { name: "Momo Shack", kind: "Restaurant" }, score: 6, people });
+    }
+    read = () => Response.json({ ...answer, people: ["Hannah"] });
+    await openForm();
+    await speak("Dinner with Hannah");
+    expect(await screen.findByText("Who was it?")).toBeOnTheScreen();
+    await press("Hana");
+    expect(await button(/^With.*Hana/)).toBeOnTheScreen();
+    isGone(/^With.*check/);
+  });
+});
+
+describe("what is sent", () => {
+  it("is only the words, the names of places and the day", async () => {
+    saveVisit({
+      place: { name: "Secret supper club", kind: "Restaurant" },
+      score: 6,
+      people: ["Persephone"],
+      dishes: ["Octopus"],
+    });
+    await openForm();
+    await fireEvent.changeText(screen.getByLabelText("Note for future me"), "My typed note");
+    await speak("The gyoza was okay");
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    const body = sent()[0]!.body as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(["heard", "places", "today"]);
+    expect(body).toEqual({
+      heard: ["The gyoza was okay"],
+      places: ["Kiln House"],
+      today: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
+    });
+  });
+
+  it("never holds people, dishes, coordinates or places added by hand", async () => {
+    saveVisit({
+      place: { name: "Secret supper club", kind: "Restaurant" },
+      score: 6,
+      people: ["Persephone"],
+      dishes: ["Octopus"],
+    });
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("Lovely dinner last night", "Say it instead");
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect((sent()[0]!.body as { places: string[] }).places).toEqual([
+      "Kiln House",
+      "Momo Shack",
+      "Taverna Eleni",
+    ]);
+    const text = JSON.stringify(sent()[0]);
+    for (const secret of ["Persephone", "Octopus", "Secret", "Example St", String(here.latitude)]) {
+      expect(text).not.toContain(secret);
+    }
+    // They do help the phone to listen.
+    expect(mockListener.startAsync.mock.lastCall?.[0]).toContain("Persephone");
+  });
+
+  it("stays inside the server's limits", () => {
+    const body = whatIsSent(
+      ["a".repeat(2000), "b", "c"],
+      ["x".repeat(101), ...Array.from({ length: 50 }, (_, index) => `Place ${index}`)],
+      "2026-01-02",
+    );
+    expect(body.heard.map(({ length }) => length)).toEqual([1500, 1]);
+    expect(body.places).toHaveLength(40);
+    expect(body.places).not.toContain("x".repeat(101));
+  });
+});
+
+describe("when it doesn't work", () => {
+  const refuse = (status: number, error: string) => () => Response.json({ error }, { status });
+  it.each([
+    ["offline", () => Promise.reject(new Error("no signal"))],
+    ["you", refuse(429, "you")],
+    ["everyone", refuse(429, "everyone")],
+    ["too-fast", refuse(429, "too-fast")],
+    ["failed", refuse(503, "failed")],
+    ["failed", refuse(503, "off")],
+    ["failed", refuse(400, "invalid_voice")],
+    ["failed", () => Response.json({ hello: "there" })],
+  ] as const)("puts the words in the note and says why: %s", async (reason, response) => {
+    read = response as typeof read;
+    await openForm();
+    await fireEvent.changeText(screen.getByLabelText("Note for future me"), "Typed");
+    await speak("The gyoza was okay");
+    expect(await screen.findByText(problemWords[reason])).toBeOnTheScreen();
+    expect(note()).toBe("Typed\nThe gyoza was okay");
+  });
+
+  it("still opens the form with the place it found by itself", async () => {
+    read = refuse(503, "failed");
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("Kiln House, a nine", "Say it instead");
+    expect(await screen.findByText(problemWords.failed)).toBeOnTheScreen();
+    expect(note()).toBe("Kiln House, a nine");
+    expect(await button(/^(Save visit|Pick a score to save)$/)).toBeOnTheScreen();
+  });
+
+  it("gives up after ten seconds, and ignores a later answer", async () => {
+    let arrive: ((response: Response) => void) | undefined;
+    read = () =>
+      new Promise<Response>((resolve) => {
+        arrive = resolve;
+      });
+    await openForm();
+    await press("Add or change by voice");
+    await say("The gyoza was okay");
+    jest.useFakeTimers();
+    await press("Done");
+    await act(async () => jest.advanceTimersByTimeAsync(9_900));
+    expect(screen.getByText("Filling in the form…")).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTimeAsync(200));
+    expect(screen.getByText(problemWords.failed)).toBeOnTheScreen();
+    await act(async () => arrive?.(Response.json({ ...answer, note: "late" })));
+    expect(note()).toBe("The gyoza was okay");
+  });
+
+  it("asks for a shorter note rather than cutting words off", async () => {
+    read = refuse(503, "failed");
+    await openForm();
+    await press("8");
+    await fireEvent.changeText(screen.getByLabelText("Note for future me"), "a".repeat(990));
+    await speak("The gyoza was okay");
+    expect(await button("Shorten the note to save")).toBeDisabled();
+    expect(note()).toContain("The gyoza was okay");
+  });
+});
+
+it("gives the names of people in the form a tag each", async () => {
+  read = () => Response.json({ ...answer, people: ["Bonita"] });
+  await openForm();
+  await speak("Lunch with Bonita");
+  await press(/^With.*check$/);
+  const person = await screen.findByRole("checkbox", { name: "Bonita, check" });
+  expect(within(person).getByText("Check")).toBeOnTheScreen();
+});

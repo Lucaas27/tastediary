@@ -93,6 +93,7 @@ export function PlaceSearch({
   label,
   text,
   shared,
+  onArea,
   onText,
   onPick,
   onHand,
@@ -101,6 +102,8 @@ export function PlaceSearch({
   text: string;
   /** Where a maps app said the place is, to look there first. */
   shared?: Position;
+  /** Hears where it is looking, once it is. */
+  onArea?: (position: Position | undefined) => void;
   onText: (text: string) => void;
   onPick: (place: PlaceInfo, saved?: Place | Want) => void;
   onHand: () => void;
@@ -115,6 +118,8 @@ export function PlaceSearch({
   const waiting = location === "ask" && area?.around === "Manchester" && !typed;
   const searched = waiting ? undefined : area;
   const { download, retry } = useDownload(searched);
+  const looking = searched?.position;
+  useEffect(() => onArea?.(looking), [onArea, looking]);
   // Another search starts from the first few again.
   const search = JSON.stringify([typed, searched?.position]);
   const [asked, setAsked] = useState({ of: search, limit: firstFew });

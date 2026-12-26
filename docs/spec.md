@@ -46,6 +46,17 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - If the signal drops, the visit is kept on the phone and tried again later. Nothing shows for the first three days, because it nearly always mends itself. After that, a card on the profile says that it isn't backed up yet.
 - An account holds up to 10,000 visits and places to try, and 5,000 photos. When it is full, the diary still works on the phone, and a card on the profile says what isn't backed up. One person can put up to 500 of them in a list.
 
+#### By voice
+
+- **Say it instead,** at the foot of the place screen, and a microphone beside Save visit. Your iPhone turns your speech into words by itself, and shows them while you speak. **Done** has an AI on our server turn the words into fields, and the form fills in. Nothing is saved until Save visit.
+- It needs iOS 26 or later, an account and a yes, which is asked for on first use. A switch in Settings turns it off again, and signing out does too. Without an account the button says so and offers signing in. When the iPhone or the server can't do it, no microphone shows at all.
+- The phone finds the place itself, by sound, among those near you and your own. If it isn't sure, it asks, with up to five to pick from. It also asks when two people in your diary fit a name.
+- Speaking again only adds, or changes what you mention. It never clears anything, and what you type while an answer is on its way stays. A spoken note goes below a typed one. A dish without a spoken rating stays unrated, and a score that wasn't said stays empty.
+- Whatever the AI or the phone is unsure of is marked "Check", until you look at it.
+- It stops on Done, on a tap elsewhere, when you leave, on a phone call, when the app goes to the background, and after a minute. Music carries on afterwards. No sound is ever kept or sent.
+- Only the words, the day and names of places are sent: the chosen or found place alone, or else up to 40 near you. The people and dishes in your diary, what is on the form and where you are never are.
+- Without signal, at a limit, on any error or after 10 seconds, the ordinary form opens with your words in the note and one line that says why.
+
 ### 3. Place page
 
 - Photos, score, address, small map and a button that opens Google Maps, or Apple Maps on a phone without it.
@@ -125,7 +136,7 @@ What your diary says about you. The phone works it out from your own visits, and
 - **The Terms and Conditions** come first for a new account: one screen to accept them and say that you are 13 or over. Accounts from before them are asked once. Saying no keeps the diary and private lists as they are, and only stops things in public.
 - **A new account** then asks what to call you, filled in from Apple or Google if they share it, and you can add a photo. Only you see them until you share a list.
 - **Your profile** shows your name, photo and totals, your three best-scored places, your lists, and the people you share them with.
-- **Settings,** a button on the profile, has your name and photo, dark mode, a switch for each kind of notification, a way to download your diary, a form for writing to us, the Terms and Conditions, the privacy policy, a page of help and safety, the map and data credits, the app's version, the devices you're signed in on, with a way to sign out any of them, signing out and, at the foot of the page, deleting your account.
+- **Settings,** a button on the profile, has your name and photo, dark mode, a switch for logging by voice, a switch for each kind of notification, a way to download your diary, a form for writing to us, the Terms and Conditions, the privacy policy, a page of help and safety, the map and data credits, the app's version, the devices you're signed in on, with a way to sign out any of them, signing out and, at the foot of the page, deleting your account.
 - An account opens with the one that made it, Apple or Google. Using the other one makes a new account. Accounts are never joined by matching email addresses. We don't store your email address.
 - Signing in is offered on first opening and from the profile button, and "Not now" is always there. Without an account the app works as before, but only on that phone, and it says so.
 - Once you're signed in, visits, places to try and photos save to your account by themselves. Logging never waits for a signal: what couldn't be sent is sent later. Signing out warns you if anything is still waiting.
@@ -195,7 +206,7 @@ OpenStreetMap is used for the map only. Its place data would bring share-alike r
 
 ## Left out
 
-**Not planned for the first version:** following, searching for people, reviews from strangers, AI suggestions, ads, payments, table booking and accounts for businesses.
+**Not planned for the first version:** following, searching for people, reviews from strangers, suggestions from an AI, ads, payments, table booking and accounts for businesses.
 
 **Later, if wanted:** Android testing, sign-in by email, home cooking, a yearly summary, importing from Google Maps, and App Store launch.
 

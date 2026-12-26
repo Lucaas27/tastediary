@@ -44,6 +44,8 @@ export class AccountProblem extends Error {
     message: string,
     /** The server's own name for it, for a screen that shows some of them differently. */
     readonly reason?: string,
+    /** The server couldn't be reached. */
+    readonly isOffline = false,
   ) {
     super(message);
   }
@@ -349,7 +351,11 @@ export async function call(method: string, path: string, body?: object): Promise
   try {
     response = await send(method, path, body);
   } catch {
-    throw new AccountProblem("There’s no connection. Try again when you have signal.");
+    throw new AccountProblem(
+      "There’s no connection. Try again when you have signal.",
+      undefined,
+      true,
+    );
   }
   if (response.status === 204) return undefined;
   const answer: unknown = await response.json().catch(() => undefined);

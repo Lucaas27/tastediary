@@ -2,6 +2,7 @@ import { Plus, X } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 import { type Rating, ratingWords } from "../dish-ratings";
 import { useTheme } from "../theme";
+import { CheckTag, spokenCheck } from "./check-tag";
 import { RatingMark } from "./rating-mark";
 import { Text } from "./text";
 
@@ -57,12 +58,15 @@ export function AddedDish({
   name,
   about,
   rating,
+  toCheck = false,
   onRate,
   onRemove,
 }: {
   name: string;
   about?: string;
   rating?: Rating;
+  /** It was only heard, so someone should look at it. */
+  toCheck?: boolean;
   onRate: () => void;
   onRemove: () => void;
 }) {
@@ -72,7 +76,12 @@ export function AddedDish({
     <View style={[styles.added, { backgroundColor: colours.accent }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[name, about, rating ? ratingWords[rating] : "not rated"]
+        accessibilityLabel={[
+          name,
+          about,
+          rating ? ratingWords[rating] : "not rated",
+          toCheck && spokenCheck,
+        ]
           .filter(Boolean)
           .join(", ")}
         accessibilityHint={rating ? "Changes your rating" : "Rates this dish"}
@@ -88,6 +97,7 @@ export function AddedDish({
             {about}
           </Text>
         ) : null}
+        {toCheck ? <CheckTag /> : null}
       </Pressable>
       <Pressable
         accessibilityRole="button"
