@@ -41,6 +41,7 @@ it.each([
 	"<strong>Microphone.</strong> Your iPhone listens only after you tap the microphone, and turns speech into words itself. We never get a recording.",
 	"<strong>Logging by voice.</strong> If you turn it on, we get the words you say, and the names of places near you or the place you chose. Nearby names show roughly where you are. AI on Cloudflare, which may be outside the UK, reads them to fill in the form. We don’t keep them, and they aren’t used to train AI. Names from your diary aren’t sent unless you say them. We count your uses each day to stop misuse, and delete the count within two days.",
 	"You can change these at any time in your iPhone’s settings.",
+	"When you add photos to a visit, your phone reads when and where they were taken, to fill in the day and list places nearby. For that list, it asks our server for an area about 3 km across, never the exact spot.",
 	"<strong>Because you said yes:</strong> your location, camera, microphone and photos, and logging by voice.",
 	"<strong>Phones signed in to an account you delete:</strong> up to a year.",
 	"a scrambled code of how you signed in stays after that, with the day you left, until we lift the ban.",
