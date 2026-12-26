@@ -1,5 +1,11 @@
 # What's new in TasteDiary
 
+## 1.30.0 (2026-12-26)
+
+### New
+
+- See your taste in the menu, and find all your lists under Discover
+
 ## 1.29.0 (2026-12-26)
 
 ### New
