@@ -24,6 +24,8 @@ import { rulesPage } from "./rules-page.ts";
 import { safety } from "./safety.ts";
 import { forgetLog } from "./safety-actions.ts";
 import { notTooOld } from "./too-old.ts";
+import { voice } from "./voice.ts";
+import { forgetVoice } from "./voice-limits.ts";
 
 const app = new Hono<{ Bindings: Cloudflare.Env }>();
 
@@ -83,6 +85,7 @@ app.route("/", reports);
 app.route("/", photoChecks);
 app.route("/", contact);
 app.route("/", notices);
+app.route("/", voice);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 
@@ -106,7 +109,13 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 		saveHeld,
 		clearHandled,
 		deleteRemoved,
-		() => env.DB.batch([forgetDeleted(env.DB), forgetCounts(env.DB), forgetLog(env.DB)]),
+		() =>
+			env.DB.batch([
+				forgetDeleted(env.DB),
+				forgetCounts(env.DB),
+				forgetLog(env.DB),
+				...forgetVoice(env.DB),
+			]),
 	]) {
 		// One that fails mustn't stop the others, today and every day after.
 		try {

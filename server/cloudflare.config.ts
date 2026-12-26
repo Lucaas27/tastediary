@@ -47,6 +47,21 @@ export default defineConfig(({ mode }) => {
 				// counted. Past it, new ones stay hidden from others. After the first 1,000, each 1,000 cost
 				// $1.50.
 				PHOTO_CHECKS_A_MONTH: bindings.text(isTest ? "200" : "5000"),
+				// "Log a visit by voice", which asks an AI and costs money: see src/voice-limits.ts. To change a
+				// number, change it here and merge. The app needs no new version. Days and months are in
+				// UTC. 0 in any of the three switches it off for everyone, and the app then hides the microphone.
+				//
+				// It is off on the live server until the owner approves the words about it on the privacy
+				// page. The numbers agreed for then are 20 a day each, 1,000 a day in all and $10 a month.
+				AI: bindings.ai({ dev: { remote: true } }),
+				VOICE_A_DAY_EACH: bindings.text(isTest ? "20" : "0"),
+				VOICE_A_DAY_IN_ALL: bindings.text(isTest ? "100" : "1000"),
+				VOICE_DOLLARS_A_MONTH: bindings.text(isTest ? "0.50" : "10"),
+				// For one person in a minute.
+				VOICE_LIMIT: bindings.rateLimit({
+					namespace: isTest ? "2022" : "2021",
+					simple: { limit: 3, period: 60 },
+				}),
 				// Which version is running, so that /health can say it.
 				VERSION: bindings.versionMetadata(),
 				// The oldest version of the app that still works. Read docs/old-versions.md before raising
