@@ -52,6 +52,8 @@ it.each([
 	"When you accept the Terms and Conditions, you also say that you’re 13 or over.",
 	"When you share a photo, or add one to your profile, a computer checks it for nudity and sexual content before other people can see it. Google does the check, and it may take place outside the UK. If a photo is flagged, other people can’t see it, and you can ask us to look again. The check can make mistakes. We also check photos you shared before this began. People can still see those until they are checked.",
 	"<strong>Google</strong> also checks photos you share, and your profile photo. We send only the photo, not your name. Google doesn’t store it or use it to train its systems.",
+	"If you choose to log a visit by voice, the app sends the words it heard, the names of nearby places or the place you chose, and the day to our server. Cloudflare’s AI turns them into a draft for you to check. The recording is never sent. We and Cloudflare don’t keep or log the words or the answer. This feature may be switched off.",
+	"<strong>Cloudflare</strong> runs the AI that fills in a visit draft from words you choose to send. It gets the words, place names and day, not your account or recording.",
 	"The result of the check on each photo, and whether you asked us to look again.",
 	"A computer decides two things about you by itself. One is the photo check below. The other is whether your photos wait before everyone can see them in public lists.",
 	"The people in your lists still see them once they’ve been checked.",

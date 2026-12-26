@@ -69,6 +69,25 @@ The code is in `app/src/sign-in.ts` and `app/src/account.ts`, and in `server/src
 
 Closing a form with something in it asks first. A new visit is also kept as a draft while it is being written, in `app/src/draft.ts`, because iOS can end the app at any time. The next start offers it, and its photos stay until it is saved or thrown away. There is only ever one. Changes to a saved visit and new places to try aren't kept that way.
 
+## Logging a visit by voice
+
+The server's part. It is off on the live server until the privacy page has the words about it.
+
+1. The app asks `GET /voice` whether to show the microphone. Anyone may ask, and it reads only the settings.
+2. The phone sends the words it heard, the names of places nearby or the one that was chosen, and its own day to `POST /voice`. That needs an account. Nothing else may be in it (`server/src/voice-visit.ts`).
+3. The server counts the call before it asks (`server/src/voice-limits.ts`), asks the AI (`server/src/ai.ts`), checks every field of the answer, and sends it back. It waits eight seconds at most.
+4. For every answer but a 200, the ordinary form opens with the words in the note.
+
+Nothing of it is saved or logged. `voice_counts` holds how often each person used it today, how often everyone did, and what each month cost. Days that are over are deleted by the next call, or by the check that runs three times a day.
+
+**To change a limit, or switch it off,** change `VOICE_A_DAY_EACH`, `VOICE_A_DAY_IN_ALL` or `VOICE_DOLLARS_A_MONTH` in `server/cloudflare.config.ts` and merge. 0 in any of them is off for everyone. Read what a month cost, in millionths of a dollar, in `server/`:
+
+```bash
+npx cf d1 query b1394878-f347-4886-b7c2-0fd716cec4f5 --sql "SELECT period, used FROM voice_counts WHERE person_id IS NULL"
+```
+
+`npm run try-voice` there asks the real AI about made-up visits and says how many it got right and what it cost, about a cent. It uses `app/src/phone-match.ts` for the phone's half of the work, so the app's packages must be installed, and your own Cloudflare sign-in. `TRY_PHONE` names that file somewhere else. It never runs by itself. See [the decision](adr/2026-12-26-deepseek-on-cloudflare-reads-spoken-visits.md).
+
 ## Saving a place from another app
 
 1. TasteDiary's part in the iPhone's share sheet leaves the text or link where only the app can read it, then opens the app. `expo-sharing` makes that part, and `app/plugins/share-from-other-apps.js` sets it up.
@@ -253,6 +272,7 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Visits and places to try in an account | 10,000, with 20 MB of text in all |
 | Photos in an account | 5,000, of 3 MB each |
 | Photos that Google looks at | 5,000 in a calendar month for everyone together, and 200 on the test server, on the same bill. Then new ones wait until the next month |
+| Visits logged by voice | 20 a day and about 3 a minute for each person, 1,000 a day for everyone together, and $10 in a calendar month. On the test server 20, 100 and $0.50. In UTC. It is off on the live server for now |
 | Changes of someone's own photo | About 60 a minute, of 1 MB each |
 | Visits and places to try of one person in a list | 500 |
 | Saving to the account | About 60 batches of changes and 300 photos a minute, and 25,000 database rows a day |
@@ -270,6 +290,6 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Messages from Contact us | 3 a minute from one internet address, and 20 in all. What the first turns down doesn't count for the second. |
 | Codes for signing in | 10 a minute from one internet address |
 | Files of UK places | 300 a minute from one internet address. A move of the map asks for up to nine |
-| `/health`, `/join`, `/privacy`, `/help`, `/terms`, `/rules` and the file that links the app to our address | 60 a minute each from one internet address |
+| `/health`, `/join`, `/privacy`, `/help`, `/terms`, `/rules`, whether voice is on, and the file that links the app to our address | 60 a minute each from one internet address |
 
 A whole IPv6 network, a /64, counts as one internet address. The server reads the address to count and never logs or saves it. Cloudflare counts in each of its locations separately, and only roughly. We tried it on the test server: a steady stream over one connection was held back, but hundreds of requests over new connections all got through. So these slow a careless script down, and don't stop a determined one.

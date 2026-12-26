@@ -20,6 +20,7 @@ const open = [
 	"GET /privacy",
 	"GET /rules",
 	"GET /terms",
+	"GET /voice",
 	"POST /contact",
 	"POST /invitations/look",
 	"POST /sign-in",

@@ -1,0 +1,3648 @@
+{
+	"about": "Made-up visits, spoken by Mac voices and heard by Apple speech recognition (macOS 26.6.2). expect: | separates accepted names; note ~ means either way. heard: hints = DictationTranscriber with places and people, new = SpeechTranscriber.",
+	"today": "2026-12-26",
+	"regions": {
+		"1": {
+			"nearbyPlaces": [
+				"Almost Famous",
+				"Bao",
+				"Bill's",
+				"Bundobust",
+				"Byron",
+				"Cafe Rouge",
+				"Carluccio's",
+				"Cosy Club",
+				"Dishoom",
+				"Fazenda",
+				"Five Guys",
+				"Flat Iron",
+				"Franco Manca",
+				"Giggling Squid",
+				"Gusto",
+				"Hawksmoor",
+				"Honest Burgers",
+				"Itsu",
+				"Ivy Asia",
+				"Leon",
+				"Las Iguanas",
+				"Mowgli",
+				"Nando's",
+				"Ox Club",
+				"Pho",
+				"Pizza Express",
+				"Prezzo",
+				"Rosa's Thai",
+				"Rudy's",
+				"Sushi Samba",
+				"Tattu",
+				"Tharavadu",
+				"The Alchemist",
+				"Turtle Bay",
+				"Wagamama",
+				"Wahaca",
+				"Yo Sushi",
+				"Zaap",
+				"Zizzi"
+			],
+			"diaryPeople": [
+				"Siobhan",
+				"Kwame",
+				"Aoife",
+				"Rahul",
+				"Zainab",
+				"Callum",
+				"Mei",
+				"Tomasz",
+				"Niamh",
+				"Olu",
+				"Fatima",
+				"Harry",
+				"Beth",
+				"Yusuf",
+				"Ingrid",
+				"Dev",
+				"Chloe",
+				"Hamza",
+				"Mum",
+				"Georgia"
+			]
+		},
+		"2": {
+			"nearbyPlaces": [
+				"Akbari's",
+				"Bab & Barrel",
+				"Boqueria Sol",
+				"Brunch & Co",
+				"Burger Theory",
+				"Cafe Lazeez",
+				"Casa Lucho",
+				"Chai Station",
+				"Dukes Bakery",
+				"El Gato Gordo",
+				"Ember Yard",
+				"Fika Corner",
+				"Habesha House",
+				"Jikoni Road",
+				"Kiln House",
+				"Krua Siam",
+				"Kyoto Lane",
+				"Little Saigon",
+				"Lupo",
+				"Mezze Kori",
+				"Momo Shack",
+				"Nonna Pia",
+				"Ondo",
+				"Osteria Bruna",
+				"Pizzeria Volpe",
+				"Sapna's",
+				"Seoul Kitchen",
+				"Smoke & Salt",
+				"Taco Libre",
+				"Takeda",
+				"Tandoor Mahal",
+				"Taverna Eleni",
+				"Thali Ghar",
+				"The Crooked Fig",
+				"The Old Dairy",
+				"The Plough",
+				"The Red Lion",
+				"Wok Republic",
+				"Yaki Yaki",
+				"Zaatar House"
+			],
+			"diaryPeople": [
+				"Xanthe",
+				"Luca",
+				"Anjali",
+				"João",
+				"Eilidh",
+				"Pete",
+				"Sunita",
+				"Marcus",
+				"Freya",
+				"Ife",
+				"Magda",
+				"Ollie",
+				"Shauna",
+				"Bilal",
+				"Katie",
+				"Ravi",
+				"Hugo",
+				"Dad",
+				"Saoirse",
+				"Emeka"
+			]
+		}
+	},
+	"examples": [
+		{
+			"id": 1,
+			"region": 2,
+			"say": "Thali Ghar last night with Anjali. Eight. The dal makhani was gorgeous and the bhindi was alright.",
+			"expect": {
+				"place": "Thali Ghar",
+				"day": "2026-12-25",
+				"score": 8.0,
+				"price": null,
+				"people": ["Anjali"],
+				"dishes": [
+					{
+						"name": "dal makhani|daal makhani|makhani dal",
+						"rating": "loved"
+					},
+					{
+						"name": "bhindi",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 196,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Thali Ghar last night with Anjali eight Daal Makhani was gorgeous and the Bheri was alright",
+				"new": "Thali last night with Anjali, eight, the Dal Makani was gorgeous and the bhindri was all right."
+			}
+		},
+		{
+			"id": 2,
+			"region": 1,
+			"say": "Went to Wahaca on Tuesday with Rahul, seven and a half. Loved the pork pibil tacos, wouldn't bother with the elote again.",
+			"expect": {
+				"place": "Wahaca",
+				"day": "2026-12-22",
+				"score": 7.5,
+				"price": null,
+				"people": ["Rahul"],
+				"dishes": [
+					{
+						"name": "pork pibil tacos|pork pibil",
+						"rating": "loved"
+					},
+					{
+						"name": "elote",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tessa",
+			"rate": 196,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Went to Waka on Tuesday with Raul 7 1/2 love the pork pitbull tacos wouldn't bother with the yellow again",
+				"new": "Went to Wahaka on Tuesday with Rahul, 7.5 . Love the pork pibble tacos, wouldn't bother with the elote again."
+			}
+		},
+		{
+			"id": 3,
+			"region": 2,
+			"say": "Casa Lucho, nine. The croquetas were unreal and the pan con tomate was fine. Forty one pounds.",
+			"expect": {
+				"place": "Casa Lucho",
+				"day": null,
+				"score": 9.0,
+				"price": 41.0,
+				"people": [],
+				"dishes": [
+					{
+						"name": "croquetas|ham croquetas",
+						"rating": "loved"
+					},
+					{
+						"name": "pan con tomate",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tessa",
+			"rate": 160,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Castle nine the crock witches were unreal and the pan con it was fine. £41.",
+				"new": "Casa Nacho 9, the crockwitches were unreal, and the pan con Tomit was fine. £41"
+			}
+		},
+		{
+			"id": 4,
+			"region": 1,
+			"say": "Tattu yesterday with Zainab and Callum, eight point five. Black cod, amazing. Wagyu dumplings, okay.",
+			"expect": {
+				"place": "Tattu",
+				"day": "2026-12-25",
+				"score": 8.5,
+				"price": null,
+				"people": ["Zainab", "Callum"],
+				"dishes": [
+					{
+						"name": "black cod",
+						"rating": "loved"
+					},
+					{
+						"name": "wagyu dumplings",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 184,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Tattoo yesterday with Zainab and Callum 8.5 black card, amazing bag dumplings okay?",
+				"new": "Tattoo yesterday with Xenam and Callum, 8.5, black card, amazing. Wagyu dumplings, okay."
+			}
+		},
+		{
+			"id": 5,
+			"region": 2,
+			"say": "Had the bulgogi at Seoul Kitchen, it was brilliant. I had the tteokbokki too but I wouldn't get it again. Eight overall.",
+			"expect": {
+				"place": "Seoul Kitchen",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "bulgogi",
+						"rating": "loved"
+					},
+					{
+						"name": "tteokbokki",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 196,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Have the buggy had Seoul Kitchen it was brilliant. I had the odd box too, but I wouldn't get it again overall.",
+				"new": "Had the Bulgurji at Salt Kitchen, it was brilliant. I had the Tiat Boki, too, but I wouldn't get it again. Eight overall."
+			}
+		},
+		{
+			"id": 6,
+			"region": 1,
+			"say": "Giggling Squid with Mum on Sunday. Seven. I had the massaman and it was lovely.",
+			"expect": {
+				"place": "Giggling Squid",
+				"day": "2026-12-20",
+				"score": 7.0,
+				"price": null,
+				"people": ["Mum"],
+				"dishes": [
+					{
+						"name": "massaman|massaman curry",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 184,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Giggling Squid with mom on Sunday seven I had the mass and it was lovely",
+				"new": "Giggling squid with mom on Sunday, 7. I had to mass them in and it was lovely."
+			}
+		},
+		{
+			"id": 7,
+			"region": 2,
+			"say": "Nonna Pia. Six. Cacio e pepe was too salty, not again. Burrata was good though.",
+			"expect": {
+				"place": "Nonna Pia",
+				"day": null,
+				"score": 6.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "cacio e pepe",
+						"rating": "not-again"
+					},
+					{
+						"name": "burrata",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 160,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Nonna Pia 6K she Pepe was too salty not again. It was good though.",
+				"new": "Non-napia, 6, Keishioi Pepe was too salty, not again. Burrito was good though."
+			}
+		},
+		{
+			"id": 8,
+			"region": 1,
+			"say": "Itsu, five. Just had a miso soup and some edamame.",
+			"expect": {
+				"place": "Itsu",
+				"day": null,
+				"score": 5.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "miso soup",
+						"rating": "unrated"
+					},
+					{
+						"name": "edamame",
+						"rating": "unrated"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tessa",
+			"rate": 160,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "It's fine just had a miso soup and some amaze",
+				"new": "Itzu, fine, just had a miso soup and some edamame."
+			}
+		},
+		{
+			"id": 9,
+			"region": 2,
+			"say": "Kyoto Lane with Freya and Hugo. Nine point one. Unagi don, loved it. The gyoza were fine.",
+			"expect": {
+				"place": "Kyoto Lane",
+				"day": null,
+				"score": 9.1,
+				"price": null,
+				"people": ["Freya", "Hugo"],
+				"dishes": [
+					{
+						"name": "unagi don",
+						"rating": "loved"
+					},
+					{
+						"name": "gyoza",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 196,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Guilt Lane with trail and Hugo 9.1 Don loved it the Giles are fine",
+				"new": "Gilto Lane with Frayle and Hugo, 9.1, Parnagidon, loved it. The gyosa were fine."
+			}
+		},
+		{
+			"id": 10,
+			"region": 1,
+			"say": "Fazenda for Tomasz's birthday, nine, sixty five pounds. The picanha was incredible.",
+			"expect": {
+				"place": "Fazenda",
+				"day": null,
+				"score": 9.0,
+				"price": 65.0,
+				"people": ["Tomasz"],
+				"dishes": [
+					{
+						"name": "picanha",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "For his birthday nine £65 the pecan was incredible",
+				"new": "For Zenda for Thomas's birthday, 965 pounds, the pecan was incredible."
+			}
+		},
+		{
+			"id": 11,
+			"region": 2,
+			"say": "Momo Shack on Thursday. Eight, no sorry, seven. Chicken momos were great.",
+			"expect": {
+				"place": "Momo Shack",
+				"day": "2026-12-24",
+				"score": 7.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "chicken momos|chicken momo",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 160,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Momo Shack on Thursday eight no sorry seven chicken Momo were great",
+				"new": "Momo Shack on Thursday? Eight? No, sorry, 7. Chicken Momos were great."
+			}
+		},
+		{
+			"id": 12,
+			"region": 1,
+			"say": "Las Iguanas with Niamh. She hated her burrito but my xinxim was delicious. Seven.",
+			"expect": {
+				"place": "Las Iguanas",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": ["Niamh"],
+				"dishes": [
+					{
+						"name": "xinxim",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 184,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Las Iguanas with Niamh, she hated her burrito, but my Sim was delicious. Seven.",
+				"new": "Las iguanas with Nieve, she hated her burrito, but my zinc sim was delicious. Seven."
+			}
+		},
+		{
+			"id": 13,
+			"region": 2,
+			"say": "Taverna Eleni, eight. Moussaka loved it, saganaki loved it, dolmades not again.",
+			"expect": {
+				"place": "Taverna Eleni",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "moussaka",
+						"rating": "loved"
+					},
+					{
+						"name": "saganaki",
+						"rating": "loved"
+					},
+					{
+						"name": "dolmades",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 160,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Tavanagh Helani eight moussaka loved it Senaki loved it do maids not again",
+				"new": "Tavana Eleni 8. Musaka loved it, Saganaki loved it, dolemaids not again."
+			}
+		},
+		{
+			"id": 14,
+			"region": 1,
+			"say": "Rosa's Thai yesterday, seven. Som tam and chicken larb. Larb was okay.",
+			"expect": {
+				"place": "Rosa's Thai",
+				"day": "2026-12-25",
+				"score": 7.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "som tam|som tum",
+						"rating": "unrated"
+					},
+					{
+						"name": "chicken larb|larb",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 184,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Rosa saw yesterday seven so Ta and chicken lob lad was okay",
+				"new": "Rosa died yesterday 7, som tam and chicken log. Lard was okay?"
+			}
+		},
+		{
+			"id": 15,
+			"region": 2,
+			"say": "Cafe Lazeez with Bilal and Ravi, eight and a half, thirty three pounds. Nihari was amazing, the seekh kebabs were a bit dry, wouldn't order those again.",
+			"expect": {
+				"place": "Cafe Lazeez",
+				"day": null,
+				"score": 8.5,
+				"price": 33.0,
+				"people": ["Bilal", "Ravi"],
+				"dishes": [
+					{
+						"name": "nihari",
+						"rating": "loved"
+					},
+					{
+						"name": "seekh kebabs|seekh kebab",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Café Aziz with Belile and Ravi 8 1/2 £33 livery was amazing. The seek kebabs were a bit dry wouldn't order those again.",
+				"new": "Cafe Aziz with Bilal and Ravi, 8.5 , £33. Knivery was amazing. The sea kebabs were a bit dry, wouldn't order those again."
+			}
+		},
+		{
+			"id": 16,
+			"region": 1,
+			"say": "Mowgli with Olu. Eight. Remember to book the swing seats next time.",
+			"expect": {
+				"place": "Mowgli",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Olu"],
+				"dishes": [],
+				"note": "swing seats"
+			},
+			"voice": "Tara",
+			"rate": 160,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Lovely with all remember to book the swing seats next time",
+				"new": "Mowgli, with Olu, eight. Remember to book the swing seats next time."
+			}
+		},
+		{
+			"id": 17,
+			"region": 2,
+			"say": "We went to a little Turkish place by the river with Magda. Lahmacun was excellent. Eight.",
+			"expect": {
+				"place": null,
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Magda"],
+				"dishes": [
+					{
+						"name": "lahmacun",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tessa",
+			"rate": 160,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "We went to little Turkish place by the river with Magda Lakin was excellent eight",
+				"new": "We went to a little Turkish place by the river with Machda. Lammiken was excellent. Eight."
+			}
+		},
+		{
+			"id": 18,
+			"region": 1,
+			"say": "Bao on Wednesday, eight. The confit pork bao was so good. Taiwanese fried chicken, fine.",
+			"expect": {
+				"place": "Bao",
+				"day": "2026-12-23",
+				"score": 8.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "confit pork bao",
+						"rating": "loved"
+					},
+					{
+						"name": "taiwanese fried chicken|fried chicken",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tessa",
+			"rate": 184,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Play on Wednesday, the book was so good Taiwanese fried chicken fine",
+				"new": "They are on Wednesday, 8th. The confit pork bail was so good. Taiwanese fried chicken, fine."
+			}
+		},
+		{
+			"id": 19,
+			"region": 2,
+			"say": "Lupo with Luca. Seven. Orecchiette, not bad. Tiramisu, loved it.",
+			"expect": {
+				"place": "Lupo",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": ["Luca"],
+				"dishes": [
+					{
+						"name": "orecchiette",
+						"rating": "ok"
+					},
+					{
+						"name": "tiramisu",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 160,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Lupo with Luca seven or eight, not bad tiramisu loved it",
+				"new": "Lupo with Luca, 7 or a key 8, not bad. Tiramisu, loved it."
+			}
+		},
+		{
+			"id": 20,
+			"region": 1,
+			"say": "Turtle Bay, six. Curry goat was good, the jerk chicken was awful.",
+			"expect": {
+				"place": "Turtle Bay",
+				"day": null,
+				"score": 6.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "curry goat",
+						"rating": "loved"
+					},
+					{
+						"name": "jerk chicken",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Turtle Bay six curry goat was good. The jerk chicken was awful.",
+				"new": "Turtle Bay, 6, curry goat was good. The jerk chicken was awful."
+			}
+		},
+		{
+			"id": 21,
+			"region": 2,
+			"say": "Habesha House with Emeka and Ife last night. Ten out of ten. Doro wat and injera, I loved the doro wat.",
+			"expect": {
+				"place": "Habesha House",
+				"day": "2026-12-25",
+				"score": 10.0,
+				"price": null,
+				"people": ["Emeka", "Ife"],
+				"dishes": [
+					{
+						"name": "doro wat|doro wot",
+						"rating": "loved"
+					},
+					{
+						"name": "injera",
+						"rating": "unrated"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 160,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Have a house with a Mecca and knife last night 10 out of 10 Doro what an injury I love the door I want",
+				"new": "Havish a house with a mecca knife last night, 10 out of 10, Doro was an injurer, I love the Doro what?"
+			}
+		},
+		{
+			"id": 22,
+			"region": 1,
+			"say": "Leon, four. Twelve pounds twenty. The halloumi wrap was rubbish.",
+			"expect": {
+				"place": "Leon",
+				"day": null,
+				"score": 4.0,
+				"price": 12.2,
+				"people": [],
+				"dishes": [
+					{
+						"name": "halloumi wrap",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 196,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Leon for £12.20 the salami wrap was rubbish",
+				"new": "Leon 4, £12 20. The Halami wrap was rubbish."
+			}
+		},
+		{
+			"id": 23,
+			"region": 2,
+			"say": "Ondo. Eight. Banchan was lovely, japchae was okay and I wouldn't get the seafood pancake again.",
+			"expect": {
+				"place": "Ondo",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "banchan",
+						"rating": "loved"
+					},
+					{
+						"name": "japchae",
+						"rating": "ok"
+					},
+					{
+						"name": "seafood pancake",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 196,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Odo Baja was lovely. Chachi was okay and I wouldn't get the seafood pancake again.",
+				"new": "Hondo, eight, Banchan was lovely. Japji was okay, and I wouldn't get the seafood pancake again."
+			}
+		},
+		{
+			"id": 24,
+			"region": 1,
+			"say": "Carluccio's with Georgia on Monday. Six and a half. Linguine alle vongole, alright.",
+			"expect": {
+				"place": "Carluccio's",
+				"day": "2026-12-21",
+				"score": 6.5,
+				"price": null,
+				"people": ["Georgia"],
+				"dishes": [
+					{
+						"name": "linguine alle vongole|linguine vongole|vongole",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 184,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Carluccio's with JoJo on Monday 6 1/2 linguine olive Vango alright",
+				"new": "Kaluccios with Jojo on Monday, 6.5 , Linguini a la Wongo, or right?"
+			}
+		},
+		{
+			"id": 25,
+			"region": 2,
+			"say": "The Crooked Fig, seven point five. Shakshuka was great, flat white was fine.",
+			"expect": {
+				"place": "The Crooked Fig",
+				"day": null,
+				"score": 7.5,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "shakshuka",
+						"rating": "loved"
+					},
+					{
+						"name": "flat white",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 196,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "The crooked fig 7.5 sharp sugar was great flat white was fine",
+				"new": "The crooked fig, 7.5. Shark sugar was great flat white was fine."
+			}
+		},
+		{
+			"id": 26,
+			"region": 1,
+			"say": "Sushi Samba with Mei and Fatima. Eighty pounds. Nine. The yellowtail tiradito, wow, loved it.",
+			"expect": {
+				"place": "Sushi Samba",
+				"day": null,
+				"score": 9.0,
+				"price": 80.0,
+				"people": ["Mei", "Fatima"],
+				"dishes": [
+					{
+						"name": "yellowtail tiradito|tiradito",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 160,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Sushi Samba with me and Fatima £80.09 the yellowtail digital well loved it",
+				"new": "Sushi samba with Mei and Fatima, 80 pounds, nine. The yellow tailed to a ditto. Well, loved it."
+			}
+		},
+		{
+			"id": 27,
+			"region": 2,
+			"say": "Little Saigon, nine. Bun cha, loved it. Banh xeo, didn't like it, never again.",
+			"expect": {
+				"place": "Little Saigon",
+				"day": null,
+				"score": 9.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "bun cha",
+						"rating": "loved"
+					},
+					{
+						"name": "banh xeo",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 196,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Little Saigon nine bun loved it Benzia didn't like it never again",
+				"new": "Little Saigon, 9, Bunch Shah, loved it. Banzia didn't like it, never again."
+			}
+		},
+		{
+			"id": 28,
+			"region": 1,
+			"say": "Byron with Harry. Harry gave it a three, I'd say a six. Truffle burger was fine.",
+			"expect": {
+				"place": "Byron",
+				"day": null,
+				"score": 6.0,
+				"price": null,
+				"people": ["Harry"],
+				"dishes": [
+					{
+						"name": "truffle burger",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 196,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Byron with Harry Harry gave her a three I'd say six truffle burger was fine",
+				"new": "Byron with Harry, Harry gave it a three, I'd say a six. Truffle burger was fine."
+			}
+		},
+		{
+			"id": 29,
+			"region": 2,
+			"say": "Pizzeria Volpe on Friday with Katie. Eight. Diavola was fantastic. The arancini were cold, not again.",
+			"expect": {
+				"place": "Pizzeria Volpe",
+				"day": "2026-12-25",
+				"score": 8.0,
+				"price": null,
+				"people": ["Katie"],
+				"dishes": [
+					{
+						"name": "diavola|diavola pizza",
+						"rating": "loved"
+					},
+					{
+						"name": "arancini",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Pizzeria Valpey on Friday with Katie eight Diablo was fantastic. The Arni were cold not again.",
+				"new": "Pizzeria Valpe on Friday with Katie, 8, Diavolo was fantastic. The Arancini were cold, not again."
+			}
+		},
+		{
+			"id": 30,
+			"region": 1,
+			"say": "Hawksmoor, nine. Bone marrow, loved it. Hash browns, okay. Note, ask for the peppercorn sauce on the side.",
+			"expect": {
+				"place": "Hawksmoor",
+				"day": null,
+				"score": 9.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "bone marrow",
+						"rating": "loved"
+					},
+					{
+						"name": "hash browns",
+						"rating": "ok"
+					}
+				],
+				"note": "peppercorn sauce on the side"
+			},
+			"voice": "Samantha",
+			"rate": 160,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Hawksmoor hashbrowns OK no ask for the peppercorn sauce on the side",
+				"new": "Hawksmore, nine, bone marrow. loved it. Hash browns. Okay. No, ask for the peppercorn sauce on the side."
+			}
+		},
+		{
+			"id": 31,
+			"region": 2,
+			"say": "Sapna's yesterday. Loved the pani puri, loved the dhokla, the kulfi was okay.",
+			"expect": {
+				"place": "Sapna's",
+				"day": "2026-12-25",
+				"score": null,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "pani puri",
+						"rating": "loved"
+					},
+					{
+						"name": "dhokla",
+						"rating": "loved"
+					},
+					{
+						"name": "kulfi",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 160,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Sadness yesterday, love the pony Puri love the doctor the Colby was okay",
+				"new": "Sabner's yesterday, loved the Pani Puri, loved the Dotler, but Colfi was okay."
+			}
+		},
+		{
+			"id": 32,
+			"region": 1,
+			"say": "Pho with Aoife. Eight. Bun bo hue was really good, spring rolls were fine.",
+			"expect": {
+				"place": "Pho",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Aoife"],
+				"dishes": [
+					{
+						"name": "bun bo hue",
+						"rating": "loved"
+					},
+					{
+						"name": "spring rolls",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 184,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "But he was really good spring rolls were fine",
+				"new": "Burwith Efer, 8. Bun Beaux was really good. Spring rolls were fine."
+			}
+		},
+		{
+			"id": 33,
+			"region": 2,
+			"say": "Takeda, seven. I had the chirashi and the chawanmushi. The chawanmushi was lovely.",
+			"expect": {
+				"place": "Takeda",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "chirashi",
+						"rating": "unrated"
+					},
+					{
+						"name": "chawanmushi",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 184,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Tequila seven I had the charity and the Japan machine and she was lovely",
+				"new": "Taquita, 7. I had the Chirichi and the Chi'an machine, the Chi'an machine was lovely."
+			}
+		},
+		{
+			"id": 34,
+			"region": 1,
+			"say": "Cosy Club, five and a half. Eggs royale were disappointing, wouldn't have them again.",
+			"expect": {
+				"place": "Cosy Club",
+				"day": null,
+				"score": 5.5,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "eggs royale",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Cosy Club 5 1/2 eggs really were disappointing. Wouldn't have them again.",
+				"new": "Cosy Club, 5.5 . Eggs Royale were disappointing, wouldn't have them again."
+			}
+		},
+		{
+			"id": 35,
+			"region": 2,
+			"say": "El Gato Gordo with Dad and Shauna. Eight. Patatas bravas okay, gambas pil pil amazing. Fifty two pounds fifty.",
+			"expect": {
+				"place": "El Gato Gordo",
+				"day": null,
+				"score": 8.0,
+				"price": 52.5,
+				"people": ["Dad", "Shauna"],
+				"dishes": [
+					{
+						"name": "patatas bravas",
+						"rating": "ok"
+					},
+					{
+						"name": "gambas pil pil|gambas",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "El Gato Gordo with dad and Shauna ate frittata bravo okay? Gamba pill pill amazing £52.50.",
+				"new": "El Gado Gordo with Dad and Shana, 8, Putatis Bravis OK. Gamba's pill pill amazing, 52 pounds 50."
+			}
+		},
+		{
+			"id": 36,
+			"region": 1,
+			"say": "Zizzi on Sunday with Yusuf, seven. Calamari loved it, the rigatoni was okay.",
+			"expect": {
+				"place": "Zizzi",
+				"day": "2026-12-20",
+				"score": 7.0,
+				"price": null,
+				"people": ["Yusuf"],
+				"dishes": [
+					{
+						"name": "calamari",
+						"rating": "loved"
+					},
+					{
+						"name": "rigatoni",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Zizzi on Sunday with Yusuf seven calamari loved it the rigatoni was okay",
+				"new": "Zizzy on Sunday with Yusuf, 7, Calimari loved it. The Rigatoni was okay."
+			}
+		},
+		{
+			"id": 37,
+			"region": 2,
+			"say": "Jikoni Road, eight. Nyama choma was superb and the ugali was fine.",
+			"expect": {
+				"place": "Jikoni Road",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "nyama choma",
+						"rating": "loved"
+					},
+					{
+						"name": "ugali",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Jikoni Road eight Yama Choman was superb and the Yuli was fine",
+				"new": "Cicconi Road 8, Nyamachoma was superb and the ughli was fine."
+			}
+		},
+		{
+			"id": 38,
+			"region": 1,
+			"say": "Franco Manca with Ingrid. It was busy. Eight. Nduja pizza was great.",
+			"expect": {
+				"place": "Franco Manca",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Ingrid"],
+				"dishes": [
+					{
+						"name": "nduja pizza|nduja",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tessa",
+			"rate": 184,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Franco Manca with Ingrid it was busy eight new pizza was great",
+				"new": "Franco Manco with Ingrid, it was busy, 8. Newja pizza was great."
+			}
+		},
+		{
+			"id": 39,
+			"region": 2,
+			"say": "Bab and Barrel, six. The doner was alright, the baklava was terrible.",
+			"expect": {
+				"place": "Bab & Barrel",
+				"day": null,
+				"score": 6.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "doner|doner kebab",
+						"rating": "ok"
+					},
+					{
+						"name": "baklava",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 184,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Bab & Barrel six the Don was alright the bottle was terrible",
+				"new": "Bag and barrel, six. The gunner was all right. The batlava was terrible."
+			}
+		},
+		{
+			"id": 40,
+			"region": 1,
+			"say": "Ivy Asia, seven. Dev paid. The tuna tataki was good, eleven pounds.",
+			"expect": {
+				"place": "Ivy Asia",
+				"day": null,
+				"score": 7.0,
+				"price": 11.0,
+				"people": ["Dev"],
+				"dishes": [
+					{
+						"name": "tuna tataki",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 160,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Ivy Asia seven Dave paid the tuna. Tataki was good £11.",
+				"new": "IV Asia, 7. They've paid the tuna tataki was good £11."
+			}
+		},
+		{
+			"id": 41,
+			"region": 2,
+			"say": "The Red Lion with Pete on Sunday. Roast beef, loved it. Yorkshire pudding was okay. Eight point two.",
+			"expect": {
+				"place": "The Red Lion",
+				"day": "2026-12-20",
+				"score": 8.2,
+				"price": null,
+				"people": ["Pete"],
+				"dishes": [
+					{
+						"name": "roast beef",
+						"rating": "loved"
+					},
+					{
+						"name": "yorkshire pudding|yorkshire puddings",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 184,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "The Red Lion with peed on Sunday roast beef loved it Yorkshire pudding was okay 8.2",
+				"new": "The red lion with peat on Sunday, roast beef, loved it, Yorkshire pudding was okay, 8.2."
+			}
+		},
+		{
+			"id": 42,
+			"region": 1,
+			"say": "I went with Hamza to that new Lebanese place, can't remember the name. Kibbeh was lovely, seven.",
+			"expect": {
+				"place": null,
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": ["Hamza"],
+				"dishes": [
+					{
+						"name": "kibbeh",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 184,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "I went with Hamza to that new Lebanese place can't remember the name was lovely seven",
+				"new": "I went with Hamza to that new Leganese place. Can't remember the name. Here there was lovely. Seven."
+			}
+		},
+		{
+			"id": 43,
+			"region": 2,
+			"say": "Tandoor Mahal, nine. Lamb nihari, loved it. Peshwari naan, loved it. Aloo gobi, okay. Mango lassi, not again.",
+			"expect": {
+				"place": "Tandoor Mahal",
+				"day": null,
+				"score": 9.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "lamb nihari|nihari",
+						"rating": "loved"
+					},
+					{
+						"name": "peshwari naan",
+						"rating": "loved"
+					},
+					{
+						"name": "aloo gobi",
+						"rating": "ok"
+					},
+					{
+						"name": "mango lassi",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 196,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Turned door nine lamb livery loved it pet known loved it Allu Gobi okay mango Lacy not again",
+				"new": "Tandor Mihal 9, Lamb Livery, loved it. Peschwarinan, loved it. Elu Gobi, okay, Mango lousy, not again."
+			}
+		},
+		{
+			"id": 44,
+			"region": 1,
+			"say": "Gusto last Saturday, seven. Nothing special really. Seabass was fine.",
+			"expect": {
+				"place": "Gusto",
+				"day": "2026-12-19",
+				"score": 7.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "seabass|sea bass",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 184,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Gusto last Saturday seven nothing special really seabass was fine",
+				"new": "Gusto last Saturday 7. Nothing special really. See bass was fine."
+			}
+		},
+		{
+			"id": 45,
+			"region": 2,
+			"say": "Osteria Bruna with Sunita. Nine and a half. Saltimbocca, stunning. Panzanella, stunning. Seventy pounds.",
+			"expect": {
+				"place": "Osteria Bruna",
+				"day": null,
+				"score": 9.5,
+				"price": 70.0,
+				"people": ["Sunita"],
+				"dishes": [
+					{
+						"name": "saltimbocca",
+						"rating": "loved"
+					},
+					{
+						"name": "panzanella",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 184,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Osteria Bruna with Sunita 9 1/2 saw in Boca stunning pan stunning £70",
+				"new": "Asteria Bruno with Sunita, 9.5 . Salt in Boca, stunning, Panzanella, stunning, 70 pounds."
+			}
+		},
+		{
+			"id": 46,
+			"region": 1,
+			"say": "Dishoom with Kwame this morning. Eight. Bacon naan roll, loved it. Chai was okay.",
+			"expect": {
+				"place": "Dishoom",
+				"day": "2026-12-26",
+				"score": 8.0,
+				"price": null,
+				"people": ["Kwame"],
+				"dishes": [
+					{
+						"name": "bacon naan roll",
+						"rating": "loved"
+					},
+					{
+						"name": "chai",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tessa",
+			"rate": 160,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "This home with Kwame this morning eight bacon nonrural loved it Chai was okay",
+				"new": "This whom with Kwame this morning, 8, bacon non-real, loved it. Chai was okay."
+			}
+		},
+		{
+			"id": 47,
+			"region": 2,
+			"say": "Wok Republic, four. The char kway teow was greasy, not having that again. Prawn crackers were fine.",
+			"expect": {
+				"place": "Wok Republic",
+				"day": null,
+				"score": 4.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "char kway teow",
+						"rating": "not-again"
+					},
+					{
+						"name": "prawn crackers",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Wok Republic for the shockwave was greasy not having that again prawn crackers were fine",
+				"new": "What Republic? For, the Charquay Tiagu was greasy, not having that again. Prawn crackers were fine."
+			}
+		},
+		{
+			"id": 48,
+			"region": 1,
+			"say": "Tharavadu on Thursday with Beth. Appam, loved it. Beef fry, okay. Nine.",
+			"expect": {
+				"place": "Tharavadu",
+				"day": "2026-12-24",
+				"score": 9.0,
+				"price": null,
+				"people": ["Beth"],
+				"dishes": [
+					{
+						"name": "appam",
+						"rating": "loved"
+					},
+					{
+						"name": "beef fry",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 160,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "On Thursday with Beth, Pam loved it beef fry bouquet nine",
+				"new": "They rather do on Thursday with Beth. A Pam loved it. Be fry, okay, nine."
+			}
+		},
+		{
+			"id": 49,
+			"region": 2,
+			"say": "Taco Libre, seven. Al pastor was brilliant, the birria was okay, nine pounds fifty.",
+			"expect": {
+				"place": "Taco Libre",
+				"day": null,
+				"score": 7.0,
+				"price": 9.5,
+				"people": [],
+				"dishes": [
+					{
+						"name": "al pastor|al pastor tacos|al pastor taco",
+						"rating": "loved"
+					},
+					{
+						"name": "birria|birria tacos",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 196,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Taco Libra 7L pasta was brilliant. The barrier was okay £9.50.",
+				"new": "Taco Libra, 7, El Pasta was brilliant, the barrier was okay, £9 50."
+			}
+		},
+		{
+			"id": 50,
+			"region": 1,
+			"say": "Honest Burgers with Chloe. Rosemary chips were great. Didn't enjoy the milkshake, not again.",
+			"expect": {
+				"place": "Honest Burgers",
+				"day": null,
+				"score": null,
+				"price": null,
+				"people": ["Chloe"],
+				"dishes": [
+					{
+						"name": "rosemary chips",
+						"rating": "loved"
+					},
+					{
+						"name": "milkshake",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 184,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Honest Burgers with Chloe Rosemary chips were great didn't enjoy the milkshake not again",
+				"new": "Honest burgers with Chloe, rosemary chips were great. Didn't enjoy the milkshake, not again."
+			}
+		},
+		{
+			"id": 51,
+			"region": 2,
+			"say": "Kiln House with Saoirse and Eilidh. Eight. The short rib was sensational.",
+			"expect": {
+				"place": "Kiln House",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Saoirse", "Eilidh"],
+				"dishes": [
+					{
+						"name": "short rib",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 196,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Kiln House with Saoirse and alienate the short read was sensational",
+				"new": "Kiln House with Sarsha and Eli, 8. The short rib was sensational."
+			}
+		},
+		{
+			"id": 52,
+			"region": 1,
+			"say": "Five Guys, six. My little brother had the hot dog and loved it. I had a cheeseburger, it was fine.",
+			"expect": {
+				"place": "Five Guys",
+				"day": null,
+				"score": 6.0,
+				"price": null,
+				"people": ["brother"],
+				"dishes": [
+					{
+						"name": "cheeseburger",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 196,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Five guys six my little brother had the hotdog and loved it. I had a cheeseburger. It was fine.",
+				"new": "Five guys, six. My little brother had the hot dog and loved it. I had a cheeseburger. It was fine."
+			}
+		},
+		{
+			"id": 53,
+			"region": 2,
+			"say": "Yaki Yaki, eight point three. Okonomiyaki, loved it. Takoyaki, alright.",
+			"expect": {
+				"place": "Yaki Yaki",
+				"day": null,
+				"score": 8.3,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "okonomiyaki",
+						"rating": "loved"
+					},
+					{
+						"name": "takoyaki",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 160,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Yaki Yaki 8.3 a Konomi Yaki loved it Takoyaki all right",
+				"new": "Yaki Yaki, 8.3, Akonomiyaki, loved it. Takoyaki, all right."
+			}
+		},
+		{
+			"id": 54,
+			"region": 1,
+			"say": "Bundobust with Siobhan, eight. Bhel puri was amazing. Note to self, go before six, it gets packed.",
+			"expect": {
+				"place": "Bundobust",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Siobhan"],
+				"dishes": [
+					{
+						"name": "bhel puri",
+						"rating": "loved"
+					}
+				],
+				"note": "before six|before 6"
+			},
+			"voice": "Tessa",
+			"rate": 196,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Vander with Siobhan eight Bell Puri was amazing note to self go before six it gets packed",
+				"new": "Vanderbust with Siobhan, 8, Belpuri was amazing. No to self, go before 6, it gets packed."
+			}
+		},
+		{
+			"id": 55,
+			"region": 2,
+			"say": "Brunch and Co with Xanthe yesterday. Five. Eggs florentine, not great, wouldn't get them again. Nineteen pounds.",
+			"expect": {
+				"place": "Brunch & Co",
+				"day": "2026-12-25",
+				"score": 5.0,
+				"price": 19.0,
+				"people": ["Xanthe"],
+				"dishes": [
+					{
+						"name": "eggs florentine",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 184,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Brunch and company with Zante yesterday five eggs Florentine not great wouldn't get them again £19",
+				"new": "Brunch and company with Xante yesterday. Five. Ex Florentines, not great, wouldn't get them again. 19 pounds."
+			}
+		},
+		{
+			"id": 56,
+			"region": 1,
+			"say": "Wagamama, seven. Yaki soba was good. Chilli squid was okay.",
+			"expect": {
+				"place": "Wagamama",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "yaki soba|yakisoba",
+						"rating": "loved"
+					},
+					{
+						"name": "chilli squid",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 196,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Wagamama seven Yaki soba was good chilli squid was okay",
+				"new": "Wagamama, 7. Yakisoba was good. Chilli squid was okay."
+			}
+		},
+		{
+			"id": 57,
+			"region": 2,
+			"say": "Smoke and Salt with Marcus. Eight. Burnt ends, loved them. Brisket, didn't get on with it, not again. Pickles.",
+			"expect": {
+				"place": "Smoke & Salt",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Marcus"],
+				"dishes": [
+					{
+						"name": "burnt ends",
+						"rating": "loved"
+					},
+					{
+						"name": "brisket",
+						"rating": "not-again"
+					},
+					{
+						"name": "pickles",
+						"rating": "unrated"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 184,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Smoke and salt with Marcus ate burnt and loved them brisket didn't get on with it not again pickles",
+				"new": "Smoke and salt with Marcus, eight, burnt ends, love them, brisket, didn't get on with it, not again, pickles."
+			}
+		},
+		{
+			"id": 58,
+			"region": 1,
+			"say": "Prezzo. Three. Everything was cold. I wouldn't have the lasagne again.",
+			"expect": {
+				"place": "Prezzo",
+				"day": null,
+				"score": 3.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "lasagne",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 160,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Everything was gold I wouldn't have the lasagna again",
+				"new": "Pretzo, free, everything was cold. I wouldn't have the lasagna again."
+			}
+		},
+		{
+			"id": 59,
+			"region": 2,
+			"say": "Mezze Kori, eight. Baba ganoush was lovely, fattoush was fine, muhammara was lovely.",
+			"expect": {
+				"place": "Mezze Kori",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "baba ganoush",
+						"rating": "loved"
+					},
+					{
+						"name": "fattoush",
+						"rating": "ok"
+					},
+					{
+						"name": "muhammara",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 184,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Miss Corey date Garganus she was lovely fat house she was fine. Maham was lovely.",
+				"new": "Mezakori, date, Barbaganush was lovely, Fertosh was fine. Muhammer was lovely."
+			}
+		},
+		{
+			"id": 60,
+			"region": 1,
+			"say": "Flat Iron on Friday, eight. Twenty four pounds. The denver steak was perfect.",
+			"expect": {
+				"place": "Flat Iron",
+				"day": "2026-12-25",
+				"score": 8.0,
+				"price": 24.0,
+				"people": [],
+				"dishes": [
+					{
+						"name": "denver steak",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 184,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Flat Iron on Friday eight £24 the Denver steak was perfect",
+				"new": "Flat iron on Friday, gauge, £24 The Denver steak was perfect."
+			}
+		},
+		{
+			"id": 61,
+			"region": 2,
+			"say": "Krua Siam with Anjali and Katie. Khao soi was beautiful. Pad krapow was okay. Eight and a half.",
+			"expect": {
+				"place": "Krua Siam",
+				"day": null,
+				"score": 8.5,
+				"price": null,
+				"people": ["Anjali", "Katie"],
+				"dishes": [
+					{
+						"name": "khao soi",
+						"rating": "loved"
+					},
+					{
+						"name": "pad krapow|pad kra pao",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tessa",
+			"rate": 172,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Cru Asylum with Anjali and Katie KO sorry was beautiful had crap I was okay 8 1/2",
+				"new": "Crew aside and with Anjali and Katie, K.O. Soy was beautiful. Herr Krappau was okay, eight and a half."
+			}
+		},
+		{
+			"id": 62,
+			"region": 1,
+			"say": "Yo Sushi with Mum, five. The salmon nigiri was fine. Mum loved the dorayaki.",
+			"expect": {
+				"place": "Yo Sushi",
+				"day": null,
+				"score": 5.0,
+				"price": null,
+				"people": ["Mum"],
+				"dishes": [
+					{
+						"name": "salmon nigiri",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 184,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Your sushi with mom, five the salmon Nigiri was fine mum loved the teriyaki",
+				"new": "Your sushi with mom 5, the salmon Nigiri was fine. Mum loved the Doriaki."
+			}
+		},
+		{
+			"id": 63,
+			"region": 2,
+			"say": "Boqueria Sol, eight, thirty eight pounds. Pulpo a la gallega, loved it. Tortilla, okay.",
+			"expect": {
+				"place": "Boqueria Sol",
+				"day": null,
+				"score": 8.0,
+				"price": 38.0,
+				"people": [],
+				"dishes": [
+					{
+						"name": "pulpo a la gallega|pulpo",
+						"rating": "loved"
+					},
+					{
+						"name": "tortilla",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 184,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Aquarius song eight £38, hola Gallagher loved it tortilla okay",
+				"new": "The query is solved, ate 38 pounds. Po po la Gallagher loved it. Tortilla, okay."
+			}
+		},
+		{
+			"id": 64,
+			"region": 1,
+			"say": "The Alchemist with Zainab on Friday. Six. Drinks were great but the bao buns were poor, never again.",
+			"expect": {
+				"place": "The Alchemist",
+				"day": "2026-12-25",
+				"score": 6.0,
+				"price": null,
+				"people": ["Zainab"],
+				"dishes": [
+					{
+						"name": "bao buns",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 172,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "The alchemist with Zainab on Friday six drinks were great, but the above bonds were poor never again",
+				"new": "The alchemist with Zenav on Friday, six drinks were great, but the babons were poor never again."
+			}
+		},
+		{
+			"id": 65,
+			"region": 2,
+			"say": "Akbari's, nine. Karahi gosht was outrageous, loved it. Roomali roti was good.",
+			"expect": {
+				"place": "Akbari's",
+				"day": null,
+				"score": 9.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "karahi gosht|gosht karahi",
+						"rating": "loved"
+					},
+					{
+						"name": "roomali roti|rumali roti",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 160,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "At nine, Clara Higo was outrageous loved it rum Roti was good",
+				"new": "Actories 9, Pera Higosht was outrageous, loved it. Rumily, roti was good."
+			}
+		},
+		{
+			"id": 66,
+			"region": 1,
+			"say": "Rudy's with Callum and Beth. Eight. I had the calabrese. Callum's marinara was boring.",
+			"expect": {
+				"place": "Rudy's",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Callum", "Beth"],
+				"dishes": [
+					{
+						"name": "calabrese|calabrese pizza",
+						"rating": "unrated"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 160,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Ruby's with Callum and Beth I had the Calabrese Callum's marinara was boring",
+				"new": "Rudies, with Callen and Beth, ate. I had the calabrizi. Callum's marinara was boring."
+			}
+		},
+		{
+			"id": 67,
+			"region": 2,
+			"say": "Fika Corner on Wednesday, seven. Cardamom bun, amazing. Six pounds eighty.",
+			"expect": {
+				"place": "Fika Corner",
+				"day": "2026-12-23",
+				"score": 7.0,
+				"price": 6.8,
+				"people": [],
+				"dishes": [
+					{
+						"name": "cardamom bun",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Fika Corner on Wednesday seven Cardamon amazing £6.80",
+				"new": "Fick a corner on Wednesday, 7, Cardamom bun, amazing, £6 80."
+			}
+		},
+		{
+			"id": 68,
+			"region": 1,
+			"say": "Ox Club, nine point four. Celeriac was the best thing. Lamb rump was good too. Fifty eight quid.",
+			"expect": {
+				"place": "Ox Club",
+				"day": null,
+				"score": 9.4,
+				"price": 58.0,
+				"people": [],
+				"dishes": [
+					{
+						"name": "celeriac",
+						"rating": "loved"
+					},
+					{
+						"name": "lamb rump",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 160,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Ox Club 9.4 coeliac was the best thing. Lamb rump was good too 58 quid.",
+				"new": "Ox Club 9.4. Silly react was the best thing. Lamb Rump was good too. 58 quid."
+			}
+		},
+		{
+			"id": 69,
+			"region": 2,
+			"say": "Dukes Bakery with Ollie. Eight. Pain suisse was lovely. The cruffin wasn't for me, I wouldn't get it again.",
+			"expect": {
+				"place": "Dukes Bakery",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Ollie"],
+				"dishes": [
+					{
+						"name": "pain suisse",
+						"rating": "loved"
+					},
+					{
+						"name": "cruffin",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Dukes Bakery with Ollie eight pain suite was lovely. The coffin wasn't for me. I wouldn't get it again.",
+				"new": "Duke's Bakery with Ollie, 8, Pain Suisse was lovely. The cuffin wasn't for me. I wouldn't get it again."
+			}
+		},
+		{
+			"id": 70,
+			"region": 1,
+			"say": "Nando's with Rahul and Dev, seven. Butterfly chicken was great, peri peri chips were okay, macho peas not again.",
+			"expect": {
+				"place": "Nando's",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": ["Rahul", "Dev"],
+				"dishes": [
+					{
+						"name": "butterfly chicken",
+						"rating": "loved"
+					},
+					{
+						"name": "peri peri chips|peri-peri chips|chips",
+						"rating": "ok"
+					},
+					{
+						"name": "macho peas",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Nando's with Raul and Dev seven butterfly chicken was great Perry Perry chips were okay macho peas not again",
+				"new": "Nando's with Rahul and Dev, 7, butterfly chicken was great. Peri peri chips were okay. Macho peas not again."
+			}
+		},
+		{
+			"id": 71,
+			"region": 2,
+			"say": "The Plough on Monday. Seven. Fish pie was decent. Sticky toffee pudding, loved it.",
+			"expect": {
+				"place": "The Plough",
+				"day": "2026-12-21",
+				"score": 7.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "fish pie",
+						"rating": "ok"
+					},
+					{
+						"name": "sticky toffee pudding",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "The Plough on Monday seven fish pie was decent sticky toffee pudding loved it",
+				"new": "The plough on Monday, 7, fish pie was decent. Sticky toffee pudding loved it."
+			}
+		},
+		{
+			"id": 72,
+			"region": 1,
+			"say": "Zaap with Mei, eight. Boat noodles were amazing, I loved the mango sticky rice as well.",
+			"expect": {
+				"place": "Zaap",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Mei"],
+				"dishes": [
+					{
+						"name": "boat noodles",
+						"rating": "loved"
+					},
+					{
+						"name": "mango sticky rice",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "That with me, it both noodles were amazing. I loved the mango sticky rice as well.",
+				"new": "Zap with Mary, 8, boat noodles were amazing. I loved the mango sticky rice as well."
+			}
+		},
+		{
+			"id": 73,
+			"region": 2,
+			"say": "Ember Yard. It was twenty nine pounds. The iberico pork was good, the padron peppers were fine. Seven.",
+			"expect": {
+				"place": "Ember Yard",
+				"day": null,
+				"score": 7.0,
+				"price": 29.0,
+				"people": [],
+				"dishes": [
+					{
+						"name": "iberico pork",
+						"rating": "loved"
+					},
+					{
+						"name": "padron peppers",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 196,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Emard it was £29. The Baricco pork was good. The pattern peppers were fine seven.",
+				"new": "Emboyard, it was £29. The iberico pork was good, the padron peppers were fine, seven."
+			}
+		},
+		{
+			"id": 74,
+			"region": 1,
+			"say": "Pizza Express, six, no wait, six and a half. The sloppy giuseppe was good.",
+			"expect": {
+				"place": "Pizza Express",
+				"day": null,
+				"score": 6.5,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "sloppy giuseppe",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 196,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Pizza Express six no wait 6 1/2 the sloppy Giuseppe was good",
+				"new": "Pizza Express, 6, no weight, 6.5 . The sloppy Giuseppe was good."
+			}
+		},
+		{
+			"id": 75,
+			"region": 2,
+			"say": "Chai Station yesterday with João. Seven. Samosa chaat was lovely, the jalebi was okay.",
+			"expect": {
+				"place": "Chai Station",
+				"day": "2026-12-25",
+				"score": 7.0,
+				"price": null,
+				"people": ["João"],
+				"dishes": [
+					{
+						"name": "samosa chaat",
+						"rating": "loved"
+					},
+					{
+						"name": "jalebi",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 196,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Chai Station yesterday with you out seven Samosa chat was lovely. The Jalebi was OK.",
+				"new": "Chai stationed yesterday with Chuau, seven. Samosa Chot was lovely. The Jalevi was okay."
+			}
+		},
+		{
+			"id": 76,
+			"region": 1,
+			"say": "Bill's with Fatima, six. I had the mac and cheese and a brownie. The brownie was dry, wouldn't get it again.",
+			"expect": {
+				"place": "Bill's",
+				"day": null,
+				"score": 6.0,
+				"price": null,
+				"people": ["Fatima"],
+				"dishes": [
+					{
+						"name": "mac and cheese",
+						"rating": "unrated"
+					},
+					{
+						"name": "brownie",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Bills with Fatima six, I had the Mac and cheese and a brownie. The brownie was dry wouldn't get it again.",
+				"new": "Bills with Fatima 6, I had the mac and cheese and a brownie. The brownie was dry, wouldn't get it again."
+			}
+		},
+		{
+			"id": 77,
+			"region": 2,
+			"say": "Burger Theory, eight. Smash burger, loved it. Poutine, okay. Table six was freezing.",
+			"expect": {
+				"place": "Burger Theory",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "smash burger",
+						"rating": "loved"
+					},
+					{
+						"name": "poutine",
+						"rating": "ok"
+					}
+				],
+				"note": "~"
+			},
+			"voice": "Samantha",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Burger Theory eight Smashburger loved it Poutine okay table 6 was freezing",
+				"new": "Burger theory, 8, smash burger. Loved it. Poutine, okay. Table 6 was freezing."
+			}
+		},
+		{
+			"id": 78,
+			"region": 1,
+			"say": "Cafe Rouge with Tomasz. Croque monsieur was okay. Onion soup was good. Seven.",
+			"expect": {
+				"place": "Cafe Rouge",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": ["Tomasz"],
+				"dishes": [
+					{
+						"name": "croque monsieur",
+						"rating": "ok"
+					},
+					{
+						"name": "onion soup|french onion soup",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 160,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Cafe Rouge with Tomasz crock mess was okay onion soup was good seven",
+				"new": "Cafe Rouge with Tomas. Crock Monsieur was okay. Onion soup was good. Seven."
+			}
+		},
+		{
+			"id": 79,
+			"region": 2,
+			"say": "The Old Dairy with Freya. Seven point eight. Welsh rarebit was great. Next time sit in the garden.",
+			"expect": {
+				"place": "The Old Dairy",
+				"day": null,
+				"score": 7.8,
+				"price": null,
+				"people": ["Freya"],
+				"dishes": [
+					{
+						"name": "welsh rarebit",
+						"rating": "loved"
+					}
+				],
+				"note": "sit in the garden"
+			},
+			"voice": "Tessa",
+			"rate": 184,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "The Old Dairy with Freya 7.8 Welsh rabbit was great next time sit in the garden",
+				"new": "The old dairy with Freya, 7.8, Welsh rarebit was great. Next time sit in the garden."
+			}
+		},
+		{
+			"id": 80,
+			"region": 1,
+			"say": "Almost Famous, eight. The wings were amazing. Winnie's chips were soggy, I'm not ordering those again.",
+			"expect": {
+				"place": "Almost Famous",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "wings",
+						"rating": "loved"
+					},
+					{
+						"name": "winnie's chips|chips|winnies chips",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 160,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Almost Famous date the wings were amazing. Winnie's chips were soggy. I'm not ordering those again.",
+				"new": "Almost famous, Gauge, the wings were amazing. Winnie's chips were soggy. I'm not ordering those again."
+			}
+		},
+		{
+			"id": 81,
+			"region": 2,
+			"say": "Takeda with Bilal, nine. Otoro was insane, loved it. Tamago was fine. Ninety five pounds.",
+			"expect": {
+				"place": "Takeda",
+				"day": null,
+				"score": 9.0,
+				"price": 95.0,
+				"people": ["Bilal"],
+				"dishes": [
+					{
+						"name": "otoro",
+						"rating": "loved"
+					},
+					{
+						"name": "tamago",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 160,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Taki with Bilal nine thought was insane loved it to Margot was fine £95",
+				"new": "Takido with Bilal, 9. Toro was insane. loved it. Tomago was fine. £95"
+			}
+		},
+		{
+			"id": 82,
+			"region": 1,
+			"say": "Wahaca with Aoife and Niamh last night. Six. Guacamole was fine. Aoife didn't like her quesadilla.",
+			"expect": {
+				"place": "Wahaca",
+				"day": "2026-12-25",
+				"score": 6.0,
+				"price": null,
+				"people": ["Aoife", "Niamh"],
+				"dishes": [
+					{
+						"name": "guacamole",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 196,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "We hacker with Eva and Niamh last night six guacamole was fine. Aoife didn't like her quesadilla.",
+				"new": "We hacker with Eva and Neve last night, 6. Guacamole was fine. Ifa didn't like her quesadilla."
+			}
+		},
+		{
+			"id": 83,
+			"region": 2,
+			"say": "Seoul Kitchen, eight and a half. Kimchi jjigae, loved it. Bibimbap, okay.",
+			"expect": {
+				"place": "Seoul Kitchen",
+				"day": null,
+				"score": 8.5,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "kimchi jjigae",
+						"rating": "loved"
+					},
+					{
+						"name": "bibimbap",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 160,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Seoul Kitchen 8 1/2 kimchi Jiggy loved it Biba okay",
+				"new": "Soul Kitchen, 8.5 . Kimchi jiggy. loved it. Bibimbap. Okay."
+			}
+		},
+		{
+			"id": 84,
+			"region": 1,
+			"say": "Bao with Yusuf, sixteen pounds. Seven. Lu rou fan was great.",
+			"expect": {
+				"place": "Bao",
+				"day": null,
+				"score": 7.0,
+				"price": 16.0,
+				"people": ["Yusuf"],
+				"dishes": [
+					{
+						"name": "lu rou fan",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Bow with Yusuf £16.07 Lou roof fan was great",
+				"new": "Bow with Yusuf, 16 pounds, 7. Lu Ru fan was great."
+			}
+		},
+		{
+			"id": 85,
+			"region": 2,
+			"say": "Pizzeria Volpe, um, I think a seven, maybe seven and a half. Yeah, seven and a half. Quattro stagioni was good.",
+			"expect": {
+				"place": "Pizzeria Volpe",
+				"day": null,
+				"score": 7.5,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "quattro stagioni|quattro stagioni pizza",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 160,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Pizzeria, I think a seven maybe 7 1/2 yeah 7 1/24 stage was good",
+				"new": "Pizzeri of all, um, I think, a seven, maybe seven and a half. Yeah, seven and a half. Quartro stage, and he was good."
+			}
+		},
+		{
+			"id": 86,
+			"region": 1,
+			"say": "Mowgli on Sunday with Priyanka. Eight. Temple dahl was lovely.",
+			"expect": {
+				"place": "Mowgli",
+				"day": "2026-12-20",
+				"score": 8.0,
+				"price": null,
+				"people": ["Priyanka"],
+				"dishes": [
+					{
+						"name": "temple dahl|temple daal|temple dal",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Mowgli on Sunday with Priyanka8 Temple doll was lovely",
+				"new": "Mowgli on Sunday with Priyanka, 8, temple doll was lovely."
+			}
+		},
+		{
+			"id": 87,
+			"region": 2,
+			"say": "Lupo with Gareth from work, eight. Carbonara was perfect.",
+			"expect": {
+				"place": "Lupo",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Gareth"],
+				"dishes": [
+					{
+						"name": "carbonara",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tessa",
+			"rate": 172,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "With Gareth from work was perfect",
+				"new": "Fluto, with Gareth from work, 8. Carbonnel was perfect."
+			}
+		},
+		{
+			"id": 88,
+			"region": 1,
+			"say": "Tattu with Bronwyn. Nine. The duck pancakes were spectacular.",
+			"expect": {
+				"place": "Tattu",
+				"day": null,
+				"score": 9.0,
+				"price": null,
+				"people": ["Bronwyn"],
+				"dishes": [
+					{
+						"name": "duck pancakes",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 172,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Tattoo with Bronwyn nine the duck pancakes were spectacular",
+				"new": "Start two with Braunwyn. Nine, the duck pancakes were spectacular."
+			}
+		},
+		{
+			"id": 89,
+			"region": 2,
+			"say": "Casa Lucho on Tuesday with Pete and Hugo. Eight. Jamon iberico, loved it. Boquerones, not for me again.",
+			"expect": {
+				"place": "Casa Lucho",
+				"day": "2026-12-22",
+				"score": 8.0,
+				"price": null,
+				"people": ["Pete", "Hugo"],
+				"dishes": [
+					{
+						"name": "jamon iberico|jamon",
+						"rating": "loved"
+					},
+					{
+						"name": "boquerones",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 184,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Casa Lucho on Tuesday with Pete and Hugo date Jamie Barco loved it Boca not for me again",
+				"new": "Casa Luto on Tuesday with Pete and Hugo. 8, Jemen Iberico loved it. Bocarons, not for me again."
+			}
+		},
+		{
+			"id": 90,
+			"region": 1,
+			"say": "Dishoom, seven. The pau bhaji was okay, the gunpowder potatoes were wonderful.",
+			"expect": {
+				"place": "Dishoom",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "pau bhaji|pav bhaji",
+						"rating": "ok"
+					},
+					{
+						"name": "gunpowder potatoes",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 184,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "This room seven, the full party was okay the gunpowder potatoes was wonderful",
+				"new": "This room, seven, the post Haji, was okay. The gunpowder, potatoes was wonderful."
+			}
+		},
+		{
+			"id": 91,
+			"region": 2,
+			"say": "Somewhere in Soho with Magda and Ife. Seven. The ramen was okay, the karaage was lovely.",
+			"expect": {
+				"place": null,
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": ["Magda", "Ife"],
+				"dishes": [
+					{
+						"name": "ramen",
+						"rating": "ok"
+					},
+					{
+						"name": "karaage|chicken karaage",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 196,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Somewhere in Soho with Magda F7 the Ramen was OK the Karogi was lovely",
+				"new": "Somewhere in Soho with Magda and Etheft, seven, the ramen was okay. The kurage was lovely."
+			}
+		},
+		{
+			"id": 92,
+			"region": 1,
+			"say": "Franco Manca on Thursday, eight. Thirteen pounds forty. The tomato and garlic pizza was fine.",
+			"expect": {
+				"place": "Franco Manca",
+				"day": "2026-12-24",
+				"score": 8.0,
+				"price": 13.4,
+				"people": [],
+				"dishes": [
+					{
+						"name": "tomato and garlic pizza",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tessa",
+			"rate": 196,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Franco Manca on Thursday eight £13.40 the tomato and garlic pizza was fine",
+				"new": "Franco Manka on Thursday, 8, £13 40. The tomato and garlic pizza was fine."
+			}
+		},
+		{
+			"id": 93,
+			"region": 2,
+			"say": "Thali Ghar with Ravi. Masala dosa was good, the idli were okay, the uttapam I didn't like and wouldn't get again. Eight.",
+			"expect": {
+				"place": "Thali Ghar",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Ravi"],
+				"dishes": [
+					{
+						"name": "masala dosa",
+						"rating": "loved"
+					},
+					{
+						"name": "idli",
+						"rating": "ok"
+					},
+					{
+						"name": "uttapam",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 160,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Family Guy with Ravi masala Dosa was good weirdly were okay the otter I didn't like it wouldn't get again",
+				"new": "Saligar with ravi, masala dosa was good. The Idli were okay. The atapamai didn't like and wouldn't get again, eight."
+			}
+		},
+		{
+			"id": 94,
+			"region": 1,
+			"say": "Hawksmoor with Kwame and Olu, eight. Prawn cocktail loved it, ribeye loved it, beef dripping chips okay.",
+			"expect": {
+				"place": "Hawksmoor",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Kwame", "Olu"],
+				"dishes": [
+					{
+						"name": "prawn cocktail",
+						"rating": "loved"
+					},
+					{
+						"name": "ribeye|rib eye",
+						"rating": "loved"
+					},
+					{
+						"name": "beef dripping chips|chips",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 172,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Oxmo with gum and all a strong cocktail, lovely Ruby loved it beef dripping chips, okay",
+				"new": "Oximo with guam and olive. A, prawn cocktail, love it. Ruby loved it. Beef dripping chips, okay."
+			}
+		},
+		{
+			"id": 95,
+			"region": 2,
+			"say": "Kyoto Lane, seven. Agedashi tofu.",
+			"expect": {
+				"place": "Kyoto Lane",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "agedashi tofu",
+						"rating": "unrated"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 196,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Kyoto Lane seven a Jetter tofu",
+				"new": "Kyoto Lane, 7, a Jedishi tofu."
+			}
+		},
+		{
+			"id": 96,
+			"region": 1,
+			"say": "Turtle Bay with Chloe, seven. Trini doubles were ace.",
+			"expect": {
+				"place": "Turtle Bay",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": ["Chloe"],
+				"dishes": [
+					{
+						"name": "trini doubles|doubles",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Turtle Bay with Chloe seven Trini doubles were ace",
+				"new": "Turtle Bay with Chloe, 7, Trinity Doubles were Ace."
+			}
+		},
+		{
+			"id": 97,
+			"region": 2,
+			"say": "Taverna Eleni with Xanthe and Dad on Friday. Eight. Kleftiko was amazing, spanakopita was okay. Forty four pounds.",
+			"expect": {
+				"place": "Taverna Eleni",
+				"day": "2026-12-25",
+				"score": 8.0,
+				"price": 44.0,
+				"people": ["Xanthe", "Dad"],
+				"dishes": [
+					{
+						"name": "kleftiko",
+						"rating": "loved"
+					},
+					{
+						"name": "spanakopita",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Taverna Eleni with Zante and dad on Friday eight Clift was amazing. Spent a cop was okay £44.",
+				"new": "Tarvena, Leni, with Zante and Dad on Friday, 8, Cliff Dicko was amazing. Spanocoppeter was okay. 44 pounds."
+			}
+		},
+		{
+			"id": 98,
+			"region": 1,
+			"say": "Itsu yesterday. Four. The chicken udon was bland, not again.",
+			"expect": {
+				"place": "Itsu",
+				"day": "2026-12-25",
+				"score": 4.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "chicken udon",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 196,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "It's yesterday for the chicken udon was bland not again",
+				"new": "Itsu yesterday, for the chicken udon was bland, not again."
+			}
+		},
+		{
+			"id": 99,
+			"region": 2,
+			"say": "Momo Shack with Sunita, nine. Jhol momo, loved them. Chow mein, fine. Remember it's cash only.",
+			"expect": {
+				"place": "Momo Shack",
+				"day": null,
+				"score": 9.0,
+				"price": null,
+				"people": ["Sunita"],
+				"dishes": [
+					{
+						"name": "jhol momo|jhol momos",
+						"rating": "loved"
+					},
+					{
+						"name": "chow mein",
+						"rating": "ok"
+					}
+				],
+				"note": "cash only"
+			},
+			"voice": "Tessa",
+			"rate": 184,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Momo Shack with Sunita nine Momo mine fine remember it's cash only",
+				"new": "Momo Shak with Sanita, 9. Jol Momo, Mabrin, child mind, fine. Remember it's cash only."
+			}
+		},
+		{
+			"id": 100,
+			"region": 1,
+			"say": "Rosa's Thai with Harry. Eight. Tom kha was lovely. Harry's red curry looked terrible.",
+			"expect": {
+				"place": "Rosa's Thai",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Harry"],
+				"dishes": [
+					{
+						"name": "tom kha",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 196,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Rosa's died with Harry it Tom how was lovely Harry's red curry looked terrible",
+				"new": "Rosa's die with Harry. It, Tom Howe was lovely. Harry's red curry looked terrible."
+			}
+		},
+		{
+			"id": 101,
+			"region": 2,
+			"say": "Little Saigon with Emeka. Seven. Beef pho was great, not so keen on the summer rolls, wouldn't get them again.",
+			"expect": {
+				"place": "Little Saigon",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": ["Emeka"],
+				"dishes": [
+					{
+						"name": "beef pho|pho",
+						"rating": "loved"
+					},
+					{
+						"name": "summer rolls",
+						"rating": "not-again"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 196,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Little Saigon with a mecca seven the fur was great not so keen on the summer Royals wouldn't get them again",
+				"new": "Little Saigon with a mecca, 7, beef fur was great, not so keen on the summer royals, wouldn't get them again."
+			}
+		},
+		{
+			"id": 102,
+			"region": 1,
+			"say": "Las Iguanas, five. Moqueca was okay. Twenty one pounds.",
+			"expect": {
+				"place": "Las Iguanas",
+				"day": null,
+				"score": 5.0,
+				"price": 21.0,
+				"people": [],
+				"dishes": [
+					{
+						"name": "moqueca",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 172,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Last five Maika was okay £21",
+				"new": "Las Iduanas, five, Maquika was okay. 21 pounds."
+			}
+		},
+		{
+			"id": 103,
+			"region": 2,
+			"say": "Habesha House, eight. Tibs loved it. Shiro was fine.",
+			"expect": {
+				"place": "Habesha House",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "tibs",
+						"rating": "loved"
+					},
+					{
+						"name": "shiro",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 160,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Have a house eight kids loved it Cheryl was fine",
+				"new": "Havish House, 8. Kids loved it. Shiro was fined."
+			}
+		},
+		{
+			"id": 104,
+			"region": 1,
+			"say": "Giggling Squid with Georgia and Ingrid on Wednesday, eight. Pad see ew was gorgeous.",
+			"expect": {
+				"place": "Giggling Squid",
+				"day": "2026-12-23",
+				"score": 8.0,
+				"price": null,
+				"people": ["Georgia", "Ingrid"],
+				"dishes": [
+					{
+						"name": "pad see ew",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 196,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Giggling squid with Georgia and Ingrid on Wednesday that CU was gorgeous",
+				"new": "Giggling squid with Giorgio and Inrid on Wednesday, eight, Pat CU was gorgeous."
+			}
+		},
+		{
+			"id": 105,
+			"region": 2,
+			"say": "Zaatar House with Shauna. Nine. Lamb kofta, loved it. Manakish, loved it. Mint tea.",
+			"expect": {
+				"place": "Zaatar House",
+				"day": null,
+				"score": 9.0,
+				"price": null,
+				"people": ["Shauna"],
+				"dishes": [
+					{
+						"name": "lamb kofta",
+						"rating": "loved"
+					},
+					{
+						"name": "manakish",
+						"rating": "loved"
+					},
+					{
+						"name": "mint tea",
+						"rating": "unrated"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 196,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Zaatar House with Shauna nine lamb Cota loved it man Lokesh loved it minty",
+				"new": "Zato House with Shona, 9, Lamb Kofta, Loved it, Manokesh, Loved it, Mint T."
+			}
+		},
+		{
+			"id": 106,
+			"region": 1,
+			"say": "Carluccio's. Seven. Saffron risotto was good. Affogato was good.",
+			"expect": {
+				"place": "Carluccio's",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "saffron risotto|risotto",
+						"rating": "loved"
+					},
+					{
+						"name": "affogato",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 184,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Carluccio's seven saffron risotto was good. I forgot it was good.",
+				"new": "Carluccio's, 7, saffron risotto was good. Afogato was good."
+			}
+		},
+		{
+			"id": 107,
+			"region": 2,
+			"say": "Smoke and Salt, six. Pulled pork was dry, wouldn't have it again. Cornbread was lovely. Eighteen pounds seventy five.",
+			"expect": {
+				"place": "Smoke & Salt",
+				"day": null,
+				"score": 6.0,
+				"price": 18.75,
+				"people": [],
+				"dishes": [
+					{
+						"name": "pulled pork",
+						"rating": "not-again"
+					},
+					{
+						"name": "cornbread",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Moira",
+			"rate": 172,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "Smoke and salt six pulled pork was dry wouldn't have it again cornbread was lovely £18.75",
+				"new": "Smoke and salt, six. Pulled pork was dry, wouldn't have it again. Corn bread was lovely. 18 pounds 75."
+			}
+		},
+		{
+			"id": 108,
+			"region": 1,
+			"say": "Fazenda with Hamza and Siobhan. Seven. The feijoada was fine.",
+			"expect": {
+				"place": "Fazenda",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": ["Hamza", "Siobhan"],
+				"dishes": [
+					{
+						"name": "feijoada",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Tara",
+			"rate": 172,
+			"noise": true,
+			"set": "held",
+			"heard": {
+				"hints": "Fazenda Hamza Siobhan seven the feature other was fine",
+				"new": "For Zenda with Hamza and Siobhan, seven. The Feijawada was fined."
+			}
+		},
+		{
+			"id": 109,
+			"region": 2,
+			"say": "Burger Theory with Luca and Marcus last night, six. Mine was the buffalo chicken burger, okay. Luca loved his veggie burger.",
+			"expect": {
+				"place": "Burger Theory",
+				"day": "2026-12-25",
+				"score": 6.0,
+				"price": null,
+				"people": ["Luca", "Marcus"],
+				"dishes": [
+					{
+						"name": "buffalo chicken burger",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Rishi",
+			"rate": 160,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Bharati with Luca and Marcus last night six mine was the buffalo chicken bud okay Luca loved his veggie bud",
+				"new": "But theory with Lukar and Marcus last night, 6, mine was the buffalo chicken bud. Okay, Luca loved his veggie bug."
+			}
+		},
+		{
+			"id": 110,
+			"region": 1,
+			"say": "Rudy's, nine. Portobello pizza was amazing. Pistachio gelato was amazing. Eleven pounds.",
+			"expect": {
+				"place": "Rudy's",
+				"day": null,
+				"score": 9.0,
+				"price": 11.0,
+				"people": [],
+				"dishes": [
+					{
+						"name": "portobello pizza|portobello",
+						"rating": "loved"
+					},
+					{
+						"name": "pistachio gelato",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 184,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Rudy's nine Portobello pizza was amazing. Pistachio gelato was amazing. £11.",
+				"new": "Rudy's, 9. Portobello Pizza was amazing. Pistachio gelato was amazing. 11 pounds."
+			}
+		},
+		{
+			"id": 111,
+			"region": 2,
+			"say": "The Crooked Fig on Sunday with Eilidh and Saoirse. Eight. Turkish eggs were superb.",
+			"expect": {
+				"place": "The Crooked Fig",
+				"day": "2026-12-20",
+				"score": 8.0,
+				"price": null,
+				"people": ["Eilidh", "Saoirse"],
+				"dishes": [
+					{
+						"name": "turkish eggs",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 172,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "The crooked figure on Sunday with Eileen says eight Turkish eggs were superb",
+				"new": "The crooked figure on Sunday with Ali and Savas, 8, Turkish eggs were superb."
+			}
+		},
+		{
+			"id": 112,
+			"region": 1,
+			"say": "Bundobust. The tarka dal was good, the masala dosa was fine. Eight pounds.",
+			"expect": {
+				"place": "Bundobust",
+				"day": null,
+				"score": null,
+				"price": 8.0,
+				"people": [],
+				"dishes": [
+					{
+						"name": "tarka dal|tarka daal",
+						"rating": "loved"
+					},
+					{
+						"name": "masala dosa",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 196,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "The Taco Bell was good. The masala dozer was fine £8.",
+				"new": "Gunderbist, the Taka Dal was good. The masala dosa was fine, eight pounds."
+			}
+		},
+		{
+			"id": 113,
+			"region": 2,
+			"say": "Ondo with Katie, seven. Soondubu was okay.",
+			"expect": {
+				"place": "Ondo",
+				"day": null,
+				"score": 7.0,
+				"price": null,
+				"people": ["Katie"],
+				"dishes": [
+					{
+						"name": "soondubu|soondubu jjigae",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 160,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Wonder with Katie seven soon Doobie was okay",
+				"new": "Founder with Katie, 7. Soon Dubu was okay."
+			}
+		},
+		{
+			"id": 114,
+			"region": 1,
+			"say": "Wagamama with Beth and Fatima. Six. The firecracker prawns were too spicy, not again. Banana katsu was good.",
+			"expect": {
+				"place": "Wagamama",
+				"day": null,
+				"score": 6.0,
+				"price": null,
+				"people": ["Beth", "Fatima"],
+				"dishes": [
+					{
+						"name": "firecracker prawns|firecracker prawn",
+						"rating": "not-again"
+					},
+					{
+						"name": "banana katsu",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Aman",
+			"rate": 196,
+			"noise": true,
+			"set": "tune",
+			"heard": {
+				"hints": "My mom with Beth and Fatima six the firecracker prawns were too spicy not again banana capsule was good",
+				"new": "Wagamama with back in Fatima, six, the firecracker, prawns were too spicy. Not again. Banana katsu was good."
+			}
+		},
+		{
+			"id": 115,
+			"region": 2,
+			"say": "Sapna's with Ravi on Tuesday. Eight. Undhiyu was lovely. Fifteen quid.",
+			"expect": {
+				"place": "Sapna's",
+				"day": "2026-12-22",
+				"score": 8.0,
+				"price": 15.0,
+				"people": ["Ravi"],
+				"dishes": [
+					{
+						"name": "undhiyu",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Daniel",
+			"rate": 184,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Seven with Ravi on Tuesday eight and I was lovely 15 quid",
+				"new": "Savner's with Ravi on Tuesday, 8, and I was lovely. 15 quid."
+			}
+		},
+		{
+			"id": 116,
+			"region": 1,
+			"say": "Pho. Six. The green papaya salad was fine, I'd skip the chicken wings next time, never again.",
+			"expect": {
+				"place": "Pho",
+				"day": null,
+				"score": 6.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "green papaya salad",
+						"rating": "ok"
+					},
+					{
+						"name": "chicken wings",
+						"rating": "not-again"
+					}
+				],
+				"note": "~"
+			},
+			"voice": "Tessa",
+			"rate": 196,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Ferb six the green papaya salad was fine. I'd skip the chicken wings next time never again.",
+				"new": "Phob 6, the green papaya salad was fine. I'd skip the chicken wings next time, never again."
+			}
+		},
+		{
+			"id": 117,
+			"region": 2,
+			"say": "Osteria Bruna on Saturday the twelfth. Seven. Vitello tonnato was okay.",
+			"expect": {
+				"place": "Osteria Bruna",
+				"day": "2026-12-12",
+				"score": 7.0,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "vitello tonnato",
+						"rating": "ok"
+					}
+				],
+				"note": null
+			},
+			"voice": "Karen",
+			"rate": 172,
+			"noise": false,
+			"set": "tune",
+			"heard": {
+				"hints": "Osteria Bruna on Saturday the 12th seven Vitello Toto was okay",
+				"new": "Osteria Brunner on Saturday the 12th, 7, Vitello Tonato was okay."
+			}
+		},
+		{
+			"id": 118,
+			"region": 1,
+			"say": "Zizzi with Olu, eight. Strozzapreti was great.",
+			"expect": {
+				"place": "Zizzi",
+				"day": null,
+				"score": 8.0,
+				"price": null,
+				"people": ["Olu"],
+				"dishes": [
+					{
+						"name": "strozzapreti",
+						"rating": "loved"
+					}
+				],
+				"note": null
+			},
+			"voice": "Samantha",
+			"rate": 160,
+			"noise": false,
+			"set": "held",
+			"heard": {
+				"hints": "Zizzi with all eight straws pretty was great",
+				"new": "Zizzywatolu, 8, Strasapridi was great."
+			}
+		}
+	]
+}

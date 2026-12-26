@@ -13,6 +13,8 @@ export default defineConfig({
 	plugins: [
 		cloudflareTest(async () => ({
 			config: true,
+			// The AI only runs at Cloudflare. Tests stand in for it, and never ask or pay the real one.
+			remoteBindings: false,
 			miniflare: {
 				bindings: {
 					APPLE_PRIVATE_KEY: privateKey,

@@ -87,6 +87,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 </ul>
 <p>We use these to save your diary, show it on your phones, share what you choose to share, and keep people safe. We don’t use them for anything else. A computer decides two things about you by itself. One is the photo check below. The other is whether your photos wait before everyone can see them in public lists. They wait for the first three days of a new account. A visit’s photos also wait once two people have reported that visit, and your own photo once two people have reported you, until a person has looked. The people in your lists still see them once they’ve been checked.</p>
 <p>When you share a photo, or add one to your profile, a computer checks it for nudity and sexual content before other people can see it. Google does the check, and it may take place outside the UK. If a photo is flagged, other people can’t see it, and you can ask us to look again. The check can make mistakes. We also check photos you shared before this began. People can still see those until they are checked.</p>
+<p>If you choose to log a visit by voice, the app sends the words it heard, the names of nearby places or the place you chose, and the day to our server. Cloudflare’s AI turns them into a draft for you to check. The recording is never sent. We and Cloudflare don’t keep or log the words or the answer. This feature may be switched off.</p>
 <p>Think before you write private things about other people, such as their health. You don’t need to give full names.</p>
 
 <h2>When you write to us</h2>
@@ -114,8 +115,9 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <li><strong>OpenFreeMap</strong> sends the map to your phone. It can see your internet address and which area of the map you look at, but not who you are. See <a href="https://openfreemap.org/privacy/">OpenFreeMap’s privacy policy</a>.</li>
 <li><strong>Apple and Google</strong> handle signing in, if you use them, under their own privacy policies. Apple also runs the inbox that receives your messages to us, and delivers notifications if you switch them on. Those name a person and a list, not what was said.</li>
 <li><strong>Google</strong> also checks photos you share, and your profile photo. We send only the photo, not your name. Google doesn’t store it or use it to train its systems.</li>
+<li><strong>Cloudflare</strong> runs the AI that fills in a visit draft from words you choose to send. It gets the words, place names and day, not your account or recording. Cloudflare says it doesn’t keep them or use them to train its systems.</li>
 </ul>
-<p>We share your information with nobody else, unless the law requires it.</p>
+<p>We share your information with nobody else, unless the law requires it or you choose to log a visit by voice.</p>
 
 <h2>How long we keep it</h2>
 <ul>
