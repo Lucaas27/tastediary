@@ -5,7 +5,7 @@
 - "Log a visit by voice" sends the words that the iPhone heard to our server, which asks an AI to turn them into the fields of the form. Nothing is saved until the person checks the form and taps Save.
 - The AI is DeepSeek V4.1 Flash, **run by Cloudflare on its own computers** (Workers AI). DeepSeek the company gets nothing.
 - It needs an account. Anyone may ask whether it is on, and that answer says nothing else.
-- **It is off on the live server** until the owner publishes the words about it on the privacy page. The test server has it on, with small limits.
+- **It went live with the words about it on the privacy page,** on 26 December 2026. The test server has it on too, with smaller limits.
 - When anything goes wrong, the ordinary form opens with the words in the note. There is no second try and no other AI to fall back on.
 
 ## What is sent

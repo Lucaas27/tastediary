@@ -71,7 +71,7 @@ Closing a form with something in it asks first. A new visit is also kept as a dr
 
 ## Logging a visit by voice
 
-The server's part. It is off on the live server until the privacy page has the words about it.
+The server's part. It has been on since 26 December 2026.
 
 1. The app asks `GET /voice` whether to show the microphone. Anyone may ask, and it reads only the settings.
 2. The phone sends the words it heard, the names of places nearby or the one that was chosen, and its own day to `POST /voice`. That needs an account. Nothing else may be in it (`server/src/voice-visit.ts`).
@@ -272,7 +272,7 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Visits and places to try in an account | 10,000, with 20 MB of text in all |
 | Photos in an account | 5,000, of 3 MB each |
 | Photos that Google looks at | 5,000 in a calendar month for everyone together, and 200 on the test server, on the same bill. Then new ones wait until the next month |
-| Visits logged by voice | 20 a day and about 3 a minute for each person, 1,000 a day for everyone together, and $10 in a calendar month. On the test server 20, 100 and $0.50. In UTC. It is off on the live server for now |
+| Visits logged by voice | 20 a day and about 3 a minute for each person, 1,000 a day for everyone together, and $10 in a calendar month. On the test server 20, 100 and $0.50. In UTC |
 | Changes of someone's own photo | About 60 a minute, of 1 MB each |
 | Visits and places to try of one person in a list | 500 |
 | Saving to the account | About 60 batches of changes and 300 photos a minute, and 25,000 database rows a day |

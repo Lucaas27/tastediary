@@ -259,8 +259,10 @@ it("says whether it is on to anyone, from the settings alone, and not too often"
 	expect((await request("POST", "/voice", undefined, body)).status).toBe(401);
 });
 
-it("ships switched off on the live server, and keeps requests out of the logs", () => {
-	expect(settings).toMatch(/VOICE_A_DAY_EACH: bindings\.text\(isTest \? "20" : "0"\)/);
+it("has the limits that the owner agreed on the live server, and keeps requests out of the logs", () => {
+	expect(settings).toContain('VOICE_A_DAY_EACH: bindings.text("20")');
+	expect(settings).toContain('VOICE_A_DAY_IN_ALL: bindings.text(isTest ? "100" : "1000")');
+	expect(settings).toContain('VOICE_DOLLARS_A_MONTH: bindings.text(isTest ? "0.50" : "10")');
 	expect(settings).toContain("logs: { enabled: true, invocationLogs: false }");
 	expect(settings).toContain("traces: { enabled: false }");
 	expect(settings).toContain("issues: { enabled: false }");
