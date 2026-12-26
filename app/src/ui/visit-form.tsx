@@ -1,5 +1,5 @@
 import { CalendarDays, ImageMinus, Plus, Search, Users, X } from "lucide-react-native";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
   Image,
   Keyboard,
@@ -14,9 +14,18 @@ import {
 } from "react-native";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ratingOf } from "../dish-ratings";
+import { type Rating, ratingOf } from "../dish-ratings";
 import { useDishIdeas } from "../dishes";
 import type { WrittenVisit } from "../draft";
+import {
+  addToNote,
+  type Checks,
+  fillIn,
+  longestNote,
+  noChecks,
+  type OnForm,
+  swapPerson,
+} from "../fill-in";
 import { draftPhotoName, photoUri } from "../photos";
 import { sameName } from "../names";
 import {
@@ -29,8 +38,11 @@ import {
   type Visit,
 } from "../places";
 import { onPicture, useTheme } from "../theme";
+import type { CheckedField, Said } from "../voice";
+import { checkWords, noteTooLong } from "../voice-words";
 import { AboveKeyboard } from "./above-keyboard";
 import { Button } from "./button";
+import { CheckTag, spokenCheck } from "./check-tag";
 import { DaySheet } from "./day-sheet";
 import { AddedDish, DishChip } from "./dish-chip";
 import { DishSheet } from "./dish-sheet";
@@ -44,6 +56,8 @@ import { PhotoProblem, PhotoStrip, useDraftPhotos } from "./photo-picker";
 import { PictureButton } from "./rim";
 import { ScoreHero } from "./score-hero";
 import { Text } from "./text";
+import { VoiceButton, VoicePanel, VoiceProblem, VoiceSheets } from "./voice-parts";
+import type { Voice } from "./use-voice";
 
 /** How many ideas show before opening the sheet with all of them. */
 const fewIdeas = 4;
@@ -73,27 +87,100 @@ export function useVisitDraft(
   const photos = useDraftPhotos(savedPhotos, kept?.photos);
   const lists = useListTicks(visit?.lists, fromList, kept?.ticked);
 
+  const [checks, setChecks] = useState(noChecks);
+  /** Words that aren't on the form yet. They go in the note if the app ends before they are. */
+  const [held, setHeld] = useState("");
+  const onForm: OnForm = {
+    score,
+    price,
+    visitedOn,
+    people,
+    note,
+    dishes: dishes.names,
+    dishRatings: dishes.ratings,
+  };
+  // An answer arrives long after the form it was asked from was drawn.
+  const latest = useRef(onForm);
+  useLayoutEffect(() => {
+    latest.current = onForm;
+  });
+  const looked = (field: CheckedField) =>
+    setChecks((all) => ({ ...all, fields: all.fields.filter((one) => one !== field) }));
+  const lookedAtDish = (name: string) =>
+    setChecks((all) => ({ ...all, dishes: all.dishes.filter((one) => !sameName(one, name)) }));
+
   const pricePence = toPence(price);
   const badPrice = price.trim() !== "" && pricePence === undefined;
   return {
     score,
-    setScore,
-    dishes,
+    setScore: (next: number) => {
+      setScore(next);
+      looked("score");
+    },
+    dishes: {
+      ...dishes,
+      rate: (name: string, rating?: Rating) => {
+        dishes.rate(name, rating);
+        lookedAtDish(name);
+      },
+    },
     price,
-    setPrice,
+    setPrice: (next: string) => {
+      setPrice(next);
+      looked("price");
+    },
     badPrice,
     visitedOn,
-    setVisitedOn,
+    setVisitedOn: (next: string) => {
+      setVisitedOn(next);
+      looked("day");
+    },
     people,
     setPeople,
     note,
-    setNote,
+    setNote: (next: string) => {
+      setNote(next);
+      looked("note");
+    },
+    /** What someone said that needs another look. */
+    checks,
+    looked,
+    lookedAtDish,
+    lookedAtPeople: () => setChecks((all) => ({ ...all, people: [] })),
+    onForm,
+    hold: setHeld,
+    /** Puts what someone said on the form, and says whether some of it needs another look. */
+    fill: (said: Said, before: OnForm) => {
+      const { form, checks: more } = fillIn(latest.current, before, said);
+      setHeld("");
+      setScore(form.score);
+      setPrice(form.price);
+      setVisitedOn(form.visitedOn);
+      setPeople(form.people);
+      setNote(form.note);
+      dishes.replace(form.dishes, form.dishRatings);
+      setChecks((all) => joined(all, more));
+      return [more.fields, more.people, more.dishes].some((list) => list.length > 0);
+    },
+    addToNote: (words: string) => {
+      setHeld("");
+      setNote((now) => addToNote(now, words));
+    },
+    checkPlace: () => setChecks((all) => joined(all, { ...noChecks, fields: ["place"] })),
+    swapPerson: (guessed: string, chosen?: string) => {
+      setPeople((now) => swapPerson(now, guessed, chosen));
+      setChecks((all) => ({
+        ...all,
+        people: all.people.filter((name) => !sameName(name, guessed)),
+      }));
+    },
     noteShared: shareNote ?? visit?.noteShared ?? false,
     setShareNote,
     photos,
     lists,
     /** Whether closing now would lose anything. */
     hasWork:
+      held !== "" ||
       score !== visit?.score ||
       !isSameList(dishes.names, visit?.dishes ?? []) ||
       dishes.names.some(
@@ -115,7 +202,7 @@ export function useVisitDraft(
       // It may be picked up again on another day.
       visitedOn: visitedOn ?? today(),
       people,
-      note,
+      note: addToNote(note, held),
       shareNote,
       ticked: lists.ticked,
       photos: photos.photos.filter((uri) => !savedPhotos.includes(uri)).map(draftPhotoName),
@@ -126,9 +213,11 @@ export function useVisitDraft(
         ? "Pick a score to save"
         : badPrice
           ? "Check the price to save"
-          : photos.adding
-            ? "Adding photos…"
-            : undefined,
+          : note.length > longestNote
+            ? noteTooLong
+            : photos.adding
+              ? "Adding photos…"
+              : undefined,
     details: {
       dishes: dishes.names,
       dishRatings: dishes.ratings,
@@ -141,6 +230,12 @@ export function useVisitDraft(
     },
   };
 }
+
+const joined = (a: Checks, b: Checks): Checks => ({
+  fields: [...new Set([...a.fields, ...b.fields])],
+  people: [...new Set([...a.people, ...b.people])],
+  dishes: [...new Set([...a.dishes, ...b.dishes])],
+});
 
 const isSameList = (a: string[], b: string[]) =>
   a.length === b.length && a.every((one, index) => one === b[index]);
@@ -157,6 +252,7 @@ export function VisitForm({
   action,
   onSave,
   failed,
+  voice,
   children,
 }: {
   draft: VisitDraft;
@@ -168,6 +264,8 @@ export function VisitForm({
   action: string;
   onSave: () => void;
   failed: boolean;
+  /** Without it, there is no microphone. */
+  voice?: Voice;
   children?: ReactNode;
 }) {
   const [picked, setPicked] = useState(0);
@@ -196,12 +294,16 @@ export function VisitForm({
         .map(({ name }) => name)
         .filter((name) => !dishes.names.some((dish) => sameName(dish, name)))
         .slice(0, fewIdeas);
+  const { checks } = draft;
+  const mustLook = (field: CheckedField) => checks.fields.includes(field);
   const openSheet = (sheet: "day" | "people" | "kind" | "dishes") => {
     Keyboard.dismiss();
+    if (sheet === "day") draft.looked("day");
     setOpen(sheet);
   };
   const ask = (one: Asked) => {
     Keyboard.dismiss();
+    draft.lookedAtDish(one.name);
     setAsked(one);
   };
 
@@ -336,11 +438,24 @@ export function VisitForm({
 
           <View style={{ paddingHorizontal: 20, gap: 10 }}>
             <PhotoProblem {...photos} />
+            {mustLook("place") || mustLook("score") || mustLook("price") ? (
+              <View style={styles.dishes}>
+                {mustLook("place") ? <CheckTag>{checkWords.place}</CheckTag> : null}
+                {mustLook("score") ? <CheckTag>{checkWords.score}</CheckTag> : null}
+                {mustLook("price") ? <CheckTag>{checkWords.price}</CheckTag> : null}
+              </View>
+            ) : null}
             <View style={styles.between}>
               <Question>What I had</Question>
               <TextInput
                 accessibilityLabel="Price"
-                accessibilityHint={draft.badPrice ? "Use a price like 12.50" : undefined}
+                accessibilityHint={
+                  draft.badPrice
+                    ? "Use a price like 12.50"
+                    : mustLook("price")
+                      ? checkWords.price
+                      : undefined
+                }
                 placeholder="£ Price"
                 value={draft.price}
                 onChangeText={draft.setPrice}
@@ -364,6 +479,7 @@ export function VisitForm({
                   key={`${index} ${dish}`}
                   name={dish}
                   rating={ratingOf(dishes.ratings, dish)}
+                  toCheck={checks.dishes.some((one) => sameName(one, dish))}
                   onRate={() => ask({ name: dish, isNew: false })}
                   onRemove={() => dishes.removeAt(index)}
                 />
@@ -401,7 +517,12 @@ export function VisitForm({
             ) : null}
 
             <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
-              <Tile label="When" value={dayName(day, "short")} onPress={() => openSheet("day")}>
+              <Tile
+                label="When"
+                value={dayName(day, "short")}
+                toCheck={mustLook("day")}
+                onPress={() => openSheet("day")}
+              >
                 <CalendarDays size={22} color={colours.muted} />
               </Tile>
               <Tile
@@ -415,6 +536,9 @@ export function VisitForm({
                 }
                 spoken={people.length > 0 ? people.join(", ") : undefined}
                 quiet={people.length === 0}
+                toCheck={checks.people.some((name) =>
+                  people.some((other) => sameName(other, name)),
+                )}
                 onPress={() => openSheet("people")}
               >
                 {people.length === 0 ? (
@@ -430,7 +554,7 @@ export function VisitForm({
             </View>
 
             <View style={[styles.note, { backgroundColor: colours.card }]}>
-              <View style={styles.between}>
+              <View style={[styles.between, { flexWrap: "wrap" }]}>
                 <Text size={14} colour={colours.muted}>
                   Note for future me
                 </Text>
@@ -445,10 +569,13 @@ export function VisitForm({
                       Done
                     </Text>
                   </Pressable>
+                ) : mustLook("note") ? (
+                  <CheckTag />
                 ) : null}
               </View>
               <TextInput
                 accessibilityLabel="Note for future me"
+                accessibilityHint={mustLook("note") ? spokenCheck : undefined}
                 placeholder="What should I remember next time?"
                 value={draft.note}
                 onChangeText={draft.setNote}
@@ -459,7 +586,7 @@ export function VisitForm({
                 onContentSizeChange={showTyping}
                 onBlur={() => setWriting(false)}
                 multiline
-                maxLength={1000}
+                maxLength={longestNote}
                 {...typed}
                 style={[styles.writing, { color: colours.ink }]}
               />
@@ -477,20 +604,29 @@ export function VisitForm({
           </View>
         </ScrollView>
       </GestureDetector>
-      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 8 }}>
-        {failed ? (
-          <Text accessibilityRole="alert" style={{ marginBottom: 10 }}>
-            That didn’t save. Everything you typed is still here, so try again.
-          </Text>
-        ) : null}
-        <Button
-          label={draft.missing ?? action}
-          tone={draft.missing ? "card" : "accent"}
-          disabled={draft.missing !== undefined && draft.score !== undefined}
-          onPress={draft.score === undefined ? showScore : onSave}
-          style={{ borderRadius: 18 }}
-        />
-      </View>
+      {voice?.isOpen ? (
+        <VoicePanel voice={voice} />
+      ) : (
+        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 8 }}>
+          {failed ? (
+            <Text accessibilityRole="alert" style={{ marginBottom: 10 }}>
+              That didn’t save. Everything you typed is still here, so try again.
+            </Text>
+          ) : null}
+          {voice ? <VoiceProblem voice={voice} /> : null}
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Button
+              label={draft.missing ?? action}
+              tone={draft.missing ? "card" : "accent"}
+              disabled={draft.missing !== undefined && draft.score !== undefined}
+              onPress={draft.score === undefined ? showScore : onSave}
+              style={{ flex: 1, borderRadius: 18 }}
+            />
+            {voice ? <VoiceButton voice={voice} isSmall /> : null}
+          </View>
+        </View>
+      )}
+      {voice ? <VoiceSheets voice={voice} /> : null}
       {open === "day" ? (
         <DaySheet day={day} onDay={draft.setVisitedOn} onClose={() => setOpen(undefined)} />
       ) : null}
@@ -516,8 +652,12 @@ export function VisitForm({
       {open === "people" ? (
         <PeopleSheet
           people={people}
+          toCheck={checks.people}
           onPeople={draft.setPeople}
-          onClose={() => setOpen(undefined)}
+          onClose={() => {
+            draft.lookedAtPeople();
+            setOpen(undefined);
+          }}
         />
       ) : null}
       {open === "kind" ? (
@@ -538,6 +678,7 @@ function Tile({
   value,
   spoken = value,
   quiet = false,
+  toCheck = false,
   onPress,
   children,
 }: {
@@ -545,6 +686,7 @@ function Tile({
   value: string;
   spoken?: string;
   quiet?: boolean;
+  toCheck?: boolean;
   onPress: () => void;
   children: ReactNode;
 }) {
@@ -552,7 +694,7 @@ function Tile({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${spoken}`}
+      accessibilityLabel={[label, spoken, toCheck && spokenCheck].filter(Boolean).join(", ")}
       onPress={onPress}
       style={({ pressed }) => [
         styles.tile,
@@ -563,6 +705,11 @@ function Tile({
         <Text size={14} colour={colours.muted}>
           {label}
         </Text>
+        {toCheck ? (
+          <View style={{ flexDirection: "row" }}>
+            <CheckTag />
+          </View>
+        ) : null}
         <Text weight={600} numberOfLines={2} colour={quiet ? colours.accent : colours.ink}>
           {value}
         </Text>

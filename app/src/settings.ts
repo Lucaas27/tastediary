@@ -9,7 +9,9 @@ type Setting =
   | "draft"
   | "rules-asked"
   | "nearby-hidden"
-  | "discover";
+  | "discover"
+  | "voice"
+  | "voice-server";
 
 export function readSetting(name: Setting) {
   return db.getAllSync<{ value: string }>("SELECT value FROM settings WHERE name = ?", [name])[0]

@@ -43,6 +43,7 @@ import {
 } from "./outbox";
 import { clearLeftoverPhotos, deletePhoto, photoFinder, photoUri, writePhoto } from "./photos";
 import { reloadPlaces } from "./places";
+import { turnVoice } from "./voice-choice";
 import {
   insertRecord,
   isPlace,
@@ -636,6 +637,8 @@ function clearDiary() {
   forgetRefused();
   noteReadAll(false);
   forgetDraft();
+  // The next person here says yes to it for themselves.
+  turnVoice(false);
   clearLeftoverPhotos();
   reloadPlaces();
 }

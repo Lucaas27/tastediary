@@ -28,6 +28,7 @@ A simulated one can't prove these.
 - [ ] Every screen added since version 1.23, in dark and light.
 - [ ] Saving a place by sharing it from another app, and the line about places near you.
 - [ ] An invitation link opens the app by itself. See "Trying a link" in [Our own address](our-own-address.md).
+- [ ] Logging a visit by voice: the question about the microphone, Apple's download, live words, a phone call, headphones, and music that carries on afterwards. A simulated iPhone can't listen.
 - [ ] Every main screen with VoiceOver.
 - [ ] A photo sent to the account has lost its location. The rest of the checklist is in [Privacy promises](privacy-promises.md).
 

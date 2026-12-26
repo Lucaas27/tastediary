@@ -72,6 +72,7 @@ export function PlacePicker({
   onChoice,
   savedNote,
   shared,
+  onArea,
 }: {
   label: string;
   choice: PlaceChoice;
@@ -80,6 +81,8 @@ export function PlacePicker({
   savedNote?: string;
   /** What a maps app said about the place, for the search and for adding it by hand. */
   shared?: MapPlace;
+  /** Hears where the search is looking. */
+  onArea?: (position: Position | undefined) => void;
 }) {
   const { saved } = useChosenPlace(choice);
   const search = (text = "") => onChoice({ step: "search", text });
@@ -91,6 +94,7 @@ export function PlacePicker({
         label={label}
         text={text}
         shared={shared?.position}
+        onArea={onArea}
         onText={search}
         onPick={(place, known) =>
           onChoice(known ? { step: "saved", id: known.id } : { step: "found", place })

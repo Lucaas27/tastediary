@@ -4,6 +4,7 @@ import { sameName } from "../names";
 import { usePeople } from "../places";
 import { useTheme } from "../theme";
 import { Button } from "./button";
+import { CheckTag, spokenCheck } from "./check-tag";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
 import { Tick } from "./tick";
@@ -11,10 +12,13 @@ import { Tick } from "./tick";
 /** Say who else was there. Names come from earlier visits, or are typed. Never from Contacts. */
 export function PeopleSheet({
   people,
+  toCheck = [],
   onPeople,
   onClose,
 }: {
   people: string[];
+  /** Names that were only heard. */
+  toCheck?: string[];
   onPeople: (people: string[]) => void;
   onClose: () => void;
 }) {
@@ -27,6 +31,8 @@ export function PeopleSheet({
   const { colours, isDark } = useTheme();
   const all = [...typed.map((name) => ({ name, visits: 0 })), ...known];
   const isThere = (name: string) => people.some((other) => sameName(other, name));
+
+  const isHeard = (name: string) => toCheck.some((other) => sameName(other, name));
 
   const add = (typedName = text) => {
     const name = typedName.trim();
@@ -76,7 +82,7 @@ export function PeopleSheet({
           <Pressable
             key={name}
             accessibilityRole="checkbox"
-            accessibilityLabel={name}
+            accessibilityLabel={isHeard(name) ? `${name}, ${spokenCheck}` : name}
             accessibilityState={{ checked }}
             onPress={() =>
               onPeople(
@@ -98,6 +104,7 @@ export function PeopleSheet({
                     : `${visits} visits together`}
               </Text>
             </View>
+            {isHeard(name) ? <CheckTag /> : null}
             <Tick checked={checked} />
           </Pressable>
         );

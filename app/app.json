@@ -33,7 +33,8 @@
       }
     },
     "android": {
-      "package": "com.tastediary.app"
+      "package": "com.tastediary.app",
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
     "plugins": [
       "expo-router",
@@ -53,7 +54,7 @@
         {
           "cameraPermission": "TasteDiary uses the camera to add photos of what you ate and drank to your visits, and to read menus.",
           "photosPermission": "TasteDiary uses the photos you choose to show what you ate and drank on your visits, and to read menus.",
-          "microphonePermission": false
+          "microphonePermission": "TasteDiary listens only after you tap the microphone, to fill in your visit."
         }
       ],
       [
