@@ -1,7 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { renderRouter } from "expo-router/testing-library";
-import { AccessibilityInfo, Alert, AppState, Dimensions } from "react-native";
+import { AccessibilityInfo, Alert, AppState, Dimensions, StyleSheet } from "react-native";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { db } from "../src/db";
 import { dayName, reloadPlaces, saveVisit, saveWant, today } from "../src/places";
@@ -237,22 +237,40 @@ it("changes a visit, starting from everything it has", async () => {
   expect(db.getAllSync("SELECT * FROM dishes")).toEqual([]);
 });
 
-it("shows what you order most, and how long there was between visits", async () => {
+it("shows every dish with the most ordered first, and how long there was between visits", async () => {
   const place = { name: "Test Café", kind: "Coffee" as const };
   saveVisit({ place, score: 6, visitedOn: "2020-01-01", dishes: ["Tea", "Cake"] });
   saveVisit({ place, score: 7, visitedOn: "2020-01-06", dishes: ["Toast", "tea"] });
   await open("/");
   await press("Rating");
   await fireEvent.press((await screen.findAllByText("Test Café"))[0]!);
-  const ordered = await screen.findAllByLabelText(/, \d times?$/);
-  expect(ordered.map((dish) => dish.props.accessibilityLabel)).toEqual([
-    "tea, 2 times",
-    "Toast, 1 time",
-    "Cake, 1 time",
-  ]);
   expect(screen.getByLabelText("First visit, 1 Jan 2020")).toBeOnTheScreen();
   expect(screen.getByLabelText("Last visit, 6 Jan 2020")).toBeOnTheScreen();
   expect(screen.getByText("5 days earlier")).toBeOnTheScreen();
+  await press("See all 3 dishes");
+  const ordered = screen.getAllByLabelText(/, not rated/).filter(({ props }) => !props.onClick);
+  expect(ordered.map((dish) => dish.props.accessibilityLabel)).toEqual([
+    "tea, not rated, 2 times",
+    "Toast, not rated",
+    "Cake, not rated",
+  ]);
+});
+
+it("makes room on the form for a name in large text, so it stays below the close button", async () => {
+  saveVisit({ place: { name: "Test Café", kind: "Coffee" }, score: 6, visitedOn: "2020-01-01" });
+  await open("/");
+  await fireEvent.press((await screen.findAllByText("Test Café"))[0]!);
+  await press("Log a visit");
+  const numbersFrom = () =>
+    StyleSheet.flatten(screen.getByTestId("score-row").parent!.props.style).top as number;
+  const layout = (height: number) =>
+    fireEvent(screen.getByTestId("visit-title"), "layout", { nativeEvent: { layout: { height } } });
+  const usual = numbersFrom();
+  await layout(120);
+  expect(numbersFrom()).toBe(usual);
+  await layout(260);
+  // The name itself, the button above it with a gap, and the space below.
+  expect(numbersFrom()).toBe(usual - 226 + 260 + 44 + 12 + 10);
 });
 
 it("says so when a visit isn't there to change", async () => {

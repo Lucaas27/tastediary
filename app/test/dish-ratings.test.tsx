@@ -2,7 +2,7 @@ import { act, fireEvent, renderHook, screen } from "@testing-library/react-nativ
 import { renderRouter } from "expo-router/testing-library";
 import { Alert } from "react-native";
 import { db } from "../src/db";
-import { type DishRating, dishesAt, type Rating } from "../src/dish-ratings";
+import { bestFirst, type DishRating, dishesAt, type Rating } from "../src/dish-ratings";
 import { reloadPlaces, saveVisit, usePlaces } from "../src/places";
 import { readRecords } from "../src/records";
 
@@ -89,10 +89,10 @@ it("starts a change from the ratings it has, and asks before throwing a new one 
 it("rates a dish of an old visit on the place's page, and saves it at once", async () => {
   had("2020-01-01", ["Tea", "Cake"]);
   await open(`/place/${placeId()}`);
-  await press("Rate Tea");
+  await press("Tea, not rated");
   await tapOutside();
   expect(newest().dishRatings).toEqual([]);
-  await press("Rate Tea");
+  await press("Tea, not rated");
   await press("Loved it");
   expect(newest()).toMatchObject({
     dishes: ["Tea", "Cake"],
@@ -102,7 +102,7 @@ it("rates a dish of an old visit on the place's page, and saves it at once", asy
   expect(screen.getByText("Order again")).toBeOnTheScreen();
   await press("Tea, Loved it");
   await press("Remove rating");
-  expect(button("Rate Tea")).toBeOnTheScreen();
+  expect(button("Tea, not rated")).toBeOnTheScreen();
   expect(screen.queryByText("Order again")).toBeNull();
 });
 
@@ -111,36 +111,121 @@ it("says so when a rating can't be saved", async () => {
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
   had("2020-01-01", ["Tea"]);
   await open(`/place/${placeId()}`);
-  await press("Rate Tea");
+  await press("Tea, not rated");
   jest.spyOn(db, "withTransactionSync").mockImplementationOnce(() => {
     throw new Error("disk full");
   });
   await press("OK");
   expect(alert).toHaveBeenCalledWith("That didn’t work", expect.any(String));
-  expect(button("Rate Tea")).toBeOnTheScreen();
+  expect(button("Tea, not rated")).toBeOnTheScreen();
 });
 
-it("sorts a place's dishes by the latest rating, with the earlier ones below", async () => {
-  had("2020-01-01", ["Ramen", "Pie"], { Ramen: "loved", Pie: "not-again" });
-  had("2020-01-02", ["ramen", "Tea"], { ramen: "loved" });
-  had("2020-01-03", ["Ramen", "Pie", "Bun"], { Ramen: "not-again", Pie: "loved", Bun: "ok" });
-  // Had again without a rating, so the one before it still counts.
-  had("2020-01-04", ["Ramen"]);
-  await open(`/place/${placeId()}`);
-  const heading = await screen.findByText("Order again");
-  expect(heading).toBeOnTheScreen();
-  expect(screen.getByLabelText("Pie, 2 times, Rated Not again once before")).toBeOnTheScreen();
-  expect(screen.getByLabelText("Ramen, 4 times, Loved it 2 times before")).toBeOnTheScreen();
-  expect(screen.getByText("Also had")).toBeOnTheScreen();
-  expect(screen.getByLabelText("Bun, 1 time")).toBeOnTheScreen();
-  expect(screen.getByLabelText("Tea, 1 time")).toBeOnTheScreen();
-  const { result } = await renderHook(() => usePlaces());
-  expect(dishesAt(result.current[0]!).map(({ name, rating }) => [name, rating])).toEqual([
-    ["Ramen", "not-again"],
-    ["Pie", "loved"],
-    ["Bun", "ok"],
-    ["Tea", undefined],
-  ]);
+describe("a place's dishes", () => {
+  const labels = (pattern: RegExp) =>
+    screen.queryAllByLabelText(pattern).map(({ props }) => props.accessibilityLabel);
+  const all = (names: string[], rating: Rating) =>
+    Object.fromEntries(names.map((name) => [name, rating]));
+
+  it("shows what to order again and what not to, and the rest with what you said before", async () => {
+    had("2020-01-01", ["Ramen", "Pie"], { Ramen: "loved", Pie: "not-again" });
+    had("2020-01-02", ["ramen", "Tea"], { ramen: "loved" });
+    had("2020-01-03", ["Ramen", "Pie", "Bun"], { Ramen: "not-again", Pie: "loved", Bun: "ok" });
+    // Had again without a rating, so the one before it still counts.
+    had("2020-01-04", ["Ramen"]);
+    await open(`/place/${placeId()}`);
+    expect(await screen.findByText("Order again")).toBeOnTheScreen();
+    expect(screen.getByText("Not again")).toBeOnTheScreen();
+    expect(screen.queryByText("Also had")).toBeNull();
+    expect(screen.queryByText(/before$/)).toBeNull();
+    expect(labels(/times$/)).toEqual(["Pie, Loved it, 2 times", "Ramen, Not again, 4 times"]);
+    expect(screen.getByText("4×")).toBeOnTheScreen();
+    await press("See all 4 dishes");
+    expect(screen.getByText("Your dishes")).toBeOnTheScreen();
+    expect(labels(/^(Pie|Ramen),.* before$|^(Bun, OK|Tea, not rated)$/)).toEqual(
+      expect.arrayContaining([
+        "Pie, Loved it, 2 times, Rated Not again once before",
+        "Bun, OK",
+        "Tea, not rated",
+        "Ramen, Not again, 4 times, Loved it 2 times before",
+      ]),
+    );
+    await press("Done");
+    expect(screen.queryByText("Your dishes")).toBeNull();
+    const { result } = await renderHook(() => usePlaces());
+    expect(bestFirst(dishesAt(result.current[0]!)).map(({ name }) => name)).toEqual([
+      "Pie",
+      "Bun",
+      "Tea",
+      "Ramen",
+    ]);
+  });
+
+  it("starts with five of each, and opens the rest in the same place", async () => {
+    const loved = ["A1", "A2", "A3", "A4", "A5", "A6", "A7"];
+    had("2020-01-01", loved, all(loved, "loved"));
+    await open(`/place/${placeId()}`);
+    // The tags are above the visits, and only they aren't buttons.
+    const tags = () =>
+      screen
+        .getAllByLabelText(/^A\d, Loved it$/)
+        .filter(({ props }) => props.accessibilityRole !== "button").length;
+    expect(await screen.findByText("+2 more")).toBeOnTheScreen();
+    expect(tags()).toBe(5);
+    expect(button("See all 7 dishes")).toBeOnTheScreen();
+    expect(button("2 more dishes")).toBeCollapsed();
+    await press("2 more dishes");
+    expect(tags()).toBe(7);
+    // Every dish is there now.
+    expect(button("See all 7 dishes")).toBeNull();
+    expect(button("Show less")).toBeExpanded();
+    await press("Show less");
+    expect(tags()).toBe(5);
+  });
+
+  it("never hides just one", async () => {
+    const loved = ["A1", "A2", "A3", "A4", "A5", "A6"];
+    had("2020-01-01", loved, all(loved, "loved"));
+    had("2020-01-02", ["B1", "B2", "B3", "B4", "B5"], all(["B1"], "loved"));
+    await open(`/place/${placeId()}`);
+    // Seven loved ones above, then six and five in the visits.
+    expect(
+      (await screen.findAllByText(/^\+\d more$/)).map(({ children }) => children.join("")),
+    ).toEqual(["+2 more", "+2 more"]);
+  });
+
+  it.each([
+    [["Tea"], "See your dish", "Your dish"],
+    [["Tea", "Cake"], "See both dishes", "Your dishes"],
+    [["Tea", "Cake", "Pie"], "See all 3 dishes", "Your dishes"],
+  ])("has only a way to %s before anything is rated", async (dishes, link, title) => {
+    had("2020-01-01", dishes);
+    await open(`/place/${placeId()}`);
+    await press(link);
+    expect(screen.getByText(title)).toBeOnTheScreen();
+    expect(screen.queryByText("Order again")).toBeNull();
+    expect(screen.queryByText("Not again")).toBeNull();
+  });
+
+  it("has nothing above the visits without a dish", async () => {
+    had("2020-01-01", []);
+    await open(`/place/${placeId()}`);
+    expect(await screen.findByText("Only a score")).toBeOnTheScreen();
+    expect(screen.queryByText(/^See /)).toBeNull();
+  });
+
+  it("starts a visit with four, says once how to rate them, and rates one of the rest", async () => {
+    had("2020-01-01", ["Tea", "Cake"]);
+    had("2020-01-02", ["D1", "D2", "D3", "D4", "D5", "D6"]);
+    await open(`/place/${placeId()}`);
+    expect(await screen.findAllByText("Tap a dish to rate it")).toHaveLength(1);
+    expect(button("D4, not rated")).toBeOnTheScreen();
+    expect(button("D5, not rated")).toBeNull();
+    await press("2 more dishes");
+    await press("D6, not rated");
+    await press("OK");
+    expect(button("D6, OK")).toBeOnTheScreen();
+    expect(button("Show less")).toBeExpanded();
+  });
 });
 
 it("puts visits with a dish you loved first in a search", async () => {

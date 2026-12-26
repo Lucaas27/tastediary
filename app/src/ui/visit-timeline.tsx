@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Pencil } from "lucide-react-native";
+import { CircleDashed, Pencil } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { type Rating, ratingOf, ratingWords } from "../dish-ratings";
@@ -20,23 +20,39 @@ import { Photo } from "./photo";
 import { RatingMark } from "./rating-mark";
 import { RatingSheet } from "./rating-sheet";
 import { ScoreCup } from "./score-cup";
+import { mostDishes, useFew } from "./show-more";
 import { Text } from "./text";
 
 /** Every visit to a place, newest first, on a line with the time between them. */
 export function VisitTimeline({ place }: { place: Place }) {
-  return place.visits.map((visit, index) => (
-    <TimelineVisit
-      key={visit.id}
-      visit={visit}
-      kind={place.kind}
-      before={place.visits[index + 1]}
-    />
-  ));
+  const { colours } = useTheme();
+  const hasUnrated = place.visits.some(({ dishes, dishRatings }) =>
+    dishes.some((dish) => !ratingOf(dishRatings, dish)),
+  );
+  return (
+    <>
+      {/* Said once, not under every old visit. */}
+      {hasUnrated ? (
+        <Text size={14} colour={colours.muted} style={styles.hint}>
+          Tap a dish to rate it
+        </Text>
+      ) : null}
+      {place.visits.map((visit, index) => (
+        <TimelineVisit
+          key={visit.id}
+          visit={visit}
+          kind={place.kind}
+          before={place.visits[index + 1]}
+        />
+      ))}
+    </>
+  );
 }
 
 function TimelineVisit({ visit, kind, before }: { visit: Visit; kind: Kind; before?: Visit }) {
   const { colours } = useTheme();
   const router = useRouter();
+  const { shown, more } = useFew(visit.dishes, mostDishes);
   const date = toDate(visit.visitedOn);
   const year = date.getFullYear();
   const about = [
@@ -68,14 +84,15 @@ function TimelineVisit({ visit, kind, before }: { visit: Visit; kind: Kind; befo
         </View>
       </View>
       <View style={{ flex: 1, paddingBottom: before ? 18 : 8 }}>
-        <View style={{ flexDirection: "row", gap: 4 }}>
+        <View style={{ flexDirection: "row" }}>
           <View style={{ flex: 1, gap: 3, paddingTop: 2 }}>
             {visit.dishes.length > 0 ? (
               <View style={styles.dishes}>
-                {visit.dishes.map((dish, index) => (
+                {shown.map((dish, index) => (
                   // Two of the same dish are fine, and nothing else tells them apart.
                   <HadDish key={`${index} ${dish}`} dish={dish} visit={visit} />
                 ))}
+                {more}
               </View>
             ) : null}
             {about ? (
@@ -140,25 +157,19 @@ function HadDish({ dish, visit }: { dish: string; visit: Visit }) {
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={rating ? `${dish}, ${ratingWords[rating]}` : `Rate ${dish}`}
-        accessibilityHint={rating ? "Changes your rating" : undefined}
+        accessibilityLabel={`${dish}, ${rating ? ratingWords[rating] : "not rated"}`}
+        accessibilityHint={rating ? "Changes your rating" : "Rates this dish"}
         onPress={() => setIsAsking(true)}
-        // With large text, "Rate" goes below a long name and doesn't break it.
-        style={[styles.dish, !rating && { flexWrap: "wrap" }]}
+        style={styles.dish}
       >
         {rating ? (
-          <View style={styles.mark}>
-            <RatingMark rating={rating} size={17} colour={colours.accent} />
-          </View>
-        ) : null}
-        <Text weight={600} size={17} style={{ flexShrink: 1 }}>
+          <RatingMark rating={rating} size={16} colour={colours.accent} />
+        ) : (
+          <CircleDashed size={16} color={colours.muted} strokeWidth={2.25} />
+        )}
+        <Text weight={600} size={15} style={{ flexShrink: 1 }}>
           {dish}
         </Text>
-        {rating ? null : (
-          <Text weight={600} size={15} colour={colours.accent}>
-            Rate
-          </Text>
-        )}
       </Pressable>
       {isAsking ? (
         <RatingSheet dish={dish} rating={rating} onRate={rate} onClose={() => setIsAsking(false)} />
@@ -168,21 +179,31 @@ function HadDish({ dish, visit }: { dish: string; visit: Visit }) {
 }
 
 const styles = StyleSheet.create({
+  // Close under the heading.
+  hint: { marginTop: -12, marginBottom: 16 },
   // Lines tall enough for a finger, with the first one level with the score.
-  dishes: { marginTop: -10 },
+  dishes: { marginTop: -10, flexDirection: "row", flexWrap: "wrap", columnGap: 12 },
   dish: {
     minHeight: 44,
+    minWidth: 44,
+    maxWidth: "100%",
     paddingVertical: 4,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
   },
-  mark: { width: 18, alignItems: "center" },
   date: { width: 34, alignItems: "center", paddingTop: 2 },
   line: { position: "absolute", left: 21, top: 0, bottom: 0, width: 2 },
   dot: { height: 48, borderRadius: 22 },
-  // Level with the first line, with its touch area reaching the edge of the screen.
-  edit: { width: 44, height: 44, marginTop: -8, marginRight: -12, padding: 13 },
+  // Level with the first line. Its touch area reaches the edge of the screen, to leave the dishes room.
+  edit: {
+    width: 44,
+    height: 44,
+    marginTop: -8,
+    marginRight: -20,
+    paddingVertical: 13,
+    paddingLeft: 5,
+  },
   photos: {
     flexDirection: "row",
     flexWrap: "wrap",

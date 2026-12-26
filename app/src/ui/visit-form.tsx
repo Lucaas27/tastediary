@@ -9,6 +9,7 @@ import {
   type ScrollViewInstance,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
@@ -206,6 +207,9 @@ export function VisitForm({
 
   const scroll = useNativeGesture({ disableReanimated: true });
   const form = useRef<ScrollViewInstance>(null);
+  // Next to the photos there is no room for big letters, so those go below.
+  const isBigText = useWindowDimensions().fontScale > 1.2;
+  const [titleHeight, setTitleHeight] = useState(0);
   const view = useRef({ top: 0, height: 0 });
   /** Brings the box being typed in above the keyboard, and above the save button. */
   const showTyping = () => {
@@ -242,7 +246,8 @@ export function VisitForm({
           contentContainerStyle={{ paddingBottom: 20 }}
         >
           <ScoreHero
-            height={top + 226}
+            // Large text makes the name and address taller, and they must stay below the buttons.
+            height={top + Math.max(226, 44 + 12 + titleHeight + styles.title.paddingBottom)}
             scroll={scroll}
             shaded={uri !== undefined}
             score={draft.score}
@@ -276,50 +281,56 @@ export function VisitForm({
               ) : null}
             </View>
             <View style={styles.title}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text
-                  accessibilityRole="header"
-                  weight={600}
-                  size={28}
-                  colour={onPicture.ink}
-                  numberOfLines={2}
-                >
-                  {place.name}
-                </Text>
-                <View style={{ marginVertical: 4 }}>
-                  <KindPill kind={place.kind} onPress={() => openSheet("kind")} />
-                </View>
-                <View style={styles.where}>
-                  {subtitle ? (
-                    <Text
-                      size={15}
-                      colour={onPicture.ink}
-                      numberOfLines={2}
-                      style={{ flexShrink: 1 }}
-                    >
-                      {subtitle}
-                    </Text>
-                  ) : null}
-                  {onChangePlace ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Change place"
-                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 24 }}
-                      onPress={onChangePlace}
-                    >
+              <View
+                testID="visit-title"
+                onLayout={({ nativeEvent }) => setTitleHeight(nativeEvent.layout.height)}
+                style={isBigText ? { gap: 12 } : styles.beside}
+              >
+                <View style={isBigText ? { gap: 4 } : { flex: 1, gap: 4 }}>
+                  <Text
+                    accessibilityRole="header"
+                    weight={600}
+                    size={28}
+                    colour={onPicture.ink}
+                    numberOfLines={2}
+                  >
+                    {place.name}
+                  </Text>
+                  <View style={{ marginVertical: 4 }}>
+                    <KindPill kind={place.kind} onPress={() => openSheet("kind")} />
+                  </View>
+                  <View style={styles.where}>
+                    {subtitle ? (
                       <Text
                         size={15}
-                        weight={600}
                         colour={onPicture.ink}
-                        style={{ textDecorationLine: "underline" }}
+                        numberOfLines={2}
+                        style={{ flexShrink: 1 }}
                       >
-                        Change
+                        {subtitle}
                       </Text>
-                    </Pressable>
-                  ) : null}
+                    ) : null}
+                    {onChangePlace ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Change place"
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 24 }}
+                        onPress={onChangePlace}
+                      >
+                        <Text
+                          size={15}
+                          weight={600}
+                          colour={onPicture.ink}
+                          style={{ textDecorationLine: "underline" }}
+                        >
+                          Change
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </View>
+                <PhotoStrip {...photos} shown={shown} onShow={setPicked} />
               </View>
-              <PhotoStrip {...photos} shown={shown} onShow={setPicked} />
             </View>
           </ScoreHero>
 
@@ -563,14 +574,8 @@ function Tile({
 
 const styles = StyleSheet.create({
   top: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 16 },
-  title: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-  },
+  title: { flex: 1, justifyContent: "flex-end", paddingHorizontal: 20, paddingBottom: 10 },
+  beside: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
   where: { flexDirection: "row", alignItems: "center", gap: 8 },
   between: {
     flexDirection: "row",
