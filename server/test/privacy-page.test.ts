@@ -64,6 +64,8 @@ it.each([
 	"The result of the check on each photo, whether you asked us to look again, and what we decided and when.",
 	"A computer decides two things about you by itself. One is the photo check below. The other is whether your photos wait before everyone can see them in public lists.",
 	"The people in your lists still see them once they’ve been checked.",
+	"and keep people safe. We also count how people use TasteDiary, such as how many come back each week, how many visits they log and how many share a list. A computer does the counting, and we see only the totals, never who. We don’t use them for anything else.",
+	"<strong>Because we have a fair reason to:</strong> dealing with reports, stopping misuse, fixing errors, showing the map, answering messages and counting how people use the app.",
 ])("promises: %s", async (sentence) => {
 	expect(await (await request("GET", "/privacy")).text()).toContain(sentence);
 });

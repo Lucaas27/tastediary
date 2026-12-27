@@ -13,6 +13,7 @@ import { listInterests } from "./list-interests.ts";
 import { listTalk } from "./list-talk.ts";
 import { lists } from "./lists.ts";
 import { logProblem } from "./log.ts";
+import { noteTotals } from "./metrics.ts";
 import { forgetCounts, notices } from "./notices.ts";
 import { notTooManyPages } from "./not-too-often.ts";
 import { isOurOwn, onlyWhatMayBeRecorded } from "./own-address.ts";
@@ -131,6 +132,7 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 		saveHeld,
 		clearHandled,
 		deleteRemoved,
+		() => noteTotals(env.DB).run(),
 		() =>
 			env.DB.batch([
 				forgetDeleted(env.DB),
