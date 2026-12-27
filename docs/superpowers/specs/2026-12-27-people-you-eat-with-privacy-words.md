@@ -1,47 +1,43 @@
 # Privacy words for "The people you eat with"
 
-Status: waiting for Lucas. Nothing is shared until he approves these. Each set goes on the privacy page before its part ships, with the new date at the top. Everything not listed here stays as it is.
+Status: waiting for Lucas. Each set goes on the privacy page before its part ships. Everything else on the page stays.
 
 ## 1. Sharing scores (part 2)
 
-**At the top, instead of "Your diary is private unless you put a visit in a list you share."**
+**At the top**
 
-> Your diary is private unless you put a visit in a list you share. If you agree to share scores with someone, they also see your average score for each place.
+> Your diary is private unless you put a visit in a list you share. People you share scores with also see your average for each place.
 
-**What we keep, a new line after "Your lists"**
+**What we keep**
 
-> **People you share scores with.** Who they are, which names in your diary are theirs, and the places whose score you hide. An unused invite is kept as a scrambled code, works for one person once, and expires after 14 days. If you say no to a request, we remember that for 30 days so they can't ask again. Up to 20 invites and requests can wait at a time.
+> **People you share scores with.** Who they are, their names in your diary, and scores you hide. Unused invites are kept as scrambled codes for 14 days, and a no to a request for 30 days.
 
-**Who can see it, a new line after "People in a list with you"**
+**Who can see it**
 
-> **People you share scores with** see your name, photo and account code, and your average score for each place, with new ones as you go. A new score can show that you went there lately. They don't see your visits, dates, dishes, notes or prices, or any place you added by hand. You both have to agree first. You can hide a place's score from them. That doesn't hide a visit you put in a list.
+> **People you share scores with** see your name, photo, account code and average score for each place. A new score can show you went there lately. They don't see your visits, or places you added by hand. You both agree first, and you can hide a score or stop at any time. Visits in shared lists still show.
 
-**How long we keep it, a new line**
+**How long we keep it**
 
-> **What you share with someone:** until either of you stops, blocks the other or deletes their account. It goes from their app the next time it reaches our server. If it can't reach us, scores go from their phone within a week.
-
-**Why the law lets us:** "your account, diary and lists" becomes "your account, diary, lists and what you share with people you choose".
+> **Sharing scores:** until either of you stops. Scores leave the other person's phone within a week.
 
 ## 2. Sharing meals (part 4)
 
-People who already share scores are asked again before any meal is shared.
+People who already share scores are asked again first.
 
 **At the top**
 
-> Your diary is private unless you put a visit in a list you share, or tag someone you share meals with. They see that meal, and your average score for each place.
+> Your diary is private unless you put a visit in a list you share, or tag someone you share meals with. They also see your average for each place.
 
-**What we keep:** "People you share scores with" becomes "People you share meals with", and adds:
+**What we keep:** "share scores with" becomes "share meals with", and adds:
 
-> We also keep who is tagged in each meal, and whether they said they weren't there.
+> Who is tagged in each meal, and who said they weren't there.
 
-**Who can see it, instead of "Only you see your prices, who you were with, how you rated each dish, and any note you haven't chosen to share."**
+**Who can see it**
 
-> **Only you** see your prices and any note you haven't chosen to share. Only you see who you were with and how you rated each dish, unless you tag someone you share meals with.
+> **Only you** see your prices, and notes you haven't chosen to share. Who you were with and how you rated dishes stay private too, unless you tag someone you share meals with.
 
-**Who can see it, instead of the line from part 2**
+> **People you share meals with** see the meals you tag them in: place, day, score, dishes and how you rated them, photos, and who was there. So does everyone else tagged in that meal. Anyone you don't share meals with is counted, not named. They also see your name, photo, account code and average score for each place. A new score can show you went there lately. You both agree first, and you can hide a score or stop at any time. Hiding a score doesn't hide a meal you tagged them in.
 
-> **People you share meals with** see each meal you tag them in: the place, even one you added by hand, the day, your score, your dishes and how you rated them, your photos, and who was there. Everyone tagged in the same meal sees this, even if they don't share meals with each other. Someone who doesn't share meals with you is counted, but never named. People you share meals with also see your name, photo and account code, and your average score for each place, with new ones as you go. A new score can show that you went there lately. You both have to agree first. You can hide a place's score from them, but not a meal you tagged them in.
-
-**Companies that help us:** Apple's notifications "name a person and a list, not what was said" becomes:
+**Notifications from Apple**
 
 > Those name a person, and a list if it's about one. They never say what was said or where you ate.
