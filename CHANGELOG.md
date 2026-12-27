@@ -1,5 +1,11 @@
 # What's new in TasteDiary
 
+## 1.38.1 (2026-12-27)
+
+### Fixed
+
+- Guess where you are, never insist on a place, and show the meal in your diary at once
+
 ## 1.38.0 (2026-12-27)
 
 ### New
