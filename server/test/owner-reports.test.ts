@@ -1089,8 +1089,10 @@ it("says what waits, what is late, and which notifications weren't sent", async 
 	});
 	const calm = plain(await read("/health"));
 	expect(calm).toContain("Open reports None");
-	expect(calm).toMatch(/Nightly copy 0 minutes ago UK places GitHub names none/);
-	expect(calm).not.toContain("Late");
+	expect(calm).toMatch(
+		/Database backup 0 minutes ago Copies every account.* UK places update GitHub names none Fetches/,
+	);
+	expect(calm).not.toMatch(/ago Late/);
 	expect(asked).toHaveBeenCalledTimes(2);
 
 	await run("* * * * *", Date.UTC(2026, 0, 1, 0, 11));
@@ -1110,7 +1112,7 @@ it("says what waits, what is late, and which notifications weren't sent", async 
 	ranAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
 	const busy = plain(await read("/health"));
 	expect(busy).toContain("Open reports 1, oldest 4 days ago Answer soon");
-	expect(busy).toContain("Nightly copy 2 days ago Late");
+	expect(busy).toContain("Database backup 2 days ago Late Copies every");
 	expect(busy.match(/11 hours ago Late/g)).toHaveLength(2);
 	expect(busy).toContain("Notifications not sent in 7 days 3");
 	expect(busy).toContain("Why BadTopic, Not sent");
