@@ -93,52 +93,73 @@ type FoundRow = {
 	photos: string;
 };
 
-/**
- * For each list, how many people outside it reacted to what was `found` in it. Each counts once,
- * however much they react, and nobody in the list counts, so its people can't lift it themselves.
- * `CROSS JOIN` makes the database start from what was found.
- */
-const outsiders = `SELECT talk.list_id, count(DISTINCT talk.author_id) AS people
-	FROM found CROSS JOIN list_reactions AS talk ON talk.list_id = found.list_id
-		AND talk.person_id = found.person_id AND talk.entry_id = found.entry_id
-	WHERE ${isHeard} AND NOT EXISTS (SELECT 1 FROM list_people AS inside
-		WHERE inside.list_id = talk.list_id AND inside.person_id = talk.author_id
-			AND inside.joined_at IS NOT NULL)
-	GROUP BY talk.list_id`;
+/** The month and never the day, because most visits are added that day, and an order gives it away. */
+const addedIn = "strftime('%Y-%m', entry.added_at, 'unixepoch')";
 
 /**
  * What a list in a search is worth before its size counts: its places that more than one person has
  * been to, and the people outside it who reacted. Invented visits add nothing to it. It is worked out
  * from what was found and nothing else, so the order says nothing about visits that aren't public.
+ *
+ * Each outsider counts once, however much they react, and nobody in the list counts, so its people
+ * can't lift it themselves. `CROSS JOIN` makes the database start from what was found.
  */
-const worth = `count(DISTINCT iif(found.place IN (SELECT place FROM found
-		WHERE place IS NOT NULL GROUP BY place HAVING count(DISTINCT person_id) > 1), found.place, NULL))
-	+ coalesce((SELECT outsiders.people FROM outsiders WHERE outsiders.list_id = lists.id), 0)`;
+const worth = {
+	steps: `, popular AS MATERIALIZED (SELECT place FROM found WHERE place IS NOT NULL
+		GROUP BY place HAVING min(person_id) <> max(person_id)
+	), outsiders AS MATERIALIZED (SELECT talk.list_id, count(DISTINCT talk.author_id) AS people
+		FROM found CROSS JOIN list_reactions AS talk ON talk.list_id = found.list_id
+			AND talk.person_id = found.person_id AND talk.entry_id = found.entry_id
+		WHERE ${isHeard} AND NOT EXISTS (SELECT 1 FROM list_people AS inside
+			WHERE inside.list_id = talk.list_id AND inside.person_id = talk.author_id
+				AND inside.joined_at IS NOT NULL)
+		GROUP BY talk.list_id)`,
+	sum: "count(DISTINCT iif(place IN (SELECT place FROM popular), place, NULL))",
+	more: "UNION ALL SELECT list_id, NULL, NULL, people, 0 FROM outsiders",
+};
 
-/** The month and never the day, because most visits are added that day, and an order gives it away. */
-const addedIn = "strftime('%Y-%m', entry.added_at, 'unixepoch')";
-
-/** Public lists by the visits that match, those with the most of `first` first, then of places. */
+/**
+ * Public lists by the visits that match, those with the most of `first` first, then of places.
+ *
+ * D1 counts each row read from a step in between too. So nothing here may read a whole step once for
+ * each list, which is why `more` adds to the lists instead of being looked up. Photos are only looked
+ * up for the lists that are `chosen`.
+ */
 const foundLists = (
 	matching: string,
-	{ photosFirst = "", ofOne = mostLists + 1, first = "0" } = {},
+	{ photosFirst = "", ofOne = mostLists + 1, first = { steps: "", sum: "0", more: "" } } = {},
 ) => `WITH found AS MATERIALIZED (
-		SELECT lists.id AS list_id, entry.person_id, entry.entry_id, ${addedIn} AS added_in,
-			coalesce(diary.body ->> '$.place.overtureId', lower(trim(diary.body ->> '$.place.name'))) AS place,
-			iif(${isPhotoWaiting}, NULL, ${coverFor("?1")}) AS photo
+		SELECT lists.id AS list_id, lists.owner_id, entry.person_id, entry.entry_id,
+			${addedIn} AS added_in,
+			coalesce(diary.body ->> '$.place.overtureId', lower(trim(diary.body ->> '$.place.name'))) AS place
 		${shownVisits} ${matching}
-	), outsiders AS MATERIALIZED (${outsiders})
-	SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY owner_id
-		ORDER BY worth DESC, places DESC, latest DESC, id) AS nth
-	FROM (SELECT lists.id, lists.name, lists.owner_id, owner.name AS owner,
-		max(found.added_in) AS latest, ${first} AS worth,
-		count(DISTINCT found.place) AS places,
-		(SELECT json_group_array(json_object('personId', person_id, 'id', entry_id, 'photo', photo))
-			FROM (SELECT * FROM found AS shot WHERE shot.list_id = lists.id AND photo IS NOT NULL
-				ORDER BY ${photosFirst} added_in DESC, entry_id LIMIT ${mostPhotos})) AS photos
-	FROM found JOIN lists ON lists.id = found.list_id JOIN people AS owner ON owner.id = lists.owner_id
-	GROUP BY lists.id)) WHERE nth <= ${ofOne} ORDER BY worth DESC, places DESC, latest DESC, id
-	LIMIT ${mostLists + 1}`;
+	)${first.steps}, chosen AS MATERIALIZED (
+		SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY owner_id
+			ORDER BY worth DESC, places DESC, latest DESC, list_id) AS nth
+		FROM (SELECT list_id, max(owner_id) AS owner_id, max(latest) AS latest, sum(worth) AS worth,
+			sum(places) AS places
+		FROM (SELECT list_id, owner_id, max(added_in) AS latest, ${first.sum} AS worth,
+				count(DISTINCT place) AS places
+			FROM found GROUP BY list_id ${first.more})
+		GROUP BY list_id)) WHERE nth <= ${ofOne}
+		ORDER BY worth DESC, places DESC, latest DESC, list_id LIMIT ${mostLists + 1}
+	), shots AS MATERIALIZED (
+		SELECT list_id, json_group_array(json_object('personId', person_id, 'id', entry_id, 'photo', photo)
+			ORDER BY nth) AS photos
+		FROM (SELECT *, row_number() OVER (PARTITION BY list_id
+			ORDER BY photo IS NULL, ${photosFirst} added_in DESC, entry_id, person_id) AS nth
+			FROM (SELECT found.list_id, found.person_id, found.entry_id, found.added_in,
+					iif(${isWaiting("found.person_id", "found.entry_id")}, NULL, ${coverFor("?1")}) AS photo
+				FROM found CROSS JOIN diary
+					ON diary.person_id = found.person_id AND diary.id = found.entry_id
+				WHERE found.list_id IN (SELECT list_id FROM chosen)))
+		WHERE nth <= ${mostPhotos} AND photo IS NOT NULL GROUP BY list_id
+	)
+	SELECT lists.id, lists.name, lists.owner_id, owner.name AS owner, chosen.places,
+		coalesce((SELECT shots.photos FROM shots WHERE shots.list_id = chosen.list_id), '[]') AS photos
+	FROM chosen CROSS JOIN lists ON lists.id = chosen.list_id
+		CROSS JOIN people AS owner ON owner.id = chosen.owner_id
+	ORDER BY chosen.worth DESC, chosen.places DESC, chosen.latest DESC, chosen.list_id`;
 
 const foundFrom = (rows: Array<FoundRow>) => ({
 	lists: rows.slice(0, mostLists).map(({ id, name, owner_id, owner, places, photos }) => ({

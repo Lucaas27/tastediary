@@ -5,9 +5,14 @@ import type { SignedIn } from "./signed-in.ts";
 // Blocking, suspending, and what a report hides. Everything that shows one person something of another's must use
 // the rules here, in lists for chosen people and in public ones alike. Reporting is in `reports.ts`.
 
-/** Whether we suspended the person in `who`, or either of the two. */
+/**
+ * Whether we suspended the person in `who`, or either of the two. Each is asked about alone, because D1
+ * counts every name in an `IN (…)` as a row read, for every visit that a search looks at.
+ */
 export const isSuspended = (...who: Array<string>) =>
-	`EXISTS (SELECT 1 FROM suspensions WHERE suspensions.person_id IN (${who.join(", ")}))`;
+	`(${who
+		.map((one) => `EXISTS (SELECT 1 FROM suspensions WHERE suspensions.person_id = ${one})`)
+		.join(" OR ")})`;
 
 /**
  * Whether one of these two has blocked the other, or we suspended one of them. Someone suspended is
