@@ -85,7 +85,15 @@ it("lets two people share by an invite, each with their own names for the other"
 	const response = await ana.call("POST", "/sharing/join", { code, names: ["Sammy"] });
 	expect([response.status, await response.json()]).toEqual([200, { id: sam.id }]);
 	expect((await sharing(sam)).people).toEqual([
-		{ id: ana.id, name: "Ana", code: expect.any(String), photo: null, names: ["Ana", "Anita"] },
+		{
+			id: ana.id,
+			name: "Ana",
+			code: expect.any(String),
+			photo: null,
+			names: ["Ana", "Anita"],
+			meals: { mine: false, theirs: false },
+			agreement: null,
+		},
 	]);
 	expect((await sharing(ana)).people).toMatchObject([{ id: sam.id, names: ["Sammy"] }]);
 	expect((await sharing(sam)).links).toBe(0);

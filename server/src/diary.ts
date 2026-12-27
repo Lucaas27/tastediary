@@ -10,6 +10,7 @@ import {
 } from "./account-limits.ts";
 import { saveHeld } from "./held.ts";
 import { fileInLists, photoKeyOf } from "./list-entries.ts";
+import { fileMeals } from "./meals.ts";
 import { notTooManyChanges, notTooManyPhotos } from "./not-too-often.ts";
 import { checkPhotos, noteUpload } from "./photo-checks.ts";
 import { canAcceptRules } from "./rules.ts";
@@ -68,6 +69,7 @@ diary.post(
 		const results = await c.env.DB.batch([
 			...changes.map((change) => keep(c.env.DB, personId, change)),
 			...fileInLists(c.env.DB, personId, ids, canAcceptRules(c)),
+			...fileMeals(c.env.DB, personId, ids),
 			forgetPhotos(c.env.DB, personId, ids),
 		]);
 		await noteWritten(c.env.DB, personId, results);

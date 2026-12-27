@@ -7,7 +7,7 @@ import { shareAList } from "./lists.ts";
 import { askedFrom, nearFrom } from "./near.ts";
 import { notTooMuch, notTooOften } from "./not-too-often.ts";
 import { faceFor } from "./photo-checks.ts";
-import { areApart, isSuspended, sharesWith } from "./safety.ts";
+import { areApart, endMeals, isSuspended, sharesWith } from "./safety.ts";
 import { aDay, noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
@@ -356,14 +356,16 @@ sharing.put("/sharing/people/:person/meals", async (c) => {
 	return said?.meta.changes ? c.body(null, 204) : noPerson(c);
 });
 
-/** Stops for both at once. */
+/** Stops for both at once. Their meals together go from each other's app too. */
 sharing.delete("/sharing/people/:person", async (c) => {
-	await c.env.DB.prepare(
-		`DELETE FROM sharing WHERE (person_id = ?1 AND other_id = ?2)
-			OR (person_id = ?2 AND other_id = ?1)`,
-	)
-		.bind(c.get("personId"), c.req.param("person"))
-		.run();
+	const between = [c.get("personId"), c.req.param("person")];
+	await c.env.DB.batch(
+		[
+			endMeals,
+			`DELETE FROM sharing WHERE (person_id = ?1 AND other_id = ?2)
+				OR (person_id = ?2 AND other_id = ?1)`,
+		].map((sql) => c.env.DB.prepare(sql).bind(...between)),
+	);
 	return c.body(null, 204);
 });
 

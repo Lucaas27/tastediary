@@ -88,6 +88,10 @@ const inEachOthers = (who: string) => `(${who} = ?2 AND list_id IN (
 		SELECT id FROM lists WHERE owner_id = ?1))
 	OR (${who} = ?1 AND list_id IN (SELECT id FROM lists WHERE owner_id = ?2))`;
 
+/** Takes the meals of ?1 and ?2 from each other. That they weren't at one stays, or it could come back. */
+export const endMeals = `DELETE FROM meal_people WHERE not_there = 0
+	AND ((other_id = ?1 AND person_id = ?2) OR (other_id = ?2 AND person_id = ?1))`;
+
 /** Rows between ?1 and ?2, whoever of them it was. */
 const betweenThem = `(person_id = ?1 AND other_id = ?2) OR (person_id = ?2 AND other_id = ?1)`;
 
@@ -103,6 +107,7 @@ safety.put("/blocks/:person", async (c) => {
 	await c.env.DB.batch(
 		[
 			"INSERT INTO blocks (person_id, blocked_id) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
+			endMeals,
 			`DELETE FROM sharing WHERE ${betweenThem}`,
 			`DELETE FROM sharing_requests WHERE ${betweenThem}`,
 			`DELETE FROM list_people WHERE ${inEachOthers("person_id")}`,
