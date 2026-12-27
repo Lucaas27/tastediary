@@ -1,5 +1,5 @@
 /** The address people know. Mail to it is forwarded to the same inbox. */
-const ourAddress = "tastediary@lucasgomes.dev";
+const ourAddress = "hello@tastediary.app";
 
 type Mail = { subject: string; text: string; replyTo?: string };
 

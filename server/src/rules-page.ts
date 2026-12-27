@@ -78,7 +78,7 @@ ${look}
 <p><strong>What the app does by itself.</strong> A computer checks shared photos and profile photos for nudity before other people see them. If yours is hidden, you can ask us to look again. In public lists, it hides part of some swear words and insults. A new account’s photos wait three days before everyone can see them. If two people report a visit or a person, those photos are hidden from everyone outside the list until someone has looked.</p>
 
 <h2>If you think we got it wrong</h2>
-<p>Write to <a href="mailto:tastediary@lucasgomes.dev">tastediary@lucasgomes.dev</a>, or use Contact us in Settings. You can do this if we removed something of yours or closed your account, or if you reported something and don’t agree with what we did. Say what happened and why you disagree. We’ll look again and tell you what we decide.</p>
+<p>Write to <a href="mailto:hello@tastediary.app">hello@tastediary.app</a>, or use Contact us in Settings. You can do this if we removed something of yours or closed your account, or if you reported something and don’t agree with what we did. Say what happened and why you disagree. We’ll look again and tell you what we decide.</p>
 <p>You don’t need an account to write to us. If we removed something, hid it or closed your account and these terms didn’t allow it, you may have the right to take us to court for breaking our agreement with you. You can also tell us if you think we aren’t keeping people safe, or aren’t respecting your privacy or your right to say what you think.</p>
 
 <h2>What you write is yours</h2>
