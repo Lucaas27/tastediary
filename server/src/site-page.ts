@@ -36,6 +36,7 @@ const pictures = {
 	where: [360, 720, 1564],
 	surprise: [360, 720, 1521],
 	order: [360, 414, 900],
+	ask: [360, 720, 1566],
 	"film-still": [360, 590, 1285],
 } as const;
 export type Picture = keyof typeof pictures;

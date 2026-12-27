@@ -1,6 +1,8 @@
 // Written by site/name-files.ts. Don't change it by hand.
 export const siteFiles = {
 	"app-store.svg": "/site/app-store.a26fc5b3.svg",
+	"ask-360.webp": "/site/ask-360.98e5cb6f.webp",
+	"ask-720.webp": "/site/ask-720.4351f717.webp",
 	"film-still-360.webp": "/site/film-still-360.dbe9114b.webp",
 	"film-still-590.webp": "/site/film-still-590.e3bea043.webp",
 	"film/voice.mp4": "/site/film/voice.c0430b40.mp4",

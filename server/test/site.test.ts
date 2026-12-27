@@ -190,6 +190,12 @@ it.each(["/robots.txt", "/sitemap.xml", siteFiles["film/voice.mp4"]])(
 	},
 );
 
+it("says on the home page that the diary answers questions", async () => {
+	const html = await read("/");
+	expect(html).toContain("<h2>Ask your diary</h2>");
+	expect(html).toContain(siteFiles["ask-720.webp"]);
+});
+
 it("offers nothing to press that only works with its script", async () => {
 	const html = await read("/");
 	expect(html).toMatch(/<input type="range"[^>]* disabled/);
