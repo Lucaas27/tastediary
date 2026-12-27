@@ -6,7 +6,7 @@ import type { Context } from "hono";
  * to `/voice` and `/what-to-order` is what someone said or eats, which an error could repeat.
  */
 const isPrivate =
-	/^\/(?:invitations\/.+|public\/(?:lists|dishes|places\/scores)|voice|what-to-order)$/;
+	/^\/(?:invitations\/.+|public\/(?:lists|dishes|places\/scores)|sharing\/scores|voice|what-to-order)$/;
 
 /**
  * Logs what went wrong with a request, for us to look at. For the private addresses it logs nothing,

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
-import { person } from "./people.ts";
+import { person, request } from "./people.ts";
 import type { Person } from "./people.ts";
 
 type Scores = {
@@ -136,6 +136,7 @@ it("stops when one blocks the other, and while one is suspended", async () => {
 });
 
 it("turns down a search that isn't one, and anyone signed out", async () => {
+	expect((await request("POST", path, undefined, { ...town, km: 5 })).status).toBe(401);
 	const { sam } = await pair();
 	for (const at of [{}, { latitude: "north", longitude: 0, km: 5 }, { ...town, km: 500 }]) {
 		expect(await sam.status("POST", path, at)).toBe(400);
@@ -192,3 +193,19 @@ it("reads no more than it has to with twenty people and a thousand visits each",
 	expect(rows[0]).toBeGreaterThan(0);
 	expect(rows[0]).toBeLessThanOrEqual(25_000);
 }, 60_000);
+
+it("logs nothing when it goes wrong, because the town says where someone is", async () => {
+	const { sam } = await pair();
+	const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+	const prepare = env.DB.prepare.bind(env.DB);
+	const spy = vi.spyOn(env.DB, "prepare").mockImplementation((sql) => {
+		if (sql.includes("diary_scores")) {
+			throw new Error("Secret town");
+		}
+		return prepare(sql);
+	});
+	expect(await sam.status("POST", path, { ...town, km: 5 })).toBe(500);
+	expect(logged).not.toHaveBeenCalled();
+	spy.mockRestore();
+	logged.mockRestore();
+});
