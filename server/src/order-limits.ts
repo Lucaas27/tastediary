@@ -2,6 +2,7 @@ import type { Feature } from "./ai-limits.ts";
 
 /** "What should I order?", for `ai-limits.ts`. The numbers are in cloudflare.config.ts. */
 export const whatToOrder: Feature = {
+	name: "order",
 	limits: (env) => ({
 		each: env.ORDER_A_DAY_EACH,
 		inAll: env.ORDER_A_DAY_IN_ALL,

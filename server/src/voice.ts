@@ -18,7 +18,9 @@ export const voice = new Hono<SignedIn>();
  * Whether to show the microphone. It works without an account, so that the app can say that voice needs
  * one. It says nothing else, and reads only the settings.
  */
-voice.get("/voice", notTooManyPages, noStore, (c) => c.json({ on: isOn(byVoice, c.env) }));
+voice.get("/voice", notTooManyPages, noStore, async (c) =>
+	c.json({ on: await isOn(byVoice, c.env) }),
+);
 
 /** The most that may be sent, in letters that take three bytes each, fits well inside. */
 const largestBody = 48 * 1024;
@@ -28,7 +30,7 @@ voice.post(
 	noStore,
 	signedIn,
 	async (c, next) => {
-		if (!isOn(byVoice, c.env)) {
+		if (!(await isOn(byVoice, c.env))) {
 			return c.json({ error: "off" }, 503);
 		}
 		const { success } = await c.env.VOICE_LIMIT.limit({ key: c.get("personId") });

@@ -80,7 +80,7 @@ The server's part. It has been on since 26 December 2026.
 
 Nothing of it is saved or logged. `voice_counts` holds how often each person used it today, how often everyone did, and what each month cost. Days that are over are deleted by the next call, or by the check that runs three times a day.
 
-**To change a limit, or switch it off,** change `VOICE_A_DAY_EACH`, `VOICE_A_DAY_IN_ALL` or `VOICE_DOLLARS_A_MONTH` in `server/cloudflare.config.ts` and merge. 0 in any of them is off for everyone. Read what a month cost, in millionths of a dollar, in `server/`:
+**To change a limit, or switch it off,** change `VOICE_A_DAY_EACH`, `VOICE_A_DAY_IN_ALL` or `VOICE_DOLLARS_A_MONTH` in `server/cloudflare.config.ts` and merge. 0 in any of them is off for everyone. To switch it off at once, without a deploy, use Health on [the page for reports](safety.md#on-the-page), which writes it in `switched_off`. Read what a month cost, in millionths of a dollar, in `server/`:
 
 ```bash
 npx cf d1 query b1394878-f347-4886-b7c2-0fd716cec4f5 --sql "SELECT period, used FROM voice_counts WHERE person_id IS NULL"
@@ -210,6 +210,7 @@ The form in Settings sends to `/contact` (`server/src/contact.ts`), which emails
 | `BAN_KEY` | Any long random text. It scrambles the sign-ins of banned people who delete their account (`server/src/banned.ts`). The server works without it, and then a ban ends with the account. A new key forgets the old bans, so don't change it. |
 | `GOOGLE_VISION_KEY` | An API key that may only use Google's Cloud Vision API, used only in `server/src/photo-judge-google.ts`. A different one on each server. The server works without it while photo checks are off. Once they are on, new photos wait without it. |
 | `REPORTS_ADDRESS`, `ACCESS_TEAM`, `ACCESS_APP`, `OWNER_EMAIL` | The private page for reports: its name (`reports.tastediary.app`), the team's sign-in address (`https://TEAM.cloudflareaccess.com`), the AUD tag of its Access application, and the one email address that may come in. Used only in `server/src/owner.ts`. Only on the live server. Without all four there is no page. |
+| `USAGE_KEY`, `USAGE_ACCOUNT` | A Cloudflare key that may only read analytics (Account, Account Analytics, Read), and the ID of our account. Used only in `server/src/cloudflare-usage.ts`, for Health on the page for reports. Only on the live server. Without them that page says it can't show the usage. |
 
 The two servers have different Apple keys, named in `server/cloudflare.config.ts`. The test one's notification key reaches only Apple's test service and this app. Never put a live key on the test server: it runs pull requests before anyone has read them. Apple allows two Sign in with Apple keys for each app and both are in use, so to replace the live one, revoke the test one first.
 

@@ -87,7 +87,26 @@ const flagged = `SELECT people.name, photo_checks.state, photo_checks.version, d
 	JOIN people ON people.id = person_id WHERE photo_checks.id = ?1`;
 const notFlagged = { cannot: "That photo isn’t hidden by a check any more." };
 
+/** Switches off a feature that asks the AI, or leaves it to its limits again. */
+const switchFor = (feature: "voice" | "order", name: string): Command => ({
+	about: "setting",
+	look: `SELECT ?1 AS wanted, NOT EXISTS (SELECT 1 FROM switched_off WHERE feature = '${feature}') AS is_on
+		WHERE ?1 IN ('on', 'off')`,
+	says: ({ wanted, is_on }) =>
+		(wanted === "on") === Boolean(is_on)
+			? { cannot: `${name} is ${tidy(wanted)} already.` }
+			: wanted === "on"
+				? { will: `Lets everyone use ${name} again, up to its limits.` }
+				: { will: `Stops ${name} for everyone, at once. Nothing they have is lost.` },
+	steps: [
+		`INSERT INTO switched_off (feature) SELECT '${feature}' WHERE ?1 = 'off' ON CONFLICT DO NOTHING`,
+		`DELETE FROM switched_off WHERE feature = '${feature}' AND ?1 = 'on'`,
+	],
+});
+
 export const commands: Record<string, Command> = {
+	voice: switchFor("voice", "logging by voice"),
+	order: switchFor("order", "“What should I order?”"),
 	"delete-comment": {
 		about: "report",
 		look: reported,
@@ -327,7 +346,7 @@ export const commands: Record<string, Command> = {
 							will: "Sends every photo that is shared from now on, and those shared before one by one, to Google to be checked. New ones stay hidden from others until then, and for as long as the server has no GOOGLE_VISION_KEY. The privacy page must say so first.",
 						}
 					: {
-							will: "Stops checking photos. Others see at once those that still wait. What was flagged stays hidden, and show-photo still works.",
+							will: "Stops checking photos. Others see at once those that still wait. What was flagged stays hidden. The privacy page says that we check them, so change it first if this is for good.",
 						},
 		steps: [
 			"INSERT INTO photo_checking (only) SELECT 1 WHERE ?1 = 'on' ON CONFLICT DO NOTHING",
@@ -347,7 +366,7 @@ type Doing = {
 	/** What the action needs beside the ID, such as a reference. */
 	more?: string;
 	via: "page" | "command";
-	/** The report or photo it was done on, if `id` is a person. */
+	/** The report or photo it was done on, if `id` is a person. "on" or "off" for a setting. */
 	doneOn?: string;
 };
 
@@ -357,7 +376,7 @@ type Doing = {
  */
 export function stepsOf(name: string, command: Command, { id, more = "", via, doneOn }: Doing) {
 	const { about, steps, proof } = command;
-	const isNamed = about === "report" || about === "held report" || about === "photo";
+	const isNamed = ["report", "held report", "photo", "setting"].includes(about);
 	return [
 		...steps.map((sql) => ({ sql, params: sql.includes("?2") ? [id, more] : [id] })),
 		{
