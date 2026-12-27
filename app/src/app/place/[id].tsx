@@ -28,6 +28,7 @@ import {
   usePastPicture,
 } from "../../ui/rim";
 import { ScoreCup } from "../../ui/score-cup";
+import { PlanSurprise } from "../../ui/surprise-lines";
 import { Text } from "../../ui/text";
 import { VisitTimeline } from "../../ui/visit-timeline";
 import { WantDetails } from "../../ui/want-details";
@@ -132,6 +133,7 @@ function PlaceDetails({ place }: { place: Place }) {
         ) : null}
         <View style={styles.body}>
           <DishesHad place={place} />
+          <PlanSurprise placeId={place.id} />
           <View>
             <Text accessibilityRole="header" weight={600} size={20} style={{ marginBottom: 16 }}>
               Your visits

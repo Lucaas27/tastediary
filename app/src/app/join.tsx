@@ -7,7 +7,7 @@ import { saveSetting } from "../settings";
 import { useTheme } from "../theme";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
-import { InvitationPage } from "../ui/invitation-page";
+import { MessagePage } from "../ui/message-page";
 import { Text } from "../ui/text";
 import { useWork, wordsFor } from "../ui/work";
 
@@ -75,10 +75,10 @@ function Invitation({ code }: { code: string }) {
 
   switch (step.name) {
     case "looking":
-      return <InvitationPage title="Opening your invitation…" />;
+      return <MessagePage title="Opening your invitation…" />;
     case "asked":
       return (
-        <InvitationPage
+        <MessagePage
           title={`${step.from} invited you to “${step.list}”`}
           text={`Add places, review each other’s and leave comments. The people in the list will see your name and photo, and only the visits you put in it.${
             step.isPublic
@@ -108,11 +108,11 @@ function Invitation({ code }: { code: string }) {
               />
             </>
           )}
-        </InvitationPage>
+        </MessagePage>
       );
     case "already in":
       return (
-        <InvitationPage
+        <MessagePage
           title={`You’re already in “${step.list}”`}
           text="This link hasn’t been used, so it still works for someone else."
           no={{ label: "Not now", onPress: close }}
@@ -122,11 +122,11 @@ function Invitation({ code }: { code: string }) {
             onPress={() => router.replace({ pathname: "/list/[id]", params: { id: step.id } })}
             style={styles.button}
           />
-        </InvitationPage>
+        </MessagePage>
       );
     case "gone":
       return (
-        <InvitationPage
+        <MessagePage
           title="This invitation doesn’t work any more"
           text="Each link works for one person, once, within 14 days. If you’ve already joined, you’ll find it in your lists. If not, ask for a new link."
           no={{ label: "Close", onPress: close }}
@@ -136,11 +136,11 @@ function Invitation({ code }: { code: string }) {
             onPress={() => router.dismissTo("/lists")}
             style={styles.button}
           />
-        </InvitationPage>
+        </MessagePage>
       );
     case "unknown":
       return (
-        <InvitationPage
+        <MessagePage
           title="Your invitation didn’t open"
           text={step.problem}
           no={{ label: "Not now", onPress: close }}
@@ -150,7 +150,7 @@ function Invitation({ code }: { code: string }) {
             onPress={() => setStep({ name: "looking" })}
             style={styles.button}
           />
-        </InvitationPage>
+        </MessagePage>
       );
   }
 }

@@ -50,6 +50,7 @@ import {
   usePastPicture,
 } from "../../ui/rim";
 import { ScoreCup } from "../../ui/score-cup";
+import { DiarySurprises } from "../../ui/surprise-lines";
 import { Text } from "../../ui/text";
 import { WantMark } from "../../ui/want-mark";
 import { WantRow } from "../../ui/want-row";
@@ -318,6 +319,7 @@ function Diary({
                 <PictureTitle title="Where did you last eat or drink?" />
               )}
             </RimWithSeat>
+            <DiarySurprises />
             {having ? <HavingLine having={having} /> : <NearbyLine nearby={nearby} />}
             {!isTry && latest ? (
               <OrderPicker order={order} onOrder={onOrder} />

@@ -472,7 +472,7 @@ it("answers as if none of it existed while it is off, and stores nothing", async
 	expect((await request("GET", "/surprises")).status).toBe(401);
 });
 
-it("is off on the live server until the owner switches it on", () => {
-	expect(settings).toContain('SURPRISES: bindings.text(isTest ? "on" : "off")');
-	expect(env.SURPRISES).toBe("off");
+it("is on, on the live server too", () => {
+	expect(settings).toContain('SURPRISES: bindings.text("on")');
+	expect(env.SURPRISES).toBe("on");
 });

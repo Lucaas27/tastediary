@@ -158,7 +158,9 @@ const claim = (db: D1Database, states: Array<string>) =>
 				(visit_id = '' OR EXISTS (SELECT 1 FROM list_entries AS entry
 					JOIN lists ON lists.id = entry.list_id
 					WHERE entry.person_id = photo_checks.person_id AND entry.entry_id = photo_checks.visit_id
-						AND entry.taken_out = 0 AND lists.audience <> 'me')) AS isShared`,
+						AND entry.taken_out = 0 AND lists.audience <> 'me')
+					OR EXISTS (SELECT 1 FROM meal_people AS meal WHERE meal.person_id = photo_checks.person_id
+						AND meal.visit_id = photo_checks.visit_id AND meal.not_there = 0)) AS isShared`,
 		)
 		.first<Claimed>();
 

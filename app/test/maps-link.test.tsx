@@ -143,7 +143,7 @@ it("finds the place by its postcode when Google gives only an address", async ()
   expect(await screen.findByText("Coffee, 27-29 Example St, Testham")).toBeOnTheScreen();
   await press("Save place");
   expect(readRecords().wants).toMatchObject([{ link: short }]);
-  expect(asked.filter(({ url }) => !url.includes("/places/"))).toHaveLength(1);
+  expect(asked.filter(({ url }) => !/\/places\/|\/surprises$/.test(url))).toHaveLength(1);
 });
 
 it.each([

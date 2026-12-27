@@ -215,11 +215,24 @@ Two people can agree to share scores, without a list. The server's part is `serv
 2. The other one says yes. That makes two rows in `sharing`, one for each, with the names that person uses for the other in their diary.
 3. Either can stop. Blocking stops it too. Suspending someone hides it until the suspension ends.
 
+`POST /sharing/scores` gives each of those people's average for the real places around a town, for "Where should I eat?". It gives only the place's ID and the score, because the phone has the names from the place files. The index `diary_scores` holds everything it needs, so 20 people with 1,000 visits each cost under 25,000 rows read. `server/test/sharing-scores.test.ts` checks that.
+
 `sharesWith` in `server/src/safety.ts` is the one rule for what they see of each other because of it. They can also ask each other into a list without a link. `hidden_scores` holds the real places whose score someone keeps to themselves.
+
+## Sharing meals
+
+People who share scores can agree to share meals too. The server's part is `server/src/meals.ts`. See [the decision](adr/2026-12-27-tagging-someone-shares-the-meal.md).
+
+1. Both say yes, with the first yes from a new app or later through `PUT /sharing/people/:person/meals`. The server then gives both the same `agreement`, a random key.
+2. The app writes `sharedWith` in a visit: each person's ID, the name for them that is on the visit, and that key.
+3. When the visit is saved, `fileMeals` works out `meal_people` from it. Those who are new hear of it, if the meal was today or in the two days before.
+4. `GET /meals` gives someone the meals they are tagged in, 100 at a time. `PUT /meals/:person/:visit/not-there` takes them off one.
+
+`maySeeMeal` in `server/src/safety.ts` is the one rule for who sees a meal, its photos and the faces at it. `forGuests` picks what they get.
 
 ## Surprise dinners
 
-Someone plans a dinner in the app and sends a link. The guest opens it in a browser, without the app or an account. It is off on the live server until `SURPRISES` in `server/cloudflare.config.ts` is "on". While it is off, the routes answer as if they didn't exist, and `/surprise` says that the link doesn't work.
+Someone plans a dinner in the app and sends a link. The guest opens it in a browser, without the app or an account. `SURPRISES` in `server/cloudflare.config.ts` switches it off for everyone with anything but "on". While it is off, the routes answer as if they didn't exist, and `/surprise` says that the link doesn't work.
 
 1. `server/src/surprises.ts` keeps the plan and gives the phone a code, once. The database holds only its hash. The code comes after the `#` in `/surprise#CODE`, as in an invitation to a list.
 2. The page (`server/src/surprise-page.ts`) is the same for everyone and reads nothing from the database. Its script sends the code in a body to `/surprises/look`, and asks again when a clue opens and at dinner time.
@@ -249,6 +262,8 @@ Settings has a switch for each kind (`app/src/notices.ts`), and the iPhone asks 
 - Sending happens after the answer to the phone, and a problem there never undoes what was saved. Nothing is tried again.
 - When Apple says that a phone is gone, its address is deleted.
 - The test server uses Apple's test service, which reaches only development builds. The live one reaches only TestFlight and App Store builds.
+
+Alerts about surprise dinners don't go through the server or Apple. The phone sets them for itself (`app/src/surprise-alerts.ts`), and corrects them each time the app is opened.
 
 ## Writing to us
 

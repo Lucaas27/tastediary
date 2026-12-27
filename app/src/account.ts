@@ -357,6 +357,13 @@ const words: Record<string, string> = {
     "This list has 20 invitations that nobody has used yet. They run out after 14 days, or you can stop them now.",
   too_many_comments: "There’s no more room for comments here.",
   list_private: "Only you can see this list. Let people in before you invite them.",
+  // Only surprises say this. It is a guard against misuse.
+  too_many: "You can plan 20 surprises at a time. Delete one first.",
+  too_late: "Dinner has started, so this can’t change any more.",
+  invalid_surprise: "Something here can’t be used. Check what you wrote.",
+  invalid_guess: "That guess can’t be used. Try another.",
+  invalid_time: "Choose a time from now up to 60 days ahead.",
+  no_surprise: "This surprise isn’t there any more.",
   no_list: "You can’t open this list. It was deleted or made private, or you’re no longer in it.",
   no_invitation: "This invitation doesn’t work any more. Ask for a new one.",
   own_invitation: "This is your own invite. Send it to the person you want to share meals with.",
@@ -401,6 +408,10 @@ export async function call(method: string, path: string, body?: object): Promise
     }
     if (isDeleted) throw new AccountProblem("Your account was deleted.", accountDeleted);
     throw new AccountProblem("You’ve been signed out. Sign in again to carry on.");
+  }
+  // Everywhere else, only a photo can be too large.
+  if (error === "too_large" && path.startsWith("/surprises")) {
+    throw new AccountProblem("That’s too long. Make it shorter.", error);
   }
   // So that their profile says so too.
   if (error === "suspended") void refreshAccount();

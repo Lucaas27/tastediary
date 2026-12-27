@@ -43,7 +43,7 @@ The server lets go of these copies within a day of the report being closed, or a
 | Command | What it does |
 |---|---|
 | `npm run safety live delete-comment REPORT` | Deletes the comment, for good. |
-| `npm run safety live take-out REPORT` | Takes the visit, or the place to try, out of the list it was reported in, and out of any other that is public. What was said about it there is deleted. It stays in its author's own diary, but neither its author nor the list's owner can put it back in those lists. |
+| `npm run safety live take-out REPORT` | Takes the visit, or the place to try, out of the list it was reported in, and out of any other that is public. What was said about it there is deleted. It stays in its author's own diary, but neither its author nor the list's owner can put it back in those lists. If anyone reported it as a meal, it also goes from the app of everyone tagged in it. The author could still tag someone new, so suspend them if they do that to hurt people. |
 | `npm run safety live rename-list REPORT` | Changes the name of a list that was reported to "List". Its owner can change it again. |
 | `npm run safety live make-private REPORT` | Closes a list that was reported to everyone but its owner, and stops its unused links. Its owner can share it again. |
 | `npm run safety live remove-photo REPORT` | Takes the profile photo of a person who was reported off, for good. They can add another. The server deletes the file within a day, once what is held of theirs is copied. The page does it at once. |
@@ -54,6 +54,8 @@ Each of these also closes every other report of the same thing.
 Once two different people have reported a visit, its photos are hidden from everyone who isn't in the list. The same goes for someone's own photo once two people have reported them. They show again when the reports are closed. See [the decision](adr/2026-12-25-some-photos-wait.md).
 
 Someone can report a thing after they left the list, or were removed or blocked, because otherwise whoever posted it could stop the report that way. The server can't check whether they ever saw it, so it takes every report about someone who has an account, up to 10 a day from one person, and 10 more that a child may be in danger. If the thing isn't in that list when the report arrives, the report says **Gone** and holds no words, photos or place: a visit that left a list is its author's alone again. It may have been deleted, or never have been there, so don't act on one such report alone. Look at the other reports about the same person, then close it.
+
+A meal works the same way: once nobody is tagged in it any more, it is its author's alone, and a report that arrives after that holds nothing of it. So someone who shares a cruel note at a meal and then blocks the only guest leaves a report with no words. In a list, a block doesn't do that.
 
 Never edit someone's diary, and read only what the report is about.
 

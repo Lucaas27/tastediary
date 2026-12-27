@@ -5,8 +5,8 @@ import { useTheme } from "../theme";
 import { RimWithSeat, Saucers, StatusBarOverPicture } from "./rim";
 import { Text } from "./text";
 
-/** A screen that asks one thing, with the answers at the bottom. For invitations of every kind. */
-export function InvitationPage({
+/** A whole screen that says one thing, with what to do about it at the foot. */
+export function MessagePage({
   title,
   text,
   more,

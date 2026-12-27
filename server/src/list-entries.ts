@@ -179,7 +179,8 @@ type SharedPlace = {
 	address?: unknown;
 	position?: unknown;
 };
-const fieldsOf = (value: unknown) =>
+/** What is in it, whatever it is. */
+export const fieldsOf = (value: unknown) =>
 	typeof value === "object" && value !== null ? { ...value } : {};
 
 listEntries.get("/lists/:list/people/:person/visits/:visit/photos/:photo", async (c) => {

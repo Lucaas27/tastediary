@@ -25,7 +25,7 @@ import { similarNames } from "../similar-names";
 import { useTheme } from "../theme";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
-import { InvitationPage } from "../ui/invitation-page";
+import { MessagePage } from "../ui/message-page";
 import { PickNames } from "../ui/pick-names";
 import { Text } from "../ui/text";
 import { useWork, wordsFor } from "../ui/work";
@@ -85,7 +85,7 @@ function Invite({ code }: { code: string }) {
 
   switch (step.name) {
     case "looking":
-      return <InvitationPage title="Opening your invite…" />;
+      return <MessagePage title="Opening your invite…" />;
     case "asked":
       return (
         <Agree
@@ -97,7 +97,7 @@ function Invite({ code }: { code: string }) {
       );
     case "gone":
       return (
-        <InvitationPage
+        <MessagePage
           title="This invite doesn’t work any more"
           text="Each one works for one person, once, within 14 days. Ask for a new one."
           no={{ label: "Close", onPress: close }}
@@ -105,7 +105,7 @@ function Invite({ code }: { code: string }) {
       );
     case "unknown":
       return (
-        <InvitationPage
+        <MessagePage
           title="Your invite didn’t open"
           text={step.problem}
           no={{ label: "Not now", onPress: close }}
@@ -115,7 +115,7 @@ function Invite({ code }: { code: string }) {
             onPress={() => setStep({ name: "looking" })}
             style={styles.button}
           />
-        </InvitationPage>
+        </MessagePage>
       );
   }
 }
@@ -133,7 +133,7 @@ function Request({ id }: { id: string }) {
   const [isOver, setIsOver] = useState(false);
   if (!person || isOver)
     return (
-      <InvitationPage
+      <MessagePage
         title="This request isn’t there any more"
         text="It was answered or taken back."
         no={{ label: "Close", onPress: close }}
@@ -256,7 +256,7 @@ function Agree({
       />
     );
   return (
-    <InvitationPage
+    <MessagePage
       title={isMine ? `Share meals with ${name}` : `${name} wants to share ${what} with you`}
       problem={problem}
       seat={<Face name={name} photo={person && facePhoto(person)} size={84} />}
@@ -321,7 +321,7 @@ function Agree({
           />
         </>
       )}
-    </InvitationPage>
+    </MessagePage>
   );
 }
 

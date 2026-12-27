@@ -2,7 +2,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import type { Person } from "../places";
 import { Button } from "./button";
-import { InvitationPage } from "./invitation-page";
+import { MessagePage } from "./message-page";
 import { NameRow, tapped } from "./name-row";
 
 /** Which names in your diary are one person. Only those that are alike, the closest ticked already. */
@@ -25,7 +25,7 @@ export function PickNames({
 }) {
   const [picked, setPicked] = useState(() => people.slice(0, 1).map((one) => one.name));
   return (
-    <InvitationPage
+    <MessagePage
       title={`Which of these are ${name}?`}
       text={`Pick every name you’ve used for this ${name}. They’ll show as one person.`}
       problem={problem}
@@ -56,6 +56,6 @@ export function PickNames({
         onPress={onNone}
         style={{ borderRadius: 18 }}
       />
-    </InvitationPage>
+    </MessagePage>
   );
 }

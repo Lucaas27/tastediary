@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { holdUrgent, saveHeldOf } from "./held.ts";
 import { forOthers, photoKeyOf } from "./list-entries.ts";
+import { forGuests, isAMeal } from "./meals.ts";
 import { mailProblem, mailUs } from "./mail.ts";
 import { reportsLink } from "./owner.ts";
 import { faceFor, photosFor } from "./photo-checks.ts";
@@ -72,13 +73,16 @@ reports.put("/reports/:report", bodyLimit({ maxSize: 16 * 1024 }), async (c) => 
 	const words = commentId
 		? `SELECT words FROM list_comments WHERE id = ?7 AND author_id = ?4 AND list_id = ?5
 			AND entry_id = ?6`
-		: entryId
+		: entryId && !listId
 			? `SELECT iif(diary.body ->> '$.noteShared', diary.body ->> '$.note', NULL)
+				FROM diary WHERE person_id = ?4 AND id = ?6 AND ${isAMeal}`
+			: entryId
+				? `SELECT iif(diary.body ->> '$.noteShared', diary.body ->> '$.note', NULL)
 				FROM list_entries JOIN diary USING (person_id) WHERE diary.id = entry_id
 				AND person_id = ?4 AND list_id = ?5 AND entry_id = ?6`
-			: listId
-				? "SELECT name FROM lists WHERE id = ?5 AND owner_id = ?4"
-				: "people.name";
+				: listId
+					? "SELECT name FROM lists WHERE id = ?5 AND owner_id = ?4"
+					: "people.name";
 	const { meta } = await c.env.DB.prepare(
 		`INSERT INTO reports (id, reporter_id, reason, person_id, list_id, entry_id, comment_id, words, details)
 		SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, (${words}), ?8 FROM people
@@ -150,7 +154,7 @@ const keptPhoto = (personId: string, reportId: string, name: string) =>
  * copies, because their author could put another picture under the same name. A comment and the name of
  * a list are only words, and the report has those already.
  *
- * A visit that isn't in that list any more is its author's alone again, so nothing of it is copied.
+ * A visit that isn't in that list any more, or shared with anyone who was there, is its author's alone again, so nothing of it is copied.
  *
  * An urgent one is also held, before its photos are copied, so that deleting the account can't undo it.
  * Says whether that worked. It never throws.
@@ -174,11 +178,13 @@ type About = { personId: string; photos: Array<{ name: string; key: string }> };
 async function noteWhatItIsAbout(env: Cloudflare.Env, id: string): Promise<About | null> {
 	const about = await env.DB.prepare(
 		`SELECT reports.person_id AS personId, reports.entry_id AS entryId,
+			reports.list_id IS NULL AS isMeal,
 			json_set(diary.body, '$.photos', json(${photosFor("''")})) AS body, ${faceFor("''")} AS photo
 		FROM reports JOIN people ON people.id = reports.person_id
 		LEFT JOIN list_entries AS entry ON entry.list_id = reports.list_id
 			AND entry.person_id = reports.person_id AND entry.entry_id = reports.entry_id
-		LEFT JOIN diary ON diary.person_id = entry.person_id AND diary.id = entry.entry_id
+		LEFT JOIN diary ON diary.person_id = reports.person_id AND diary.id = reports.entry_id
+			AND (entry.entry_id IS NOT NULL OR (reports.list_id IS NULL AND ${isAMeal}))
 		WHERE reports.id = ? AND comment_id IS NULL
 			AND (reports.entry_id IS NOT NULL OR reports.list_id IS NULL)`,
 	)
@@ -186,14 +192,15 @@ async function noteWhatItIsAbout(env: Cloudflare.Env, id: string): Promise<About
 		.first<{
 			personId: string;
 			entryId: string | null;
+			isMeal: number;
 			body: string | null;
 			photo: string | null;
 		}>();
 	if (!about) {
 		return null;
 	}
-	const { personId, entryId, body, photo } = about;
-	const visit = body === null ? undefined : forOthers(body, false);
+	const { personId, entryId, isMeal, body, photo } = about;
+	const visit = body === null ? undefined : isMeal === 1 ? forGuests(body) : forOthers(body, false);
 	const photos =
 		entryId === null
 			? photo === null
@@ -296,9 +303,8 @@ function reportFrom(sent: unknown) {
 		!reasons.has(reason) ||
 		typeof personId !== "string" ||
 		!(isIdOrNone(listId) && isIdOrNone(entryId) && isIdOrNone(commentId)) ||
-		// A visit is always in a list, and a comment is always about a visit.
-		(entryId && !listId) ||
-		(commentId && !entryId)
+		// A visit that is in no list is a meal. A comment is always about a visit in a list.
+		(commentId && !(entryId && listId))
 	) {
 		return undefined;
 	}

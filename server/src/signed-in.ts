@@ -24,10 +24,15 @@ export const noStore: MiddlewareHandler = async (c, next) => {
  * to them until it is added here.
  */
 const staysOpen =
-	/^\/(?:sign-out(?:\/others)?|me\/(?:delete|sign-ins|device|devices\/\w+|rules|refuse-rules)|diary\/.+|sharing\/(?:people\/[^/]+|hidden))$/;
+	/^\/(?:sign-out(?:\/others)?|me\/(?:delete|sign-ins|device|devices\/\w+|rules|refuse-rules)|diary\/.+|sharing\/(?:people\/[^/]+|hidden)|meals\/[^/]+\/[^/]+\/not-there)$/;
 
 /** These read too. What they ask for is private, so it comes in a body and not in the address. */
-const readsWithBody = new Set(["/public/lists/search", "/public/dishes", "/public/places/scores"]);
+const readsWithBody = new Set([
+	"/public/lists/search",
+	"/public/dishes",
+	"/public/places/scores",
+	"/sharing/scores",
+]);
 
 /**
  * Whether this version of the app can ask someone to sign in again. Older ones don't say so, and must

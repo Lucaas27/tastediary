@@ -117,11 +117,17 @@ export function useHaving() {
 }
 
 /** The form, ready to rate. */
-export const formFor = ({ dishes, day }: Having): WrittenVisit => ({
+export const formFor = ({
+  dishes,
+  day,
+  people = [],
+  guessed,
+}: Having & Pick<Partial<WrittenVisit>, "people" | "guessed">): WrittenVisit => ({
   dishes,
   price: "",
   visitedOn: day,
-  people: [],
+  people,
+  ...(guessed?.length && { guessed }),
   note: "",
   ticked: [],
   photos: [],

@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { AppState, Linking, StyleSheet, Switch, View } from "react-native";
 import { useProfile } from "../account";
-import { isAllowed, readWanted, saveWanted, type Wanted } from "../notices";
+import { isAllowed, saidNo, readWanted, saveWanted, type Wanted } from "../notices";
+import { useInvited } from "../invitations";
+import { areAlertsOn, turnAlerts } from "../surprise-alerts";
+import { useIsSurpriseOn, usePlanned } from "../surprises";
 import { useTheme } from "../theme";
 import { Button } from "../ui/button";
 import { ListsNeedAccount } from "../ui/lists-need-account";
@@ -66,6 +69,7 @@ export default function NotificationsScreen() {
     return (
       <SettingsPage title="Notifications" backTo="/settings">
         <ListsNeedAccount />
+        <SurpriseAlerts isSaid={false} />
       </SettingsPage>
     );
   }
@@ -76,41 +80,109 @@ export default function NotificationsScreen() {
           {problem}
         </Text>
       ) : null}
-      {isOff ? (
-        <View style={[styles.off, { backgroundColor: colours.card }]}>
-          <Text accessibilityRole="alert">
-            Notifications are off for TasteDiary in your iPhone’s settings.
-          </Text>
-          <Button label="Open Settings" height={44} onPress={() => void Linking.openSettings()} />
-        </View>
-      ) : null}
+      {isOff ? <AreOff /> : null}
       <SettingsGroup>
         {kinds.map(({ kind, label, about }) => (
-          <View key={kind} style={styles.row}>
-            <View style={{ flexShrink: 1 }}>
-              <Text weight={500}>{label}</Text>
-              <Text size={14} colour={colours.muted}>
-                {about}
-              </Text>
-            </View>
-            <Switch
-              accessibilityLabel={label}
-              accessibilityHint={about}
-              value={wanted[kind]}
-              disabled={busy}
-              onValueChange={(on) => change(kind, on)}
-              trackColor={{ true: colours.accent, false: colours.saucer }}
-              ios_backgroundColor={colours.saucer}
-              style={{ alignSelf: "center" }}
-            />
-          </View>
+          <Choice
+            key={kind}
+            label={label}
+            about={about}
+            on={wanted[kind]}
+            disabled={busy}
+            onChange={(on) => change(kind, on)}
+          />
         ))}
       </SettingsGroup>
+      <SurpriseAlerts isSaid={isOff} />
       <Text size={15} colour={colours.muted} style={{ lineHeight: 21 }}>
         Nothing else, and never adverts. They name the person and the list, not what was said. For a
         meal, only the person.
       </Text>
     </SettingsPage>
+  );
+}
+
+function AreOff() {
+  const { colours } = useTheme();
+  return (
+    <View style={[styles.off, { backgroundColor: colours.card }]}>
+      <Text accessibilityRole="alert">
+        Notifications are off for TasteDiary in your iPhone’s settings.
+      </Text>
+      <Button label="Open Settings" height={44} onPress={() => void Linking.openSettings()} />
+    </View>
+  );
+}
+
+function Choice({
+  label,
+  about,
+  on,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  about: string;
+  on: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const { colours } = useTheme();
+  return (
+    <View style={styles.row}>
+      <View style={{ flexShrink: 1 }}>
+        <Text weight={500}>{label}</Text>
+        <Text size={14} colour={colours.muted}>
+          {about}
+        </Text>
+      </View>
+      <Switch
+        accessibilityLabel={label}
+        accessibilityHint={about}
+        value={on}
+        disabled={disabled}
+        onValueChange={onChange}
+        trackColor={{ true: colours.accent, false: colours.saucer }}
+        ios_backgroundColor={colours.saucer}
+        style={{ alignSelf: "center" }}
+      />
+    </View>
+  );
+}
+
+/**
+ * This phone sets these for itself, so they need no account. They start on. `isSaid` is whether the page
+ * says already that the iPhone keeps them off.
+ */
+function SurpriseAlerts({ isSaid }: { isSaid: boolean }) {
+  const isOnServer = useIsSurpriseOn();
+  const hasAny = [...useInvited(), ...usePlanned()].length > 0;
+  const [on, setOn] = useState(areAlertsOn);
+  const [isRefused, setIsRefused] = useState(false);
+  useEffect(() => {
+    const look = () => void saidNo().then(setIsRefused, () => undefined);
+    look();
+    const back = AppState.addEventListener("change", (state) => {
+      if (state === "active") look();
+    });
+    return () => back.remove();
+  }, []);
+  if (!isOnServer && !hasAny) return null;
+  return (
+    <>
+      {on && hasAny && isRefused && !isSaid ? <AreOff /> : null}
+      <SettingsGroup>
+        <Choice
+          label="Surprise dinners"
+          about="A new clue, dinner time and the morning after"
+          on={on}
+          onChange={(next) => {
+            setOn(next);
+            void turnAlerts(next).then(async () => setIsRefused(await saidNo()));
+          }}
+        />
+      </SettingsGroup>
+    </>
   );
 }
 
