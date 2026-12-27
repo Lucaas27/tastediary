@@ -17,6 +17,7 @@ flowchart LR
 
 - **The app** does nearly all the work. It saves visits, searches places and draws the map.
 - **The server** hands out place files and looks after accounts. Its D1 database holds people, how they sign in, which phones are signed in, each person's diary, with one row for each visit or place to try, and lists with who is in them. Photos are in a private bucket.
+- **The website** at `tastediary.app` comes from the same server. Its pictures, font and video are in `server/public/site/`. See [the decision](adr/2026-12-27-the-website-comes-from-the-same-server.md).
 - **The place-data job** turns Overture's data into small files, once a month.
 
 Each is its own npm project, and so is `release/`, which works out the app's version. The app and the job share one file, `app/src/squares.ts`, which defines the map squares and the layout of a place file.

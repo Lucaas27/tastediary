@@ -16,6 +16,7 @@ Cloudflare keeps the address of each request on our own domain for up to 31 days
 | `/invitations/CODE`, `/invitations/CODE/join` | A code that lets someone in | Refused. `POST /invitations/look` and `/invitations/join` |
 | `/join#CODE` | Nothing. The code never leaves the phone | Allowed |
 | `/lists/…`, `/public/lists/ID/…`, `/people/…`, `/public/people/…`, `/diary/visits/…`, `/blocks/ID`, `/reports/ID`, `/photo-checks/ID/asked` | Random IDs of a list, person, visit, photo, comment or report, and which reaction | Allowed. They open nothing without a key, but show that one internet address asked about them, or blocked that person |
+| `/`, `/where-should-i-eat`, `/surprise-dinner`, `/site/…`, `/robots.txt`, `/sitemap.xml` | That this internet address read the website, and which page | Allowed |
 | `/voice` | That this internet address logged a visit by voice, or asked whether it can. What was said is in the body | Allowed |
 | `/what-to-order` | That this internet address asked what to order, or whether it can. The menu and what someone likes are in the body | Allowed |
 | `/me/devices/ID` | The hash of a device's key, which can't be used to sign in | Allowed |
