@@ -31,6 +31,11 @@ export const areApart = (one: string, other: string) => `(${one} <> ${other} AND
 export const sharesWith = (one: string, other: string) => `(EXISTS (SELECT 1 FROM sharing
 	WHERE sharing.person_id = ${one} AND sharing.other_id = ${other}) AND NOT ${areApart(one, other)})`;
 
+/** Whether both also said yes to sharing the meals that they tag each other in. */
+export const sharesMeals = (one: string, other: string) => `(EXISTS (SELECT 1 FROM sharing
+	WHERE sharing.person_id = ${one} AND sharing.other_id = ${other}
+		AND sharing.agreement IS NOT NULL) AND NOT ${areApart(one, other)})`;
+
 /** Whether the visit in `entry` is one that person ?1 would rather not see, or may not. */
 export const isKeptAway = `(${areApart("?1", "entry.person_id")} OR EXISTS (SELECT 1 FROM reports
 	WHERE reports.reporter_id = ?1 AND reports.person_id = entry.person_id

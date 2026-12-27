@@ -79,7 +79,7 @@ it("lets two people share by an invite, each with their own names for the other"
 	const [sam, ana] = [await person("Sam"), await person("Ana")];
 	const code = await invite(sam, ["Ana", " Anita ", "Ana"]);
 	expect((await sharing(sam)).links).toBe(1);
-	expect(await look(code)).toEqual({ status: 200, from: "Sam" });
+	expect(await look(code)).toEqual({ status: 200, from: "Sam", meals: false });
 	expect(await isShared(sam, ana)).toBe(false);
 
 	const response = await ana.call("POST", "/sharing/join", { code, names: ["Sammy"] });
