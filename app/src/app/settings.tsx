@@ -100,6 +100,15 @@ export default function SettingsScreen() {
               </View>
             </Row>
           ) : null}
+          {profile?.code ? (
+            <View style={styles.row}>
+              <Text weight={500}>Account code</Text>
+              {/* Someone may have to send it to us. */}
+              <Text colour={colours.muted} selectable>
+                {profile.code}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.row}>
             <Text weight={500}>Dark mode</Text>
             <Switch

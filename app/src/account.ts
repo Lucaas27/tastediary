@@ -18,6 +18,11 @@ export type Profile = {
   /** Changes when the photo does. */
   photo: string | null;
   signIns: Provider[];
+  /**
+   * Tells this person apart from others with the same name, such as K7F2-9QD4. Missing from an answer
+   * kept by an older app.
+   */
+  code?: string | null;
   /** We stopped this person from sharing, for now or for good. Their diary still works. */
   suspended?: "suspended" | "banned" | null;
   /** Why the photo doesn't show in public lists yet. */

@@ -68,6 +68,8 @@ export default function PersonScreen() {
         isPublic: open?.lists[0] !== undefined,
       };
   const photo = photoOf(id, together, found);
+  // Someone can have the same name as another person. A list kept by an older app doesn't have it yet.
+  const code = person?.code ?? open?.person.code;
 
   const choose = useChoices();
   const confirm = useConfirm();
@@ -125,8 +127,17 @@ export default function PersonScreen() {
           </Text>
         ) : null}
         <View style={styles.page}>
-          {person && open?.joinedIn ? (
-            <Text colour={colours.muted}>Joined {monthAndYear(open.joinedIn)}</Text>
+          {person && (open?.joinedIn || code) ? (
+            <View style={{ gap: 4 }}>
+              {open?.joinedIn ? (
+                <Text colour={colours.muted}>Joined {monthAndYear(open.joinedIn)}</Text>
+              ) : null}
+              {code ? (
+                <Text colour={colours.muted} selectable>
+                  Account code {code}
+                </Text>
+              ) : null}
+            </View>
           ) : null}
           {together.length + found.length > 0 ? (
             <View style={{ gap: 18 }}>

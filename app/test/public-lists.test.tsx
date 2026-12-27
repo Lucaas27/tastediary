@@ -456,6 +456,7 @@ describe("someone's profile", () => {
       Response.json({
         id: "sam",
         name: "Sam",
+        code: "K7F2-9QD4",
         photo: "v1",
         joinedIn: "2026-12",
         lists: [found],
@@ -467,6 +468,7 @@ describe("someone's profile", () => {
     expect(await button("Best flat whites, Public, 8 places")).toBeOnTheScreen();
     expect(seat()).toBeOnTheScreen();
     expect(screen.getByText("Joined December 2026")).toBeOnTheScreen();
+    expect(screen.getByText("Account code K7F2-9QD4")).toBeOnTheScreen();
     expect(screen.queryByText(/together/)).toBeNull();
     expect(screen.getByTestId("profile-picture", { includeHiddenElements: true })).toHaveProp(
       "source",
