@@ -1,5 +1,27 @@
 # What's new in TasteDiary
 
+## 1.42.0 (2026-12-27)
+
+### New
+
+- Learn the dishes you correct when you log a visit by voice
+
+### Fixed
+
+- Never swap an ordinary dish for one that you corrected before
+
+## 1.41.0 (2026-12-27)
+
+### New
+
+- Listen with heavy accents in mind when you log a visit by voice
+- Speak normally when you log a visit by voice
+
+### Fixed
+
+- Show a place once in Where should I eat, even when the map data lists it twice
+- Let you check the place when it isn't clear which one you said
+
 ## 1.40.0 (2026-12-27)
 
 ### New

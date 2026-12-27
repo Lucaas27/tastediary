@@ -79,6 +79,10 @@ export default defineConfig(({ mode }) => {
 					namespace: isTest ? "2024" : "2023",
 					simple: { limit: 3, period: 60 },
 				}),
+				// Surprise dinners: see src/surprises.ts. Anything but "on" switches them off for everyone,
+				// and their routes then answer as if they weren't there. The owner decides when the live
+				// server gets them.
+				SURPRISES: bindings.text(isTest ? "on" : "off"),
 				// Which version is running, so that /health can say it.
 				VERSION: bindings.versionMetadata(),
 				// The oldest version of the app that still works. Read docs/old-versions.md before raising

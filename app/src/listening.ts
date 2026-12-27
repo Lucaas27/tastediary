@@ -60,9 +60,15 @@ export async function stopListening(shown: string): Promise<string[]> {
 
 /**
  * The names that dictation should expect. They stay on the phone. Apple asks for at most 100, of one
- * or two words each, so places and people come first and dishes get what is left.
+ * or two words each, so places and people come before dishes, which get what is left.
  */
-export function expectedWords(places: string[], people: string[], dishes: string[] = []) {
+export function expectedWords(
+  places: string[],
+  people: string[],
+  dishes: string[] = [],
+  /** The few that it got wrong before, which come first. */
+  learned: string[] = [],
+) {
   const short = (name: string) =>
     name
       .trim()
@@ -70,7 +76,7 @@ export function expectedWords(places: string[], people: string[], dishes: string
       .split(/\s+/)
       .slice(0, 2)
       .join(" ");
-  const all = [...places.slice(0, 40), ...people, ...dishes].map(short).filter(Boolean);
+  const all = [...learned, ...places.slice(0, 40), ...people, ...dishes].map(short).filter(Boolean);
   const byWords = new Map<string, string>();
   for (const one of all) {
     const key = one.toLocaleLowerCase("en-GB");

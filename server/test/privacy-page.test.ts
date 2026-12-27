@@ -21,6 +21,10 @@ it("shows the privacy policy to anyone, and runs nothing", async () => {
 
 // What the page says must be what the code does. docs/privacy-promises.md names the code for each.
 it.each([
+	"Your diary is private unless you put a visit in a list you share. People you share scores with also see your average for each place.",
+	"<strong>People you share scores with.</strong> Who they are, their names in your diary, and scores you hide. Unused invites are kept as scrambled codes for 14 days, and a no to a request for 30 days.",
+	"<strong>People you share scores with</strong> see your name, photo, account code and average score for each place. A new score can show you went there lately. They don’t see your visits, or places you added by hand. You both agree first, and you can hide a score or stop at any time. Visits in shared lists still show.",
+	"<strong>Sharing scores:</strong> until either of you stops. Scores leave the other person’s phone within a week.",
 	"<strong>The Terms and Conditions.</strong> When you accepted them, and which version.",
 	"that we stopped you from sharing and when, if we did.",
 	"it also keeps a copy of what others could see of the visit or profile, with its photos.",
@@ -35,6 +39,7 @@ it.each([
 	"comments, reactions, and the places to try you say you’re interested in.",
 	"They also see the places to try you put there, and which ones you say you’re interested in. Nobody outside the list sees either.",
 	"An unused invitation link is kept as a scrambled code, works for one person once, and expires after 14 days. A list can have up to 20 unused links.",
+	"<strong>Surprise dinners.</strong> If you plan one, we keep your guest’s name, the place, when and where you’ll meet, your clues and their guesses. Anyone with the link can see these and your name, but the place only from dinner time. The link stops working a week after the dinner, and we delete everything within a day of that.",
 	"We keep counts for the current UTC day so one person can send you up to 20 notifications, and everyone together up to 60. Counts from earlier days are deleted.",
 	"The model of each device you’re signed in on, such as iPhone 17, the version of the app on it, and the day it was last used. This lets you see them in Settings and sign them out, and tells us which versions are still in use. We delete it when you sign out, or after a year without use.",
 	"It also tells you when a place you want to try is near. That is worked out on your phone.",
