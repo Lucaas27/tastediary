@@ -17,7 +17,59 @@ export type PlaceRow = [
   longitude: number,
   latitude: number,
   confidence: number,
+  /** A key of `foods`. Left out when nobody knows, and in files from before December 2026. */
+  food?: string,
 ];
+
+/**
+ * The kinds of food a place can be known for, and what to call them. The ids are in published
+ * files, so never rename one. A newer file may hold an id this version of the app doesn't know.
+ */
+export const foods = {
+  african: "African",
+  bangladeshi: "Bangladeshi",
+  barbecue: "Barbecue",
+  brazilian: "Brazilian",
+  breakfast: "Breakfast and brunch",
+  british: "British",
+  burgers: "Burgers",
+  caribbean: "Caribbean",
+  chicken: "Chicken",
+  chinese: "Chinese",
+  desserts: "Desserts",
+  fish_and_chips: "Fish and chips",
+  french: "French",
+  greek: "Greek",
+  ice_cream: "Ice cream",
+  indian: "Indian",
+  italian: "Italian",
+  japanese: "Japanese",
+  kebabs: "Kebabs",
+  korean: "Korean",
+  lebanese: "Lebanese",
+  mediterranean: "Mediterranean",
+  mexican: "Mexican",
+  middle_eastern: "Middle Eastern",
+  nepalese: "Nepalese",
+  pakistani: "Pakistani",
+  pizza: "Pizza",
+  portuguese: "Portuguese",
+  ramen: "Ramen and noodles",
+  sandwiches: "Sandwiches",
+  seafood: "Seafood",
+  spanish: "Spanish",
+  sri_lankan: "Sri Lankan",
+  steak: "Steak",
+  sushi: "Sushi",
+  tapas: "Tapas",
+  thai: "Thai",
+  turkish: "Turkish",
+  vegan: "Vegan",
+  vegetarian: "Vegetarian",
+  vietnamese: "Vietnamese",
+} as const;
+
+export type Food = keyof typeof foods;
 
 export type SquareFile = { places: PlaceRow[] };
 

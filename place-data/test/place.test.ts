@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { kinds, toAddress, toKind, toRow } from "../src/place.ts";
+import { kinds, toAddress, toFood, toKind, toRow } from "../src/place.ts";
 import { place } from "./fixtures.ts";
 
 const cases: [string, string][] = [
@@ -19,6 +19,36 @@ for (const [categories, kind] of cases) {
     assert.equal(toKind(["food_and_drink", ...categories.split(" ")]), kind);
   });
 }
+
+const foodCases: [string, string | undefined][] = [
+  ["restaurant asian_restaurant south_asian_restaurant indian_restaurant", "indian"],
+  [
+    "restaurant asian_restaurant east_asian_restaurant japanese_restaurant sushi_restaurant",
+    "sushi",
+  ],
+  ["restaurant asian_restaurant chinese_restaurant dim_sum_restaurant", "chinese"],
+  ["restaurant seafood_restaurant fish_and_chips_restaurant", "fish_and_chips"],
+  ["restaurant middle_eastern_restaurant turkish_restaurant doner_kebab_restaurant", "kebabs"],
+  ["casual_eatery dessert_shop gelato_shop", "ice_cream"],
+  ["casual_eatery dessert_shop pie_shop", undefined],
+  ["restaurant asian_restaurant", undefined],
+  ["alcoholic_beverage_venue bar pub", undefined],
+  ["restaurant", undefined],
+  ["a_category_overture_adds_later", undefined],
+];
+for (const [categories, food] of foodCases) {
+  test(`finds ${food ?? "no food"} in "${categories}"`, () => {
+    assert.equal(toFood(["food_and_drink", ...categories.split(" ")]), food);
+  });
+}
+
+test("puts the food last, after everything an older app reads", () => {
+  const categories = ["food_and_drink", "restaurant", "thai_restaurant"];
+  const row = toRow(place({ id: "same", categories }));
+  assert.equal(row.length, 8);
+  assert.deepEqual(row.slice(0, 3), ["same", "Test Café", "Restaurant"]);
+  assert.equal(row[7], "thai");
+});
 
 test("uses the app's own kinds, no more and no fewer", async () => {
   const app = await readFile(new URL("../../app/src/places.ts", import.meta.url), "utf8");

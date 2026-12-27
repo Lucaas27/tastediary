@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { squareAt } from "../../app/src/squares.ts";
 import { build, type Version } from "../src/build.ts";
-import { toRow } from "../src/place.ts";
+import { foodCategories, toRow } from "../src/place.ts";
 import { problems } from "../src/problems.ts";
 import { towns } from "../src/uk.ts";
 import { place } from "./fixtures.ts";
@@ -15,6 +15,7 @@ const categories = [
   "bakery",
   "alcoholic_beverage_venue",
   "food_court",
+  ...foodCategories,
 ];
 
 /** Big enough to look like the real thing: every town, every kind. */
@@ -67,4 +68,30 @@ test("stops a sudden drop unless it is accepted", () => {
 test("notices one kind emptying while the total holds", () => {
   const before: Version = { ...good.about, kinds: { ...good.about.kinds, Bakery: 200_000 } };
   assert.match(problems(good, before).join("\n"), /"Bakery" fell/);
+});
+
+test("lets through the first version with foods, after one without any", () => {
+  const { foods: _, ...before } = good.about;
+  assert.deepEqual(problems(good, before), []);
+});
+
+test("stops a build whose foods have vanished, whatever came before", () => {
+  const plain = wholeUk.map((one, index) => ({
+    ...one,
+    categories: ["food_and_drink", categories[index % 6]!],
+  }));
+  const found = problems(build(plain, "r")).join("\n");
+  assert.match(found, /Only 0 places say what food/);
+  assert.match(found, /No places with the food "indian"/);
+});
+
+test("notices one food emptying, but not an ordinary change", () => {
+  const thai = good.about.foods!.thai!;
+  const before = (count: number): Version => ({
+    ...good.about,
+    foods: { ...good.about.foods, thai: count },
+  });
+  assert.match(problems(good, before(thai * 3)).join("\n"), /The food "thai" fell/);
+  assert.deepEqual(problems(good, before(thai * 3), true), []);
+  assert.deepEqual(problems(good, before(Math.round(thai * 1.5))), []);
 });

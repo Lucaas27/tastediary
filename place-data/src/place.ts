@@ -1,4 +1,4 @@
-import type { PlaceRow } from "../../app/src/squares.ts";
+import type { Food, PlaceRow } from "../../app/src/squares.ts";
 
 /** A food or drink place as Overture describes it. */
 export type OverturePlace = {
@@ -42,6 +42,72 @@ export function toKind(categories: string[]) {
   return known ? kindOf[known]! : anythingElse;
 }
 
+// Overture's names for them. A narrower category counts too: a dim sum restaurant is Chinese.
+// Vague ones are left out, such as "asian_restaurant". So is "american_restaurant", because many
+// of those are really chicken shops or Chinese takeaways.
+const foodOf: Record<string, Food | "none"> = {
+  african_restaurant: "african",
+  bangladeshi_restaurant: "bangladeshi",
+  barbecue_restaurant: "barbecue",
+  brazilian_restaurant: "brazilian",
+  breakfast_and_brunch_restaurant: "breakfast",
+  british_restaurant: "british",
+  scottish_restaurant: "british",
+  welsh_restaurant: "british",
+  burger_restaurant: "burgers",
+  caribbean_restaurant: "caribbean",
+  chicken_restaurant: "chicken",
+  chicken_wings_restaurant: "chicken",
+  rotisserie_chicken_restaurant: "chicken",
+  chinese_restaurant: "chinese",
+  dessert_shop: "desserts",
+  // Under desserts, but most of the UK's sell savoury ones.
+  pie_shop: "none",
+  fish_and_chips_restaurant: "fish_and_chips",
+  french_restaurant: "french",
+  greek_restaurant: "greek",
+  ice_cream_shop: "ice_cream",
+  gelato_shop: "ice_cream",
+  frozen_yogurt_shop: "ice_cream",
+  indian_restaurant: "indian",
+  italian_restaurant: "italian",
+  japanese_restaurant: "japanese",
+  doner_kebab_restaurant: "kebabs",
+  korean_restaurant: "korean",
+  lebanese_restaurant: "lebanese",
+  mediterranean_restaurant: "mediterranean",
+  mexican_restaurant: "mexican",
+  taco_restaurant: "mexican",
+  texmex_restaurant: "mexican",
+  middle_eastern_restaurant: "middle_eastern",
+  nepalese_restaurant: "nepalese",
+  pakistani_restaurant: "pakistani",
+  pizza_restaurant: "pizza",
+  portuguese_restaurant: "portuguese",
+  ramen_restaurant: "ramen",
+  sandwich_shop: "sandwiches",
+  seafood_restaurant: "seafood",
+  spanish_restaurant: "spanish",
+  sri_lankan_restaurant: "sri_lankan",
+  steakhouse: "steak",
+  sushi_restaurant: "sushi",
+  tapas_bar: "tapas",
+  thai_restaurant: "thai",
+  turkish_restaurant: "turkish",
+  vegan_restaurant: "vegan",
+  vegetarian_restaurant: "vegetarian",
+  vietnamese_restaurant: "vietnamese",
+};
+
+export const foodCategories = Object.keys(foodOf);
+
+/** The kind of food, or nothing when Overture only says something vague. */
+export function toFood(categories: string[]): Food | undefined {
+  const known = categories.findLast((category) => Object.hasOwn(foodOf, category));
+  const food = known && foodOf[known];
+  return food && food !== "none" ? food : undefined;
+}
+
 const tidy = (text: string | null) => (text ?? "").replace(/\s+/g, " ").trim();
 
 const capitalised = (text: string) =>
@@ -74,12 +140,17 @@ function saysTown(street: string, town: string) {
 const round = (value: number, places: number) => Number(value.toFixed(places));
 
 /** Five decimal places is about a metre. */
-export const toRow = (place: OverturePlace): PlaceRow => [
-  place.id,
-  tidy(place.name),
-  toKind(place.categories),
-  toAddress(place),
-  round(place.longitude, 5),
-  round(place.latitude, 5),
-  round(place.confidence, 2),
-];
+export function toRow(place: OverturePlace): PlaceRow {
+  const food = toFood(place.categories);
+  const row: PlaceRow = [
+    place.id,
+    tidy(place.name),
+    toKind(place.categories),
+    toAddress(place),
+    round(place.longitude, 5),
+    round(place.latitude, 5),
+    round(place.confidence, 2),
+  ];
+  if (food) row[7] = food;
+  return row;
+}
