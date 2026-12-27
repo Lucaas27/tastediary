@@ -70,6 +70,8 @@ const roles = new Map(
     all.split(",").map((word) => [singles(word), role as Role] as const),
   ),
 );
+/** Whether a single word is a food, or a way to make one. */
+export const isFoodWord = (word: string) => roles.has(singles(word));
 /** Real dishes that would be cut in two. */
 const wholes = new Set(["curry ramen", "curry fried rice"].map(singles));
 

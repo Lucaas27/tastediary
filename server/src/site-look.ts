@@ -34,7 +34,7 @@ a { color: inherit; text-underline-offset: .2em; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 6px; }
 .in { max-width: 1240px; margin: 0 auto; padding: 0 var(--side); }
 .lead { font-size: clamp(1.125rem, 1.6vw, 1.375rem); line-height: 1.5; max-width: 34em; }
-.soon { display: inline-block; padding: .8em 1.2em; border-radius: 18px; font-weight: 600; background: #fff; color: var(--blue); }
+.button { display: inline-block; padding: .8em 1.2em; border-radius: 18px; font-weight: 600; background: #fff; color: var(--blue); }
 .store { display: flex; }
 .store img { display: block; width: 197px; height: 66px; }
 .more { display: inline-block; margin-top: 28px; padding: 6px 0; font-weight: 600; }
@@ -94,7 +94,7 @@ ${marks}
 .navy .row { padding-bottom: calc(var(--dip) + clamp(56px, 7vw, 90px)); }
 .missing { padding-top: clamp(56px, 8vw, 110px); padding-bottom: clamp(72px, 10vw, 140px); }
 .missing .lead { margin: 22px 0 32px; }
-a.soon { text-decoration: none; }
+a.button { text-decoration: none; }
 .amber { position: relative; background: var(--amber); color: var(--brown); }
 .amber .brand img { box-shadow: 0 0 0 3px #fff; }
 .steps { counter-reset: step; display: grid; gap: 18px; margin-top: 32px; }

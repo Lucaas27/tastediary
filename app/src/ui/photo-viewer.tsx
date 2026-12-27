@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
+  type ImageURISource,
   Modal,
   ScrollView,
   StyleSheet,
@@ -11,17 +12,18 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import type { Group } from "../list-places";
 import { onPicture } from "../theme";
 import { PictureButton } from "./rim";
-import { type Shot, sourceOf } from "./shared-photo";
 import { Text } from "./text";
 
 /** Past this, only the count above says which one it is. */
 const mostDots = 12;
 
-type Props = {
-  group: Group;
+/** A photo, and the visit it is from. */
+type AnyShot = { id: string; photo: string };
+
+type Props<Shot extends AnyShot> = {
+  sourceOf: (shot: Shot) => ImageURISource;
   shots: Shot[];
   /** The one to open on. */
   first: Shot;
@@ -31,8 +33,8 @@ type Props = {
   onClose: () => void;
 };
 
-/** Photos from a shared list, whole and one at a time. Swipe for the next, and pinch to look closer. */
-export function PhotoViewer(props: Props) {
+/** Photos, whole and one at a time. Swipe for the next, and pinch to look closer. */
+export function PhotoViewer<Shot extends AnyShot>(props: Props<Shot>) {
   return (
     <Modal animationType="fade" statusBarTranslucent onRequestClose={props.onClose}>
       <SafeAreaProvider>
@@ -42,7 +44,14 @@ export function PhotoViewer(props: Props) {
   );
 }
 
-function Photos({ group, shots, first, title, captionOf, onClose }: Props) {
+function Photos<Shot extends AnyShot>({
+  sourceOf,
+  shots,
+  first,
+  title,
+  captionOf,
+  onClose,
+}: Props<Shot>) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const start = Math.max(
@@ -76,8 +85,7 @@ function Photos({ group, shots, first, title, captionOf, onClose }: Props) {
         scrollEventThrottle={32}
         renderItem={({ item, index: at }) => (
           <WholePhoto
-            group={group}
-            shot={item}
+            sourceOf={() => sourceOf(item)}
             label={`Photo ${at + 1} of ${shots.length}, ${captionOf(item)}`}
           />
         )}
@@ -117,11 +125,11 @@ function Photos({ group, shots, first, title, captionOf, onClose }: Props) {
   );
 }
 
-function WholePhoto({ group, shot, label }: { group: Group; shot: Shot; label: string }) {
+function WholePhoto({ sourceOf, label }: { sourceOf: () => ImageURISource; label: string }) {
   const { width, height } = useWindowDimensions();
   const [state, setState] = useState<"loading" | "shown" | "missing">("loading");
   // Kept, because a new one for the same photo would load it again.
-  const [source] = useState(() => sourceOf(group, shot));
+  const [source] = useState(sourceOf);
   return (
     <ScrollView
       maximumZoomScale={4}

@@ -6,7 +6,6 @@ import { type Rating, ratingOf, ratingWords } from "../dish-ratings";
 import {
   dayName,
   gapName,
-  type Kind,
   type Place,
   rateDish,
   toDate,
@@ -16,6 +15,7 @@ import {
 } from "../places";
 import { useTheme } from "../theme";
 import { HiddenPhoto } from "./hidden-photo";
+import { OwnPhotos } from "./own-photos";
 import { Photo } from "./photo";
 import { RatingMark } from "./rating-mark";
 import { RatingSheet } from "./rating-sheet";
@@ -42,7 +42,7 @@ export function VisitTimeline({ place }: { place: Place }) {
         <TimelineVisit
           key={visit.id}
           visit={visit}
-          kind={place.kind}
+          place={place}
           before={place.visits[index + 1]}
         />
       ))}
@@ -50,9 +50,10 @@ export function VisitTimeline({ place }: { place: Place }) {
   );
 }
 
-function TimelineVisit({ visit, kind, before }: { visit: Visit; kind: Kind; before?: Visit }) {
+function TimelineVisit({ visit, place, before }: { visit: Visit; place: Place; before?: Visit }) {
   const { colours } = useTheme();
   const router = useRouter();
+  const [opened, setOpened] = useState<string>();
   const { shown, more } = useFew(visit.dishes, mostDishes);
   const date = toDate(visit.visitedOn);
   const year = date.getFullYear();
@@ -119,12 +120,21 @@ function TimelineVisit({ visit, kind, before }: { visit: Visit; kind: Kind; befo
               <Photo
                 key={name}
                 name={name}
-                kind={kind}
+                kind={place.kind}
                 label={`Photo ${index + 1} from this visit`}
+                onPress={() => setOpened(name)}
                 style={styles.photo}
               />
             ))}
           </View>
+        ) : null}
+        {opened ? (
+          <OwnPhotos
+            place={place}
+            photos={visit.photos}
+            first={opened}
+            onClose={() => setOpened(undefined)}
+          />
         ) : null}
         {visit.flaggedPhotos?.map(({ id, asked, decided }) => (
           <View key={id} style={{ marginTop: 12 }}>

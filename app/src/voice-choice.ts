@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { readSetting, saveSetting } from "./settings";
+import { forgetSetting, readSetting, saveSetting } from "./settings";
 
 // Whether someone turned on logging by voice, which only this phone keeps, and whether the server has
 // it on, as it said last time.
@@ -17,7 +17,11 @@ function keep(name: "voice" | "voice-server", on: boolean) {
 
 export const isVoiceOn = () => isOn("voice");
 export const useVoiceOn = () => useSyncExternalStore(watch, isVoiceOn);
-export const turnVoice = (on: boolean) => keep("voice", on);
+export function turnVoice(on: boolean) {
+  keep("voice", on);
+  // Only voice uses it, and signing out comes past here too. See `learned-dishes.ts`.
+  if (!on) forgetSetting("learned-dishes");
+}
 
 const isOnServer = () => isOn("voice-server");
 export const useIsOnServer = () => useSyncExternalStore(watch, isOnServer);
