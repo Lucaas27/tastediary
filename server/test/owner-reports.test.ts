@@ -655,6 +655,10 @@ it("suspends, bans and lets back the author of a hidden photo from its own page"
 it("suspends, bans and lets back anyone, whether they were reported or not", async () => {
 	const { sam } = await shared();
 	const mia = await person("Mia Unlikely");
+	// The newest come first, and the other tests left a crowd.
+	await env.DB.prepare("UPDATE people SET created_at = created_at + 60 WHERE id IN (?, ?)")
+		.bind(mia.id, sam.id)
+		.run();
 	expect(await read("/")).toContain('href="/people"');
 	const all = await read("/people");
 	expect(all).toContain(`href="/person/${mia.id}"`);
@@ -663,7 +667,7 @@ it("suspends, bans and lets back anyone, whether they were reported or not", asy
 	const found = await (await look(" unlikely ")).text();
 	expect(found).toContain(`href="/person/${mia.id}"`);
 	expect(found).not.toContain(sam.id);
-	expect(await (await look("%")).text()).toContain("Nobody has that in their name.");
+	expect(await (await look("%")).text()).toContain("Nobody here has that in their name.");
 	const odd = await (await look(nasty)).text();
 	expect(odd).toContain(`href="/person/${sam.id}"`);
 	expect(odd).not.toContain("<script");
@@ -676,9 +680,11 @@ it("suspends, bans and lets back anyone, whether they were reported or not", asy
 	expect((await press(`${path}/do/suspend`)).to).toBe(path);
 	expect(await count(`suspensions WHERE person_id = '${mia.id}' AND for_good = 0`)).toBe(1);
 	expect(await read("/")).toContain(`<a href="${path}"`);
+	expect(await read(path)).toContain("Unsuspend<");
 	await press(`${path}/do/ban`);
 	expect(await count(`suspensions WHERE person_id = '${mia.id}' AND for_good = 1`)).toBe(1);
-	await press(`${path}/do/lift`);
+	expect(await read(path)).toContain("Unban<");
+	expect((await press(`${path}/do/lift`)).question).toContain("<h1>Unban?</h1>");
 	expect(await count("suspensions")).toBe(0);
 	// What we did, and never to whom.
 	const { results } = await env.DB.prepare(
@@ -691,6 +697,51 @@ it("suspends, bans and lets back anyone, whether they were reported or not", asy
 	expect((await ask("/person/none/do/ban")).status).toBe(409);
 	await isHidden(await ask("/people", { note: null }));
 	await isHidden(await ask(path, { note: null }));
+});
+
+const inCrowd = async (go: string) =>
+	(await ask("/people", { form: { name: "crowd", go }, headers: ours })).text();
+const idsIn = (page: string) => [...page.matchAll(/href="\/person\/([^"]+)"/g)].map(([, id]) => id);
+const crowd = (from: number, to: number) =>
+	Array.from({ length: from - to + 1 }, (_, i) => `crowd-${from - i}`);
+const plain = (page: string) => page.replaceAll(/<[^>]*>/g, " ").replaceAll(/\s+/g, " ");
+it("shows 25 people at a time, also of those who were reported, suspended or banned", async () => {
+	await env.DB.prepare(
+		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
+		INSERT INTO people (id, name, created_at) SELECT 'crowd-' || i, 'Crowd ' || i, 9000000000 + i FROM n`,
+	).run();
+	await env.DB.prepare(
+		`INSERT INTO suspensions (person_id, for_good)
+		SELECT id, id = 'crowd-60' FROM people WHERE id IN ('crowd-60', 'crowd-59', 'crowd-1')`,
+	).run();
+	const first = await read("/people");
+	expect(idsIn(first)).toEqual(crowd(60, 36));
+	expect(plain(first)).toContain("1 to 25 of");
+	expect(first).toContain('href="/people?show=everyone&page=2"');
+	expect(first).not.toContain("Previous");
+	expect(idsIn(await read("/people?show=everyone&page=2"))).toEqual(crowd(35, 11));
+
+	expect(idsIn(await read("/people?show=suspended"))).toEqual(["crowd-59", "crowd-1"]);
+	expect(idsIn(await read("/people?show=banned"))).toEqual(["crowd-60"]);
+	expect(plain(await read("/people?show=banned"))).toMatch(/Suspended 2 Banned 1/);
+	const { alex, visit } = await shared();
+	await report(alex, visit);
+	expect(idsIn(await read("/people?show=reported"))).toEqual([visit.personId]);
+
+	// A name goes along to the next page and to each filter, and never into the address.
+	const last = await inCrowd("everyone 3");
+	expect(idsIn(last)).toEqual(crowd(10, 1));
+	expect(plain(last)).toContain("51 to 60 of 60");
+	expect(last).not.toContain("?show=");
+	expect(last).toContain('value="everyone 2"');
+	expect(last).not.toContain(">Next<");
+	expect(idsIn(await inCrowd("suspended 1"))).toEqual(["crowd-59", "crowd-1"]);
+
+	for (const odd of ["-4", "0", "x", "1e99", "1.5"]) {
+		expect((await ask(`/people?show=nothing&page=${odd}`)).status).toBe(200);
+	}
+	expect(idsIn(await inCrowd("everyone 99"))).toEqual(crowd(10, 1));
+	await env.DB.prepare("DELETE FROM people WHERE id LIKE 'crowd-%'").run();
 });
 
 it("leads from a report to the person, and from the person to their reports", async () => {

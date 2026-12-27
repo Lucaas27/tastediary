@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
-import { inDanger, mostPeople, subjectOf, tidy } from "./safety-lists.ts";
-import type { Row } from "./safety-lists.ts";
+import { inDanger, peopleOnAPage, subjectOf, tidy, whichPeople } from "./safety-lists.ts";
+import type { Row, WhichPeople } from "./safety-lists.ts";
 import { look } from "./web-page.ts";
 
 // What the owner's page for reports looks like. `html` escapes everything put into it, and nothing here
@@ -9,9 +9,9 @@ import { look } from "./web-page.ts";
 type Html = ReturnType<typeof html>;
 
 const style = `${look}
-:root { --line: #38405a; --danger: #ffb4ab; --danger-back: #43232a; --button: #2c3550; }
+:root { --line: #38405a; --danger: #ffb4ab; --danger-back: #43232a; --button: #2c3550; --warn: #f3cf8a; --warn-back: #3d3320; }
 @media (prefers-color-scheme: light) {
-	:root { --line: #d3d9e6; --danger: #a3182a; --danger-back: #fdecee; --button: #ffffff; }
+	:root { --line: #d3d9e6; --danger: #a3182a; --danger-back: #fdecee; --button: #ffffff; --warn: #7a4d00; --warn-back: #fbeccb; }
 }
 main { padding: 24px 16px 64px; }
 h1 { margin-bottom: 14px; overflow-wrap: anywhere; }
@@ -42,9 +42,50 @@ blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--line); 
 label { display: block; margin-bottom: 14px; font-weight: 600; }
 input { display: block; width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--background); color: var(--ink); font: inherit; }
 img { display: block; max-width: 100%; height: auto; border-radius: 12px; }
+.search { position: relative; }
+.search input { margin: 0; padding-right: 92px; }
+.search .button { position: absolute; right: 5px; bottom: 5px; min-height: 38px; padding: 4px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--background); }
+.tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.4em, 100%), 1fr)); gap: 6px; margin: 14px 0; }
+.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; padding: 5px 4px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: .85em; font-weight: 600; line-height: 1.35; text-decoration: none; cursor: pointer; }
+.tab span { color: var(--muted); font-weight: 400; }
+.tab[aria-current] { border-color: var(--ink); background: var(--ink); color: var(--background); }
+.tab[aria-current] span { color: inherit; }
+.tab:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.rows { margin: 0 0 14px; padding: 0; overflow: hidden; border-radius: 14px; background: var(--card); list-style: none; }
+.rows li { margin: 0; border-top: 1px solid var(--line); }
+.rows li:first-child { border-top: 0; }
+.rows li > a, .rows .act { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 14px; color: inherit; text-decoration: none; }
+.rows li > a:focus-visible { outline-offset: -3px; }
+.rows li > a::after { content: "\\203A" / ""; color: var(--muted); font-size: 1.3em; }
+.rows .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rows b { font-weight: 600; }
+.rows small { display: block; color: var(--muted); font-size: .85em; }
+.end { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.chip { padding: 2px 9px; border-radius: 11px; background: var(--warn-back); color: var(--warn); font-size: .78em; font-weight: 600; white-space: nowrap; }
+.chip.banned { background: var(--danger-back); color: var(--danger); }
+.initial { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--line); font-weight: 600; }
+.pages { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); }
+.pages > :first-child:not(.button) { min-width: 1px; }
+.person { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.person h1 { margin: 0 0 4px; }
+.person .initial { width: 60px; height: 60px; font-size: 1.5em; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.facts dd { margin: 0; }
 pre { margin: 0; font: .88em/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }`;
 
-const shell = (nonce: string, title: string, inside: Html, isHome = false) =>
+const home = { to: "/", name: "All reports" };
+type Around = {
+	/** Where the link at the top goes, if anywhere. */
+	back?: { to: string; name: string };
+	/** In place of the title as the heading. */
+	heading?: Html;
+};
+const shell = (
+	nonce: string,
+	title: string,
+	inside: Html,
+	{ back, heading }: Around = { back: home },
+) =>
 	html`<!DOCTYPE html>
 		<html lang="en-GB">
 			<head>
@@ -58,9 +99,8 @@ const shell = (nonce: string, title: string, inside: Html, isHome = false) =>
 			</head>
 			<body>
 				<main>
-					${isHome ? "" : html`<nav><a href="/">All reports</a></nav>`}
-					<h1>${title}</h1>
-					${inside}
+					${back ? html`<nav><a href="${back.to}">${back.name}</a></nav>` : ""}
+					${heading ?? html`<h1>${title}</h1>`} ${inside}
 				</main>
 			</body>
 		</html>`;
@@ -107,20 +147,22 @@ const labels: Record<string, { button: string; done: string; isStrong?: boolean 
 	release: { button: "Release", done: "Released", isStrong: true },
 	suspend: { button: "Suspend", done: "Suspended", isStrong: true },
 	ban: { button: "Ban", done: "Banned", isStrong: true },
-	lift: { button: "Lift", done: "Suspension or ban lifted" },
+	lift: { button: "Unsuspend", done: "Suspension or ban lifted" },
 	"show-photo": { button: "Show", done: "Hidden photo shown" },
 	"keep-hidden": { button: "Keep hidden", done: "Photo kept hidden" },
 	"hide-photo": { button: "Hide again", done: "Photo hidden again" },
 };
-export const labelOf = (name: string) => labels[name]?.button ?? name;
+/** `isBanned` is about the person now: undoing a ban and undoing a suspension have names of their own. */
+export const labelOf = (name: string, isBanned = false) =>
+	name === "lift" && isBanned ? "Unban" : (labels[name]?.button ?? name);
 
-const button = (path: string, name: string) =>
+const button = (path: string, name: string, isBanned = false) =>
 	html`<a class="${labels[name]?.isStrong ? "button strong" : "button"}" href="${path}/do/${name}"
-		>${labelOf(name)}</a
+		>${labelOf(name, isBanned)}</a
 	>`;
-const buttons = (path: string, names: Array<string>) =>
+const buttons = (path: string, names: Array<string>, isBanned = false) =>
 	names.length > 0
-		? html`<div class="actions">${names.map((name) => button(path, name))}</div>`
+		? html`<div class="actions">${names.map((name) => button(path, name, isBanned))}</div>`
 		: "";
 
 const countOf = (many: number, one: string, more: string) => `${many} ${many === 1 ? one : more}`;
@@ -245,7 +287,7 @@ export function homePage(
 							${history(log, true)}`
 					: ""
 			}`,
-		true,
+		{},
 	);
 }
 
@@ -384,7 +426,7 @@ export function reportPage(nonce: string, page: Report) {
 		${
 			them.length > 0
 				? html`<h2>The person</h2>
-						${buttons(path, them)}`
+						${buttons(path, them, report?.stopped === ", banned")}`
 				: ""
 		}
 		${
@@ -548,7 +590,7 @@ export function hiddenPhotoPage(nonce: string, row: Row, can: Array<string>, log
 			${
 				them.length > 0
 					? html`<h2>The person</h2>
-							${buttons(path, them)}`
+							${buttons(path, them, row.stopped === ", banned")}`
 					: ""
 			}
 			${
@@ -560,84 +602,174 @@ export function hiddenPhotoPage(nonce: string, row: Row, can: Array<string>, log
 	);
 }
 
-const howStopped = ({ for_good, since }: Row) =>
-	since === null ? "No" : `${for_good ? "Banned" : "Suspended"} on ${when(since)}`;
+const stopOf = ({ for_good, since }: Row) =>
+	since === null ? undefined : for_good ? "Banned" : "Suspended";
+const chip = (row: Row, more = "") => {
+	const stop = stopOf(row);
+	return stop ? html`<span class="chip ${stop.toLowerCase()}">${stop}${more}</span>` : "";
+};
+const onDay = new Intl.DateTimeFormat("en-GB", {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	timeZone: "Europe/London",
+});
+const dayOf = (seconds: Row[string] | undefined) => onDay.format(Number(seconds) * 1000);
+const letters = new Intl.Segmenter("en-GB");
+/** Never their photo: one of those shows only after a tap. */
+const initial = ({ name }: Row) => {
+	const [first] = letters.segment(tidy(name ?? "?").trim());
+	return html`<span class="initial" aria-hidden="true"
+		>${first?.segment.toUpperCase() ?? "?"}</span
+	>`;
+};
+
+const kinds: Record<WhichPeople, string> = {
+	everyone: "Everyone",
+	reported: "Reported",
+	suspended: "Suspended",
+	banned: "Banned",
+};
+type Shown = { name: string; which: WhichPeople; page: number; last: number; counts: Row };
 
 /** Every account, whether it was reported or not. */
-export const peoplePage = (nonce: string, people: Array<Row>, name: string) =>
-	shell(
+export function peoplePage(
+	nonce: string,
+	people: Array<Row>,
+	{ name, which, page, last, counts }: Shown,
+) {
+	// With a name they are buttons of the form, which keeps it out of the address. Without one they are
+	// links, so that going back doesn't ask to send the form again.
+	const go = (kind: string, inside: Html | string, show: WhichPeople, to = 1, isHere = false) => {
+		const current = isHere ? raw(' aria-current="true"') : "";
+		return name
+			? html`<button class="${kind}" name="go" value="${show} ${to}" ${current}>${inside}</button>`
+			: html`<a class="${kind}" href="/people?show=${show}&page=${to}" ${current}>${inside}</a>`;
+	};
+	const all = Number(counts[which]);
+	const first = (page - 1) * peopleOnAPage;
+	return shell(
 		nonce,
 		"People",
 		html`<form method="post" action="/people">
-				<label
-					>Name<input
-						name="name"
-						value="${name}"
-						maxlength="100"
-						autocomplete="off"
-						autocapitalize="off"
-						spellcheck="false"
-				/></label>
-				<div class="actions">
-					<button class="button">Find</button
-					>${name ? html`<a class="button" href="/people">Show all</a>` : ""}
-				</div>
-			</form>
-			${people.length === 0 ? html`<p class="muted">Nobody has that in their name.</p>` : ""}
-			<ul class="cards">
-				${people.slice(0, mostPeople).map(
-					(row) =>
-						html`<li>
-							<a href="/person/${row.id}"
-								><b>${theirs(row.name)}</b
-								><small
-									>Joined
-									${when(row.created_at)}${row.since === null ? "" : html`. ${howStopped(row)}`}${row.reports ? html`. ${countOf(Number(row.reports), "report", "reports")}` : ""}</small
-								></a
-							>
-						</li>`,
+			<div class="search">
+				<input
+					name="name"
+					value="${name}"
+					maxlength="100"
+					aria-label="Name"
+					placeholder="Find by name"
+					autocomplete="off"
+					autocapitalize="off"
+					spellcheck="false"
+				/>
+				<button class="button">Find</button>
+			</div>
+			${name ? html`<p><a href="/people">Clear the name</a></p>` : ""}
+			<div class="tabs">
+				${whichPeople.map((one) =>
+					go("tab", html`${kinds[one]} <span>${counts[one]}</span>`, one, 1, one === which),
 				)}
-			</ul>
-			${people.length > mostPeople ? html`<p class="muted">These are the newest ${mostPeople}. Look for a name to find others.</p>` : ""}`,
+			</div>
+			${
+				people.length === 0
+					? html`<p class="muted">${name ? "Nobody here has that in their name." : "Nobody."}</p>`
+					: html`<ul class="rows">
+							${people.map(
+								(row) =>
+									html`<li>
+										<a href="/person/${row.id}"
+											>${initial(row)}<span class="who"
+												><b>${theirs(row.name)}</b
+												><small>Joined ${dayOf(row.created_at)}</small></span
+											><span class="end"
+												>${chip(row)}${row.reports ? html`<small>${countOf(Number(row.reports), "report", "reports")}</small>` : ""}</span
+											></a
+										>
+									</li>`,
+							)}
+						</ul>`
+			}
+			${
+				last > 1
+					? html`<div class="pages">
+							${page > 1 ? go("button", "Previous", which, page - 1) : html`<span></span>`}
+							<span>${first + 1} to ${first + people.length} of ${all}</span>
+							${page < last ? go("button", "Next", which, page + 1) : html`<span></span>`}
+						</div>`
+					: ""
+			}
+		</form>`,
 	);
+}
 
 const waysIn: Record<string, string> = {
 	apple: "Apple",
 	google: "Google",
 	"apple, google": "Apple and Google",
 };
+/** What each does, in a line. The question after it says the rest. */
+const aboutThem: Record<string, { title: string; does: string }> = {
+	suspend: {
+		title: "Suspend",
+		does: "They can’t share, and nobody sees what they shared, until you lift it.",
+	},
+	ban: {
+		title: "Ban for good",
+		does: "Like a suspension, but not meant to end. They can’t start again with the same sign-in.",
+	},
+	lift: {
+		title: "Let them share again",
+		does: "Others see what they shared, as it is in their diary now.",
+	},
+};
 export const personPage = (nonce: string, row: Row, reports: Array<Row>, can: Array<string>) =>
 	shell(
 		nonce,
 		"A person",
-		html`<nav><a href="/people">All people</a></nav>
-			<div class="card">
-				<dl>
-					<dt>Name</dt>
-					<dd>${theirs(row.name)}</dd>
+		html`<dl class="card facts">
+				<div>
 					<dt>Joined</dt>
-					<dd>${when(row.created_at)}</dd>
+					<dd>${dayOf(row.created_at)}</dd>
+				</div>
+				<div>
 					<dt>Signs in with</dt>
 					<dd>${waysIn[String(row.ways)] ?? "Nothing"}</dd>
-					<dt>Lists of theirs that others can open</dt>
+				</div>
+				<div>
+					<dt>Shared lists</dt>
 					<dd>${row.lists}</dd>
-					<dt>Suspended or banned</dt>
-					<dd>${howStopped(row)}</dd>
-				</dl>
-			</div>
-			${buttons(`/person/${row.id}`, can)}
+				</div>
+				<div>
+					<dt>Reports</dt>
+					<dd>${row.reports}</dd>
+				</div>
+			</dl>
+			<h2>Account</h2>
+			<ul class="rows">
+				${can.map(
+					(name) =>
+						html`<li>
+							<div class="act">
+								<span class="who"
+									><b>${aboutThem[name]?.title}</b><small>${aboutThem[name]?.does}</small></span
+								>${button(`/person/${row.id}`, name, Boolean(row.for_good))}
+							</div>
+						</li>`,
+				)}
+			</ul>
 			${
 				reports.length > 0
 					? html`<h2>Reports about them</h2>
-							<ul class="cards">
+							<ul class="rows">
 								${reports.map(
 									(report) =>
 										html`<li>
 											<a href="/report/${report.id}"
-												><b>${reasonOf(report)}</b
-												><small
-													>${when(report.created_at)}.
-													${report.handled_at === null ? "Waiting" : "Closed"}</small
+												><span class="who"
+													><b>${reasonOf(report)}</b><small>${when(report.created_at)}</small></span
+												><span class="end"
+													>${report.handled_at === null ? html`<span class="chip">Waiting</span>` : html`<small>Closed</small>`}</span
 												></a
 											>
 										</li>`,
@@ -645,6 +777,16 @@ export const personPage = (nonce: string, row: Row, reports: Array<Row>, can: Ar
 							</ul>`
 					: ""
 			}`,
+		{
+			back: { to: "/people", name: "People" },
+			heading: html`<div class="person">
+				${initial(row)}
+				<div>
+					<h1>${theirs(row.name)}</h1>
+					${chip(row, ` since ${dayOf(row.since)}`)}
+				</div>
+			</div>`,
+		},
 	);
 
 export type Question = {
@@ -654,13 +796,18 @@ export type Question = {
 	seal: string;
 	/** Said first, when it asks again. */
 	problem?: string;
+	/** For undoing it, whether it was a ban. */
+	isBanned?: boolean;
 	/** What it needs beside the yes. */
 	wants?: string;
 };
-export const confirmPage = (nonce: string, { name, back, will, seal, problem, wants }: Question) =>
+export const confirmPage = (
+	nonce: string,
+	{ name, back, will, seal, problem, wants, isBanned }: Question,
+) =>
 	shell(
 		nonce,
-		`${labelOf(name)}?`,
+		`${labelOf(name, isBanned)}?`,
 		html`${problem ? html`<p class="card urgent" role="alert"><b>${problem}</b></p>` : ""}
 			<p class="card">${will}</p>
 			<form method="post" action="${back}/do/${name}">
@@ -668,7 +815,7 @@ export const confirmPage = (nonce: string, { name, back, will, seal, problem, wa
 				${wants ? html`<label>Reference on the receipt<input name="more" required maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>` : ""}
 				<div class="actions">
 					<button class="${labels[name]?.isStrong ? "button strong" : "button"}">
-						${labelOf(name)}</button
+						${labelOf(name, isBanned)}</button
 					><a class="button" href="${back}">Cancel</a>
 				</div>
 			</form>`,

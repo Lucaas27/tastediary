@@ -241,7 +241,7 @@ export const commands: Record<string, Command> = {
 		look: someone,
 		says: (found) =>
 			found.for_good === null
-				? { will: `Suspends ${tidy(found.name)}. ${whatStops(found)} To undo it, use lift.` }
+				? { will: `Suspends ${tidy(found.name)}. ${whatStops(found)} You can undo it.` }
 				: { cannot: `They are ${found.for_good ? "banned" : "suspended"} already.` },
 		steps: [
 			`INSERT INTO suspensions (person_id) SELECT id FROM people WHERE id = ?1
@@ -254,7 +254,7 @@ export const commands: Record<string, Command> = {
 		says: (found) =>
 			found.for_good === 1
 				? { cannot: "They are banned already." }
-				: { will: `Bans ${tidy(found.name)}. ${whatStops(found)} To undo it, use lift.` },
+				: { will: `Bans ${tidy(found.name)}. ${whatStops(found)} You can undo it.` },
 		steps: [
 			`INSERT INTO suspensions (person_id, for_good) SELECT id, 1 FROM people WHERE id = ?1
 			ON CONFLICT DO UPDATE SET for_good = 1`,

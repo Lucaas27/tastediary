@@ -74,7 +74,7 @@ Don't tell the person why, unless the Agency says that you may.
 
 ## Stop someone
 
-On the page, open **People** to find anyone by name, whether they were reported or not, and suspend, ban or lift there. A report and a hidden photo have the same buttons, and lead to the person. With no name, People shows the 50 newest accounts. It shows a name, when they joined, how they sign in, how many lists others can open, and the reports about them, and nothing from their diary. Two people can have the same name, so check the rest before you ban.
+On the page, open **People** to find anyone by name, whether they were reported or not, and suspend, unsuspend, ban or unban there. A report and a hidden photo have the same buttons, and lead to the person. It shows the newest accounts first, 25 at a time, and can show only those who were reported, suspended or banned. For each it shows a name, when they joined, how they sign in, how many lists others can open, and the reports about them, and nothing from their diary. Two people can have the same name, so check the rest before you ban.
 
 For the commands, the list of reports names the person each is about, and how many there have been. They take that person's ID, and leave the reports waiting, so close those too.
 

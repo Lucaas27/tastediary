@@ -87,9 +87,25 @@ const peopleThat = (which: string) => `SELECT people.id, people.name, people.cre
 	suspensions.for_good, suspensions.since
 	FROM people LEFT JOIN suspensions ON suspensions.person_id = people.id
 	WHERE ${which} ORDER BY people.created_at DESC, people.id`;
-export const mostPeople = 50;
-/** The newest whose name has ?1 in it, and one more than we show. */
-export const peopleNamed = `${peopleThat("?1 = '' OR instr(lower(people.name), lower(?1))")} LIMIT ${mostPeople + 1}`;
+export const peopleOnAPage = 25;
+/** Which accounts the page can show. */
+export const whichPeople = ["everyone", "reported", "suspended", "banned"] as const;
+export type WhichPeople = (typeof whichPeople)[number];
+const areThey: Record<WhichPeople, string> = {
+	everyone: "1",
+	reported: "EXISTS (SELECT 1 FROM reports WHERE person_id = people.id)",
+	suspended: "suspensions.for_good = 0",
+	banned: "suspensions.for_good = 1",
+};
+const isNamed = "(?1 = '' OR instr(lower(people.name), lower(?1)))";
+/** The newest first, whose name has ?1 in it, after the first ?2 of them. */
+export const peopleNamed = (which: WhichPeople) =>
+	`${peopleThat(`${isNamed} AND ${areThey[which]}`)} LIMIT ${peopleOnAPage} OFFSET CAST(?2 AS INTEGER)`;
+/** How many there are of each, whose name has ?1 in it. */
+export const countPeople = `SELECT ${whichPeople
+	.map((which) => `count(*) FILTER (WHERE ${areThey[which]}) AS ${which}`)
+	.join(", ")}
+	FROM people LEFT JOIN suspensions ON suspensions.person_id = people.id WHERE ${isNamed}`;
 export const personWith = peopleThat("people.id = ?1");
 /** The reports about person ?1, the newest first. */
 export const reportsAbout = `SELECT id, reason, created_at, handled_at FROM reports WHERE person_id = ?1

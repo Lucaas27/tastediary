@@ -23,11 +23,14 @@ import {
 	askedAgain,
 	heldOf,
 	holds,
+	countPeople,
 	inDanger,
 	peopleNamed,
+	peopleOnAPage,
 	personWith,
 	photoToDecide,
 	reportsAbout,
+	whichPeople,
 	reportsThat,
 	waiting,
 	withoutAccount,
@@ -316,15 +319,29 @@ const targetsAt = ({ id, person_id, is_unseen }: Row) => [
 ];
 
 const longestName = 100;
-/** What was looked for comes in the form, because Cloudflare keeps addresses and a name says who. */
-async function showPeople(c: Context<Private>, name = "") {
-	const [found = []] = await queryOf(c.env.DB)([{ sql: peopleNamed, params: [name] }]);
-	return c.html(peoplePage(c.get("nonce"), found, name));
+/** A name comes in the form, never in the address: Cloudflare keeps addresses, and a name says who. */
+async function showPeople(
+	c: Context<Private>,
+	asked: { name?: unknown; show?: string; page?: string },
+) {
+	const name = typeof asked.name === "string" ? asked.name.trim().slice(0, longestName) : "";
+	const which = whichPeople.find((one) => one === asked.show) ?? "everyone";
+	const query = queryOf(c.env.DB);
+	const [[counts = {}] = []] = await query([{ sql: countPeople, params: [name] }]);
+	const last = Math.max(1, Math.ceil(Number(counts[which]) / peopleOnAPage));
+	const page = Math.min(last, Math.max(1, Math.trunc(Number(asked.page)) || 1));
+	const [people = []] = await query([
+		{ sql: peopleNamed(which), params: [name, String((page - 1) * peopleOnAPage)] },
+	]);
+	return c.html(peoplePage(c.get("nonce"), people, { name, which, page, last, counts }));
 }
-desk.get("/people", async (c) => showPeople(c));
+desk.get("/people", async (c) =>
+	showPeople(c, { show: c.req.query("show"), page: c.req.query("page") }),
+);
 desk.post("/people", isFromHere, bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
-	const { name } = await c.req.parseBody();
-	return showPeople(c, typeof name === "string" ? name.trim().slice(0, longestName) : "");
+	const { name, go } = await c.req.parseBody();
+	const [show, page] = typeof go === "string" ? go.split(" ") : [];
+	return showPeople(c, { name, show, page });
 });
 
 desk.get("/person/:id", async (c) => {
@@ -372,6 +389,7 @@ async function confirm(c: Context<Private>, { name, command, id }: Target, probl
 			seal: sealed,
 			problem,
 			wants: command.more?.wants,
+			isBanned: Boolean(found?.for_good),
 		}),
 		problem ? 409 : 200,
 	);
