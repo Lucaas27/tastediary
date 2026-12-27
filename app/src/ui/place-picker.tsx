@@ -11,7 +11,7 @@ import {
   type Want,
 } from "../places";
 import type { MapPlace } from "../maps-link";
-import { type Area, mapStart } from "../search-area";
+import { type Area, mapStart, type OnArea } from "../search-area";
 import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
@@ -89,7 +89,7 @@ export function PlacePicker({
   /** The town that someone said after that, to look there instead. `turn` is new each time. */
   said?: SaidArea & { turn: number };
   /** Hears where the search is looking. */
-  onArea?: (position: Position | undefined) => void;
+  onArea?: OnArea;
 }) {
   const { saved } = useChosenPlace(choice);
   const search = (text = "") => onChoice({ step: "search", text });

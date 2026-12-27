@@ -670,6 +670,25 @@ describe("a place in another town", () => {
     expect(sent()).toEqual([]);
   });
 
+  it("sends no list from an area that was chosen on the map, only the place that is found", async () => {
+    near = [...near, rowIn(bristol, "Harbour Lights", 100), rowIn(bristol, "Copper Ladle", 200)];
+    read = () => Response.json({ ...answer, score: 8 });
+    await openLog();
+    await screen.findByText("Kiln House");
+    await press("Change area");
+    fireEvent(screen.getByTestId("map"), "onRegionDidChange", {
+      nativeEvent: { center: [bristol.longitude, bristol.latitude], userInteraction: true },
+    });
+    await press("Look for places here");
+    await screen.findByText("Harbour Lights");
+    await speak("Lovely dinner last night", "Say it instead");
+    expect(await screen.findByText("Choose the place to carry on.")).toBeOnTheScreen();
+    expect(sent()).toEqual([]);
+    await speak("Harbour Lights last night, an eight", "Say it instead");
+    expect(await button("Save visit")).toBeOnTheScreen();
+    expect(bodies()).toEqual([["Harbour Lights"]]);
+  });
+
   it("sends no list from Manchester when it is said and the phone doesn't know where it is", async () => {
     const manchester = { latitude: 53.4808, longitude: -2.2426 };
     near = [rowIn(manchester, "Harbour Lights", 100), rowIn(manchester, "Copper Ladle", 200)];

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, MapPin, PencilLine } from "lucide-react-nati
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from "react-native";
 import { type Place, type PlaceInfo, samePlace, usePlaces, useWants, type Want } from "../places";
-import { type Area, distance, mapStart, useSearchArea } from "../search-area";
+import { type Area, distance, mapStart, type OnArea, useSearchArea } from "../search-area";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
 import { placeWords } from "../voice-words";
@@ -107,7 +107,7 @@ export function PlaceSearch({
    */
   lookFirst?: Area;
   /** Hears where it is looking, once it is. */
-  onArea?: (position: Position | undefined) => void;
+  onArea?: OnArea;
   onText: (text: string) => void;
   onPick: (place: PlaceInfo, saved?: Place | Want) => void;
   onHand: () => void;
@@ -123,7 +123,8 @@ export function PlaceSearch({
   const searched = waiting ? undefined : area;
   const { download, retry } = useDownload(searched);
   const looking = searched?.position;
-  useEffect(() => onArea?.(looking), [onArea, looking]);
+  const around = searched?.around;
+  useEffect(() => onArea?.(looking, around), [onArea, looking, around]);
   // Another search starts from the first few again.
   const search = JSON.stringify([typed, searched?.position]);
   const [asked, setAsked] = useState({ of: search, limit: firstFew });

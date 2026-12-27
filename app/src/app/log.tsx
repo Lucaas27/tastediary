@@ -15,7 +15,7 @@ import {
   useWants,
   type Want,
 } from "../places";
-import { manchester } from "../search-area";
+import { type Area, manchester, type OnArea } from "../search-area";
 import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
@@ -66,7 +66,8 @@ function placesToSay(
       place,
       saved: saved.find((other) => samePlace(other, place)),
       metresAway,
-      // We say that we get the names of places nearby, not of those in a said town or near photos.
+      // We say that we get the names of places nearby, not of those in a town that was said, in an area
+      // chosen on the map or near photos.
       isPrivate: isElsewhere,
     })),
     ...mine.map((place) => ({
@@ -110,8 +111,10 @@ export default function LogVisitScreen() {
   });
 
   const area = useRef<Position>(undefined);
-  const noteArea = useCallback((position: Position | undefined) => {
+  const around = useRef<Area["around"]>(undefined);
+  const noteArea = useCallback<OnArea>((position, isAround) => {
     area.current = position;
+    around.current = isAround;
   }, []);
   /** Another town that they said. Only for this visit: the next one starts where they are again. */
   const [said, setSaid] = useState<SaidArea & { turn: number; photosTakenAt?: Position }>();
@@ -129,7 +132,8 @@ export default function LogVisitScreen() {
   const voice = useVoice({
     draft,
     place: isChosen ? chosen.place?.name : undefined,
-    candidates: () => placesToSay(mine, area.current, isInTown() || hasPhotos),
+    candidates: () =>
+      placesToSay(mine, area.current, isInTown() || hasPhotos || around.current === "chosen"),
     saved: mine,
     // Central Manchester is only where the search starts when it doesn't know where they are.
     area: () => (isInTown() || area.current === manchester ? undefined : area.current),
@@ -226,7 +230,7 @@ function WhichPlace({
   missing: string | undefined;
   voice: Voice;
   town: (SaidArea & { turn: number }) | undefined;
-  onArea: (position: Position | undefined) => void;
+  onArea: OnArea;
   onUse: () => void;
   onClose: () => void;
 }) {

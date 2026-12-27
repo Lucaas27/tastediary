@@ -62,7 +62,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - Speaking again only adds, or changes what you mention. It never clears anything, and what you type while an answer is on its way stays. A spoken note goes below a typed one. A dish without a spoken rating stays unrated, and a score that wasn't said stays empty.
 - Whatever the AI or the phone is unsure of is marked "Check", until you look at it.
 - It stops on Done, on a tap elsewhere, when you leave, on a phone call, when the app goes to the background, and after a minute. Music carries on afterwards. No sound is ever kept or sent.
-- Only the words, the day and names of places are sent: the chosen or found place alone, or else up to 40 near you. From another town that you said, only the one that was found or chosen, never a list. The same goes for places near your photos. The people and dishes in your diary, what is on the form and where you are never are.
+- Only the words, the day and names of places are sent: the chosen or found place alone, or else up to 40 near you. From another town that you said, only the one that was found or chosen, never a list. The same goes for an area you chose on the map and for places near your photos. The people and dishes in your diary, what is on the form and where you are never are.
 - Without signal, at a limit, on any error or after 10 seconds, the ordinary form opens with your words in the note and one line that says why.
 
 ### 3. Place page

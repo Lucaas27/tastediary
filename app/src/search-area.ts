@@ -27,6 +27,9 @@ export type Area = {
   name?: string;
 };
 
+/** Hears where a search is looking, once it is. */
+export type OnArea = (position: Position | undefined, around: Area["around"] | undefined) => void;
+
 /** The area last chosen on the map, until the app closes. */
 let chosen: Position | undefined;
 
