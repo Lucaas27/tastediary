@@ -18,7 +18,7 @@ const always = new Set([
 ]);
 
 /** Whether it comes before the oldest one, where 1.9.0 comes before 1.10.0. */
-const isBefore = (version: string, oldest: string) =>
+export const isBefore = (version: string, oldest: string) =>
 	/^\d+\.\d+\.\d+$/.test(version) && version.localeCompare(oldest, "en", { numeric: true }) < 0;
 
 /** Versions up to 1.23 don't say which they are, and can't show the screen, so they are let in. */

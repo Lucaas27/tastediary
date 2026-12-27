@@ -13,7 +13,16 @@ import { notTooManyCodes, notTooManyFaces, notTooOften } from "./not-too-often.t
 import { checkPhotos, flaggedPhotos, hiddenFace } from "./photo-checks.ts";
 import { rulesVersion } from "./rules-page.ts";
 import { whyPhotosWait } from "./safety.ts";
-import { aDay, canProve, isJpeg, modelOf, noStore, sessionLasts, signedIn } from "./signed-in.ts";
+import {
+	aDay,
+	canProve,
+	isJpeg,
+	modelOf,
+	noStore,
+	sessionLasts,
+	signedIn,
+	versionOf,
+} from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
 const longestName = 50;
@@ -46,8 +55,8 @@ accounts.post("/sign-in", notTooOften, smallBody, async (c) => {
 	const key = newKey();
 	await c.env.DB.batch([
 		c.env.DB.prepare(
-			"INSERT INTO sessions (key_hash, person_id, must_prove, model) VALUES (?, ?, ?, ?)",
-		).bind(await hashOf(key), personId, Number(canProve(c)), modelOf(c)),
+			"INSERT INTO sessions (key_hash, person_id, must_prove, model, app_version) VALUES (?, ?, ?, ?, ?)",
+		).bind(await hashOf(key), personId, Number(canProve(c)), modelOf(c), versionOf(c)),
 		// Where Apple finds those phones goes with them.
 		c.env.DB.prepare("DELETE FROM sessions WHERE last_used_at <= unixepoch() - ?").bind(
 			sessionLasts,

@@ -49,6 +49,10 @@ export const howItRuns = `SELECT
 	(SELECT group_concat(reason, ', ') FROM (SELECT DISTINCT reason FROM notice_problems
 		WHERE day > date('now', '-7 days') ORDER BY reason)) AS reasons`;
 
+/** How many devices used each version of the app in the last 30 days. Never whose they are. */
+export const versionsInUse = `SELECT app_version AS version, count(*) AS devices FROM sessions
+	WHERE last_used_at > unixepoch() - ${30 * aDay} GROUP BY app_version`;
+
 /** The jobs that run on GitHub, and after how long one is late. */
 const onGitHub = { backup: "backup.yml", places: "places.yml" };
 export const lateAfter = {

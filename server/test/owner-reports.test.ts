@@ -5,7 +5,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import app from "../src/index.ts";
 import { settingsOf } from "../src/owner.ts";
-import { join, mail, person, testEnv } from "./people.ts";
+import { join, mail, person, request, testEnv } from "./people.ts";
 import type { Person } from "./people.ts";
 
 const host = "https://reports.tastediary.example.com";
@@ -1176,4 +1176,28 @@ it("tells two people with the same name apart by their codes", async () => {
 		.run();
 	expect(await count("people WHERE code IS NULL OR length(code) <> 8")).toBe(0);
 	await env.DB.prepare("DELETE FROM people WHERE id LIKE 'many-%'").run();
+});
+
+const versionsShown = async () => plain(await read("/health")).split("App versions ")[1] ?? "";
+it("counts the devices on each version of the app, and marks those that need the earlier address", async () => {
+	const robin = await person("Robin Versions");
+	await env.DB.prepare(
+		"UPDATE sessions SET app_version = NULL, last_used_at = unixepoch() - 86400 * 31",
+	).run();
+	const use = (version: string) =>
+		request("GET", "/me", robin.key, undefined, { "App-Version": version });
+	await use("1.34.1");
+	expect(await versionsShown()).toContain("1.34.1 1 device Earlier address");
+	// It keeps the latest one, and nothing that isn't a version.
+	await use("1.37.0");
+	await use("<b>1.0</b>");
+	await use("");
+	expect(await versionsShown()).toMatch(/ 1\.37\.0 1 device Limits we set/);
+	await env.DB.prepare(
+		`INSERT INTO sessions (key_hash, person_id, app_version)
+		VALUES ('v1', ?1, '1.9.0'), ('v2', ?1, '1.10.0'), ('v3', ?1, NULL)`,
+	)
+		.bind(robin.id)
+		.run();
+	expect(await versionsShown()).toMatch(/1\.37\.0 .* 1\.10\.0 .* 1\.9\.0 .* Not known 1 device/);
 });
