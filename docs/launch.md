@@ -28,6 +28,7 @@ A simulated one can't prove these.
 - [ ] Every screen added since version 1.23, in dark and light.
 - [ ] Saving a place by sharing it from another app, and the line about places near you.
 - [ ] An invitation link opens the app by itself. See "Trying a link" in [Our own address](our-own-address.md).
+- [ ] The page of a surprise dinner in Safari on an iPhone, with VoiceOver and with the largest text, before and after dinner time.
 - [ ] Logging a visit by voice: the question about the microphone, Apple's download, live words, a phone call, headphones, and music that carries on afterwards. A simulated iPhone can't listen.
 - [ ] Every main screen with VoiceOver.
 - [ ] A photo sent to the account has lost its location. The rest of the checklist is in [Privacy promises](privacy-promises.md).
@@ -44,7 +45,7 @@ Everything with the name in it waits for the first line: the address, the store 
 ## 4. The doors
 
 - [ ] Open Google sign-in to everyone. First check what Google asks for today, such as a home page and a privacy policy at our own address.
-- [ ] Change the invitation page, which says that only invited testers can get the app (`server/src/join-page.ts`).
+- [x] The invitation page offers the app in the App Store (`server/src/join-page.ts`).
 - [ ] Make the Update button open the App Store. See "At launch" in [Old versions](old-versions.md).
 - [ ] Read every sentence of the privacy policy again. Each must still be true.
 
@@ -55,7 +56,8 @@ Everything with the name in it waits for the first line: the address, the store 
 - [ ] After the next upload, read Apple's emails for a "missing API declaration". If they name one, add it to `privacyManifests` in `app/app.json`.
 - [ ] Send the build for review, with a way for Apple to sign in and try sharing.
 - [x] The web page that explains the app: `tastediary.app`.
-- [ ] On the website, make the App Store badge a link and drop the words "coming soon", in `server/src/site-page.ts` and `server/src/site-words.ts`. "Where should I eat?" and "Surprise dinner" must work in the app by then, because the website describes both.
+- [x] On the website, the App Store badge is a link, and nothing says "coming soon".
+- [ ] When the app is out, check that the badge opens it. "Where should I eat?" and "Surprise dinner" must work in the app by then, because the website describes both.
 - [ ] On the website, replace the pictures of those two with the app's real screens. Today's come from the approved designs.
 - [x] Send `www.tastediary.app` to `tastediary.app`, in Cloudflare. It is a redirect rule, and a `www` record that only the rule uses.
 - [x] Add `tastediary.app` to Google Search Console, and give it `https://tastediary.app/sitemap.xml`. Keep the `google-site-verification` record in Cloudflare, or Google forgets that the site is ours.

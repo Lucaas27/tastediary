@@ -141,7 +141,8 @@ export type Said = {
   pricePence?: number;
   day?: string;
   people: string[];
-  dishes: { name: string; rating?: Rating; check: boolean }[];
+  /** `heard` is what the AI called a dish that goes by a name learned on this phone. */
+  dishes: { name: string; rating?: Rating; check: boolean; heard?: string }[];
   note?: string;
   /** What to look at again. */
   check: { fields: CheckedField[]; people: string[] };

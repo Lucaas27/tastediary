@@ -24,6 +24,13 @@ export const areApart = (one: string, other: string) => `(${one} <> ${other} AND
 			OR (blocks.person_id = ${other} AND blocks.blocked_id = ${one}))
 	OR ${isSuspended(one, other)}))`;
 
+/**
+ * Whether person `one` and person `other` agreed to share scores. Everything that they see of each other
+ * because of it must use this.
+ */
+export const sharesWith = (one: string, other: string) => `(EXISTS (SELECT 1 FROM sharing
+	WHERE sharing.person_id = ${one} AND sharing.other_id = ${other}) AND NOT ${areApart(one, other)})`;
+
 /** Whether the visit in `entry` is one that person ?1 would rather not see, or may not. */
 export const isKeptAway = `(${areApart("?1", "entry.person_id")} OR EXISTS (SELECT 1 FROM reports
 	WHERE reports.reporter_id = ?1 AND reports.person_id = entry.person_id
@@ -76,7 +83,10 @@ const inEachOthers = (who: string) => `(${who} = ?2 AND list_id IN (
 		SELECT id FROM lists WHERE owner_id = ?1))
 	OR (${who} = ?1 AND list_id IN (SELECT id FROM lists WHERE owner_id = ?2))`;
 
-/** They also leave each other's lists, with everything they put or said there. */
+/** Rows between ?1 and ?2, whoever of them it was. */
+const betweenThem = `(person_id = ?1 AND other_id = ?2) OR (person_id = ?2 AND other_id = ?1)`;
+
+/** They also stop sharing scores, and leave each other's lists, with everything they put or said there. */
 safety.put("/blocks/:person", async (c) => {
 	const [me, other] = [c.get("personId"), c.req.param("person")];
 	const isThere =
@@ -88,6 +98,8 @@ safety.put("/blocks/:person", async (c) => {
 	await c.env.DB.batch(
 		[
 			"INSERT INTO blocks (person_id, blocked_id) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
+			`DELETE FROM sharing WHERE ${betweenThem}`,
+			`DELETE FROM sharing_requests WHERE ${betweenThem}`,
 			`DELETE FROM list_people WHERE ${inEachOthers("person_id")}`,
 			`DELETE FROM list_entries WHERE taken_out = 0 AND (${inEachOthers("person_id")})`,
 			`DELETE FROM list_comments WHERE ${inEachOthers("author_id")}`,

@@ -8,6 +8,7 @@ import { refreshLists, type SharedList, useLists } from "../lists";
 import { listed, useEntries, useWants } from "../places";
 import { useTheme } from "../theme";
 import { Button } from "./button";
+import { NewListInForm } from "./new-list";
 import { SearchBox } from "./search-bar";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
@@ -78,7 +79,10 @@ const whatOthersSee = {
 /** Up to this many are all shown. */
 const fewLists = 5;
 
-/** Offers this person's lists. Shows nothing to someone who has none. */
+/**
+ * Offers this person's lists. A visit can also go in a new one, made from here. A place to try can't,
+ * so that shows nothing to someone who has none.
+ */
 export function ListTicks({
   of,
   ticked,
@@ -117,22 +121,39 @@ export function ListTicks({
     setIsChoosing(false);
     router.push("/rules");
   };
+  // Above the others, because it was made for this.
+  const [made, setMade] = useState<string[]>([]);
+  const onMade = (listId: string) => {
+    setMade((all) => [listId, ...all]);
+    setLead([listId, ...ticked]);
+    onTicked(listId, true);
+  };
   const isFull = useIsFull();
   const full = lists.filter(({ id }) => isFull(id) && !had.includes(id)).map(({ id }) => id);
   const recent = byUse(lists, useEntries()).lists;
-  const first = recent.filter(({ id }) => lead.includes(id));
+  const isMade = ({ id }: SharedList) => made.includes(id);
+  const madeFirst = (all: SharedList[]) => [
+    ...all.filter(isMade),
+    ...all.filter((list) => !isMade(list)),
+  ];
+  const first = madeFirst(recent.filter(({ id }) => lead.includes(id)));
   const others = recent.filter(({ id }) => !lead.includes(id));
   const shown =
-    lists.length <= fewLists ? lists : [...first, ...others].slice(0, Math.max(3, first.length));
-  if (lists.length === 0) return null;
+    lists.length <= fewLists
+      ? madeFirst(lists)
+      : [...first, ...others].slice(0, Math.max(3, first.length));
+  const canMake = of === "visit";
+  if (lists.length === 0 && !canMake) return null;
   return (
     <View style={{ gap: 6, marginTop: 14 }}>
       <Text accessibilityRole="header" weight={600} size={17}>
         Put it in a list
       </Text>
-      <Text size={15} colour={colours.muted}>
-        {whatOthersSee[of]}
-      </Text>
+      {me ? (
+        <Text size={15} colour={colours.muted}>
+          {whatOthersSee[of]}
+        </Text>
+      ) : null}
       <View>
         {shown.map((list) => (
           <ListTick key={list.id} list={list} ticked={ticked} full={full} onTick={onTick} />
@@ -149,6 +170,7 @@ export function ListTicks({
             <ChevronRight size={20} color={colours.accent} />
           </Pressable>
         ) : null}
+        {canMake ? <NewListInForm onMade={onMade} /> : null}
       </View>
       {isChoosing ? (
         <ListSheet
