@@ -33,7 +33,7 @@ function parse(saved = "{}"): Record<string, unknown> {
 }
 
 /** Asks the first time only. After a no, only the iPhone's settings can change it. */
-async function mayNotify(ask: boolean) {
+export async function mayNotify(ask: boolean) {
   const { granted, canAskAgain } = await Notifications.getPermissionsAsync();
   if (granted || !ask || !canAskAgain) return granted;
   const answer = await Notifications.requestPermissionsAsync({
@@ -44,6 +44,11 @@ async function mayNotify(ask: boolean) {
 
 /** Whether the iPhone lets the app show notifications. */
 export const isAllowed = () => mayNotify(false);
+/** Whether they said no to the iPhone's question, which it asks only once. */
+export async function saidNo() {
+  const { granted, canAskAgain } = await Notifications.getPermissionsAsync();
+  return !granted && !canAskAgain;
+}
 
 async function tellServer(wanted: Wanted) {
   const { data } = await Notifications.getDevicePushTokenAsync();

@@ -155,14 +155,17 @@ Hidden until it is switched on. A button at the top of Discover.
 
 ### Surprise dinner
 
-Hidden until it is switched on.
+Take someone to dinner without saying where. Hidden until it is switched on.
 
-- You choose the place, the day, the time and where to meet, and write up to three clues and an extra one. You get a link to send. Planning needs an account.
-- Your guest opens the link in a browser, without the app. They see who it is from, when and where to meet, how long is left, and a clue a day. The first is open from the start.
+- **It starts** at "Plan a surprise" on the page of a place to try or one you visited, or in Discover, where you choose the place first. Planning needs an account.
+- You say who it's for, the day, the time and where to meet, and write up to three clues and an extra one, which shows only in the app. "Suggest clues" fills them in for a kind of food, from ready-made ones in the app, with no AI.
+- **"Make the link"** opens the iPhone's share sheet. Neither the message nor the link names the place. The code is given once and stays in this phone's keychain, so only this phone can share it again.
+- **Until dinner,** the top of the diary has a line with the latest guess. That line, and the page it opens, never name the place, because the guest may see the phone. The page shares the link again, shows the guesses, and changes or deletes the surprise.
+- **The guest** needs no account, and opens the link in the app or in a browser. They see who it is from, when and where to meet, how long is left, and a clue a day. The first is open from the start.
 - They can guess once for each clue. You see their guesses, and so does anyone with the link.
-- At dinner time the lid comes off: the place, its address and "Open in Maps". Before that, the page can't show it, because our server doesn't send it.
-- The extra clue shows only in the app.
-- The link works for anyone who has it, until a week after the dinner. Then we delete everything about it.
+- At dinner time the lid comes off: the place, its address and "Open in Maps". Before that, neither the page nor the guest's app can show it, because our server doesn't send it.
+- **Alerts** are set by the phone itself, and our server hears nothing of them: a new clue, the lid coming off, and "How was last night's surprise?" at 11.00 the next morning, which opens Log a visit with the place, day and person filled in. They are on unless turned off in Settings, and the iPhone asks once. None names the place. A changed or deleted surprise corrects them the next time the app is opened.
+- The link works for anyone who has it, until a week after the dinner. Then we delete everything about it. Signing out or deleting the account clears all of it from the phone.
 
 ### 5. Taste
 

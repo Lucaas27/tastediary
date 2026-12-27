@@ -21,6 +21,8 @@ export type Start = {
   entry?: string;
   /** Starts with what someone said they were having: see `having.ts`. */
   having?: "yes";
+  /** Starts with a surprise dinner whose lid is off, by its ID here: see `surprise-alerts.ts`. */
+  surprise?: string;
 };
 
 export type WrittenVisit = {
@@ -90,13 +92,22 @@ function isDraft(value: unknown): value is Draft & { layout: number } {
 }
 
 /** Only what says where it started, in one order, so that two can be compared. */
-export const startOf = ({ placeId, overtureId, listId, from, entry, having }: Start): Start => ({
+export const startOf = ({
   placeId,
   overtureId,
   listId,
   from,
   entry,
   having,
+  surprise,
+}: Start): Start => ({
+  placeId,
+  overtureId,
+  listId,
+  from,
+  entry,
+  having,
+  surprise,
 });
 
 /** The draft that was started from the same place, if there is one. */

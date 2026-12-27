@@ -15,6 +15,7 @@ import { watchForErrors } from "../last-error";
 import { useNotices } from "../notices";
 import { clearLeftoverPhotos } from "../photos";
 import { reloadPlaces, today } from "../places";
+import { useSurpriseAlerts } from "../surprise-alerts";
 import { startSync } from "../sync";
 import { ThemeProvider, useTheme } from "../theme";
 import { BrokenApp, BrokenScreen, CannotStart } from "../ui/broken";
@@ -39,6 +40,7 @@ watchForErrors();
 function Screens() {
   const { colours, isDark } = useTheme();
   useNotices();
+  useSurpriseAlerts();
 
   useEffect(clearLeftoverPhotos, []);
   useEffect(startSync, []);
@@ -96,6 +98,9 @@ function Screens() {
         <Stack.Screen name="person/[id]" />
         <Stack.Screen name="share/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="join" />
+        <Stack.Screen name="surprise" />
+        <Stack.Screen name="plan-surprise" options={{ presentation: "modal" }} />
+        <Stack.Screen name="planned/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="credits" options={{ presentation: "modal" }} />
       </Stack>
       <StartQuestions />

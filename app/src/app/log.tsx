@@ -20,6 +20,7 @@ import {
 import { type Area, manchester, type OnArea } from "../search-area";
 import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
+import { dinnerToLog, setAlerts } from "../surprise-alerts";
 import { useTheme } from "../theme";
 import { metresBetween, searchUkPlaces } from "../uk-places";
 import { Button, RoundButton } from "../ui/button";
@@ -37,8 +38,16 @@ import { type Candidate, useVoice, type Voice } from "../ui/use-voice";
 import { useVisitDraft, type VisitDraft, VisitForm } from "../ui/visit-form";
 import { VoiceFoot, VoiceProblem, VoiceSheets } from "../ui/voice-parts";
 
-function firstChoice({ placeId, overtureId, listId, from, entry, having }: Start): PlaceChoice {
-  const meal = having && readHaving();
+/** What the form starts with when it was opened for a meal that the phone knows about. */
+const mealFrom = ({ having, surprise }: Start) => {
+  if (having) return readHaving();
+  const dinner = surprise ? dinnerToLog(surprise) : undefined;
+  return dinner && { ...dinner, dishes: [] };
+};
+
+function firstChoice(start: Start): PlaceChoice {
+  const { placeId, overtureId, listId, from, entry } = start;
+  const meal = mealFrom(start);
   if (meal) {
     return meal.place ? { step: "found", place: meal.place } : { step: "search", text: "" };
   }
@@ -91,7 +100,7 @@ export default function LogVisitScreen() {
   const [choice, setChoice] = useState(() => kept?.choice ?? firstChoice(start));
   const chosen = useChosenPlace(choice);
   // Kept here, so that changing the place loses nothing else.
-  const [meal] = useState(() => (start.having && !kept ? readHaving() : undefined));
+  const [meal] = useState(() => (kept ? undefined : mealFrom(start)));
   const draft = useVisitDraft(undefined, {
     fromList: start.listId,
     kept: kept?.visit ?? (meal && formFor(meal)),
@@ -177,6 +186,8 @@ export default function LogVisitScreen() {
     saved.current = true;
     learnFromVisit(draft.filled, draft.dishes.names, dishesHad(mine));
     if (start.having) forgetHaving();
+    // Nobody asks how it was any more.
+    if (start.surprise) void setAlerts();
     forget();
     leave();
     close();
