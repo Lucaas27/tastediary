@@ -5,7 +5,11 @@ const none = { loves: [], notKeen: [], neverEats: [] };
 it.each([
   [
     "I love curry and crispy things, I’m not keen on mushrooms, and I never eat pork.",
-    { loves: ["curry", "crispy things"], notKeen: ["mushrooms"], neverEats: ["pork"] },
+    {
+      loves: ["curry", "crispy things"],
+      notKeen: ["mushrooms"],
+      neverEats: ["pork"],
+    },
   ],
   // Dictation often leaves the commas out.
   [
@@ -14,7 +18,10 @@ it.each([
   ],
   [
     "Um I really like my nan's lasagne, Thai food and fish and chips. I hate coriander",
-    { loves: ["my nan's lasagne", "Thai food", "fish and chips"], notKeen: ["coriander"] },
+    {
+      loves: ["my nan's lasagne", "Thai food", "fish and chips"],
+      notKeen: ["coriander"],
+    },
   ],
   [
     "I'm vegetarian and I love pizza",
@@ -61,4 +68,109 @@ it.each([
 it("tries the other recogniser's words when the first ones say nothing", () => {
   expect(sortTaste(["Isle of curry", "I love curry"]).loves).toEqual(["curry"]);
   expect(sortTaste([])).toEqual(none);
+});
+
+// Each of these is what the owner's phone heard.
+it("sorts what was said in one breath", () => {
+  const said =
+    "I love crispy pork chicken wings, today, I’m not keen on vegetables and I never eat vegetable vegetarian stuff";
+  expect(sortTaste([said])).toEqual({
+    loves: ["crispy pork", "chicken wings"],
+    notKeen: ["vegetables"],
+    neverEats: ["vegetables"],
+  });
+});
+
+const lovesOf = (words: string) => sortTaste([`I love ${words}`]).loves;
+
+it.each([
+  ["crispy pork chicken wings", ["crispy pork", "chicken wings"]],
+  [
+    "crispy pork chicken wings ramen pizza curry",
+    ["crispy pork", "chicken wings", "ramen", "pizza", "curry"],
+  ],
+  ["chicken beef lamb", ["chicken", "beef", "lamb"]],
+  ["pork belly chicken wings", ["pork belly", "chicken wings"]],
+  ["ramen spicy noodles", ["ramen", "spicy noodles"]],
+  ["burgers pizza", ["burgers", "pizza"]],
+  ["mushrooms olives", ["mushrooms", "olives"]],
+  ["Thai food Indian food", ["Thai food", "Indian food"]],
+  ["pizza chicken curry", ["pizza", "chicken curry"]],
+  ["fish and chips chicken wings", ["fish and chips", "chicken wings"]],
+])("splits “%s”", (words, expected) => {
+  expect(lovesOf(words)).toEqual(expected);
+});
+
+it.each([
+  "chicken curry",
+  "Thai curry",
+  "Thai green curry",
+  "mushroom risotto",
+  "seafood pasta",
+  "chicken noodle soup",
+  "chicken fried rice",
+  "egg fried rice",
+  "pork belly ramen",
+  "chicken breast curry",
+  "beef burgers",
+  "steak pie",
+  "tuna steak",
+  "garlic prawns",
+  "chilli beef",
+  "Korean fried chicken",
+  "fried chicken burgers",
+  "crispy chicken wings",
+  "curry chicken",
+  "curry ramen",
+  "cheese pizza",
+  "pasta salad",
+  "duck pancakes",
+  "chicken prawn curry",
+  "smoked salmon",
+  "chicken tikka masala",
+  "sweet and sour chicken",
+  "salt and pepper chicken wings",
+  "my nan's lasagne",
+])("keeps “%s” whole", (words) => {
+  expect(lovesOf(words)).toEqual([words]);
+});
+
+it.each([
+  "today",
+  "tonight",
+  "right now",
+  "at the moment",
+  "these days",
+  "this week",
+  "yeah",
+  "you know",
+  "stuff like that",
+])("never takes “%s” for a food", (words) => {
+  expect(lovesOf(`ramen, ${words}`)).toEqual(["ramen"]);
+  expect(lovesOf(`ramen ${words}`)).toEqual(["ramen"]);
+  expect(lovesOf(words)).toEqual([]);
+});
+
+it("drops a vague word from the end, unless it says something there", () => {
+  expect(lovesOf("noodle stuff, crispy stuff, chicken things, fried stuff and Thai stuff")).toEqual(
+    ["noodles", "crispy things", "chicken", "fried things", "Thai food"],
+  );
+});
+
+it("doesn't make a rule of what is only for now", () => {
+  expect(sortTaste(["I don't fancy fish tonight"])).toEqual(none);
+  expect(sortTaste(["I can't have shellfish at the moment"])).toEqual(none);
+  expect(sortTaste(["I never eat pork, today"]).neverEats).toEqual(["pork"]);
+});
+
+// The rules read "vegetarian" as what someone is, and would leave out all meat.
+it.each(["vegetarian food", "vegan stuff", "halal", "meat except halal"])(
+  "never takes “never eats %s” for the opposite",
+  (words) => {
+    expect(sortTaste([`I never eat ${words}`]).neverEats).toEqual([]);
+  },
+);
+
+it("splits what is never eaten, because the two together would find nothing", () => {
+  expect(sortTaste(["I don't eat meat fish dairy"]).neverEats).toEqual(["meat", "fish", "dairy"]);
 });

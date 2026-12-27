@@ -38,7 +38,9 @@ import { VoiceFoot, VoiceProblem, VoiceSheets } from "../ui/voice-parts";
 
 function firstChoice({ placeId, overtureId, listId, from, entry, having }: Start): PlaceChoice {
   const meal = having && readHaving();
-  if (meal) return { step: "found", place: meal.place };
+  if (meal) {
+    return meal.place ? { step: "found", place: meal.place } : { step: "search", text: "" };
+  }
   if (placeId) return { step: "saved", id: placeId };
   if (overtureId) return choiceFromMap(overtureId);
   const entries = (listId && readListContent(listId)?.entries) || [];
@@ -93,7 +95,7 @@ export default function LogVisitScreen() {
     fromList: start.listId,
     kept: kept?.visit ?? (meal && formFor(meal)),
   });
-  /** The form as they were having it. Closing that loses nothing, because the diary asks again. */
+  /** The form as they were having it. Closing that loses nothing, because the diary still has it. */
   const [asHaving] = useState(() => meal && JSON.stringify(draft.written));
   /** Another kind for a place that is already saved, kept until the visit is. */
   const [newKind, setNewKind] = useState<{ id: string; kind: Kind } | undefined>(kept?.newKind);

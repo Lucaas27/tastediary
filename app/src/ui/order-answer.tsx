@@ -113,7 +113,8 @@ export function OrderThis({
   onElse,
   onClose,
 }: {
-  place: string;
+  /** Undefined when we don't know where they are. */
+  place?: string;
   result: Result;
   ticked: string[];
   isBusy: boolean;
