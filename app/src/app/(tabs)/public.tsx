@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { Globe, MapPin } from "lucide-react-native";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -15,7 +15,8 @@ import { useProfile } from "../../account";
 import { entryPhoto, findPublicLists, type FoundList, useLists } from "../../lists";
 import { countOf, type Kind, kinds, kindWords } from "../../places";
 import { useTheme } from "../../theme";
-import { keepTown, lastTown, type Town } from "../../towns";
+import { whereAllowed } from "../../search-area";
+import { keepTown, lastTown, townNear, type Town } from "../../towns";
 import { Button } from "../../ui/button";
 import { DiscoverTop } from "../../ui/discover-top";
 import { ListNotice } from "../../ui/list-notice";
@@ -32,12 +33,35 @@ export default function PublicListsScreen() {
   const { colours } = useTheme();
   const insets = useSafeAreaInsets();
   const me = useProfile()?.id;
-  const [town, setTown] = useState(lastTown);
+  const [town, setTown] = useState<Town>();
+  const [isFinding, setIsFinding] = useState(true);
+  const [cannotFind, setCannotFind] = useState(false);
   const [kind, setKind] = useState<Kind>();
   const [isChoosing, setIsChoosing] = useState(false);
   const [answer, setAnswer] = useState<Answer>();
   const [problem, setProblem] = useState<string>();
   const wanted = town && `${town.name}, ${town.county}, ${kind ?? "all"}`;
+
+  // Near this person, where that's allowed. Otherwise the town they chose last. A town they choose
+  // while the phone is still looking wins, and stays until the app closes.
+  const finding = useRef(0);
+  const findNear = useCallback((ask: boolean) => {
+    finding.current += 1;
+    const mine = finding.current;
+    void whereAllowed(ask).then((position) => {
+      if (mine !== finding.current) return;
+      const near = position && townNear(position);
+      setIsFinding(false);
+      setCannotFind(ask && !near);
+      setTown((now) => near ?? now ?? lastTown());
+    });
+  }, []);
+  useEffect(() => {
+    findNear(false);
+    return () => {
+      finding.current += 1;
+    };
+  }, [findNear]);
 
   const turn = useRef(0);
   const look = useCallback(() => {
@@ -59,6 +83,9 @@ export default function PublicListsScreen() {
   useFocusEffect(look);
 
   const choose = (chosen: Town) => {
+    finding.current += 1;
+    setIsFinding(false);
+    setCannotFind(false);
     keepTown(chosen);
     setProblem(undefined);
     setTown(chosen);
@@ -114,7 +141,23 @@ export default function PublicListsScreen() {
                     </Text>
                   ) : null}
                 </Pressable>
-                {town ? (
+                {cannotFind ? (
+                  <Text
+                    accessibilityRole="alert"
+                    size={15}
+                    colour={colours.muted}
+                    style={[styles.side, { lineHeight: 22 }]}
+                  >
+                    We couldn’t find a UK town near you. Check that location is on for TasteDiary in
+                    Settings, or choose a town.
+                  </Text>
+                ) : null}
+                {isFinding && !town ? (
+                  <ActivityIndicator
+                    accessibilityLabel="Finding your nearest town"
+                    color={colours.muted}
+                  />
+                ) : town ? (
                   <>
                     <ScrollView
                       horizontal
@@ -163,7 +206,18 @@ export default function PublicListsScreen() {
           </View>
         }
       />
-      {isChoosing ? <TownSheet onTown={choose} onClose={() => setIsChoosing(false)} /> : null}
+      {isChoosing ? (
+        <TownSheet
+          onTown={choose}
+          onNearMe={() => {
+            setIsChoosing(false);
+            setProblem(undefined);
+            setIsFinding(true);
+            findNear(true);
+          }}
+          onClose={() => setIsChoosing(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -230,6 +284,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     flexDirection: "row",
     flexWrap: "wrap",
+    // With one line of things, only this centres it from top to bottom.
+    alignContent: "center",
     alignItems: "center",
     justifyContent: "center",
     gap: 2,

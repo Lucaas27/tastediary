@@ -90,7 +90,7 @@ export function useVisitDraft(
   /** Undefined until the switch is touched, so that a change made on another phone stays. */
   const [shareNote, setShareNote] = useState(kept?.shareNote);
   const savedPhotos = visit?.photos.map(photoUri) ?? [];
-  const photos = useDraftPhotos(savedPhotos, kept?.photos);
+  const photos = useDraftPhotos(savedPhotos, kept?.photos, visit?.flaggedPhotos?.length);
   const photoDays = photos.photos.flatMap((uri) => photos.details[uri]?.day ?? []);
   const dayFromPhotos = isFromPhotos && !chosenDay ? photoDays[0] : undefined;
   const visitedOn = chosenDay ?? dayFromPhotos;

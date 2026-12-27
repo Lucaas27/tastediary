@@ -5,19 +5,24 @@ import type { HiddenPhoto as Hidden } from "../account";
 import { useTheme } from "../theme";
 import { Text } from "./text";
 
+/** Nobody sees it, not even its author, so this can't point at it. */
+const flagged = (what: string) =>
+  `We’ve hidden ${what} because it may contain nudity. If we got this wrong, you can ask us to look again.`;
+
 const words = {
   waiting: "This photo is being checked. Other people can’t see it yet.",
   failed: "We couldn’t check this photo, so other people can’t see it. Try adding it again.",
-  flagged:
-    "This photo can’t be shared because it may contain nudity. If we got this wrong, you can ask us to look again.",
 };
 
-/** Tells someone, beside a photo of theirs, why others can't see it. They can ask about a flagged one. */
+/** Tells someone why others can't see a photo of theirs, or why nobody can. They can ask about that. */
 export function HiddenPhoto({
   hidden: { id, why, asked },
+  what = "a photo from this visit",
   children,
 }: {
   hidden: Hidden;
+  /** What was hidden, if it was flagged. */
+  what?: string;
   /** The photo, small, unless it is on the screen already. */
   children?: ReactNode;
 }) {
@@ -28,7 +33,7 @@ export function HiddenPhoto({
       {children}
       <View style={{ flex: 1 }}>
         <Text size={15} colour={colours.muted} style={{ lineHeight: 21 }}>
-          {words[why]}
+          {why === "flagged" ? flagged(what) : words[why]}
         </Text>
         {why !== "flagged" ? null : asked ? (
           <Text size={15} weight={600} style={styles.asked}>

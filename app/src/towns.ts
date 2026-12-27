@@ -87,6 +87,15 @@ export function cityAt({ longitude, latitude }: Position) {
 
 const nameInFull = ({ name, county }: Town) => `${name}, ${county}`;
 
+/** Further from every UK town than this is somewhere else. */
+const farthest = 50_000;
+
+/** The town someone is in or closest to. Undefined outside the UK. */
+export function townNear(position: Position) {
+  const town = nearestTown(position);
+  return metresBetween(position, town) <= farthest ? town : undefined;
+}
+
 /** The town chosen last, on this phone only. */
 export function lastTown() {
   const saved = readSetting("town");

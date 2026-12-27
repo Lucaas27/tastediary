@@ -727,6 +727,15 @@ it("keeps a photo that the account refuses, sends the others, and leaves it for 
   expect(phone.photoJobs()).toMatchObject([{ file: bad, job: "send" }]);
 });
 
+it("asks once whether photos were flagged, a few seconds after they were sent", async () => {
+  const phone = newPhone("sam");
+  phone.saveVisit({ place: cafe, score: 5, photos: [phone.take("one"), phone.take("two")] });
+  await phone.sync();
+  const before = server.asked.length;
+  await jest.advanceTimersByTimeAsync(20_000);
+  expect(server.asked.slice(before)).toEqual(["GET /me"]);
+});
+
 describe("when the server goes wrong", () => {
   const broken = () => Response.json({ error: "broken" }, { status: 500 });
 
@@ -755,11 +764,13 @@ describe("when the server goes wrong", () => {
     // The next time it goes wrong, the waits start again from the shortest.
     server.instead = broken;
     await phone.sync();
-    const before = server.asked.length;
+    // Whether the photo was flagged is asked in its own time.
+    const tries = () => server.asked.filter((one) => one !== "GET /me").length;
+    const before = tries();
     await jest.advanceTimersByTimeAsync(9_999);
-    expect(server.asked).toHaveLength(before);
+    expect(tries()).toBe(before);
     await jest.advanceTimersByTimeAsync(1);
-    expect(server.asked.length).toBeGreaterThan(before);
+    expect(tries()).toBeGreaterThan(before);
   });
 
   it("finishes later when it stops halfway through the photos", async () => {
