@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Check, Clock, Globe, Lock, type LucideIcon, Plus, Users, X } from "lucide-react-native";
+import { Clock, Globe, Lock, Plus, Users, X } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
 import { Platform, Pressable, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,6 +26,7 @@ import { leaveBehind } from "../../safety";
 import { useTheme } from "../../theme";
 import { AboveKeyboard } from "../../ui/above-keyboard";
 import { Button, RoundButton } from "../../ui/button";
+import { Choice } from "../../ui/choice";
 import { useConfirm } from "../../ui/confirm";
 import { Face } from "../../ui/face";
 import { Field } from "../../ui/field";
@@ -567,43 +568,6 @@ function PersonRow({
   );
 }
 
-function Choice({
-  icon: Icon,
-  label,
-  text,
-  isChosen,
-  onPress,
-}: {
-  icon: LucideIcon;
-  label: string;
-  text: string;
-  isChosen: boolean;
-  onPress: () => void;
-}) {
-  const { colours } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityLabel={`${label}. ${text}`}
-      accessibilityState={{ checked: isChosen }}
-      onPress={onPress}
-      style={[
-        styles.choice,
-        { backgroundColor: colours.card, borderColor: isChosen ? colours.accent : colours.card },
-      ]}
-    >
-      <Icon size={22} color={isChosen ? colours.accent : colours.muted} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text weight={600}>{label}</Text>
-        <Text size={15} colour={colours.muted}>
-          {text}
-        </Text>
-      </View>
-      {isChosen ? <Check size={20} color={colours.accent} strokeWidth={2.5} /> : null}
-    </Pressable>
-  );
-}
-
 function Danger({ label, busy, onPress }: { label: string; busy: boolean; onPress: () => void }) {
   const { colours } = useTheme();
   return (
@@ -624,16 +588,6 @@ function Danger({ label, busy, onPress }: { label: string; busy: boolean; onPres
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   words: { lineHeight: 24 },
-  choice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-    minHeight: 72,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    borderRadius: 20,
-    borderWidth: 2,
-  },
   person: { flexDirection: "row", alignItems: "center", gap: 12 },
   remove: { minHeight: 44, justifyContent: "center", paddingLeft: 12 },
   invite: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 },

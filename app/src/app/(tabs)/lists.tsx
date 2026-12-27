@@ -8,12 +8,13 @@ import { byUse, findsList } from "../../list-order";
 import { acceptInvitation, type Invitation, type SharedList, takeOut } from "../../lists";
 import { useEntries } from "../../places";
 import { useTheme } from "../../theme";
-import { Button, RoundButton } from "../../ui/button";
+import { Button } from "../../ui/button";
 import { DiscoverTop } from "../../ui/discover-top";
 import { Face } from "../../ui/face";
 import { useFreshLists } from "../../ui/fresh-lists";
 import { ListRow } from "../../ui/list-row";
 import { ListsNeedAccount } from "../../ui/lists-need-account";
+import { NewListRow } from "../../ui/new-list";
 import { TextButton } from "../../ui/place-search";
 import { StatusBarOverPicture } from "../../ui/rim";
 import { SearchBox } from "../../ui/search-bar";
@@ -78,9 +79,7 @@ export default function ListsScreen() {
         contentContainerStyle={[styles.body, { paddingTop: insets.top + 4, paddingBottom: 32 }]}
         ListHeaderComponent={
           <View style={{ gap: 22 }}>
-            <DiscoverTop page="lists">
-              {me ? <RoundButton label="Make a list" icon={Plus} onPress={makeOne} /> : null}
-            </DiscoverTop>
+            <DiscoverTop page="lists" />
             {me && problem ? (
               <View>
                 <Text accessibilityRole="alert" weight={600}>
@@ -128,6 +127,8 @@ export default function ListsScreen() {
                 </ScrollView>
               </View>
             ) : null}
+            {/* The very first has a button of its own, below what lists are for. */}
+            {me && !isSearching && (!isEmpty || problem) ? <NewListRow onPress={makeOne} /> : null}
           </View>
         }
         ListEmptyComponent={

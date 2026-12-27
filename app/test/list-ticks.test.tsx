@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
 import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
@@ -9,6 +9,9 @@ import { refreshListContent, refreshLists } from "../src/lists";
 import { reloadPlaces, saveVisit, saveWant } from "../src/places";
 import { readRecords } from "../src/records";
 import { signOutAndClear } from "../src/sync";
+
+// Jest gives no ID otherwise.
+jest.mock("expo-crypto", () => jest.requireActual("node:crypto"));
 
 const open = (initialUrl: string) => renderRouter("./src/app", { initialUrl });
 const press = async (name: string) => fireEvent.press(await screen.findByRole("button", { name }));
@@ -53,6 +56,9 @@ const visitOf = (id: string, place: object) => ({
 let lists: object[];
 let entries: object[];
 let isDown: boolean;
+/** What was asked for in a new list, and the last ID that was. */
+let made: object[];
+let newId: string | undefined;
 
 beforeEach(() => {
   db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
@@ -60,11 +66,21 @@ beforeEach(() => {
   lists = [us, mine];
   entries = [];
   isDown = false;
-  jest.spyOn(globalThis, "fetch").mockImplementation(async (address) => {
+  made = [];
+  newId = undefined;
+  jest.spyOn(globalThis, "fetch").mockImplementation(async (address, sent) => {
+    const id = /\/lists\/([^/]+)$/.exec(String(address))?.[1];
+    if (id && sent?.method === "PUT") newId = id;
     if (isDown) throw new Error("no signal");
     const path = String(address).replace(/^https:\/\/[^/]+/, "");
     if (path === "/sign-in/code") return Response.json({ code: "one-time" });
     if (path === "/lists") return Response.json({ lists, invitations: [] });
+    if (id && sent?.method === "PUT") {
+      const asked = JSON.parse(String(sent.body)) as { name: string };
+      made.push(asked);
+      lists = [...lists, list(id, asked.name, { ...asked, people: [member("alex", "Alex")] })];
+      return new Response(null, { status: 204 });
+    }
     if (path === "/lists/us/entries") return Response.json({ entries, more: false, asOf: 9 });
     const profile = { id: "alex", name: "Alex", photo: null, signIns: ["apple"] };
     if (path === "/me") return Response.json(profile);
@@ -94,17 +110,99 @@ describe("a visit", () => {
     await press("8");
   };
 
-  it("offers no lists without an account", async () => {
+  const makeOne = async (name: string) => {
+    await fireEvent.changeText(await screen.findByLabelText("Name"), name);
+    await press("Make the list");
+  };
+  const note = () => screen.getByLabelText("Note for future me");
+
+  it("goes in a new list that is made from the form, which keeps everything else", async () => {
+    await signedIn();
     await openNew();
-    expect(screen.queryByText("Put it in a list")).toBeNull();
-    expect(boxes()).toEqual([]);
+    await fireEvent.changeText(note(), "Sit by the window");
+    await fireEvent.press(box(/^Us/));
+    await press("New list");
+    expect(screen.getByRole("button", { name: "Make the list" })).toBeDisabled();
+    await makeOne(" Brunch ");
+    await waitFor(() => expect(box(/^Brunch, Only you$/)).toBeChecked());
+    expect(screen.queryByRole("header", { name: "New list" })).toBeNull();
+    expect(made).toEqual([{ name: "Brunch", audience: "me" }]);
+    expect(boxes()[0]).toBe(box(/^Brunch/));
+    expect(box(/^Us/)).toBeChecked();
+    expect(note()).toHaveDisplayValue("Sit by the window");
+    await press("Save visit");
+    expect(savedVisits()[1]).toMatchObject({ score: 8, note: "Sit by the window" });
+    expect(savedVisits()[1]!.lists).toEqual(["us", newId]);
   });
 
-  it("offers nothing to someone without lists", async () => {
+  it("makes someone's first list, for people they choose", async () => {
     lists = [];
     await signedIn();
     await openNew();
-    expect(screen.queryByText("Put it in a list")).toBeNull();
+    expect(boxes()).toEqual([]);
+    await press("New list");
+    await fireEvent.press(screen.getByRole("radio", { name: /^People I choose/ }));
+    await makeOne("Us");
+    await waitFor(() => expect(box(/^Us, Nobody else has joined yet$/)).toBeChecked());
+    expect(made).toEqual([{ name: "Us", audience: "people" }]);
+  });
+
+  it("keeps the name of a new list that couldn't be made, and makes only one", async () => {
+    await signedIn();
+    await openNew();
+    await press("New list");
+    isDown = true;
+    await makeOne("Brunch");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/no connection/);
+    expect(screen.getByLabelText("Name")).toHaveDisplayValue("Brunch");
+    const lost = newId;
+    isDown = false;
+    await press("Make the list");
+    await waitFor(() => expect(box(/^Brunch/)).toBeChecked());
+    expect(newId).toBe(lost);
+  });
+
+  it("shows a new list among many, above those used last", async () => {
+    lists = ["a", "b", "c", "d", "e"].map((id) => list(id, `List ${id}`));
+    await signedIn();
+    await openNew();
+    await press("New list");
+    await makeOne("Brunch");
+    await waitFor(() => expect(box(/^Brunch/)).toBeChecked());
+    expect(boxes()).toHaveLength(3);
+    expect(boxes()[0]).toBe(box(/^Brunch/));
+    expect(screen.getByRole("button", { name: "All 6 lists" })).toBeOnTheScreen();
+  });
+
+  it("asks someone without an account to sign in, and goes on with the new list", async () => {
+    jest.mocked(Apple.signInAsync).mockResolvedValue({ identityToken: "token" } as never);
+    await openNew();
+    await fireEvent.changeText(note(), "Sit by the window");
+    expect(boxes()).toEqual([]);
+    await press("New list, Needs an account");
+    expect(screen.getByRole("header", { name: "Lists need an account" })).toBeOnTheScreen();
+    await press("Sign in or create an account");
+    expect(screen).toHavePathname("/sign-in");
+    await press("Sign in with Apple");
+    // Not while the sign-in screen is closing, because an iPhone would never open it.
+    await waitFor(() => expect(screen).toHavePathname("/log"));
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    await screen.findByLabelText("Name", {}, { timeout: 5000 });
+    await makeOne("Brunch");
+    await waitFor(() => expect(box(/^Brunch/)).toBeChecked());
+    expect(screen).toHavePathname("/log");
+    expect(note()).toHaveDisplayValue("Sit by the window");
+  });
+
+  it("goes back to the visit when someone doesn't sign in", async () => {
+    await openNew();
+    await press("New list, Needs an account");
+    await press("Sign in or create an account");
+    await press("Not now");
+    expect(screen).toHavePathname("/log");
+    expect(screen.queryByRole("header", { name: "Lists need an account" })).toBeNull();
+    await press("Save visit");
+    expect(savedVisits()).toHaveLength(2);
   });
 
   it("ticks none, and says who sees what", async () => {
