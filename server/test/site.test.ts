@@ -29,8 +29,11 @@ it.each(paths)("tells people and search engines what %s is", async (path) => {
 	expect(titleOf(html).length).toBeLessThanOrEqual(60);
 	expect(descriptionOf(html).length).toBeGreaterThanOrEqual(70);
 	expect(descriptionOf(html).length).toBeLessThanOrEqual(155);
-	expect(html).toContain("Coming soon to iPhone");
-	expect(html).not.toMatch(/coming soon(?! to iPhone)/i);
+	// The app isn't out, so the badge never stands without these words, and leads nowhere yet.
+	const badge = `<img src="${siteFiles["app-store.svg"]}" width="197" height="66" alt="Download on the App Store">`;
+	expect(html.split(badge)).toHaveLength(3);
+	expect(html.split(`${badge}<small>Coming soon</small>`)).toHaveLength(3);
+	expect(html).not.toContain("Android later");
 });
 
 it.each(paths)("runs only its own script on %s, and asks no other company", async (path) => {
@@ -216,3 +219,21 @@ it.each(paths)("says the true size of each picture on %s, so that nothing jumps"
 		expect([file, ...size]).toEqual([file, Number(width), Number(height)]);
 	}
 });
+
+it.each([...paths, "/surprise-diner"])(
+	"is dark on %s until someone asks for light",
+	async (path) => {
+		const html = await (await browse(own + path)).text();
+		expect(html).toContain('<html lang="en-GB">');
+		expect(html).toContain('<meta name="color-scheme" content="dark light">');
+		expect(html).toMatch(/:root \{ color-scheme: dark;/);
+		expect(html).toMatch(/:root\[data-look="light"\] \{ color-scheme: light;/);
+		expect(html).not.toContain("prefers-color-scheme");
+		expect(html).toMatch(
+			/<button type="button" class="look" aria-label="Use light colours" hidden>/,
+		);
+		// Before anything is drawn, or a page in light would flash dark first.
+		const [head = ""] = html.split("</head>");
+		expect(head).toContain('localStorage.getItem("look")');
+	},
+);
