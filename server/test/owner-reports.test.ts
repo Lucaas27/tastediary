@@ -685,7 +685,7 @@ it("suspends, bans and lets back anyone, whether they were reported or not", asy
 	const found = await (await look(" unlikely ")).text();
 	expect(found).toContain(`href="/person/${mia.id}"`);
 	expect(found).not.toContain(sam.id);
-	expect(await (await look("%")).text()).toContain("Nobody here has that in their name.");
+	expect(await (await look("%")).text()).toContain("Nobody here has that name or code.");
 	const odd = await (await look(nasty)).text();
 	expect(odd).toContain(`href="/person/${sam.id}"`);
 	expect(odd).not.toContain("<script");
@@ -987,7 +987,13 @@ it("lets back a banned sign-in whose account was deleted, and writes down nothin
 	await env.DB.prepare("DELETE FROM banned_sign_ins").run();
 	expect(await read("/banned")).toContain("There are none.");
 	expect(await read("/people?show=banned")).toContain('href="/banned"');
-	await env.DB.prepare("INSERT INTO banned_sign_ins (hash) VALUES ('abc123')").run();
+	// Two ways to sign in, of one account.
+	await env.DB.prepare(
+		`INSERT INTO banned_sign_ins (hash, code, reason)
+		VALUES ('abc123', 'K7F29QD4', 'spam'), ('def456', 'K7F29QD4', 'spam')`,
+	).run();
+	expect(plain(await read("/banned"))).toMatch(/K7F2-9QD4 Spam or made up, deleted/);
+	expect(await read("/banned")).not.toContain("def456");
 	expect(await read("/banned")).toContain('href="/banned/abc123/do/let-back"');
 	const { question, to } = await press("/banned/abc123/do/let-back");
 	expect(question).toContain("<h1>Unban?</h1>");
@@ -1130,4 +1136,42 @@ it("emails us once when most of a free limit is used, and again if that failed",
 	requests = 6200;
 	await tellOfUsage(ready);
 	expect(mail).toHaveBeenCalledTimes(2);
+});
+
+const codeOf = async (who: Person) => {
+	const { code } = await (await who.call("GET", "/me")).json<{ code: string }>();
+	expect(code).toMatch(/^[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$/);
+	return code;
+};
+const peopleWith = async (name: string) =>
+	(await ask("/people", { form: { name }, headers: ours })).text();
+
+it("tells two people with the same name apart by their codes", async () => {
+	// The tests before this one can use up all that the page takes in a minute.
+	vi.spyOn(env.CHANGE_LIMIT, "limit").mockResolvedValue({ success: true });
+	const [one, other] = [await person("Robin Twin"), await person("Robin Twin")];
+	const [code, otherCode] = [await codeOf(one), await codeOf(other)];
+	expect(code).not.toBe(otherCode);
+	const both = await peopleWith("robin twin");
+	expect(both).toContain(code);
+	expect(both).toContain(otherCode);
+	for (const typed of [code, code.toLowerCase(), code.replace("-", " ")]) {
+		const found = await peopleWith(typed);
+		expect(found).toContain(`/person/${one.id}`);
+		expect(found).not.toContain(`/person/${other.id}`);
+	}
+	expect(await read(`/person/${one.id}`)).toContain(code);
+	expect(await read(`/person/${one.id}/do/ban`)).toContain(`Bans Robin Twin (${code}, joined `);
+
+	// Nobody can take someone else's, not even by mistake.
+	await expect(
+		env.DB.prepare("UPDATE people SET code = (SELECT code FROM people WHERE id = ?) WHERE id = ?")
+			.bind(one.id, other.id)
+			.run(),
+	).rejects.toThrow("UNIQUE");
+	await env.DB.prepare("INSERT INTO people (id) SELECT 'many-' || value FROM json_each(?)")
+		.bind(JSON.stringify(Array.from({ length: 2000 }, (_, index) => index)))
+		.run();
+	expect(await count("people WHERE code IS NULL OR length(code) <> 8")).toBe(0);
+	await env.DB.prepare("DELETE FROM people WHERE id LIKE 'many-%'").run();
 });

@@ -159,7 +159,7 @@ it("suspends, bans and lifts, and never makes a ban lighter by mistake", async (
 	const how = async () =>
 		(await (await sam.call("GET", "/me")).json<{ suspended: string | null }>()).suspended;
 	const suspended = await type(`live suspend ${sam.id}`);
-	expect(suspended.text).toContain("Suspends Sam.");
+	expect(suspended.text).toMatch(/Suspends Sam \([2-9A-Z]{4}-[2-9A-Z]{4}, joined /);
 	expect(suspended.text).toContain("2 lists of theirs close");
 	expect(await how()).toBe("suspended");
 	expect(await alex.status("GET", `/lists/${us}/entries`)).toBe(404);

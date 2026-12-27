@@ -57,7 +57,9 @@ export async function keepOut(env: Cloudflare.Env, personId: string, onlyIf = "1
 	return Promise.all(
 		results.map(async (identity) =>
 			env.DB.prepare(
-				`INSERT INTO banned_sign_ins (hash) SELECT ?1 FROM people WHERE id = ?2 AND ${onlyIf}
+				`INSERT INTO banned_sign_ins (hash, code, reason) SELECT ?1, people.code,
+					(SELECT reason FROM suspensions WHERE person_id = ?2)
+				FROM people WHERE id = ?2 AND ${onlyIf}
 					AND EXISTS (SELECT 1 FROM suspensions WHERE person_id = ?2 AND for_good = 1)
 				ON CONFLICT DO NOTHING`,
 			).bind(await scramble(key, identity), personId),

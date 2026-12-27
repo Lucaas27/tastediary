@@ -47,7 +47,7 @@ it.each([
 	"When you add photos to a visit, your phone reads when and where they were taken, to fill in the day and list places nearby. For that list, it asks our server for an area about 3 km across, never the exact spot.",
 	"<strong>Because you said yes:</strong> your location, camera, microphone and photos, logging by voice, and What should I order?",
 	"<strong>Phones signed in to an account you delete:</strong> up to a year.",
-	"a scrambled code of how you signed in stays after that, with the day you left, until we lift the ban.",
+	"a scrambled code of how you signed in stays after you delete your account, with your account code, why we banned you and the day you left, until we lift the ban. We use it only to stop a new account and to answer you if you ask about the ban.",
 	"The copy of a visit or profile goes within a day of us dealing with the report.",
 	"<strong>Child sexual abuse: if we have to report it to the National Crime Agency, we keep it, what we know about the account, and what it did in the two weeks before, for a year, even if the account is deleted.</strong> The law requires this. We keep the reference of the report for five years.",
 	"If someone reports that a child may be in danger, we keep a copy of what was reported and the account’s details for up to 7 days, even if the account is deleted, so that we can look into it.",

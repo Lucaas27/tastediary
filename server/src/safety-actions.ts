@@ -2,6 +2,7 @@
 // the owner's page (`owner-reports.ts`) both use this, so that they can't differ. docs/safety.md says
 // when to use which.
 
+import { written } from "./account-code.ts";
 import { holdSteps, isByItself } from "./hold.ts";
 import { howHeld, inDanger, tidy, urgentAbout } from "./safety-lists.ts";
 import type { Row } from "./safety-lists.ts";
@@ -67,7 +68,12 @@ const toHold = `SELECT reports.kept, reports.entry_id, reports.comment_id, repor
 	LEFT JOIN people ON people.id = reports.person_id
 	WHERE reports.id IS NOT NULL OR held.id IS NOT NULL`;
 
-const someone = `SELECT people.name, suspensions.for_good,
+const onDay = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Europe/London" });
+/** Someone's name with what tells them apart from others who have it. */
+const exactly = ({ name, code, created_at }: Row) =>
+	`${tidy(name ?? null)} (${written(code) ?? "no code"}, joined ${onDay.format(Number(created_at) * 1000)})`;
+
+const someone = `SELECT people.name, people.code, people.created_at, suspensions.for_good,
 	(SELECT count(*) FROM lists WHERE owner_id = people.id AND audience <> 'me') AS lists
 	FROM people LEFT JOIN suspensions ON suspensions.person_id = people.id WHERE people.id = ?1`;
 
@@ -294,7 +300,7 @@ export const commands: Record<string, Command> = {
 		look: someone,
 		says: (found) =>
 			found.for_good === null
-				? { will: `Suspends ${tidy(found.name)}. ${whatStops(found)} You can undo it.` }
+				? { will: `Suspends ${exactly(found)}. ${whatStops(found)} You can undo it.` }
 				: { cannot: `They are ${found.for_good ? "banned" : "suspended"} already.` },
 		steps: [
 			`INSERT INTO suspensions (person_id, reason, until, note)
@@ -310,7 +316,7 @@ export const commands: Record<string, Command> = {
 		says: (found) =>
 			found.for_good === 1
 				? { cannot: "They are banned already." }
-				: { will: `Bans ${tidy(found.name)}. ${whatStops(found)} You can undo it.` },
+				: { will: `Bans ${exactly(found)}. ${whatStops(found)} You can undo it.` },
 		steps: [
 			`INSERT INTO suspensions (person_id, for_good, reason, note)
 			SELECT id, 1, ${answered("reason")}, ${answered("note")} FROM people WHERE id = ?1
@@ -322,11 +328,11 @@ export const commands: Record<string, Command> = {
 	lift: {
 		about: "person",
 		look: someone,
-		says: ({ name, for_good }) =>
+		says: ({ for_good, ...found }) =>
 			for_good === null
 				? { cannot: "They aren’t suspended." }
 				: {
-						will: `Lets ${tidy(name)} share again. What they shared before comes back as it is in their diary now.`,
+						will: `Lets ${exactly(found)} share again. What they shared before comes back as it is in their diary now.`,
 					},
 		steps: ["DELETE FROM suspensions WHERE person_id = ?1"],
 	},
@@ -397,7 +403,11 @@ export const commands: Record<string, Command> = {
 		about: "sign-in",
 		look: "SELECT hash FROM banned_sign_ins WHERE hash = ?1",
 		says: () => ({ will: "Lets this sign-in make a new account again. The old one stays gone." }),
-		steps: ["DELETE FROM banned_sign_ins WHERE hash = ?1"],
+		// Someone can have two ways to sign in, one from Apple and one from Google. Both had one account.
+		steps: [
+			`DELETE FROM banned_sign_ins WHERE hash = ?1
+				OR code = (SELECT code FROM banned_sign_ins WHERE hash = ?1)`,
+		],
 	},
 };
 

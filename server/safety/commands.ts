@@ -2,6 +2,7 @@
 // docs/safety.md says when to use which. Each command says what it will do, and waits for a yes. What
 // they do and say is in `server/src/safety-actions.ts`, which the owner's page shares.
 
+import { written } from "../src/account-code.ts";
 import { commands, didNotWork, hasWorked, stepsOf } from "../src/safety-actions.ts";
 import type { Step } from "../src/safety-actions.ts";
 import {
@@ -268,9 +269,10 @@ const listings: Record<
 			].join("\n"),
 	},
 	banned: {
-		sql: `SELECT hash, datetime(created_at, 'unixepoch') AS since FROM banned_sign_ins
+		sql: `SELECT hash, code, reason, datetime(created_at, 'unixepoch') AS since FROM banned_sign_ins
 			ORDER BY created_at`,
 		none: "There are none.",
-		describe: ({ hash, since }) => `Deleted their account on ${since} UTC\n  let-back ${hash}`,
+		describe: ({ hash, since, code, reason }) =>
+			`${written(code) ?? "No code"}, ${tidy(reason ?? "no reason")}. Deleted their account on ${since} UTC\n  let-back ${hash}`,
 	},
 };
