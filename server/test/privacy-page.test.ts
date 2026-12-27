@@ -21,6 +21,10 @@ it("shows the privacy policy to anyone, and runs nothing", async () => {
 
 // What the page says must be what the code does. docs/privacy-promises.md names the code for each.
 it.each([
+	"Your diary is private unless you put a visit in a list you share. People you share scores with also see your average for each place.",
+	"<strong>People you share scores with.</strong> Who they are, their names in your diary, and scores you hide. Unused invites are kept as scrambled codes for 14 days, and a no to a request for 30 days.",
+	"<strong>People you share scores with</strong> see your name, photo, account code and average score for each place. A new score can show you went there lately. They don’t see your visits, or places you added by hand. You both agree first, and you can hide a score or stop at any time. Visits in shared lists still show.",
+	"<strong>Sharing scores:</strong> until either of you stops. Scores leave the other person’s phone within a week.",
 	"<strong>The Terms and Conditions.</strong> When you accepted them, and which version.",
 	"that we stopped you from sharing and when, if we did.",
 	"it also keeps a copy of what others could see of the visit or profile, with its photos.",

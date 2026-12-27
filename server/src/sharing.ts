@@ -1,0 +1,358 @@
+import { Hono } from "hono";
+import type { Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { written } from "./account-code.ts";
+import { hashOf, newKey } from "./keys.ts";
+import { shareAList } from "./lists.ts";
+import { notTooMuch, notTooOften } from "./not-too-often.ts";
+import { faceFor } from "./photo-checks.ts";
+import { areApart, isSuspended } from "./safety.ts";
+import { aDay, noStore, signedIn } from "./signed-in.ts";
+import type { SignedIn } from "./signed-in.ts";
+
+// Two people agree, once, to share scores. One asks, by an invite or a request, and the other says yes.
+// Either can stop. What they then see of each other must use `sharesWith` in `safety.ts`.
+
+const mostPeople = 20;
+/** Invites and requests that wait, counted together. */
+const mostWaiting = 20;
+const linkLasts = 14 * aDay;
+const noLasts = 30 * aDay;
+const mostNames = 20;
+const longestName = 100;
+const longestPlace = 100;
+const mostHidden = 1000;
+
+// These say no more than that it can't be done, so that nobody learns who has an account.
+const noInvitation = (c: Context) => c.json({ error: "no_invitation" }, 404);
+const noPerson = (c: Context) => c.json({ error: "no_person" }, 404);
+const tooManyPeople = (c: Context) => c.json({ error: "too_many_people" }, 409);
+const tooManyLinks = (c: Context) => c.json({ error: "too_many_links" }, 409);
+const invalidNames = (c: Context) => c.json({ error: "invalid_names" }, 400);
+
+/** Whether the person in `who` can share with one more. */
+const hasRoom = (who: string) =>
+	`(SELECT count(*) FROM sharing AS theirs WHERE theirs.person_id = ${who}) < ${mostPeople}`;
+
+/** Whether a request still counts: nobody has answered, or the no isn't old enough. */
+const stillCounts = `(declined_at IS NULL OR declined_at > unixepoch() - ${noLasts})`;
+
+/** Whether person ?1 can have one more invite or request waiting. */
+const canAsk = `(SELECT count(*) FROM sharing_links WHERE person_id = ?1 AND expires_at > unixepoch())
+	+ (SELECT count(*) FROM sharing_requests WHERE person_id = ?1 AND ${stillCounts}) < ${mostWaiting}`;
+
+const openLink = `FROM sharing_links WHERE code_hash = ?1 AND expires_at > unixepoch()
+	AND NOT ${isSuspended("sharing_links.person_id")}`;
+const openRequest =
+	"FROM sharing_requests WHERE person_id = ?1 AND other_id = ?2 AND declined_at IS NULL";
+
+/**
+ * Makes both rows at once, or neither. `asked` finds the one who asked, by ?1. Person ?2 says yes, and
+ * calls them ?3.
+ */
+const shareBoth = (asked: string) => `INSERT INTO sharing (person_id, other_id, names)
+	WITH asker AS (SELECT person_id, names ${asked})
+	SELECT person_id, ?2, names FROM asker WHERE ${isAllowed}
+	UNION ALL SELECT ?2, person_id, ?3 FROM asker WHERE ${isAllowed}
+	ON CONFLICT DO NOTHING`;
+const isAllowed = `person_id <> ?2 AND NOT ${areApart("asker.person_id", "?2")}
+	AND ${hasRoom("asker.person_id")} AND ${hasRoom("?2")}`;
+
+/** Between ?1 and ?2, whoever asked, once they share. */
+const clearRequests = `DELETE FROM sharing_requests
+	WHERE ((person_id = ?1 AND other_id = ?2) OR (person_id = ?2 AND other_id = ?1))
+		AND EXISTS (SELECT 1 FROM sharing WHERE sharing.person_id = ?1 AND sharing.other_id = ?2)`;
+
+export const sharing = new Hono<SignedIn>();
+sharing.use(noStore);
+
+const smallBody = bodyLimit({ maxSize: 8 * 1024 });
+
+type Sent = { names?: unknown; code?: unknown; place?: unknown; hidden?: unknown };
+
+async function bodyOf(c: Context): Promise<Sent> {
+	const sent: unknown = await c.req.json().catch(() => undefined);
+	return typeof sent === "object" && sent !== null ? { ...sent } : {};
+}
+
+/** What someone calls the other in their diary, as we store it. */
+function namesFrom({ names }: Sent) {
+	if (!Array.isArray(names) || names.length > mostNames) {
+		return undefined;
+	}
+	const tidy = names.map((name: unknown) => (typeof name === "string" ? name.trim() : ""));
+	return tidy.every((name) => name !== "" && name.length <= longestName)
+		? JSON.stringify([...new Set(tidy)])
+		: undefined;
+}
+
+/** The code comes in the body, because an address can be recorded on its way here. */
+const codeFrom = ({ code }: Sent) => hashOf(typeof code === "string" ? code : "");
+
+/** Who an invite is from. It works before signing in, because the invite itself is the proof. */
+sharing.post("/sharing/look", notTooOften, smallBody, async (c) => {
+	const found = await c.env.DB.prepare(
+		`SELECT (SELECT name FROM people WHERE id = person_id) AS "from" ${openLink}`,
+	)
+		.bind(await codeFrom(await bodyOf(c)))
+		.first<{ from: string | null }>();
+	return found ? c.json(found) : noInvitation(c);
+});
+
+// Everything below needs an account. Keep `look` above this.
+sharing.use("/sharing/*", signedIn, notTooMuch);
+
+type Row = Record<string, string | number | null>;
+
+const withFace = async ({ id, name, code, photo }: Row) => ({
+	id,
+	name,
+	code: written(code),
+	// Changes with the photo, so a phone knows when to fetch it again.
+	photo: typeof photo === "string" ? await hashOf(photo) : null,
+});
+
+/** The names that `namesFrom` made. */
+function namesIn(stored: string) {
+	const names: unknown = JSON.parse(stored);
+	return Array.isArray(names) ? names.filter((name: unknown) => typeof name === "string") : [];
+}
+
+/** Everyone this person shares with, who waits for an answer, and what they hide. */
+sharing.get("/sharing", async (c) => {
+	const someone = `people.id, people.name, people.code, ${faceFor("?1")} AS photo`;
+	const [people, requests, asked, links, hidden] = await c.env.DB.batch<Row>(
+		[
+			`SELECT ${someone}, names FROM sharing JOIN people ON people.id = other_id
+			WHERE person_id = ?1 AND NOT ${areApart("?1", "other_id")}
+			ORDER BY people.name COLLATE NOCASE, people.id`,
+			`SELECT ${someone} FROM sharing_requests JOIN people ON people.id = person_id
+			WHERE other_id = ?1 AND declined_at IS NULL AND NOT ${areApart("?1", "person_id")}
+			ORDER BY sharing_requests.created_at, people.id`,
+			// One that got a no is still here, so that nobody is told of it.
+			`SELECT people.id, people.name FROM sharing_requests JOIN people ON people.id = other_id
+			WHERE person_id = ?1 AND ${stillCounts} AND NOT ${areApart("?1", "other_id")}
+			ORDER BY sharing_requests.created_at, people.id`,
+			`SELECT count(*) AS links FROM sharing_links
+			WHERE person_id = ?1 AND expires_at > unixepoch()`,
+			"SELECT overture_id FROM hidden_scores WHERE person_id = ?1 ORDER BY overture_id",
+		].map((sql) => c.env.DB.prepare(sql).bind(c.get("personId"))),
+	);
+	return c.json({
+		people: await Promise.all(
+			(people?.results ?? []).map(async (row) => ({
+				...(await withFace(row)),
+				names: namesIn(String(row.names)),
+			})),
+		),
+		requests: await Promise.all((requests?.results ?? []).map(withFace)),
+		asked: asked?.results ?? [],
+		links: links?.results[0]?.links ?? 0,
+		hidden: (hidden?.results ?? []).map((row) => row.overture_id),
+	});
+});
+
+/** An invite for one person. It can be sent, or shown as a code to scan. */
+sharing.post("/sharing/links", smallBody, async (c) => {
+	const names = namesFrom(await bodyOf(c));
+	if (!names) {
+		return invalidNames(c);
+	}
+	const code = newKey();
+	const { meta } = await c.env.DB.prepare(
+		`INSERT INTO sharing_links (code_hash, person_id, names, expires_at)
+		SELECT ?2, ?1, ?3, unixepoch() + ${linkLasts} WHERE ${canAsk}`,
+	)
+		.bind(c.get("personId"), await hashOf(code), names)
+		.run();
+	return meta.changes ? c.json({ code }) : tooManyLinks(c);
+});
+
+/** Stops every invite that nobody has used, and every request that nobody has answered. */
+sharing.delete("/sharing/links", async (c) => {
+	await c.env.DB.batch(
+		[
+			"DELETE FROM sharing_links WHERE person_id = ?",
+			"DELETE FROM sharing_requests WHERE person_id = ? AND declined_at IS NULL",
+		].map((sql) => c.env.DB.prepare(sql).bind(c.get("personId"))),
+	);
+	return c.body(null, 204);
+});
+
+/** Says yes to an invite, and gives the ID of whoever sent it. */
+sharing.post("/sharing/join", notTooOften, smallBody, async (c) => {
+	const body = await bodyOf(c);
+	const names = namesFrom(body);
+	if (!names) {
+		return invalidNames(c);
+	}
+	const me = c.get("personId");
+	const code = await codeFrom(body);
+	const other = await c.env.DB.prepare(
+		`SELECT person_id ${openLink} AND NOT ${areApart("?2", "sharing_links.person_id")}`,
+	)
+		.bind(code, me)
+		.first<string>("person_id");
+	if (!other) {
+		return noInvitation(c);
+	}
+	if (other === me) {
+		return c.json({ error: "own_invitation" }, 409);
+	}
+	// The invite then still works for someone else.
+	if (await areSharing(c.env.DB, me, other)) {
+		return c.json({ id: other });
+	}
+	// One step, so that of two people with the same invite only the first gets in. It goes only if it
+	// was used, which leaves it working when either has no room.
+	const [made] = await c.env.DB.batch([
+		c.env.DB.prepare(shareBoth(openLink)).bind(code, me, names),
+		c.env.DB.prepare(
+			`DELETE FROM sharing_links WHERE code_hash = ?1 AND EXISTS (SELECT 1 FROM sharing
+			WHERE sharing.person_id = sharing_links.person_id AND sharing.other_id = ?2)`,
+		).bind(code, me),
+		c.env.DB.prepare(clearRequests).bind(other, me),
+	]);
+	if (made?.meta.changes) {
+		return c.json({ id: other });
+	}
+	const isLeft = await c.env.DB.prepare(`SELECT 1 ${openLink}`).bind(code).first();
+	return isLeft ? tooManyPeople(c) : noInvitation(c);
+});
+
+/** Says yes to the request of `other`. */
+async function sayYes(c: Context<SignedIn>, other: string, names: string) {
+	const me = c.get("personId");
+	const [made] = await c.env.DB.batch([
+		c.env.DB.prepare(shareBoth(openRequest)).bind(other, me, names),
+		c.env.DB.prepare(clearRequests).bind(other, me),
+	]);
+	return made?.meta.changes ? c.body(null, 204) : tooManyPeople(c);
+}
+
+const isAskedBy = (c: Context<SignedIn>, other: string) =>
+	c.env.DB.prepare(`SELECT 1 ${openRequest} AND NOT ${areApart("?1", "?2")}`)
+		.bind(other, c.get("personId"))
+		.first();
+
+/** Asks someone in a list with them. Nobody else can be found this way. */
+sharing.put("/sharing/requests/:person", smallBody, async (c) => {
+	const [me, other] = [c.get("personId"), c.req.param("person")];
+	const names = namesFrom(await bodyOf(c));
+	if (!names) {
+		return invalidNames(c);
+	}
+	if (me === other || !(await shareAList(c.env.DB, me, other))) {
+		return noPerson(c);
+	}
+	if (await areSharing(c.env.DB, me, other)) {
+		return c.body(null, 204);
+	}
+	// They both asked, which is two times yes.
+	if (await isAskedBy(c, other)) {
+		return sayYes(c, other, names);
+	}
+	const [, asked] = await c.env.DB.batch([
+		c.env.DB.prepare(
+			`DELETE FROM sharing_requests WHERE person_id = ?1 AND other_id = ?2 AND NOT ${stillCounts}`,
+		).bind(me, other),
+		c.env.DB.prepare(
+			`INSERT INTO sharing_requests (person_id, other_id, names) SELECT ?1, ?2, ?3
+			WHERE ${canAsk} ON CONFLICT DO NOTHING`,
+		).bind(me, other, names),
+	]);
+	if (asked?.meta.changes) {
+		return c.body(null, 204);
+	}
+	const isWaiting = await c.env.DB.prepare(
+		"SELECT 1 FROM sharing_requests WHERE person_id = ? AND other_id = ?",
+	)
+		.bind(me, other)
+		.first();
+	return isWaiting ? c.json({ error: "asked_already" }, 409) : tooManyLinks(c);
+});
+
+sharing.post("/sharing/requests/:person/yes", smallBody, async (c) => {
+	const other = c.req.param("person");
+	const names = namesFrom(await bodyOf(c));
+	if (!names) {
+		return invalidNames(c);
+	}
+	return (await isAskedBy(c, other)) ? sayYes(c, other, names) : noPerson(c);
+});
+
+/** Says no. Whoever asked isn't told. */
+sharing.delete("/sharing/requests/:person", async (c) => {
+	await c.env.DB.prepare(
+		`UPDATE sharing_requests SET declined_at = unixepoch()
+		WHERE person_id = ? AND other_id = ? AND declined_at IS NULL`,
+	)
+		.bind(c.req.param("person"), c.get("personId"))
+		.run();
+	return c.body(null, 204);
+});
+
+/** Changes which names in this person's diary are the other. */
+sharing.put("/sharing/people/:person", smallBody, async (c) => {
+	const names = namesFrom(await bodyOf(c));
+	if (!names) {
+		return invalidNames(c);
+	}
+	const { meta } = await c.env.DB.prepare(
+		"UPDATE sharing SET names = ?3 WHERE person_id = ?1 AND other_id = ?2",
+	)
+		.bind(c.get("personId"), c.req.param("person"), names)
+		.run();
+	return meta.changes ? c.body(null, 204) : noPerson(c);
+});
+
+/** Stops for both at once. */
+sharing.delete("/sharing/people/:person", async (c) => {
+	await c.env.DB.prepare(
+		`DELETE FROM sharing WHERE (person_id = ?1 AND other_id = ?2)
+			OR (person_id = ?2 AND other_id = ?1)`,
+	)
+		.bind(c.get("personId"), c.req.param("person"))
+		.run();
+	return c.body(null, 204);
+});
+
+/** Hides the score of a real place, or shows it again. The place is in the body, as anything about where someone goes. */
+sharing.put("/sharing/hidden", smallBody, async (c) => {
+	const { place, hidden } = await bodyOf(c);
+	if (
+		typeof place !== "string" ||
+		place === "" ||
+		place.length > longestPlace ||
+		typeof hidden !== "boolean"
+	) {
+		return c.json({ error: "invalid_place" }, 400);
+	}
+	if (!hidden) {
+		await c.env.DB.prepare("DELETE FROM hidden_scores WHERE person_id = ? AND overture_id = ?")
+			.bind(c.get("personId"), place)
+			.run();
+		return c.body(null, 204);
+	}
+	const [, kept] = await c.env.DB.batch([
+		c.env.DB.prepare(
+			`INSERT INTO hidden_scores (person_id, overture_id) SELECT ?1, ?2
+			WHERE (SELECT count(*) FROM hidden_scores WHERE person_id = ?1) < ${mostHidden}
+			ON CONFLICT DO NOTHING`,
+		).bind(c.get("personId"), place),
+		c.env.DB.prepare("SELECT 1 FROM hidden_scores WHERE person_id = ? AND overture_id = ?").bind(
+			c.get("personId"),
+			place,
+		),
+	]);
+	return kept?.results.length ? c.body(null, 204) : c.json({ error: "too_many_places" }, 409);
+});
+
+const areSharing = (db: D1Database, one: string, other: string) =>
+	db.prepare("SELECT 1 FROM sharing WHERE person_id = ? AND other_id = ?").bind(one, other).first();
+
+/** Lets go of invites and answers that are too old to count. The privacy page says how long they stay. */
+export const forgetSharing = (db: D1Database) => [
+	db.prepare("DELETE FROM sharing_links WHERE expires_at <= unixepoch()"),
+	db.prepare(`DELETE FROM sharing_requests WHERE NOT ${stillCounts}`),
+];

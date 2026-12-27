@@ -1,17 +1,41 @@
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { newKey } from "./keys.ts";
 import { notTooManyPages } from "./not-too-often.ts";
 
-// The web page that an invitation link opens. The code comes after the # in the link, which browsers
+// The web pages that an invitation opens: /join for a list, and /together to share scores. The code comes after the # in the link, which browsers
 // keep to themselves, so this server never hears it. Only the page's own script reads it, to pass
 // it to the app. On a phone with a version of the app that knows our own address, iOS opens the app
 // instead of this page: see app-links.ts. Nothing here may send it anywhere, so the page may not ask for anything at all.
 
 export const joinPage = new Hono<{ Bindings: Cloudflare.Env }>();
 
-joinPage.get("/join", notTooManyPages, (c) => {
+type Words = {
+	/** The address here and in the app: app/src/app/join.tsx and together.tsx. */
+	path: "join" | "together";
+	title: string;
+	what: string;
+};
+const pages: Array<Words> = [
+	{
+		path: "join",
+		title: "You’re invited to a list in TasteDiary",
+		what: "Open the app to see who invited you, then join or say no. The link lets one person in, once, within 14 days.",
+	},
+	{
+		path: "together",
+		title: "You’re invited to share scores in TasteDiary",
+		what: "Open the app to see who invited you and what you would both see, then say yes or no. It needs the newest version. The link works for one person, once, within 14 days.",
+	},
+];
+
+for (const words of pages) {
+	joinPage.get(`/${words.path}`, notTooManyPages, (c) => answer(c, words));
+}
+
+function answer(c: Context, words: Words) {
 	const nonce = newKey();
-	return c.html(page(nonce), 200, {
+	return c.html(page(nonce, words), 200, {
 		"Content-Security-Policy": [
 			"default-src 'none'",
 			`script-src 'nonce-${nonce}'`,
@@ -25,10 +49,10 @@ joinPage.get("/join", notTooManyPages, (c) => {
 		"X-Content-Type-Options": "nosniff",
 		"X-Robots-Tag": "noindex, nofollow",
 	});
-});
+}
 
-// The scheme is the one in app/app.json, and the address is app/src/app/join.tsx.
-const page = (nonce: string) => `<!DOCTYPE html>
+// The scheme is the one in app/app.json.
+const page = (nonce: string, { path, title, what }: Words) => `<!DOCTYPE html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
@@ -36,7 +60,7 @@ const page = (nonce: string) => `<!DOCTYPE html>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
-<title>You’re invited to a list in TasteDiary</title>
+<title>${title}</title>
 <meta name="description" content="Open this on your phone to see who invited you.">
 <style nonce="${nonce}">
 :root { --background: #171b27; --ink: #f3f5fb; --muted: #a9b1c6; --accent: #aebbff; --on-accent: #161c3d; }
@@ -57,8 +81,8 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 <body>
 <main>
 <div id="whole" hidden>
-<h1>You’re invited to a list in TasteDiary</h1>
-<p>Open the app to see who invited you, then join or say no. The link lets one person in, once, within 14 days.</p>
+<h1>${title}</h1>
+<p>${what}</p>
 <a id="open">Open in TasteDiary</a>
 <h2>Don’t have the app?</h2>
 <p>TasteDiary is an iPhone app that only invited testers can get for now. Ask whoever sent you this link how to get it. Once you have it, open this link again.</p>
@@ -68,7 +92,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 <p>Open the whole link from the message it came in, or ask whoever sent it for a new one.</p>
 </div>
 <noscript>
-<h1>You’re invited to a list in TasteDiary</h1>
+<h1>${title}</h1>
 <p>This page needs JavaScript to pass your invitation to the app. Turn it on, then open the link again.</p>
 </noscript>
 </main>
@@ -78,7 +102,7 @@ function show() {
 	const isWhole = /^[A-Za-z0-9_-]{43}$/.test(code);
 	document.getElementById("whole").hidden = !isWhole;
 	document.getElementById("broken").hidden = isWhole;
-	if (isWhole) document.getElementById("open").href = "tastediary://join?code=" + code;
+	if (isWhole) document.getElementById("open").href = "tastediary://${path}?code=" + code;
 }
 show();
 addEventListener("hashchange", show);

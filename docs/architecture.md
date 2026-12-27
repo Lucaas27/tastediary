@@ -205,6 +205,16 @@ Blocking, reporting and the softer words are in `server/src/safety.ts`, `server/
 
 Anything that gives one person a photo of another's, or its name, must also use the rule in `server/src/photo-checks.ts`. When checks are on, others get only photos that Google has cleared, and a photo's author gets `hiddenPhotos` or `photoHidden`, which say why others don't see it. Triggers note each photo that others could see in `photo_checks`, and it is checked after the answer to the phone, or by the job that runs every minute on the live server. The test server has no such job, so there a photo that couldn't be checked waits until someone saves something. Checks are off until `check-photos` switches them on: see [Reports](safety.md) and [the decision](adr/2026-12-26-a-computer-checks-shared-photos.md).
 
+## Sharing scores
+
+Two people can agree to share scores, without a list. The server's part is `server/src/sharing.ts`. See [the decision](adr/2026-12-27-people-agree-once-to-share-scores.md).
+
+1. Someone makes an invite, or asks a person they are in a list with. The invite is a link to `/together`, with its code after a `#`, as for lists.
+2. The other one says yes. That makes two rows in `sharing`, one for each, with the names that person uses for the other in their diary.
+3. Either can stop. Blocking stops it too. Suspending someone hides it until the suspension ends.
+
+`sharesWith` in `server/src/safety.ts` is the one rule for what they see of each other because of it. They can also ask each other into a list without a link. `hidden_scores` holds the real places whose score someone keeps to themselves.
+
 ## The Terms and Conditions
 
 The code calls the Terms and Conditions the rules. They are a page on the server, `/terms` (`server/src/rules-page.ts`). `/me` says which version someone still has to accept, and the app's `/rules` screen sends their yes to `/me/rules`. `server/src/rules.ts` refuses what they can't do in public before that, and the app then opens the screen. See [the decision](adr/2026-12-25-rules-come-before-public.md), and [old versions](old-versions.md) for those that can't ask.
@@ -337,10 +347,13 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Changes of someone's own photo | About 60 a minute, of 1 MB each |
 | Visits and places to try of one person in a list | 500 |
 | Saving to the account | About 60 batches of changes and 300 photos a minute, and 25,000 database rows a day |
-| Changes to lists, invitations, comments, reactions and "Interested" | About 60 a minute for each person |
+| Changes to lists, invitations, sharing, comments, reactions and "Interested" | About 60 a minute for each person |
 | Lists | 100 of your own, and 200 with those of others |
 | People in a list | 10, with those who were asked |
 | Unused links for a list | 20, for 14 days each |
+| People you share scores with | 20 |
+| Invites and requests to share scores that wait | 20 together. An invite lasts 14 days, and a no 30 days |
+| Places whose score someone hides | 1,000 |
 | Comments on a visit in a list | 200, of which the last 50 are for people in the list, and 20 from anyone else |
 | Reading public lists, the people in them and the scores of places | 120 a minute for each person, without the photos |
 | Lists of one person in a search around a town | 3, those that come first |
@@ -351,6 +364,6 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Messages from Contact us | 3 a minute from one internet address, and 20 in all. What the first turns down doesn't count for the second. |
 | Codes for signing in | 10 a minute from one internet address |
 | Files of UK places | 300 a minute from one internet address. A move of the map asks for up to nine |
-| `/health`, `/join`, `/privacy`, `/help`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
+| `/health`, `/join`, `/together`, `/privacy`, `/help`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
 
 A whole IPv6 network, a /64, counts as one internet address. The server reads the address to count and never logs or saves it. Cloudflare counts in each of its locations separately, and only roughly. We tried it on the test server: a steady stream over one connection was held back, but hundreds of requests over new connections all got through. So these slow a careless script down, and don't stop a determined one.
