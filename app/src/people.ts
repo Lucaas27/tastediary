@@ -19,3 +19,7 @@ export const oftenWith = (people: Person[], without: string[]) =>
     .filter(({ name }) => !without.some((other) => sameName(other, name)))
     .sort((a, b) => b.visits - a.visits)
     .slice(0, mostOffered);
+
+/** Where someone's page is. The router reads what is in an address twice, so "50%20" needs a code of its own. */
+export const pageOf = (name: string) =>
+  ({ pathname: "/with", params: { name: encodeURIComponent(name) } }) as const;

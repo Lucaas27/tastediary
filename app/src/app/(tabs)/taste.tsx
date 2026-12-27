@@ -13,6 +13,7 @@ import {
   tasteOf,
   yearsOf,
 } from "../../taste";
+import { pageOf } from "../../people";
 import { useTheme } from "../../theme";
 import { Button } from "../../ui/button";
 import { Drawing } from "../../ui/drawing";
@@ -252,7 +253,7 @@ function Habits({ taste: { mostVisited, mostWith, kinds } }: { taste: Taste }) {
       label: "Most often with",
       value: mostWith.name,
       visits: mostWith.visits,
-      href: { pathname: "/with", params: { name: mostWith.name } } as const,
+      href: pageOf(mostWith.name),
     },
   ].filter((fact) => fact !== undefined);
   return (

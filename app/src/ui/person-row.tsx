@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
-import { togetherWords } from "../people";
+import { pageOf, togetherWords } from "../people";
 import type { Person } from "../places";
 import { useTheme } from "../theme";
 import { Initial } from "./initial";
@@ -18,7 +18,7 @@ export function PersonRow({ person, onPress }: { person: Person; onPress?: () =>
       accessibilityLabel={`${person.name}, ${together}`}
       onPress={() => {
         onPress?.();
-        router.push({ pathname: "/with", params: { name: person.name } });
+        router.push(pageOf(person.name));
       }}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.8 : 1 }]}
     >
