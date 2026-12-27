@@ -89,6 +89,12 @@ npx cf d1 query b1394878-f347-4886-b7c2-0fd716cec4f5 --sql "SELECT period, used 
 
 `npm run try-voice` there asks the real AI about made-up visits and says how many it got right and what it cost, about a cent. It uses `app/src/phone-match.ts` for the phone's half of the work, so the app's packages must be installed, and your own Cloudflare sign-in. `TRY_PHONE` names that file somewhere else. It never runs by itself. See [the decision](adr/2026-12-26-deepseek-on-cloudflare-reads-spoken-visits.md).
 
+## Ask your diary
+
+All of it is on the phone, and nothing is sent. `app/src/diary-question.ts` turns a question into filters, with the dates from `diary-dates.ts` and the town from `spoken-town.ts`. Every word is either understood or given back as missed, so that an answer never quietly leaves something out. `diary-answer.ts` finds the visits and adds them up, `ask-words.ts` says it, and `diary-examples.ts` makes the examples.
+
+`app/test/diary-question.test.tsx` has over a hundred questions as people type them. Add one there before changing a rule. Those under "not tuned on" show how well the rules do on questions they weren't made for, so when one of them fails, move it up before fixing it.
+
 ## Where should I eat?
 
 Everything is worked out on the phone, by rules. No AI is asked, and what someone says to it isn't sent.

@@ -56,7 +56,7 @@ const words: Partial<Record<Food, string>> = {
   seafood: "seafood,oyster,lobster",
   spanish: "spanish,paella",
   sri_lankan: "sri lankan,kottu",
-  steak: "steak,steakhouse,sirloin,ribeye",
+  steak: "steak,steakhouse,sirloin,ribeye,rib eye",
   sushi: "sushi,sashimi,nigiri",
   tapas: "tapas,patatas bravas,pintxo",
   thai: "thai,pad thai,tom yum,massaman,som tam,green curry,red curry,thai curry",
@@ -75,7 +75,8 @@ const single = (word: string) =>
         .replace(/ies$/, "y")
         .replace(/(sh|ch|x)es$/, "$1")
         .replace(/s$/, "");
-const singles = (text: string) => plainWords(text).split(" ").filter(Boolean).map(single);
+/** The words as `plainWords` has them, one of each: "tacos" is "taco". */
+export const singles = (text: string) => plainWords(text).split(" ").filter(Boolean).map(single);
 const lookup = (all: Partial<Record<Food, string>>) =>
   new Map(
     Object.entries(all).flatMap(([food, some = ""]) =>
@@ -90,6 +91,9 @@ const byLabel = new Map(
   Object.entries(foods).map(([id, label]) => [singles(label).join(" "), id as Food] as const),
 );
 const longest = 3;
+
+/** The kind with this name, as in "indian" or "fish and chips". Not one that a dish only belongs to. */
+export const foodCalled = (text: string): Food | undefined => byLabel.get(singles(text).join(" "));
 
 export type FoodNamed = { food: Food; at: number; count: number };
 
@@ -167,6 +171,9 @@ const kindNames: Record<Kind, string> = {
   Bakery: "bakeries",
   Takeaway: "takeaways",
 };
+
+/** Whether it is a dish, which a place with that name may not have served, and not a cuisine. */
+export const isDishKind = (food: Food) => dishes.has(food);
 
 /** As in "You like Indian food". */
 export function likedWords(fancy: Fancy): string {

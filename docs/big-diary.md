@@ -40,6 +40,8 @@ From 26 December 2026, on an iPhone 17 with iOS 27.2 simulated on a Mac with an 
 
 "Where should I eat?" was measured on 27 December 2026 on the same Mac, while it was very busy. With 2,500 made-up places in each square nearby, which `run.sh` doesn't have by itself, it settled in 1,724 to 1,764 and froze for up to 530. Choosing a kind settled in 261 to 308 and froze for up to 240. It should be measured again when the Mac is quiet, before it gets a budget.
 
+Asking the diary a question was measured on 27 December 2026, four times, one version right after the other on a very busy Mac. Opening search took 1,393 to 2,138 before and 1,432 to 3,424 after, with the middle ones about the same. Typing "ramen" was no slower: 325 to 1,249 a letter before and 231 to 960 after. A question's answer froze the app for up to 123.
+
 Nothing changed in opening the app with an empty diary. The difference there is how busy the Mac was, so treat smaller differences elsewhere as noise.
 
 The tests count work instead of time, so they give the same answer on any machine: how often every place is read for a page of changes, how often the list of photos is read for each photo, how many photos are looked for on a new phone, how often the diary is read for a search or when nothing waits, how many saved photos are opened as the app starts, and how many pins the map draws.
