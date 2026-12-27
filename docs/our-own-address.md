@@ -105,7 +105,7 @@ Typing the address into Safari, or a link inside another web page on our domain,
 
 `tastediary.lucasgomes.dev` goes once nobody has a version of the app that uses it. Those versions would no longer reach the account, though visits wait safely on the phone until the update. Invitation links made with it stop working too, and those last 14 days.
 
-1. See that every tester's phone has a version with `tastediary.app`: App Store Connect, TestFlight, shows the version each has.
+1. See that nobody needs it: "App versions" on Health, on the page for reports, marks versions before 1.35.0 with "Earlier address". A device under "Not known" may have one too. App Store Connect, TestFlight, shows the version each tester has.
 2. Take the address out of `live-server.yml`, `associatedDomains` in `app/app.json` and the tests, and merge.
 3. Remove the custom domains `tastediary.lucasgomes.dev` and `reports.tastediary.lucasgomes.dev` from `tastediary`, as in "Undoing it". Their DNS records go with them.
 4. Take `reports.tastediary.lucasgomes.dev` out of the "TasteDiary reports" application in Cloudflare Access.

@@ -21,7 +21,6 @@ it("shows the privacy policy to anyone, and runs nothing", async () => {
 
 // What the page says must be what the code does. docs/privacy-promises.md names the code for each.
 it.each([
-	"The model of each device you’re signed in on, such as iPhone 17, and the day it was last used.",
 	"<strong>The Terms and Conditions.</strong> When you accepted them, and which version.",
 	"that we stopped you from sharing and when, if we did.",
 	"it also keeps a copy of what others could see of the visit or profile, with its photos.",
@@ -37,6 +36,7 @@ it.each([
 	"They also see the places to try you put there, and which ones you say you’re interested in. Nobody outside the list sees either.",
 	"An unused invitation link is kept as a scrambled code, works for one person once, and expires after 14 days. A list can have up to 20 unused links.",
 	"We keep counts for the current UTC day so one person can send you up to 20 notifications, and everyone together up to 60. Counts from earlier days are deleted.",
+	"The model of each device you’re signed in on, such as iPhone 17, the version of the app on it, and the day it was last used. This lets you see them in Settings and sign them out, and tells us which versions are still in use. We delete it when you sign out, or after a year without use.",
 	"It also tells you when a place you want to try is near. That is worked out on your phone.",
 	"<strong>Microphone.</strong> Your iPhone listens only after you tap the microphone, and turns speech into words itself. We never get a recording.",
 	"<strong>Logging by voice.</strong> If you turn it on, we get the words you say, and the names of places near you or the place you chose. Nearby names show roughly where you are. AI on Cloudflare, which may be outside the UK, reads them to fill in the form. We don’t keep them, and they aren’t used to train AI. Names from your diary aren’t sent unless you say them. We count your uses each day to stop misuse, and delete the count within two days.",

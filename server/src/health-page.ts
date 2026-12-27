@@ -3,6 +3,7 @@ import { freeLimits } from "./cloudflare-usage.ts";
 import type { Usage } from "./cloudflare-usage.ts";
 import { countOf, shell } from "./owner-page.ts";
 import type { Row } from "./safety-lists.ts";
+import { isBefore } from "./too-old.ts";
 import { lateAfter } from "./what-runs.ts";
 
 // How TasteDiary is doing, for the owner: totals, limits, switches, and the services it needs.
@@ -96,9 +97,32 @@ const lastRun = ({ name, does, at, late, none }: Run, now: number) =>
 		: fact(name, ago(at, now), now - at > late ? "Late" : undefined, does);
 const numberIn = (value: Row[string] | undefined) => (value ? Number(value) : undefined);
 
+/** The first version that uses tastediary.app. See docs/our-own-address.md. */
+const ownAddressSince = "1.35.0";
+/** The newest first, and those that don't say last. */
+const newestFirst = (one: Row, other: Row) =>
+	String(other.version ?? "").localeCompare(String(one.version ?? ""), "en", { numeric: true });
+const versionRow = ({ version, devices }: Row) => {
+	const said = countOf(Number(devices), "device", "devices");
+	return version === null
+		? fact(
+				"Not known",
+				said,
+				undefined,
+				"Not used since we began to note it on 27 December 2026, or older than 1.24.",
+			)
+		: fact(
+				String(version),
+				said,
+				isBefore(String(version), ownAddressSince) ? "Earlier address" : undefined,
+			);
+};
+
 export type Health = {
 	/** From `howItRuns`. */
 	runs: Row;
+	/** From `versionsInUse`. */
+	versions: Array<Row>;
 	onGitHub: { backup?: number; places?: number };
 	now: number;
 	totals: Row;
@@ -109,7 +133,7 @@ export type Health = {
 };
 export const healthPage = (
 	nonce: string,
-	{ totals, runs, onGitHub, now, photos, features, usage, switches }: Health,
+	{ totals, runs, versions, onGitHub, now, photos, features, usage, switches }: Health,
 ) =>
 	shell(
 		nonce,
@@ -179,6 +203,14 @@ export const healthPage = (
 				${fact("Server errors today", typeof usage === "object" ? inWords.format(usage.errors) : "Unknown")}
 				${fact("Notifications not sent in 7 days", inWords.format(Number(runs.notices)))}
 				${runs.reasons ? fact("Why", String(runs.reasons)) : ""}
+			</ul>
+			<h2>App versions</h2>
+			<p class="muted">
+				Devices that were used in the last 30 days, by the version of the app they had. Those before
+				${ownAddressSince} need the earlier address, so it can go once there are none.
+			</p>
+			<ul class="rows">
+				${versions.length === 0 ? fact("None yet", "") : versions.toSorted(newestFirst).map(versionRow)}
 			</ul>
 			<h2>Limits we set</h2>
 			<ul class="rows">

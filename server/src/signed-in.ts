@@ -39,6 +39,10 @@ export const canProve = (c: Context) => c.req.header("Can-Prove") === "yes";
 export const modelOf = (c: Context) =>
 	/^[ -~]{1,60}$/.exec(c.req.header("Device-Model")?.trim() ?? "")?.[0] ?? null;
 
+/** The version of the app, such as 1.37.0. Versions up to 1.23 don't say. */
+export const versionOf = (c: Context) =>
+	/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.exec(c.req.header("App-Version") ?? "")?.[0] ?? null;
+
 /**
  * Lets a request through only with the key of a signed-in phone, and says whose it is. Every file with
  * private routes asks for this itself, so that none depends on another. Only the first of them in a
@@ -54,7 +58,7 @@ export const signedIn: MiddlewareHandler<SignedIn> = async (c, next) => {
 		keyHash &&
 		(await c.env.DB.prepare(
 			`SELECT person_id AS personId, must_prove AS mustProve,
-				last_used_at < unixepoch('now', 'start of day') AS isStale, model,
+				last_used_at < unixepoch('now', 'start of day') AS isStale, model, app_version AS version,
 				EXISTS (SELECT 1 FROM suspensions WHERE person_id = sessions.person_id) AS isSuspended
 			FROM sessions WHERE key_hash = ?1 AND last_used_at > unixepoch() - ?2`,
 		)
@@ -64,6 +68,7 @@ export const signedIn: MiddlewareHandler<SignedIn> = async (c, next) => {
 				mustProve: number;
 				isStale: number;
 				model: string | null;
+				version: string | null;
 				isSuspended: number;
 			}>());
 	if (!keyHash || !session) {
@@ -74,13 +79,20 @@ export const signedIn: MiddlewareHandler<SignedIn> = async (c, next) => {
 	}
 	const mustProve = session.mustProve === 1 || canProve(c);
 	const model = modelOf(c) ?? session.model;
+	const version = versionOf(c) ?? session.version;
 	// Once a day is enough, because Settings shows only the day.
-	if (session.isStale || model !== session.model || mustProve !== (session.mustProve === 1)) {
+	if (
+		session.isStale ||
+		model !== session.model ||
+		version !== session.version ||
+		mustProve !== (session.mustProve === 1)
+	) {
 		// Only a note for later. When the database can't take writes, reading must still work.
 		await c.env.DB.prepare(
-			"UPDATE sessions SET last_used_at = unixepoch(), must_prove = ?, model = ? WHERE key_hash = ?",
+			`UPDATE sessions SET last_used_at = unixepoch(), must_prove = ?, model = ?, app_version = ?
+				WHERE key_hash = ?`,
 		)
-			.bind(Number(mustProve), model, keyHash)
+			.bind(Number(mustProve), model, version, keyHash)
 			.run()
 			.catch((error: unknown) => logProblem(c, error));
 	}
