@@ -17,7 +17,13 @@ type Setting =
   | "taste"
   | "taste-asked"
   | "having"
-  | "learned-dishes";
+  | "learned-dishes"
+  | "surprise-server"
+  | "surprise-alerts"
+  | "surprise-clues"
+  | "surprise-draft"
+  | "surprises-planned"
+  | "surprise-invitations";
 
 export function readSetting(name: Setting) {
   return db.getAllSync<{ value: string }>("SELECT value FROM settings WHERE name = ?", [name])[0]

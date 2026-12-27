@@ -79,6 +79,10 @@ jest.mock("expo-notifications", () => ({
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   useLastNotificationResponse: jest.fn(),
   clearLastNotificationResponse: jest.fn(),
+  SchedulableTriggerInputTypes: { DATE: "date" },
+  getAllScheduledNotificationsAsync: jest.fn(async () => []),
+  scheduleNotificationAsync: jest.fn(async () => ""),
+  cancelScheduledNotificationAsync: jest.fn(async () => undefined),
 }));
 
 // The phone's database also needs a phone. Node has a real SQLite, so tests run the same SQL.

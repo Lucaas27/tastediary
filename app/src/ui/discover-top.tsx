@@ -7,6 +7,7 @@ import { useCanOrder } from "../order";
 import { orderTitle } from "../order-words";
 import { readSetting, saveSetting } from "../settings";
 import { useTheme } from "../theme";
+import { DiscoverSurprise } from "./surprise-lines";
 import { Text } from "./text";
 
 /** The two pages under Discover in the menu. */
@@ -42,6 +43,7 @@ export function DiscoverTop({ page, children }: { page: DiscoverPage; children?:
           <Ask title={orderTitle} icon={ScanText} onPress={() => router.push("/order")} />
         ) : null}
       </View>
+      <DiscoverSurprise />
       <View style={styles.tabs}>
         {discoverPages.map((option) => {
           const selected = option === page;

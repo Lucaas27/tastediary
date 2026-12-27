@@ -102,7 +102,10 @@ it("asks a new person what to call them, starting with the name Apple gave", asy
   await fireEvent.changeText(screen.getByLabelText("Name"), "Priya T");
   await press("Create my account");
   await waitFor(() => expect(readAccount()?.profile.name).toBe("Priya T"));
-  expect(asked.at(-1)).toMatchObject({ body: { name: "Priya T" }, key: "Bearer secret-key" });
+  expect(asked.filter(({ body }) => body !== undefined).at(-1)).toMatchObject({
+    body: { name: "Priya T" },
+    key: "Bearer secret-key",
+  });
 });
 
 it("signs in with Google, asking only for a name, with the same code inside", async () => {

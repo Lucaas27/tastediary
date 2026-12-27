@@ -240,6 +240,8 @@ Settings has a switch for each kind (`app/src/notices.ts`), and the iPhone asks 
 - When Apple says that a phone is gone, its address is deleted.
 - The test server uses Apple's test service, which reaches only development builds. The live one reaches only TestFlight and App Store builds.
 
+Alerts about surprise dinners don't go through the server or Apple. The phone sets them for itself (`app/src/surprise-alerts.ts`), and corrects them each time the app is opened.
+
 ## Writing to us
 
 The form in Settings sends to `/contact` (`server/src/contact.ts`), which emails it to us and keeps nothing. New reports send an email too, without what was said. The live server looks three times a day for a report that has waited two days, and reminds us once a day at most (`remindUs` in `server/src/reports.ts`). Until a report is handled, it keeps what others could see of the visit it is about, with copies of the photos under `people/<person>/reports/`. The same job then lets go of them. A copy of an urgent report, for up to 7 days, and what the law makes us keep for longer are held apart, under `held/` and in tables that don't go with the account: see `server/src/held.ts`. `server/src/mail.ts` sends both, through Cloudflare. It is free, because it only writes to our own inbox, which was confirmed by hand. Writing to anyone else needs Cloudflare's paid plan. Emails from the test server come from "TasteDiary test".
