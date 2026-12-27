@@ -224,8 +224,8 @@ it("lets 20 invites and requests wait, counted together", async () => {
 	await fill(sam, "sharing_requests", 18);
 	await invite(sam);
 	const code = await invite(sam);
-	expect(await answer(sam, "POST", "/sharing/links", { names: [] })).toBe("too_many_links");
-	expect(await askFor(sam, ana)).toBe("too_many_links");
+	expect(await answer(sam, "POST", "/sharing/links", { names: [] })).toBe("too_many_invites");
+	expect(await askFor(sam, ana)).toBe("too_many_invites");
 	expect(await accept(ana, code)).toBe(200);
 	expect(await answer(sam, "POST", "/sharing/links", { names: [] })).toBe(200);
 });
@@ -372,4 +372,75 @@ it("deletes old invites and old answers each day, and nothing that still counts"
 	).run();
 	await env.DB.batch(forgetSharing(env.DB));
 	expect([await count("sharing_links"), await count("sharing_requests")]).toEqual([1, 1]);
+});
+
+it("shares when both ask at the same moment", async () => {
+	const { sam, ana } = await inAList();
+	for (let tries = 0; tries < 5; tries += 1) {
+		expect(await Promise.all([askFor(sam, ana, ["Ana"]), askFor(ana, sam, ["Sam"])])).toEqual([
+			204, 204,
+		]);
+		expect(await isShared(sam, ana)).toBe(true);
+		expect((await sharing(sam)).people[0]?.names).toEqual(["Ana"]);
+		expect(await count("sharing_requests")).toBe(0);
+		await sam.status("DELETE", `/sharing/people/${ana.id}`);
+	}
+});
+
+it("leaves no request behind when an invite or a block comes at the same moment", async () => {
+	const { sam, ana } = await inAList();
+	const code = await invite(sam);
+	await Promise.all([accept(ana, code), askFor(sam, ana)]);
+	expect(await isShared(sam, ana)).toBe(true);
+	expect(await count("sharing_requests")).toBe(0);
+	await Promise.all([ana.status("PUT", `/blocks/${sam.id}`), askFor(sam, ana)]);
+	expect(await count("sharing_requests")).toBe(0);
+});
+
+it("answers a second yes like the first", async () => {
+	const { sam, ana } = await inAList();
+	await askFor(sam, ana);
+	expect(await Promise.all([yes(ana, sam), yes(ana, sam)])).toEqual([204, 204]);
+	expect(await yes(ana, sam)).toBe(204);
+	const eve = await person("Eve");
+	const code = await invite(sam);
+	expect(await Promise.all([accept(eve, code), accept(eve, code)])).toContain(200);
+	expect(await isShared(sam, eve)).toBe(true);
+});
+
+it("doesn't show who said no when requests are taken back", async () => {
+	const { sam, ana } = await inAList();
+	const eve = await person("Eve");
+	expect(await join(eve, await sam.link(await sam.make()))).toBe(200);
+	await askFor(sam, ana);
+	await askFor(sam, eve);
+	await no(ana, sam);
+	expect((await sharing(sam)).asked).toHaveLength(2);
+	await sam.status("DELETE", "/sharing/links");
+	expect((await sharing(sam)).asked).toEqual([]);
+	expect(await askFor(sam, ana)).toBe("asked_already");
+});
+
+it("lets someone suspended stop sharing and hide a score, but not start", async () => {
+	const { sam, ana } = await inAList();
+	await accept(ana, await invite(sam));
+	const eve = await person("Eve");
+	const code = await invite(eve);
+	await env.DB.prepare("INSERT INTO suspensions (person_id) VALUES (?)").bind(sam.id).run();
+	expect(await sam.status("PUT", "/sharing/hidden", { place: "p", hidden: true })).toBe(204);
+	expect(await accept(sam, code)).toBe("suspended");
+	expect(await askFor(sam, ana)).toBe("suspended");
+	expect(await yes(sam, ana)).toBe("suspended");
+	expect(await sam.status("DELETE", `/sharing/people/${ana.id}`)).toBe(204);
+	await env.DB.prepare("DELETE FROM suspensions").run();
+	expect(await isShared(sam, ana)).toBe(false);
+});
+
+it("treats someone suspended as gone when their names change", async () => {
+	const { sam, ana } = await inAList();
+	await accept(ana, await invite(sam));
+	await env.DB.prepare("INSERT INTO suspensions (person_id) VALUES (?)").bind(sam.id).run();
+	expect(await answer(ana, "PUT", `/sharing/people/${sam.id}`, { names: ["Sam"] })).toBe(
+		"no_person",
+	);
 });

@@ -433,6 +433,27 @@ it("adds the two weeks before when it is held by hand, and keeps the first copy"
 	expect((await type(`live close ${id}`)).text).not.toContain("use hold first");
 });
 
+it("holds who they share scores with by ID alone, and only when held by hand", async () => {
+	const { sam, id } = await urgent();
+	const ana = await person("Ana");
+	await env.DB.batch(
+		[
+			[sam.id, ana.id, '["Annie"]'],
+			[ana.id, sam.id, '["Sammy"]'],
+		].map((row) =>
+			env.DB.prepare("INSERT INTO sharing (person_id, other_id, names) VALUES (?, ?, ?)").bind(
+				...row,
+			),
+		),
+	);
+	const shares = async () => (await held(id)).filter(({ what }) => what === "sharing");
+	expect(await shares()).toEqual([]);
+	expect((await type(`live hold ${id}`)).isDone).toBe(true);
+	expect(await shares()).toEqual([
+		{ what: "sharing", body: { personId: ana.id, since: expect.any(String) } },
+	]);
+});
+
 it("is held in full by sent, and ended by release", async () => {
 	const [one, two] = [await urgent(), await urgent()];
 	const answer = await type(`live sent ${one.id} AB-1`);

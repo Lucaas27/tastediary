@@ -26,6 +26,8 @@ CREATE TABLE sharing_requests (
 	names TEXT NOT NULL DEFAULT '[]',
 	created_at INTEGER NOT NULL DEFAULT (unixepoch()),
 	declined_at INTEGER,
+	-- Whoever asked took it back after a no. It no longer shows, but still counts.
+	withdrawn INTEGER NOT NULL DEFAULT 0 CHECK (withdrawn IN (0, 1)),
 	PRIMARY KEY (person_id, other_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX sharing_requests_by_other ON sharing_requests (other_id);

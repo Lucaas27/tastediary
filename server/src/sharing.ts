@@ -6,7 +6,7 @@ import { hashOf, newKey } from "./keys.ts";
 import { shareAList } from "./lists.ts";
 import { notTooMuch, notTooOften } from "./not-too-often.ts";
 import { faceFor } from "./photo-checks.ts";
-import { areApart, isSuspended } from "./safety.ts";
+import { areApart, isSuspended, sharesWith } from "./safety.ts";
 import { aDay, noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
@@ -27,7 +27,7 @@ const mostHidden = 1000;
 const noInvitation = (c: Context) => c.json({ error: "no_invitation" }, 404);
 const noPerson = (c: Context) => c.json({ error: "no_person" }, 404);
 const tooManyPeople = (c: Context) => c.json({ error: "too_many_people" }, 409);
-const tooManyLinks = (c: Context) => c.json({ error: "too_many_links" }, 409);
+const tooManyInvites = (c: Context) => c.json({ error: "too_many_invites" }, 409);
 const invalidNames = (c: Context) => c.json({ error: "invalid_names" }, 400);
 
 /** Whether the person in `who` can share with one more. */
@@ -131,7 +131,8 @@ sharing.get("/sharing", async (c) => {
 			ORDER BY sharing_requests.created_at, people.id`,
 			// One that got a no is still here, so that nobody is told of it.
 			`SELECT people.id, people.name FROM sharing_requests JOIN people ON people.id = other_id
-			WHERE person_id = ?1 AND ${stillCounts} AND NOT ${areApart("?1", "other_id")}
+			WHERE person_id = ?1 AND ${stillCounts} AND withdrawn = 0
+				AND NOT ${areApart("?1", "other_id")}
 			ORDER BY sharing_requests.created_at, people.id`,
 			`SELECT count(*) AS links FROM sharing_links
 			WHERE person_id = ?1 AND expires_at > unixepoch()`,
@@ -165,7 +166,7 @@ sharing.post("/sharing/links", smallBody, async (c) => {
 	)
 		.bind(c.get("personId"), await hashOf(code), names)
 		.run();
-	return meta.changes ? c.json({ code }) : tooManyLinks(c);
+	return meta.changes ? c.json({ code }) : tooManyInvites(c);
 });
 
 /** Stops every invite that nobody has used, and every request that nobody has answered. */
@@ -174,6 +175,8 @@ sharing.delete("/sharing/links", async (c) => {
 		[
 			"DELETE FROM sharing_links WHERE person_id = ?",
 			"DELETE FROM sharing_requests WHERE person_id = ? AND declined_at IS NULL",
+			// Those left got a no. Showing only them would say so.
+			"UPDATE sharing_requests SET withdrawn = 1 WHERE person_id = ?",
 		].map((sql) => c.env.DB.prepare(sql).bind(c.get("personId"))),
 	);
 	return c.body(null, 204);
@@ -213,27 +216,13 @@ sharing.post("/sharing/join", notTooOften, smallBody, async (c) => {
 		).bind(code, me),
 		c.env.DB.prepare(clearRequests).bind(other, me),
 	]);
-	if (made?.meta.changes) {
+	// Without a change, a second tap may have come just after the first.
+	if (made?.meta.changes || (await areSharing(c.env.DB, me, other))) {
 		return c.json({ id: other });
 	}
 	const isLeft = await c.env.DB.prepare(`SELECT 1 ${openLink}`).bind(code).first();
 	return isLeft ? tooManyPeople(c) : noInvitation(c);
 });
-
-/** Says yes to the request of `other`. */
-async function sayYes(c: Context<SignedIn>, other: string, names: string) {
-	const me = c.get("personId");
-	const [made] = await c.env.DB.batch([
-		c.env.DB.prepare(shareBoth(openRequest)).bind(other, me, names),
-		c.env.DB.prepare(clearRequests).bind(other, me),
-	]);
-	return made?.meta.changes ? c.body(null, 204) : tooManyPeople(c);
-}
-
-const isAskedBy = (c: Context<SignedIn>, other: string) =>
-	c.env.DB.prepare(`SELECT 1 ${openRequest} AND NOT ${areApart("?1", "?2")}`)
-		.bind(other, c.get("personId"))
-		.first();
 
 /** Asks someone in a list with them. Nobody else can be found this way. */
 sharing.put("/sharing/requests/:person", smallBody, async (c) => {
@@ -245,40 +234,57 @@ sharing.put("/sharing/requests/:person", smallBody, async (c) => {
 	if (me === other || !(await shareAList(c.env.DB, me, other))) {
 		return noPerson(c);
 	}
-	if (await areSharing(c.env.DB, me, other)) {
-		return c.body(null, 204);
-	}
-	// They both asked, which is two times yes.
-	if (await isAskedBy(c, other)) {
-		return sayYes(c, other, names);
-	}
-	const [, asked] = await c.env.DB.batch([
+	// If the other one asked too, that is two times yes. All in one step, so that it also works when both
+	// ask at once, and nothing is left waiting between two who share or are blocked by now.
+	const [, , asked] = await c.env.DB.batch([
 		c.env.DB.prepare(
 			`DELETE FROM sharing_requests WHERE person_id = ?1 AND other_id = ?2 AND NOT ${stillCounts}`,
 		).bind(me, other),
+		c.env.DB.prepare(shareBoth(openRequest)).bind(other, me, names),
 		c.env.DB.prepare(
 			`INSERT INTO sharing_requests (person_id, other_id, names) SELECT ?1, ?2, ?3
-			WHERE ${canAsk} ON CONFLICT DO NOTHING`,
+			WHERE ${canAsk} AND NOT ${areApart("?1", "?2")}
+				AND NOT EXISTS (SELECT 1 FROM sharing WHERE person_id = ?1 AND other_id = ?2)
+				AND NOT EXISTS (SELECT 1 FROM sharing_requests
+					WHERE person_id = ?2 AND other_id = ?1 AND declined_at IS NULL)
+			ON CONFLICT DO NOTHING`,
 		).bind(me, other, names),
+		c.env.DB.prepare(clearRequests).bind(other, me),
 	]);
-	if (asked?.meta.changes) {
+	if (asked?.meta.changes || (await areSharing(c.env.DB, me, other))) {
 		return c.body(null, 204);
+	}
+	if (await isAskedBy(c, other)) {
+		return tooManyPeople(c);
 	}
 	const isWaiting = await c.env.DB.prepare(
 		"SELECT 1 FROM sharing_requests WHERE person_id = ? AND other_id = ?",
 	)
 		.bind(me, other)
 		.first();
-	return isWaiting ? c.json({ error: "asked_already" }, 409) : tooManyLinks(c);
+	return isWaiting ? c.json({ error: "asked_already" }, 409) : tooManyInvites(c);
 });
 
+const isAskedBy = (c: Context<SignedIn>, other: string) =>
+	c.env.DB.prepare(`SELECT 1 ${openRequest} AND NOT ${areApart("?1", "?2")}`)
+		.bind(other, c.get("personId"))
+		.first();
+
+/** Says yes to a request. Saying it twice, or again after a lost answer, is still yes. */
 sharing.post("/sharing/requests/:person/yes", smallBody, async (c) => {
-	const other = c.req.param("person");
+	const [me, other] = [c.get("personId"), c.req.param("person")];
 	const names = namesFrom(await bodyOf(c));
 	if (!names) {
 		return invalidNames(c);
 	}
-	return (await isAskedBy(c, other)) ? sayYes(c, other, names) : noPerson(c);
+	await c.env.DB.batch([
+		c.env.DB.prepare(shareBoth(openRequest)).bind(other, me, names),
+		c.env.DB.prepare(clearRequests).bind(other, me),
+	]);
+	if (await areSharing(c.env.DB, me, other)) {
+		return c.body(null, 204);
+	}
+	return (await isAskedBy(c, other)) ? tooManyPeople(c) : noPerson(c);
 });
 
 /** Says no. Whoever asked isn't told. */
@@ -299,7 +305,8 @@ sharing.put("/sharing/people/:person", smallBody, async (c) => {
 		return invalidNames(c);
 	}
 	const { meta } = await c.env.DB.prepare(
-		"UPDATE sharing SET names = ?3 WHERE person_id = ?1 AND other_id = ?2",
+		`UPDATE sharing SET names = ?3 WHERE person_id = ?1 AND other_id = ?2
+			AND NOT ${areApart("?1", "?2")}`,
 	)
 		.bind(c.get("personId"), c.req.param("person"), names)
 		.run();
@@ -348,8 +355,11 @@ sharing.put("/sharing/hidden", smallBody, async (c) => {
 	return kept?.results.length ? c.body(null, 204) : c.json({ error: "too_many_places" }, 409);
 });
 
-const areSharing = (db: D1Database, one: string, other: string) =>
-	db.prepare("SELECT 1 FROM sharing WHERE person_id = ? AND other_id = ?").bind(one, other).first();
+const areSharing = async (db: D1Database, one: string, other: string) =>
+	(await db
+		.prepare(`SELECT 1 WHERE ${sharesWith("?1", "?2")}`)
+		.bind(one, other)
+		.first()) !== null;
 
 /** Lets go of invites and answers that are too old to count. The privacy page says how long they stay. */
 export const forgetSharing = (db: D1Database) => [
