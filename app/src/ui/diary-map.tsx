@@ -1,7 +1,7 @@
 import type { CameraRef } from "@maplibre/maplibre-react-native";
 import { useRouter } from "expo-router";
 import { Search } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { capital, dateName, type Kind, samePlace, usePlaces, useWants } from "../places";
@@ -9,7 +9,7 @@ import type { Area } from "../areas";
 import { mapStart } from "../search-area";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
-import { type Bounds, savePlacesAround, type UkPlace, ukPlacesWithin } from "../uk-places";
+import type { Bounds, UkPlace } from "../uk-places";
 import { RimCredit } from "./base-map";
 import { Button } from "./button";
 import { KindFilter } from "./kind-filter";
@@ -17,6 +17,7 @@ import { KindMark } from "./kind-mark";
 import { MapSearch } from "./map-search";
 import { MapSummary } from "./map-summary";
 import { moveTime } from "./motion";
+import { useOthers } from "./others-around";
 import { hasPosition, isWithin, type Pinned, PlacesMap, showAll } from "./places-map";
 import { RimWithSeat, SideFact, StatusBarOverPicture } from "./rim";
 import { ScoreCup } from "./score-cup";
@@ -183,52 +184,4 @@ export function DiaryMap({ start = [] }: { start?: string[] }) {
       </ScrollView>
     </View>
   );
-}
-
-/** Zoomed out further than this, in degrees across, names would only be a jumble. */
-const closeUp = 0.035;
-
-/** Whether the places around are too small to tell apart, on their way, or couldn't be had. */
-export type Around = "far" | "looking" | "missing" | "ready";
-
-const none: UkPlace[] = [];
-
-/** The real places in view, once the map is close enough to tell them apart. */
-function useOthers(bounds: Bounds | undefined, kind: Kind | undefined) {
-  const [saved, setSaved] = useState<{ for?: Bounds; state: Around; turn: number }>({
-    state: "looking",
-    turn: 0,
-  });
-  const near = bounds && bounds[2] - bounds[0] < closeUp ? bounds : undefined;
-  useEffect(() => {
-    if (!near) return;
-    let open = true;
-    const now = (state: Around) => {
-      if (open) setSaved(({ turn }) => ({ for: near, state, turn: turn + 1 }));
-    };
-    const [west, south, east, north] = near;
-    // Those already on the phone at once, and the rest when they arrive. Without signal they don't.
-    void Promise.resolve().then(() => now("looking"));
-    void savePlacesAround({
-      longitude: (west + east) / 2,
-      latitude: (south + north) / 2,
-    }).then(
-      ({ missing }) => now(missing > 0 ? "missing" : "ready"),
-      (error: unknown) => {
-        console.error(error);
-        now("missing");
-      },
-    );
-    return () => {
-      open = false;
-    };
-  }, [near]);
-  // Read again when more of them have arrived.
-  const { turn } = saved;
-  const places = useMemo(
-    () => (near && turn > 0 ? ukPlacesWithin(near, kind) : none),
-    [near, kind, turn],
-  );
-  const state: Around = !near ? "far" : saved.for === near ? saved.state : "looking";
-  return { places, state };
 }

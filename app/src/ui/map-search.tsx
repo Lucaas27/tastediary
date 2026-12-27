@@ -9,7 +9,6 @@ import { useTheme } from "../theme";
 import { finder, savePlacesAround, searchable, searchUkPlaces, type UkPlace } from "../uk-places";
 import { kindIcons } from "./kind-pill";
 import { Marked } from "./marked";
-import { StatusBarOverPicture } from "./rim";
 import { ScoreCup } from "./score-cup";
 import { SearchBar } from "./search-bar";
 import { Text } from "./text";
@@ -73,7 +72,6 @@ export function MapSearch({
   const isNothing = areas.length + mine.length + others.length === 0;
   return (
     <Modal animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <StatusBarOverPicture isPast />
       <View style={{ flex: 1, backgroundColor: colours.background, paddingTop: insets.top + 4 }}>
         <SearchBar
           label="Find a town, postcode or place"

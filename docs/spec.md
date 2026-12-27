@@ -48,6 +48,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 
 #### From photos
 
+- **Change area,** above the list of places, opens a map where you are, if you allow location, even when the list is near your photos or another town. It shows your own places and the real ones around. Tap one and **Choose this place** fills it in, with your photos still on the visit. Or type a town, a postcode or a place's name, or move the map, and **Look for places here** lists what is around its middle.
 - **From photos,** at the foot of the place screen, opens the photo library. Pick up to six, and they are on the visit. The day is filled in from the first photo that says it, marked "From your photos", and the list shows places near the first one that says where. You still pick the place, and can change the day.
 - When no photo says where, the list stays near you. When none says a day, the visit is today.
 - When you add a photo to a visit you have already begun, or one you are changing, and it is from another day, the form offers that day. It never changes it by itself.

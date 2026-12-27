@@ -5,7 +5,7 @@ import { countOf, type Kind, kindWords } from "../places";
 import { useTheme } from "../theme";
 import type { UkPlace } from "../uk-places";
 import { Button } from "./button";
-import type { Around } from "./diary-map";
+import type { Around } from "./others-around";
 import { openInMaps } from "./place-actions";
 import type { Pinned } from "./places-map";
 import { Text } from "./text";
