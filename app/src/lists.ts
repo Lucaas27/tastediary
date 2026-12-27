@@ -372,6 +372,9 @@ export const entryPhoto = ({ listId, personId, id }: EntryAt, photo: string, isP
     `${isPublic ? publicPath(listId) : `/lists/${listId}`}/people/${personId}/visits/${id}/photos/${photo}`,
   );
 
+export const mealPhoto = ({ personId, id }: Omit<EntryAt, "listId">, photo: string) =>
+  fromServer(`/meals/${personId}/${encodeURIComponent(id)}/photos/${photo}`);
+
 const publicPath = (listId: string) => `/public/lists/${encodeURIComponent(listId)}`;
 
 /** A public list, as someone browsing sees it. */

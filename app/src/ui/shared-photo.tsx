@@ -9,18 +9,19 @@ import {
   type ViewStyle,
 } from "react-native";
 import type { Group } from "../list-places";
-import { entryPhoto } from "../lists";
+import { entryPhoto, mealPhoto } from "../lists";
 import { photoUri } from "../photos";
 import { useTheme } from "../theme";
 
 export type Shot = { personId: string; id: string; photo: string };
 
 /** Your own are on this phone already, unless another one of yours took them. */
-export function sourceOf({ listId, me, isPublic }: Group, { photo, ...entry }: Shot) {
+export function sourceOf({ listId, me, isPublic, isMeal }: Group, { photo, ...entry }: Shot) {
   if (entry.personId === me) {
     const { uri, exists } = new File(photoUri(photo));
     if (exists) return { uri };
   }
+  if (isMeal) return mealPhoto(entry, photo);
   return entryPhoto({ listId, ...entry }, photo, isPublic);
 }
 

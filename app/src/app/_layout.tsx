@@ -95,6 +95,7 @@ function Screens() {
         <Stack.Screen name="public/[id]/place/[key]" />
         <Stack.Screen name="person/[id]" />
         <Stack.Screen name="with" />
+        <Stack.Screen name="meal/[person]/[visit]" />
         <Stack.Screen name="share/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="join" />
         <Stack.Screen name="together" />

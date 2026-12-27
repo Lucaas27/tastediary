@@ -5,17 +5,11 @@ import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProfile } from "../account";
 import { useLists } from "../lists";
+import { refreshMeals, useMeals } from "../meals";
 import { sameName } from "../names";
 import { sharerCalled, togetherWords, visitsWith } from "../people";
 import { countOf, type Entry, listed, useEntries } from "../places";
-import {
-  nameOnPhone,
-  refreshSharing,
-  type Sharer,
-  sharesMeals,
-  stopSharing,
-  useSharing,
-} from "../sharing";
+import { nameOnPhone, type Sharer, sharesMeals, stopSharing, useSharing } from "../sharing";
 import { isSharedWith } from "../tagging";
 import { onPicture, useTheme } from "../theme";
 import { Button } from "../ui/button";
@@ -23,6 +17,7 @@ import { useConfirm } from "../ui/confirm";
 import { EarlierSheet } from "../ui/earlier-sheet";
 import { FoundVisit } from "../ui/found-row";
 import { ListRow } from "../ui/list-row";
+import { MealRow } from "../ui/meal-row";
 import { NamesSheet } from "../ui/names-sheet";
 import { PersonFace } from "../ui/person-face";
 import { ProfileTop, useProfileHeight } from "../ui/profile-top";
@@ -49,6 +44,18 @@ export default function WithScreen() {
     () => visitsWith(entries, sharer?.names ?? [asked]),
     [entries, sharer, asked],
   );
+  const { meals, asOf } = useMeals();
+  // Theirs are only here. They aren't in your diary, so they don't count as your visits.
+  const rows = useMemo(
+    () =>
+      [
+        ...together.map((entry) => ({ day: entry.visit.visitedOn, entry, meal: undefined })),
+        ...meals
+          .filter(({ personId }) => personId === sharer?.id)
+          .map((meal) => ({ day: meal.visit.visitedOn, entry: undefined, meal })),
+      ].sort((a, b) => b.day.localeCompare(a.day)),
+    [together, meals, sharer],
+  );
   const { isPast, onScroll } = usePastPicture(useProfileHeight());
   // As it was written last.
   const name = sharer
@@ -63,7 +70,7 @@ export default function WithScreen() {
   useFocusEffect(
     useCallback(() => {
       // Without signal, this is as the phone last heard.
-      if (isSignedIn) refreshSharing().catch(() => undefined);
+      if (isSignedIn) refreshMeals().catch(() => undefined);
     }, [isSignedIn]),
   );
 
@@ -71,11 +78,15 @@ export default function WithScreen() {
     <View style={{ flex: 1, backgroundColor: colours.background }}>
       <StatusBarOverPicture isPast={isPast} />
       <FlatList
-        data={together}
-        keyExtractor={({ visit }) => visit.id}
+        data={rows}
+        keyExtractor={({ entry, meal }) => (meal ? `${meal.personId}/${meal.id}` : entry.visit.id)}
         renderItem={({ item }) => (
           <View style={{ paddingHorizontal: 20 }}>
-            <FoundVisit entry={item} />
+            {item.entry ? (
+              <FoundVisit entry={item.entry} />
+            ) : sharer ? (
+              <MealRow meal={item.meal} sharer={sharer} asOf={asOf} />
+            ) : null}
           </View>
         )}
         contentInsetAdjustmentBehavior="never"
@@ -122,9 +133,9 @@ export default function WithScreen() {
               <Earlier sharer={sharer} name={name} entries={together} />
             ) : null}
             {sharer ? <Names sharer={sharer} name={name} /> : null}
-            {together.length > 0 ? (
+            {rows.length > 0 ? (
               <Text accessibilityRole="header" weight={600} size={20} style={styles.title}>
-                {`Your visits with ${name}`}
+                {sharer && sharesMeals(sharer) ? "Meals together" : `Your visits with ${name}`}
               </Text>
             ) : null}
           </>

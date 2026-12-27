@@ -129,6 +129,26 @@ export function useAverages(town: Around | undefined): Average[] {
   }, [scores, people, key]);
 }
 
+export const mealsPath = "/meals";
+/** What `meals.ts` keeps, with when the server last answered. */
+export type KeptMeals<Meal extends { personId: string } = { personId: string }> = {
+  meals: Meal[];
+  asOf?: number;
+};
+
+/** Lets go of meals whose author no longer shares them. */
+function tidyMeals() {
+  const kept = recall<KeptMeals>(mealsPath);
+  if (!kept) return;
+  const ids = new Set(
+    readSharing()
+      .people.filter(sharesMeals)
+      .map(({ id }) => id),
+  );
+  const meals = kept.meals.filter(({ personId }) => ids.has(personId));
+  if (meals.length < kept.meals.length) keep(mealsPath, { ...kept, meals });
+}
+
 export async function refreshSharing() {
   tidyScores();
   const answer = (await ask("GET", path)) as Omit<Sharing, "people" | "requests" | "asked"> & {
@@ -150,6 +170,7 @@ export async function refreshSharing() {
   // The same answer stays the same object, so that nothing is worked out again for it.
   if (JSON.stringify(next) !== JSON.stringify(before)) keep(path, next);
   tidyScores();
+  tidyMeals();
 }
 
 /**
@@ -263,4 +284,5 @@ export function forgetSharer(personId: string) {
     asked: others(sharing.asked),
   } satisfies Sharing);
   tidyScores();
+  tidyMeals();
 }

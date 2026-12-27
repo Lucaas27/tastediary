@@ -1,6 +1,6 @@
 import { sameName } from "./names";
 import { sharerCalled } from "./people";
-import { listed, mostTagged, type SharedWith, shareVisits, type Visit } from "./places";
+import { countOf, listed, mostTagged, type SharedWith, shareVisits, type Visit } from "./places";
 import { nameOnPhone, type Sharer, sharesMeals } from "./sharing";
 
 // Naming someone you share meals with on a visit shows them that visit. There is no switch, so whatever
@@ -39,11 +39,12 @@ export function whoSees(
   };
 }
 
-/** "Ana, Tom and Kim", or "Ana, Tom, Kim and 4 others". */
-export const upToThree = (names: string[]) =>
-  names.length <= 4
-    ? listed(names)
-    : `${names.slice(0, 3).join(", ")} and ${names.length - 3} others`;
+/** "Ana, Tom and Kim", or "Ana, Tom, Kim and 4 others". `others` are those without a name. */
+export function upToThree(names: string[], others = 0) {
+  const shown = names.length + others <= 4 ? names : names.slice(0, 3);
+  const more = names.length + others - shown.length;
+  return more > 0 ? `${shown.join(", ")} and ${countOf(more, "other")}` : listed(shown);
+}
 
 /** Says who will see a visit, or nothing when nobody else does. */
 export function seenWords({ names, others }: Pick<ReturnType<typeof whoSees>, "names" | "others">) {

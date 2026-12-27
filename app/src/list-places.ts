@@ -20,6 +20,8 @@ export type Group = {
   isTogether?: boolean;
   /** For someone looking at a public list that they aren't in. */
   isPublic?: boolean;
+  /** For those at a meal, who needn't be in any list. See meals.ts. */
+  isMeal?: boolean;
   /** Asks for that public list again, because the phone never keeps it. */
   reload?: () => Promise<void>;
 };
