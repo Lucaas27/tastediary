@@ -522,12 +522,24 @@ describe("what is sent", () => {
   });
 
   it("is only the one name when a place is called what people call it", async () => {
-    near = [row("Rosa's Pizza Napoletana", 40), row("Momo Shack", 80)];
+    near = [row("Sapori Pasta Kitchen", 40), row("Momo Shack", 80)];
     await openLog();
     await screen.findByText("Momo Shack");
-    await speak("Um so we went to Rosa's and it was honestly like an eight", "Say it instead");
+    await speak("Um so we went to Sapori and it was honestly like an eight", "Say it instead");
     await waitFor(() => expect(sent()).toHaveLength(1));
-    expect((sent()[0]!.body as { places: string[] }).places).toEqual(["Rosa's Pizza Napoletana"]);
+    expect((sent()[0]!.body as { places: string[] }).places).toEqual(["Sapori Pasta Kitchen"]);
+  });
+
+  it("is all the names nearby when one could be a person's", async () => {
+    near = [row("Tom's Kitchen", 40), row("Momo Shack", 80)];
+    await openLog();
+    await screen.findByText("Momo Shack");
+    await speak("It was Tom's birthday so we went for a curry", "Say it instead");
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect((sent()[0]!.body as { places: string[] }).places).toEqual([
+      "Tom's Kitchen",
+      "Momo Shack",
+    ]);
   });
 
   it("stays inside the server's limits", () => {

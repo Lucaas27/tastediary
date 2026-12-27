@@ -158,6 +158,20 @@ export const isTownName = (words: string) =>
 export const onTheWay =
   /\b(?:(?:met|meet|meeting)(?: \w+)?|parked|stopped(?: off)?|been|shopping|started(?: off)?|changed|picked \w+)(?: up)?(?: (?:for|a|all|day|drinks?|off|over|round|around|with|\w+ing)){0,4}$/;
 
+/**
+ * Going from one town to another. A taxi or a walk can stay inside one, and a time word alone says
+ * nothing: "before the gig in Leeds" is in Leeds.
+ */
+export const movedOn =
+  /\b(?:(?:got|took|caught|on) (?:the|a) (?:train|coach)|drove|headed (?:back|over|home)|came (?:back|home)|back (?:to|into)|way home)\b/;
+/** Straight on to somewhere else, as in "first and then got the train to Kiln House". */
+function wentStraightOn(between: string) {
+  const [, before, after] = new RegExp(`^(.*?)${movedOn.source}(.*)$`).exec(between) ?? [];
+  if (before === undefined || after === undefined) return false;
+  const isVisit = /\b(?:went to|ate|had|lunch|dinner|at)\b/.test(before);
+  return !isVisit && /(?:^| )to(?: \w+){1,5}$/.test(after);
+}
+
 /** Makes the lists ready while someone is still speaking. */
 export function readyTowns() {
   townSounds();
@@ -383,7 +397,8 @@ export async function townSaid(
             .join(" "),
         ),
       );
-      if (isInside || isPast || takesBack.test(between.join(" "))) best = next;
+      const isLeft = isPast && wentStraightOn(between.join(" "));
+      if (isInside || isLeft || takesBack.test(between.join(" "))) best = next;
     }
     return best ? [best] : [];
   });

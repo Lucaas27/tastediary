@@ -79,7 +79,7 @@ The server's part. It has been on since 26 December 2026.
 3. The server counts the call before it asks (`server/src/ai-limits.ts`), asks the AI (`server/src/ai.ts`), checks every field of the answer, and sends it back. It waits 15 seconds at most, and the phone 18, because the answer to a full minute of talking is long. The answer may have 1,400 tokens.
 4. For every answer but a 200, the ordinary form opens with the words in the note.
 
-**The phone finds the place first,** in `app/src/phone-match.ts`. It knows a place nearby by its short name ("Rosa's"), and tells the one they went to from one they only talked about ("we were going to go to", "better than"). When more than one could be meant, it leaves it to the AI, and takes the AI's choice if its name was said. A town they only passed through doesn't move the search (`app/src/other-town.ts`). `app/test/fixtures/natural-visits.json` has long visits as people tell them. When one of those under `keptAside` fails, move it up before fixing it.
+**The phone finds the place first,** in `app/src/phone-match.ts`. It knows a place nearby by its short name ("Rosa's"), and tells the one they went to from one they only talked about ("we were going to go to", "better than"). When more than one could be meant, or it could be somebody's ("at Tom's"), it leaves it to the AI, and takes the AI's choice if its name was said. A town they only passed through doesn't move the search (`app/src/other-town.ts`). `app/test/fixtures/natural-visits.json` has long visits as people tell them. When one of those under `keptAside` fails, move it up before fixing it.
 
 Dictation is told up to 100 names to expect: places, people, and then the dishes someone has most (`app/src/listening.ts`). They stay on the phone.
 

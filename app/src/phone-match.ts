@@ -286,7 +286,7 @@ export function closestPlaces(versions: string[], names: string[], isTown = noTo
       bestOf(versions, (version) => placeFit(name, version, isTown)),
       ...named
         .filter((one) => one.name === name)
-        .map(({ fit, isAside: only }) => (only ? fit - 0.3 : fit)),
+        .map(({ fit, isAside: only, isStray }) => (only || isStray ? fit - 0.3 : fit)),
     );
   return names.map((name) => ({ name, fit: fitOf(name) })).sort((a, b) => b.fit - a.fit);
 }
@@ -302,9 +302,10 @@ export function findPlace(versions: string[], names: string[], isTown = noTown) 
   const named = versions.flatMap((version) => placesNamed(version, names, isTown));
   // "Green Fig, sorry, I mean Pier Nine" takes someone who understands it. So does "Rosa's" with two of
   // them nearby, and "we were going to go to Rosa's but the queue was massive".
-  if (new Set(named.map(({ name }) => name)).size > 1) return null;
-  let found = named.find((one) => !one.isAside)?.name;
+  if (new Set(named.filter((one) => !one.isStray).map(({ name }) => name)).size > 1) return null;
+  let found = named.find((one) => one.isSure)?.name;
   if (!found) {
+    // "At Tom's" can be his home, and "out of the oven" no place at all.
     if (named.length > 0) return null;
     const [first, second] = closestPlaces(versions, names, isTown);
     if (!first || first.fit < limits.place) return null;
@@ -323,14 +324,12 @@ export function findPlace(versions: string[], names: string[], isTown = noTown) 
   return isAlone ? found : null;
 }
 
-/** The places that someone says they went to, and not only talks about. */
-export const placesVisited = (version: string, names: string[], isTown = noTown) => [
-  ...new Set(
-    placesNamed(version, names, isTown)
-      .filter((one) => !one.isAside)
-      .map(({ name }) => name),
-  ),
-];
+/** The places that someone says they went to, and not only talks about, with the words before each. */
+export const placesVisited = (version: string, names: string[], isTown = noTown) =>
+  placesNamed(version, names, isTown)
+    .filter((one) => !one.isAside && !one.isStray)
+    .sort((a, b) => a.from - b.from)
+    .map(({ name, from }) => ({ name, before: wordsOf(version).slice(0, from).join(" ") }));
 
 /** Whether the last words are this name, as in "we went to Kiln House". */
 export function endsWith(text: string, name: string) {
@@ -438,23 +437,10 @@ const openers = new Set(
   ),
 );
 const leadsToPlace = new Set(
-  "at to in into called tried visited from did hit booked chose picked mean sorry actually no".split(
+  "at to in into called tried visited did hit booked chose picked mean sorry actually no".split(
     " ",
   ),
 );
-/** After these a word is something else: "the mango was lovely", "with Rosa". */
-const leadsToOther = new Set([
-  ...leadsToFood,
-  "the",
-  "a",
-  "an",
-  "some",
-  "my",
-  "with",
-  "her",
-  "his",
-]);
-
 /** It is only compared with, or near where they went, or somewhere that they go at other times. */
 const compared =
   /\b(?:than|as good as|instead of|rather than|remind(?:s|ed) (?:me|us) of|similar to|(?:bit|lot|just|much|kind of) like|next (?:door )?to|near|opposite|behind|past|(?:corner|road|street|door|up|down|across|over) from|(?:usually|normally|nearly|almost)(?: \w+){0,3}|used to(?: \w+){0,2}|next time(?: \w+){0,6}|(?:couldnt|didnt|cant) (?:get|go|make)(?: \w+){0,4})(?: (?:at|to|in|the))*$/;
@@ -530,7 +516,18 @@ function waysToSay(name: string, isTown: IsTown): Way[] {
   });
 }
 
-type Named = { name: string; from: number; to: number; fit: number; isAside: boolean };
+type Named = {
+  name: string;
+  from: number;
+  to: number;
+  fit: number;
+  /** Only talked about. */
+  isAside: boolean;
+  /** Nothing says that it is a place, as in "Tom's birthday". */
+  isStray: boolean;
+  /** Clear enough to need nobody else. */
+  isSure: boolean;
+};
 
 // Asked about the same words several times for one visit, and slow on a phone.
 const lastNamed = new Map<string, Named[]>();
@@ -559,6 +556,7 @@ function startsIn(tokens: Token[]) {
       before,
       isFood,
       isLed: !isFood && (isFirst || leadsToPlace.has(lead)),
+      isAfterTo: !isFood && leadsToPlace.has(lead),
       isOwner: /['’]s\b/.test(text),
     };
     isFirst &&= openers.has(word) || small.has(word);
@@ -574,7 +572,7 @@ function findNamed(version: string, names: string[], isTown: IsTown): Named[] {
   const found: Named[] = [];
   const consider = (name: string, way: Way, run: Heard) => {
     const { from, count, sound } = run;
-    const { before, isFood, isLed, isOwner } = starts[from]!;
+    const { before, isFood, isLed, isAfterTo, isOwner } = starts[from]!;
     const to = from + count;
     const words = run.words.replace(/^the (?=.)/, "");
     const isSame = words === way.words;
@@ -584,10 +582,14 @@ function findNamed(version: string, names: string[], isTown: IsTown): Named[] {
     const isVague = !way.isWhole && way.count === 1 && !isOwner;
     if (isVague && before === "the" && !/^the /i.test(name)) return;
     if (isVague && way.cost > 0 && ["in", "to", "from"].includes(before)) return;
-    // Anywhere else, only a long name or "Rosa's" is one.
-    const isClear = way.isLong ? !isFood : isOwner && !leadsToOther.has(before);
+    /** "The oven" and "the old mill" are things, unless they are written as names. */
+    const isThing =
+      (before === "the" || run.words.startsWith("the ")) &&
+      !(way.isWhole && way.count > 1) &&
+      !tokens[to - 1]!.isCapital;
+    const isClear = way.isLong && !isFood && !isThing;
     const only = isAside(spoken, run);
-    if (!isLed && !isClear && !only) return;
+    if (!isLed && !isClear && !only && !isOwner && !isThing) return;
     if (!isSame && words.split(" ").every(isPlain)) return;
     // A name doesn't go on after a pause.
     if (tokens.slice(from, to - 1).some(({ stop }) => stop)) return;
@@ -597,7 +599,19 @@ function findNamed(version: string, names: string[], isTown: IsTown): Named[] {
     // "Kiln House" isn't "Kiln".
     const next = tokens[to - 1]!.stop ? undefined : spoken[to];
     if (next && goesOn.has(next) && !wordsOf(name).includes(next)) return;
-    found.push({ name, from, to, fit, isAside: only });
+    // "Tom's" alone is as often someone's home, birthday or idea. Only a place with no other name
+    // counts, and only when nothing that could be his comes next.
+    const isLone = way.count === 1 && (isOwner || /^(?:the )?[^ ]+['’]s\b/i.test(name));
+    const mayBeHis = isLone && !(way.isWhole && (!next || small.has(next)));
+    found.push({
+      name,
+      from,
+      to,
+      fit,
+      isAside: only,
+      isStray: !only && !isClear && !(mayBeHis ? isAfterTo : isLed),
+      isSure: (isLed || isClear) && !only && !mayBeHis && !isThing,
+    });
   };
   for (const name of names) {
     for (const way of waysToSay(name, isTown)) {

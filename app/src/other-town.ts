@@ -9,7 +9,14 @@ import {
 } from "./phone-match";
 import { type Place, type PlaceInfo, samePlace, type Want } from "./places";
 import { mapStart } from "./search-area";
-import { isTownName, onTheWay, type SaidArea, type SaidTown, townSaid } from "./spoken-town";
+import {
+  isTownName,
+  movedOn,
+  onTheWay,
+  type SaidArea,
+  type SaidTown,
+  townSaid,
+} from "./spoken-town";
 import type { PlaceRow, Position } from "./squares";
 import { allPlacesAround, metresBetween, placeOf } from "./uk-places";
 
@@ -39,28 +46,21 @@ const patience = 4000;
 /** Two entries for the same name this close are one place, listed twice. */
 const sameSpot = 75;
 
-/** How they got from one place to the next. */
-const wentOn =
-  /\b(?:first|before|train|bus|tram|metro|tube|taxi|cab|uber|drove|driving|walked|headed|came back|(?:back|home) (?:to|into|in)|way (?:home|back))\b/;
-/** What leads from the meal to a town they were in before it or went to after it. */
-const elsewhereThen =
-  /\b(?:before|after|afterwards|then|on the way|way|later|earlier)(?: \w+){0,4}$/;
+/** They ate first, and went to the town later: "and then we went to Leeds". */
+const wentLater =
+  /\b(?:then|before|after that|afterwards|later)(?: \w+){0,2} (?:went|going|drove|driving|headed|heading|travelled|got the train)(?: (?:back|over|up|down|on))?$/;
 
 /**
  * Whether the town was only on the way to a place nearby: "we met in Stockport first and then got the
- * train to Pier Nine". "We went to Leeds and found Kiln House" is in Leeds, and so is anything unclear.
+ * train to Pier Nine". Only when they say that they moved on. Anything unclear is looked for there.
  */
 function isPassed({ isSure, before, after }: SaidTown, nearby: string[]) {
   if (!isSure) return false;
-  const nearbyIn = (text: string) => placesVisited(text, nearby, isTownName);
   return before.some((text, index) => {
-    const next = after[index]!;
-    if (!text && !next) return false;
-    if (nearbyIn(next).length > 0) {
-      return onTheWay.test(plainWords(text)) && wentOn.test(plainWords(next));
-    }
-    const [place] = nearbyIn(text);
-    return place !== undefined && !endsWith(text, place) && elsewhereThen.test(plainWords(text));
+    const [earlier] = placesVisited(text, nearby, isTownName);
+    if (earlier) return !endsWith(text, earlier.name) && wentLater.test(plainWords(text));
+    const [next] = placesVisited(after[index]!, nearby, isTownName);
+    return next !== undefined && onTheWay.test(plainWords(text)) && movedOn.test(next.before);
   });
 }
 

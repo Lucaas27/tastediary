@@ -40,7 +40,10 @@
     "Wilson's Oyster Bar",
     "Salt Yard Tapas",
     "Mango Street",
-    "Stockport Road Fryer"
+    "Stockport Road Fryer",
+    "Tom's Kitchen",
+    "The Oven",
+    "Mum's Kitchen"
   ],
   "people": ["Ana", "Ben", "Priya", "Tariq", "Rosie", "Callum"],
   "workedOn": [
@@ -56,7 +59,7 @@
         "we came back from London and we were starving so went to Rosa's and I had the marinara and Ben had some sort of calzone thing which looked amazing but mine was a bit soggy so I'd say a seven"
       ],
       "place": "Rosa's Pizza Napoletana",
-      "by": "phone"
+      "by": "ai"
     },
     {
       "heard": [
@@ -119,7 +122,7 @@
         "so yeah me and Rosie had a really long walk by the canal and then we thought we'd get some food and we ended up at Dory's and I had the haddock and she had the scampi"
       ],
       "place": "Dory's Fish Bar",
-      "by": "phone"
+      "by": "ai"
     },
     {
       "heard": [
@@ -220,7 +223,7 @@
         "um, so we went to Rosa's last night with Priya and I had the diavola and it was like an eight."
       ],
       "place": "Rosa's Pizza Napoletana",
-      "by": "phone"
+      "by": "ai"
     },
     {
       "heard": [
@@ -228,6 +231,106 @@
       ],
       "place": "Café Marguerite",
       "by": "phone"
+    },
+    {
+      "heard": [
+        "we went to Rosa's after the match in Leeds and it was heaving but the pizza was great"
+      ],
+      "place": "Rosa's Pizza Napoletana",
+      "by": "town",
+      "town": "Leeds"
+    },
+    {
+      "heard": [
+        "we had dinner at Kiln House before the gig in Leeds and I had the lamb chops which were amazing"
+      ],
+      "place": "Kiln House",
+      "by": "town",
+      "town": "Leeds"
+    },
+    {
+      "heard": ["Met Ana in Leeds, we went to Rosa's. She's working in York now."],
+      "place": "Rosa's Pizza Napoletana",
+      "by": "town",
+      "town": "Leeds"
+    },
+    {
+      "heard": [
+        "It was Tom's birthday so we all went to this new Greek place and the lamb was so good"
+      ],
+      "place": null,
+      "by": "none"
+    },
+    {
+      "heard": [
+        "we got some bread and it was straight from the oven and honestly it was the best thing there"
+      ],
+      "place": null,
+      "by": "none"
+    },
+    {
+      "heard": [
+        "we went to Kiln House after we'd been round the shops in Leeds all day and I had the soup"
+      ],
+      "place": "Kiln House",
+      "by": "town",
+      "town": "Leeds"
+    },
+    {
+      "heard": [
+        "we met up in Leeds and went to Kiln House and then we got the train home and it was a solid eight"
+      ],
+      "place": "Kiln House",
+      "by": "town",
+      "town": "Leeds"
+    },
+    {
+      "heard": [
+        "met Ben in Leeds and we had lunch at Kiln House and then he got the train back to see his mum in York"
+      ],
+      "place": "Kiln House",
+      "by": "town",
+      "town": "Leeds"
+    },
+    {
+      "heard": [
+        "so it was Tom's idea to go for a curry and we found this tiny place down an alley and it was unreal"
+      ],
+      "place": null,
+      "by": "none"
+    },
+    {
+      "heard": [
+        "we just had dinner at Tom's last night he made a chilli and it was actually really good"
+      ],
+      "place": null,
+      "by": "none"
+    },
+    {
+      "heard": ["we had Sunday lunch at my mum's and she did a roast and it was a ten obviously"],
+      "place": null,
+      "by": "none"
+    },
+    {
+      "heard": [
+        "it was Rosa's treat so I had the steak and a glass of red and it was lovely, about forty quid"
+      ],
+      "place": null,
+      "by": "none"
+    },
+    {
+      "heard": [
+        "the pie was still bubbling when it came out of the oven and we walked by the old mill after"
+      ],
+      "place": null,
+      "by": "none"
+    },
+    {
+      "heard": [
+        "we got a cab from the station and went to Kiln House and it was Tom's birthday so there was cake"
+      ],
+      "place": "Kiln House",
+      "by": "ai"
     }
   ],
   "keptAside": [
@@ -300,7 +403,7 @@
         "so we did Rosa's again on Friday because the kids love it and I had the same thing I always have and it was fine it was a six"
       ],
       "place": "Rosa's Pizza Napoletana",
-      "by": "phone"
+      "by": "ai"
     },
     {
       "heard": [

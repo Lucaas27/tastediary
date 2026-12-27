@@ -161,27 +161,46 @@ it("knows which dish on the form someone means", () => {
 });
 
 describe("short names", () => {
-  const places = ["Rosa's Pizza Napoletana", "Rosa's Thai Cafe", "Kiln House", "The Lamb"];
-  const alone = places.slice(1).filter((name) => !name.startsWith("Rosa"));
+  const places = ["Sapori Pasta Kitchen", "Sapori Thai Cafe", "Kiln House", "The Lamb"];
+  const alone = places.slice(1).filter((name) => !name.startsWith("Sapori"));
 
   it("are enough while only one place nearby has them", () => {
-    const heard = ["so we went to Rosa's and it was good"];
+    const heard = ["so we went to Sapori and it was good"];
     expect(findPlace(heard, [places[0]!, ...alone])).toBe(places[0]);
     expect(findPlace(heard, places)).toBeNull();
     // The AI may know from the food.
     expect(checkPlace(places[1]!, heard, places)).toBe(places[1]);
-    expect(findPlace(["so we went to Rosa's Thai and it was good"], places)).toBe(places[1]);
+    expect(findPlace(["so we went to Sapori Thai and it was good"], places)).toBe(places[1]);
   });
 
   it("don't count for a place that they only talked about", () => {
     for (const text of [
-      "we were going to go to Rosa's but the queue was massive so we got chips",
-      "honestly better than Rosa's",
-      "Rosa's was shut so we went to a van instead",
-      "we usually go to Rosa's",
+      "we were going to go to Sapori but the queue was massive so we got chips",
+      "honestly better than Sapori",
+      "Sapori was shut so we went to a van instead",
+      "we usually go to Sapori",
     ]) {
       expect(findPlace([text], [places[0]!, ...alone])).toBeNull();
     }
+  });
+
+  it("leave what could be somebody's own to the AI", () => {
+    const near = ["Tom's Kitchen", "The Oven", "Old Mill Carvery", "Kiln House"];
+    for (const text of [
+      "It was Tom's birthday",
+      "Tom's idea, honestly a nine",
+      "we had dinner at Tom's",
+      "straight from the oven",
+      "we put it in the oven",
+      "then we walked to the old mill",
+    ]) {
+      expect([text, findPlace([text], near)]).toEqual([text, null]);
+    }
+    expect(checkPlace("Tom's Kitchen", ["we had dinner at Tom's"], near)).toBe("Tom's Kitchen");
+    expect(findPlace(["went to Kiln House for Tom's birthday"], near)).toBe("Kiln House");
+    // Called only that, it is one unless something of hers comes next.
+    expect(findPlace(["we went to Rosa's last night"], ["Rosa's"])).toBe("Rosa's");
+    expect(findPlace(["it was Rosa's birthday"], ["Rosa's"])).toBeNull();
   });
 
   it("aren't found in towns or in food", () => {

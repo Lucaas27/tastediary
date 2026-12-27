@@ -80,6 +80,10 @@ describe("a town on the way to a place nearby", () => {
     for (const text of [
       "Kiln House in Leeds, a nine",
       "we were in Leeds for the day and went to Kiln House",
+      "Kiln House before the gig in Leeds",
+      "Kiln House after we drove to Leeds",
+      "met Ana in Leeds and got a cab to Kiln House",
+      "met Ana in Leeds, we went to Kiln House. She's off to uni in York now",
       "met Ana in Stockport first then got the train to Kiln House in Leeds",
     ]) {
       expect([text, await goesTo(text)]).toEqual([text, "Leeds"]);
