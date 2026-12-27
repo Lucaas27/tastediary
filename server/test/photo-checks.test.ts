@@ -217,7 +217,9 @@ it("hides one that is flagged, and tells its author", async () => {
 	await visit(ada, [us, open]);
 	await send(ada);
 	expect(await seen(those)).toEqual({ others: none, author: all });
-	const told = [{ id: expect.any(String), photo: "p.jpg", why: "flagged", asked: false }];
+	const told = [
+		{ id: expect.any(String), photo: "p.jpg", why: "flagged", asked: false, decided: false },
+	];
 	expect(await hidden(ada, `/lists/${us}/entries`)).toEqual(told);
 	expect(await hidden(ada, `/public/lists/${open}`)).toEqual(told);
 	expect(await hidden(ben, `/lists/${us}/entries`)).toBeUndefined();
@@ -271,7 +273,9 @@ it("checks another picture under the same name again", async () => {
 	// Their own phone hides it from them too, in the diary as well.
 	const flaggedOf = async (who: typeof ada) =>
 		(await (await who.call("GET", "/me")).json<{ flaggedPhotos: Array<unknown> }>()).flaggedPhotos;
-	expect(await flaggedOf(ada)).toEqual([{ id: expect.any(String), photo: "p.jpg", asked: false }]);
+	expect(await flaggedOf(ada)).toEqual([
+		{ id: expect.any(String), photo: "p.jpg", asked: false, decided: false },
+	]);
 	expect(await flaggedOf(those.ben)).toEqual([]);
 	look.mockResolvedValue(clears);
 	await send(ada, jpeg(3));
@@ -508,17 +512,32 @@ it("lets someone ask us to look again, and us clear the photo", async () => {
 	expect(text).toContain(`people/${ada.id}/visits/v/p.jpg`);
 	expect(text).toContain(`show-photo ${id}`);
 
-	// Kept hidden, it is off our list, and its author may ask again.
+	// Kept hidden, it is off our list. Its author is told, and can't ask again, also in a message.
 	expect((await type(`live keep-hidden ${id}`)).isDone).toBe(true);
-	expect(await mine()).toMatchObject({ asked: false });
+	expect((await type("live photos")).text).toBe("Nobody is waiting for us to look again.");
+	// Versions from before `decided` go by `asked`, and so offer nothing more either.
+	expect(await mine()).toMatchObject({ asked: true, decided: true });
+	const { flaggedPhotos } = await (await ada.call("GET", "/me")).json<{ flaggedPhotos: unknown }>();
+	expect(flaggedPhotos).toEqual([{ id, photo: "p.jpg", asked: true, decided: true }]);
+	expect(await ada.status("PUT", `/photo-checks/${id}/asked`)).toBe(404);
+	// Sending the same file again, as a phone does after signing in, changes nothing.
+	await send(ada);
+	expect(await mine()).toMatchObject({ decided: true });
+	expect((await type(`live keep-hidden ${id}`)).isDone).toBe(false);
 	expect((await seen(those)).others).toEqual(none);
 	expect((await type(`live show-photo ${id}`)).isDone).toBe(true);
 	expect((await seen(those)).others).toEqual(all);
 	expect(await mine()).toBeUndefined();
 	expect((await type(`live show-photo ${id}`)).isDone).toBe(false);
+	// We can change our mind.
+	expect((await type(`live hide-photo ${id}`)).isDone).toBe(true);
+	expect((await seen(those)).others).toEqual(none);
+	expect(await mine()).toMatchObject({ asked: true, decided: true });
+	expect((await type(`live show-photo ${id}`)).isDone).toBe(true);
 	// Only that very picture was cleared.
 	await send(ada, jpeg(9));
 	expect((await seen(those)).others).toEqual(none);
+	expect(await mine()).toMatchObject({ asked: false, decided: false });
 });
 
 /** As if that many had been looked at this month. */

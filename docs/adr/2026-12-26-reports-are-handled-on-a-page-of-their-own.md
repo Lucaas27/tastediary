@@ -10,7 +10,8 @@
 - The page has no scripts. Browsers are told to run none, to keep nothing and to put it in no frame.
 - What each action does and says is written once, in `server/src/safety-actions.ts`, for the page and the commands alike.
 - A photo shows only after a tap. If a child may be in danger, or something of that person's is held, no photo of theirs can be opened on the page at all, whichever report it came with.
-- We write down each action, when, and on which report, in `safety_log`. Never what was reported, or whose it was. It goes after a year, or with the account if that is sooner.
+- The owner can find any account by name there, and suspend, ban or lift it without a report. They asked for this on 27 December 2026. It shows what tells two accounts apart and the reports about them, never a diary. The name looked for is sent in the form, not in the address.
+- We write down each action, when, and on which report or photo, in `safety_log`. For one done on a person alone it says only what and when. Never what was reported, or whose it was. It goes after a year, or with the account if that is sooner.
 
 ## Why
 
@@ -31,4 +32,4 @@ A year is how long someone may still ask why something was done, and as long as 
 ## The cost
 
 - The name appears in public lists of certificates. Whoever opens it sees Cloudflare's sign-in page, and nothing of ours.
-- Cloudflare keeps the addresses asked for on our domain for up to 31 days. Here they hold only the random ID of a report and the name of an action.
+- Cloudflare keeps the addresses asked for on our domain for up to 31 days. Here they hold only the random ID of a report, photo or person, and the name of an action.
