@@ -201,7 +201,7 @@ it("says nothing of any dinner by itself, in a preview or to someone without Jav
 	const { html: before } = await open();
 	const prepare = vi.spyOn(testEnv.DB, "prepare");
 	const { html } = await open();
-	expect(prepare).not.toHaveBeenCalled();
+	expect(prepare.mock.calls).toEqual([["SELECT 1 FROM switched_off WHERE feature = ?"]]);
 	expect(withoutNonce(html)).toBe(withoutNonce(before));
 	const said = [...html.matchAll(/<title>([^<]*)|(?:description|og:\w+)" content="([^"]*)/g)];
 	expect(said.map(([, title, content]) => title ?? content)).toEqual([
@@ -401,9 +401,24 @@ it("opens Google Maps where there is no Apple Maps, and copes with a place that 
 	expect(page.part("food-Restaurant").hidden).toBe(false);
 });
 
-it("is only the kind page while surprises are off, and runs nothing", async () => {
-	Object.assign(testEnv, { SURPRISES: "off" });
+it.each([
+	["in the settings", () => Object.assign(testEnv, { SURPRISES: "off" })],
+	[
+		"on the page for reports",
+		async () => env.DB.prepare("INSERT INTO switched_off (feature) VALUES ('surprises')").run(),
+	],
+	[
+		"because the database doesn't answer",
+		() =>
+			vi.spyOn(testEnv.DB, "prepare").mockImplementation(() => {
+				throw new Error("busy");
+			}),
+	],
+])("is only the kind page while surprises are off %s, and runs nothing", async (_, switchOff) => {
+	await switchOff();
 	const { response, html } = await open();
+	vi.restoreAllMocks();
+	await env.DB.prepare("DELETE FROM switched_off").run();
 	expect(response.status).toBe(200);
 	expect(response.headers.get("Content-Security-Policy")).not.toMatch(/script-src|connect-src/);
 	expect(html).toContain("This link doesn’t work now");

@@ -15,9 +15,9 @@ const appStore = "https://apps.apple.com/gb/app/id6851257019";
 
 export const surprisePage = new Hono<{ Bindings: Cloudflare.Env }>();
 
-surprisePage.get("/surprise", notTooManyPages, (c) => {
+surprisePage.get("/surprise", notTooManyPages, async (c) => {
 	const nonce = newKey();
-	const isOn = hasSurprises(c.env);
+	const isOn = await hasSurprises(c.env);
 	return c.html(page(nonce, isOn), 200, {
 		"Content-Security-Policy": [
 			"default-src 'none'",

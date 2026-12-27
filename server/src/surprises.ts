@@ -6,6 +6,7 @@ import { notTooMuch, notTooOften } from "./not-too-often.ts";
 import { isSuspended } from "./safety.ts";
 import { noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
+import { isSwitchedOff } from "./switched-off.ts";
 import { canBeThen, cluesOpen, isDay, isTime, staysFor, timeInUK } from "./surprise-times.ts";
 
 // Surprise dinners. Someone plans one in the app and sends a link. The guest opens it in a browser, on
@@ -60,14 +61,15 @@ export type Invitation = {
 type Row = { id: string; body: string; guesses: string; starts: number };
 type Found = Row & { from: string | null };
 
-/**
- * Whether people can use it. Anything but "on" in cloudflare.config.ts is no. The privacy page must
- * describe surprises before it is switched on for the live server.
- */
-export const hasSurprises = (env: Cloudflare.Env) => env.SURPRISES === "on";
+/** Anything but "on" in cloudflare.config.ts is off, and then only a deploy can switch it on. */
+export const areSurprisesSet = (env: Cloudflare.Env) => env.SURPRISES === "on";
+
+/** Whether people can use it. No, if the database doesn't say that we didn't switch it off. */
+export const hasSurprises = async (env: Cloudflare.Env) =>
+	areSurprisesSet(env) && !(await isSwitchedOff("surprises", env.DB).catch(() => true));
 
 const whenOn: MiddlewareHandler<SignedIn> = async (c, next) =>
-	hasSurprises(c.env) ? next() : c.notFound();
+	(await hasSurprises(c.env)) ? next() : c.notFound();
 
 export const surprises = new Hono<SignedIn>();
 surprises.use("/surprises/*", whenOn, noStore);

@@ -886,6 +886,48 @@ it("shows how we are doing, and switches off what costs money", async () => {
 	expect(plain(await read("/services"))).toContain("Google Cloud Vision");
 });
 
+it("switches surprise dinners off and on, unless the settings have them off", async () => {
+	await env.DB.prepare("DELETE FROM switched_off").run();
+	const { alex } = await shared();
+	const dinner = {
+		guest: "Ana",
+		place: { name: "Noodle Yard" },
+		on: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
+		at: "19:30",
+		meet: "home",
+		clues: ["Bring an appetite", "", ""],
+		extra: "",
+	};
+	const planned = await alex.call("POST", "/surprises", dinner);
+	const { code } = await planned.json<{ code: string }>();
+	const look = async () => (await request("POST", "/surprises/look", undefined, { code })).status;
+	const health = async (more: object = {}) =>
+		(await ask("/health", { on: { ...ready, ...more } })).text();
+	expect(plain(await health())).toContain("Surprise dinner: on");
+	expect(await look()).toBe(200);
+
+	const off = await press("/switch/off/do/surprises");
+	expect(off.question).toContain("<h1>Turn off surprise dinner?</h1>");
+	expect(plain(off.question)).toContain(
+		"People can’t plan one, and links already sent stop working. Nothing is deleted, and turning it on again brings back every dinner that isn’t over.",
+	);
+	expect(off.to).toBe("/health");
+	expect(await look()).toBe(404);
+	expect((await alex.call("POST", "/surprises", dinner)).status).toBe(404);
+	expect(plain(await health())).toContain("Surprise dinner: off");
+	expect(await read("/")).toContain("Surprise dinner turned off");
+
+	const on = await press("/switch/on/do/surprises");
+	expect(plain(on.question)).toContain("Links already sent work again.");
+	expect(await look()).toBe(200);
+	expect(await read("/")).toContain("Surprise dinner turned on");
+	expect((await ask("/switch/on/do/surprises")).status).toBe(409);
+
+	const without = await health({ SURPRISES: "off" });
+	expect(plain(without)).toContain("Surprise dinner: off It’s off in the settings");
+	expect(without).not.toContain("/do/surprises");
+});
+
 let requests = 6200;
 const usedToday = () =>
 	Response.json({

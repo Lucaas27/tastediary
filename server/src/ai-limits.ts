@@ -1,5 +1,6 @@
 import type { Outcome } from "./ai.ts";
 import { mailProblem, mailUs } from "./mail.ts";
+import { isSwitchedOff } from "./switched-off.ts";
 
 // How often a feature that asks the AI may be used, and what it may cost. The numbers are in
 // cloudflare.config.ts. Each call is counted before the AI is asked, at the most it can cost, and put
@@ -33,10 +34,7 @@ export const hasLimits = (feature: Feature, env: Cloudflare.Env) =>
 
 /** Whether people can use it: it has limits, and we didn't switch it off. */
 export const isOn = async (feature: Feature, env: Cloudflare.Env) =>
-	hasLimits(feature, env) &&
-	(await env.DB.prepare("SELECT 1 FROM switched_off WHERE feature = ?")
-		.bind(feature.name)
-		.first()) === null;
+	hasLimits(feature, env) && !(await isSwitchedOff(feature.name, env.DB));
 
 const everyone = "coalesce(person_id, '') = ''";
 
