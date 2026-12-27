@@ -18,8 +18,9 @@ export type SaidTown = {
   isSure: boolean;
   /** What was heard, without the location, for finding the place's name in it. */
   rest: string[];
-  /** What was heard before the location. */
+  /** What was heard before the location, and after it. */
   before: string[];
+  after: string[];
 };
 
 /** The words, with "Saint" as towns have it here. */
@@ -148,6 +149,14 @@ function townSounds() {
   }
   return all.sounds;
 }
+
+/** Whether someone who says only this means a town, as "Bristol" for the Bristol Bar. */
+export const isTownName = (words: string) =>
+  townIndex().byName.has(words) || smallAreasNamed(words).length > 0;
+
+/** They were there before or after the meal, as in "we met in Stockport first". */
+export const onTheWay =
+  /\b(?:(?:met|meet|meeting)(?: \w+)?|parked|stopped(?: off)?|been|shopping|started(?: off)?|changed|picked \w+)(?: up)?(?: (?:for|a|all|day|drinks?|off|over|round|around|with|\w+ing)){0,4}$/;
 
 /** Makes the lists ready while someone is still speaking. */
 export function readyTowns() {
@@ -365,7 +374,16 @@ export async function townSaid(
       const isInside =
         inner.reach < outer.reach && metresBetween(inner.position, outer.position) < outer.reach;
       // "In London, in Soho", and "in Leeds, sorry, in York".
-      if (isInside || takesBack.test(between.join(" "))) best = next;
+      // "We met in Stockport first, then went to Kiln House in Leeds"
+      const isPast = onTheWay.test(
+        plainWords(
+          tokens
+            .slice(0, best!.from)
+            .map(({ word }) => word)
+            .join(" "),
+        ),
+      );
+      if (isInside || isPast || takesBack.test(between.join(" "))) best = next;
     }
     return best ? [best] : [];
   });
@@ -398,5 +416,6 @@ export async function townSaid(
     before: cut.map(({ tokens, mention }) =>
       mention ? textOf(tokens.slice(0, mention.from)) : "",
     ),
+    after: cut.map(({ tokens, mention }) => (mention ? textOf(tokens.slice(mention.to)) : "")),
   };
 }

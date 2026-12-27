@@ -76,8 +76,12 @@ The server's part. It has been on since 26 December 2026.
 
 1. The app asks `GET /voice` whether to show the microphone. Anyone may ask, and it reads only the settings.
 2. The phone sends the words it heard, the names of places nearby or the one that was chosen, and its own day to `POST /voice`. That needs an account. Nothing else may be in it (`server/src/voice-visit.ts`).
-3. The server counts the call before it asks (`server/src/ai-limits.ts`), asks the AI (`server/src/ai.ts`), checks every field of the answer, and sends it back. It waits eight seconds at most.
+3. The server counts the call before it asks (`server/src/ai-limits.ts`), asks the AI (`server/src/ai.ts`), checks every field of the answer, and sends it back. It waits 15 seconds at most, and the phone 18, because the answer to a full minute of talking is long. The answer may have 1,400 tokens.
 4. For every answer but a 200, the ordinary form opens with the words in the note.
+
+**The phone finds the place first,** in `app/src/phone-match.ts`. It knows a place nearby by its short name ("Rosa's"), and tells the one they went to from one they only talked about ("we were going to go to", "better than"). When more than one could be meant, it leaves it to the AI, and takes the AI's choice if its name was said. A town they only passed through doesn't move the search (`app/src/other-town.ts`). `app/test/fixtures/natural-visits.json` has long visits as people tell them. When one of those under `keptAside` fails, move it up before fixing it.
+
+Dictation is told up to 100 names to expect: places, people, and then the dishes someone has most (`app/src/listening.ts`). They stay on the phone.
 
 Nothing of it is saved or logged. `voice_counts` holds how often each person used it today, how often everyone did, and what each month cost. Days that are over are deleted by the next call, or by the check that runs three times a day.
 
@@ -87,7 +91,7 @@ Nothing of it is saved or logged. `voice_counts` holds how often each person use
 npx cf d1 query b1394878-f347-4886-b7c2-0fd716cec4f5 --sql "SELECT period, used FROM voice_counts WHERE person_id IS NULL"
 ```
 
-`npm run try-voice` there asks the real AI about made-up visits and says how many it got right and what it cost, about a cent. It uses `app/src/phone-match.ts` for the phone's half of the work, so the app's packages must be installed, and your own Cloudflare sign-in. `TRY_PHONE` names that file somewhere else. It never runs by itself. See [the decision](adr/2026-12-26-deepseek-on-cloudflare-reads-spoken-visits.md).
+`npm run try-voice` there asks the real AI about made-up visits and says how many it got right and what it cost, about a cent. It uses `app/src/phone-match.ts` for the phone's half of the work, so the app's packages must be installed, and your own Cloudflare sign-in. `TRY_PHONE` names that file somewhere else. `TRY_SET=natural` asks about six long ones only, for a fraction of a cent. It never runs by itself. See [the decision](adr/2026-12-26-deepseek-on-cloudflare-reads-spoken-visits.md).
 
 ## Ask your diary
 

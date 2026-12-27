@@ -1,0 +1,342 @@
+{
+  "about": "Made-up visits, said as people talk: long, with fillers, asides and towns passed on the way. No real places or people. `by` says who should find the place: the phone alone, the AI (more than one could be meant), nobody, or a look in another town. The rules were made with `workedOn`. `keptAside` shows how they do on visits they weren't made for: when one fails, move it up before fixing it.",
+  "nearby": [
+    "Rosa's Pizza Napoletana",
+    "Sapori Pasta Kitchen",
+    "Kiln House",
+    "Momo Shack",
+    "Taverna Eleni",
+    "The Crooked Lantern",
+    "Corner Market Hall",
+    "Bao & Bird",
+    "Little Anatolia Restaurant",
+    "Tandoor Terrace",
+    "Noodle Harbour",
+    "The Drowsy Fox",
+    "Paprika & Rye",
+    "Casa Olivetta Ristorante",
+    "Bombay Lantern Street Food",
+    "Pier Nine",
+    "Green Fig Cafe",
+    "Hanoi Corner",
+    "Smokehouse 52",
+    "Luna Rossa Trattoria",
+    "The Wandering Goose",
+    "Pickle & Pint",
+    "Marrakech Nights",
+    "Old Mill Carvery",
+    "Dory's Fish Bar",
+    "Nonna Pina's Deli",
+    "Hopper & Vine",
+    "Umi Sushi Bar",
+    "Café Marguerite",
+    "The Rusty Anchor",
+    "Zaytoun Garden",
+    "Fold & Crust - Mill Street",
+    "Ember & Oak",
+    "Lupo Caffè Romano",
+    "Tariq's Grill House",
+    "Wilson's Bakery",
+    "Wilson's Oyster Bar",
+    "Salt Yard Tapas",
+    "Mango Street",
+    "Stockport Road Fryer"
+  ],
+  "people": ["Ana", "Ben", "Priya", "Tariq", "Rosie", "Callum"],
+  "workedOn": [
+    {
+      "heard": [
+        "Sapori last Friday with Ana we were going to go to Rosa's but the queue was massive so yeah we just walked round the corner and I had the ragu which was unreal honestly like a nine"
+      ],
+      "place": "Sapori Pasta Kitchen",
+      "by": "ai"
+    },
+    {
+      "heard": [
+        "we came back from London and we were starving so went to Rosa's and I had the marinara and Ben had some sort of calzone thing which looked amazing but mine was a bit soggy so I'd say a seven"
+      ],
+      "place": "Rosa's Pizza Napoletana",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "so we met in Stockport first and then got the train to Corner Market Hall and it was absolutely rammed but we found a table and I had the dumplings"
+      ],
+      "place": "Corner Market Hall",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "um yeah so last night me and Priya went to Little Anatolia and we shared the mixed grill which was massive and it was about thirty quid each and honestly like an eight"
+      ],
+      "place": "Little Anatolia Restaurant",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "okay so I finally tried Bombay Lantern everyone at work keeps going on about it and the lamb chops were unbelievable and the bhel puri was fine"
+      ],
+      "place": "Bombay Lantern Street Food",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "it was my mum's birthday so we took her to Casa Olivetta and she loved it I wasn't that sure to be honest the risotto was a bit bland I'd give it a six"
+      ],
+      "place": "Casa Olivetta Ristorante",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "we wanted to go to the Drowsy Fox but the kitchen was closed so we ended up in the Crooked Lantern and I had a pie and it was decent"
+      ],
+      "place": "The Crooked Lantern",
+      "by": "ai"
+    },
+    {
+      "heard": [
+        "went for a quick lunch at Green Fig with Callum and the eggs were lovely but the coffee was cold which was annoying about twelve quid seven out of ten"
+      ],
+      "place": "Green Fig Cafe",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "honestly I think it's better than Rosa's we went to Fold and Crust on Saturday and the base was so light I had the one with the hot honey nine and a half"
+      ],
+      "place": "Fold & Crust - Mill Street",
+      "by": "ai"
+    },
+    {
+      "heard": [
+        "popped into Lupo this morning for a coffee and a maritozzo and it was sat outside in the sun and it was just really nice like a solid eight"
+      ],
+      "place": "Lupo Caffè Romano",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "so yeah me and Rosie had a really long walk by the canal and then we thought we'd get some food and we ended up at Dory's and I had the haddock and she had the scampi"
+      ],
+      "place": "Dory's Fish Bar",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "we had dinner at Wilson's on Thursday and I thought it was good but quite expensive like fifty quid each and the service was slow"
+      ],
+      "place": "Wilson's Oyster Bar",
+      "by": "ai"
+    },
+    {
+      "heard": [
+        "Tariq took us to Momo Shack last night because he's been going on about it for ages and to be fair he was right the chilli momo were incredible"
+      ],
+      "place": "Momo Shack",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "we drove over to Leeds on Sunday to see my brother and we all went to Kiln House in Leeds and I had the roast beef and it was a nine easily"
+      ],
+      "place": "Kiln House",
+      "by": "town",
+      "town": "Leeds"
+    },
+    {
+      "heard": [
+        "I was in London for work and a few of us went to this ramen place in Soho called Tanuki and the broth was so good I'd go back tomorrow"
+      ],
+      "place": null,
+      "by": "town",
+      "town": "Soho"
+    },
+    {
+      "heard": [
+        "nothing fancy just grabbed a takeaway from Tandoor Terrace last night and the naan was still hot when we got home which was a miracle and the dal was a bit salty"
+      ],
+      "place": "Tandoor Terrace",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "we'd been shopping in Stockport all day and I was absolutely shattered so on the way home we stopped at Hanoi Corner and I had the pho and it sorted me right out"
+      ],
+      "place": "Hanoi Corner",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "right so Pier Nine again yesterday with Ben and this time I had the crab which was about eighteen quid and I'd say it was better than last time so maybe an eight and a half"
+      ],
+      "place": "Pier Nine",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "Ana chose the place this time and she picked Salt Yard which I'd never been to and the croquetas were amazing the octopus was a bit chewy though"
+      ],
+      "place": "Salt Yard Tapas",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "so it's next door to Tandoor Terrace and it's called Umi and the salmon nigiri were lovely and we'll definitely go back and it was about forty quid for the both of us"
+      ],
+      "place": "Umi Sushi Bar",
+      "by": "ai"
+    },
+    {
+      "heard": [
+        "we went to this little tapas place that's just opened no idea what it's called and we had loads of small plates and it was really good like an eight"
+      ],
+      "place": null,
+      "by": "none"
+    },
+    {
+      "heard": [
+        "we were supposed to be going to Rosa's but Callum was late so we just went to some burger van and it was honestly great"
+      ],
+      "place": null,
+      "by": "none"
+    },
+    {
+      "heard": [
+        "I had the most amazing sandwich at Nonna Pina's yesterday it had mortadella and pistachio and I think it was nine pounds and I'm still thinking about it"
+      ],
+      "place": "Nonna Pina's Deli",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "we met up in Altrincham for a drink and then drove to Old Mill for a carvery and my dad had about four Yorkshire puddings and it was fifteen quid each"
+      ],
+      "place": "Old Mill Carvery",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "Um so we went to Rosie's last night with Priya and I had the diavola and it was like an eight",
+        "um, so we went to Rosa's last night with Priya and I had the diavola and it was like an eight."
+      ],
+      "place": "Rosa's Pizza Napoletana",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "my sister was over so we had brunch at Marguerite and she had the pancakes and I had the shakshuka and it was a tiny bit cold but lovely otherwise about fourteen pounds"
+      ],
+      "place": "Café Marguerite",
+      "by": "phone"
+    }
+  ],
+  "keptAside": [
+    {
+      "heard": [
+        "so on Tuesday after the gym I met Priya at Noodle Harbour and we just had a quick bowl of noodles and a beer and it came to about sixteen quid I think and yeah seven"
+      ],
+      "place": "Noodle Harbour",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "we haven't been out for ages because of the baby but we finally got to Hopper and Vine and I had the pork belly and honestly I nearly cried it was that good"
+      ],
+      "place": "Hopper & Vine",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "Callum was meant to book Marrakech Nights but he forgot so we went to Zaytoun and I had the lamb and it was okay I mean it wasn't bad but I wouldn't rush back"
+      ],
+      "place": "Zaytoun Garden",
+      "by": "ai"
+    },
+    {
+      "heard": [
+        "I've been meaning to try the Wandering Goose for years and we went on Sunday and the roast potatoes were the best I've ever had but the beef was a bit dry"
+      ],
+      "place": "The Wandering Goose",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "yesterday we went to Luna Rossa and I had the vongole and Ana had the gnocchi and we shared a tiramisu and it was about sixty quid each with wine but it was worth it"
+      ],
+      "place": "Luna Rossa Trattoria",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "the football was on so everywhere was packed but we got a table at Smokehouse 52 and I had the brisket and it was a bit fatty but the beans were good so I'd say a seven"
+      ],
+      "place": "Smokehouse 52",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "we got the bus from Stockport and it took forever and then we went to Taverna Eleni and the lamb was falling apart it was so good"
+      ],
+      "place": "Taverna Eleni",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "I was up in Newcastle for a wedding and the day after we were all hungover and we went to a cafe in Newcastle called the Copper Pot and I had a full English"
+      ],
+      "place": null,
+      "by": "town",
+      "town": "Newcastle upon Tyne"
+    },
+    {
+      "heard": [
+        "we stopped off in Bolton to pick up Ben and then headed back into town to Ember and Oak and I had the hanger steak and it was perfect"
+      ],
+      "place": "Ember & Oak",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "so we did Rosa's again on Friday because the kids love it and I had the same thing I always have and it was fine it was a six"
+      ],
+      "place": "Rosa's Pizza Napoletana",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "I'm not going to lie I didn't think I'd like it but Paprika and Rye was so good the goulash was rich and the bread was still warm and I'd give it a nine"
+      ],
+      "place": "Paprika & Rye",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "we tried to get into Sapori but there was an hour's wait so we went to Pickle and Pint instead and I just had a scotch egg and a couple of beers"
+      ],
+      "place": "Pickle & Pint",
+      "by": "ai"
+    },
+    {
+      "heard": [
+        "had a few drinks in the Rusty Anchor with the work lot and then somebody ordered loads of chips and they were surprisingly good so yeah probably a seven"
+      ],
+      "place": "The Rusty Anchor",
+      "by": "phone"
+    },
+    {
+      "heard": [
+        "we were in York for the weekend and on the Saturday we went to a place called Bramble and I had the venison and it was honestly a ten"
+      ],
+      "place": null,
+      "by": "town",
+      "town": "York"
+    },
+    {
+      "heard": [
+        "it was chucking it down so we just ran into Bao and Bird and shared the pork buns and some sort of cucumber thing and it was only about twenty quid each and it was honestly perfect"
+      ],
+      "place": "Bao & Bird",
+      "by": "phone"
+    }
+  ]
+}

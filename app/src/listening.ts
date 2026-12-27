@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
+import type { Visit } from "./places";
 
 // Turning speech into words, on the phone. The native part is in `modules/visit-listener/`.
 
@@ -59,9 +60,9 @@ export async function stopListening(shown: string): Promise<string[]> {
 
 /**
  * The names that dictation should expect. They stay on the phone. Apple asks for at most 100, of one
- * or two words each.
+ * or two words each, so places and people come first and dishes get what is left.
  */
-export function expectedWords(places: string[], people: string[]) {
+export function expectedWords(places: string[], people: string[], dishes: string[] = []) {
   const short = (name: string) =>
     name
       .trim()
@@ -69,6 +70,38 @@ export function expectedWords(places: string[], people: string[]) {
       .split(/\s+/)
       .slice(0, 2)
       .join(" ");
-  const all = [...places.slice(0, 40), ...people].map(short).filter(Boolean);
-  return [...new Set(all)].slice(0, 100);
+  const all = [...places.slice(0, 40), ...people, ...dishes].map(short).filter(Boolean);
+  const byWords = new Map<string, string>();
+  for (const one of all) {
+    const key = one.toLocaleLowerCase("en-GB");
+    if (!byWords.has(key)) byWords.set(key, one);
+  }
+  return [...byWords.values()].slice(0, 100);
+}
+
+/** A dish had this many days ago counts half as much as one had today. */
+const halfAsMuch = 60;
+
+/**
+ * The dishes that someone is likely to say: those of the chosen place first, and then the ones they have
+ * most often and had lately.
+ */
+export function likelyDishes(
+  saved: { name: string; visits?: Pick<Visit, "visitedOn" | "dishes">[] }[],
+  chosen: string | undefined,
+  today: string,
+) {
+  const worth = new Map<string, { name: string; sum: number }>();
+  for (const { name: place, visits = [] } of saved) {
+    for (const { visitedOn, dishes } of visits) {
+      const days = Math.max(0, (Date.parse(today) - Date.parse(visitedOn)) / 86_400_000);
+      for (const name of dishes) {
+        const key = name.trim().toLocaleLowerCase("en-GB");
+        const one = worth.get(key) ?? { name: name.trim(), sum: 0 };
+        one.sum += halfAsMuch / (halfAsMuch + days) + (place === chosen ? 1e6 : 0);
+        worth.set(key, one);
+      }
+    }
+  }
+  return [...worth.values()].sort((a, b) => b.sum - a.sum).map(({ name }) => name);
 }

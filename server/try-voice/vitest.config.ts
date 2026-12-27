@@ -16,7 +16,7 @@ export default defineConfig({
 			remoteBindings: true,
 			miniflare: {
 				bindings: {
-					// Which examples: "written" or "spoken", and which part of them.
+					// Which examples: "written" or "spoken", and which part of them, or the six that are "natural".
 					TRY_SET: env.TRY_SET ?? "written",
 					TRY_PART: env.TRY_PART ?? "test",
 					// Stops before it has spent more dollars than this.

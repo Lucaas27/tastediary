@@ -23,6 +23,12 @@ First write "heard": the words once, joined from the versions, with mishearings 
 - note: something to remember for next time, in the speaker's words. null if there is none. How a dish was, people, scores and prices are not notes.
 - unsure: the fields you are not sure of: "place", "day", "score", "price", "people", "note", or the exact name of a dish in dishes. Include a field when the words for it were garbled, when versions disagree about it, or when you guessed. Empty if all is clear.
 
+People talk on, with fillers ("um", "honestly", "like"), asides and changes of mind. Take only what belongs to this visit:
+- place is where they ended up, not one they meant to go to, compared it with, or were at before or after.
+- "Like an eight" is a score of 8. "About thirty quid" is 30. "Sixty quid each" is 60, the speaker's own part. If only a total for several people is said, give the total and add "price" to unsure.
+- A dish that was shared, or that the speaker tried from somebody's plate and gave an opinion on, is theirs too. Any other dish of somebody else's is left out, however much is said about it.
+- The queue, the journey, the weather and why they went are not notes.
+
 If the speaker changes their mind, use the last thing they said. Leave out what wasn't said. A gap is better than a guess.`;
 
 /** A general list, the same for everyone. Never what this person has had. */

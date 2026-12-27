@@ -159,3 +159,35 @@ it("knows which dish on the form someone means", () => {
   expect(dishMeant("biryani", ["Lamb biryani", "Chicken biryani"])).toBeUndefined();
   expect(dishMeant("Chicken korma", ["Chicken katsu"])).toBeUndefined();
 });
+
+describe("short names", () => {
+  const places = ["Rosa's Pizza Napoletana", "Rosa's Thai Cafe", "Kiln House", "The Lamb"];
+  const alone = places.slice(1).filter((name) => !name.startsWith("Rosa"));
+
+  it("are enough while only one place nearby has them", () => {
+    const heard = ["so we went to Rosa's and it was good"];
+    expect(findPlace(heard, [places[0]!, ...alone])).toBe(places[0]);
+    expect(findPlace(heard, places)).toBeNull();
+    // The AI may know from the food.
+    expect(checkPlace(places[1]!, heard, places)).toBe(places[1]);
+    expect(findPlace(["so we went to Rosa's Thai and it was good"], places)).toBe(places[1]);
+  });
+
+  it("don't count for a place that they only talked about", () => {
+    for (const text of [
+      "we were going to go to Rosa's but the queue was massive so we got chips",
+      "honestly better than Rosa's",
+      "Rosa's was shut so we went to a van instead",
+      "we usually go to Rosa's",
+    ]) {
+      expect(findPlace([text], [places[0]!, ...alone])).toBeNull();
+    }
+  });
+
+  it("aren't found in towns or in food", () => {
+    const isTown = (words: string) => words === "bristol";
+    expect(findPlace(["so we went to Bristol and had a pie"], ["Bristol Bar"], isTown)).toBeNull();
+    expect(findPlace(["went to the Bristol Bar"], ["Bristol Bar"], isTown)).toBe("Bristol Bar");
+    expect(findPlace(["I had the lamb and it was lovely"], places)).toBeNull();
+  });
+});

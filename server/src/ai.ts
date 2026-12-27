@@ -22,8 +22,8 @@ export const reader: Model = {
  * too. Asking for it here means that a changed setting there can't start a record of what people said.
  */
 const gateway = { id: "tastediary", collectLog: false, skipCache: true };
-/** The phone gives up after ten seconds. */
-const patience = 8000;
+/** How long to wait, unless the question says otherwise. The phone gives up a little later. */
+const usualPatience = 8000;
 /** Cloudflare counts in "neurons", at $0.011 for a thousand. */
 const millionthsForNeuron = 11;
 
@@ -34,6 +34,8 @@ export type Question = {
 	words: string;
 	shape: { name: string; schema: object };
 	mostTokens: number;
+	/** In milliseconds, for an answer that can be long. */
+	patience?: number;
 };
 
 export type Problem = "too_slow" | "no_credit" | "refused" | "failed" | "unreadable";
@@ -64,7 +66,7 @@ export async function askAI(
 			timer = setTimeout(() => {
 				resolve("too_slow");
 				stop.abort();
-			}, patience);
+			}, question.patience ?? usualPatience);
 		});
 		const given: unknown = await Promise.race([
 			AI.run(

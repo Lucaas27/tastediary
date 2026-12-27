@@ -1,8 +1,15 @@
 import { loadSmallAreas } from "./areas";
-import { endsWith, findPlace, placesSaid, shortName } from "./phone-match";
+import {
+  endsWith,
+  findPlace,
+  placesSaid,
+  placesVisited,
+  plainWords,
+  shortName,
+} from "./phone-match";
 import { type Place, type PlaceInfo, samePlace, type Want } from "./places";
 import { mapStart } from "./search-area";
-import { type SaidArea, type SaidTown, townSaid } from "./spoken-town";
+import { isTownName, onTheWay, type SaidArea, type SaidTown, townSaid } from "./spoken-town";
 import type { PlaceRow, Position } from "./squares";
 import { allPlacesAround, metresBetween, placeOf } from "./uk-places";
 
@@ -32,6 +39,31 @@ const patience = 4000;
 /** Two entries for the same name this close are one place, listed twice. */
 const sameSpot = 75;
 
+/** How they got from one place to the next. */
+const wentOn =
+  /\b(?:first|before|train|bus|tram|metro|tube|taxi|cab|uber|drove|driving|walked|headed|came back|(?:back|home) (?:to|into|in)|way (?:home|back))\b/;
+/** What leads from the meal to a town they were in before it or went to after it. */
+const elsewhereThen =
+  /\b(?:before|after|afterwards|then|on the way|way|later|earlier)(?: \w+){0,4}$/;
+
+/**
+ * Whether the town was only on the way to a place nearby: "we met in Stockport first and then got the
+ * train to Pier Nine". "We went to Leeds and found Kiln House" is in Leeds, and so is anything unclear.
+ */
+function isPassed({ isSure, before, after }: SaidTown, nearby: string[]) {
+  if (!isSure) return false;
+  const nearbyIn = (text: string) => placesVisited(text, nearby, isTownName);
+  return before.some((text, index) => {
+    const next = after[index]!;
+    if (!text && !next) return false;
+    if (nearbyIn(next).length > 0) {
+      return onTheWay.test(plainWords(text)) && wentOn.test(plainWords(next));
+    }
+    const [place] = nearbyIn(text);
+    return place !== undefined && !endsWith(text, place) && elsewhereThen.test(plainWords(text));
+  });
+}
+
 /** The town to look in, or undefined when the places nearby are the ones to look among. */
 export async function otherTown(
   heard: string[],
@@ -43,9 +75,10 @@ export async function otherTown(
   await loadSmallAreas();
   const said = await townSaid(heard, area ?? mapStart(), people);
   if (!said) return undefined;
-  const found = findPlace(heard, nearby) ?? undefined;
+  const found = findPlace(heard, nearby, isTownName) ?? undefined;
   // "Bristol Fish Bar" is here, and Bristol is only in its name.
-  if (found && !findPlace(said.rest, nearby)) return undefined;
+  if (found && !findPlace(said.rest, nearby, isTownName)) return undefined;
+  if (isPassed(said, nearby)) return undefined;
   const away = (one: SaidArea) => (area ? metresBetween(area, one.position) : Infinity);
   if (said.areas.some((one) => away(one) <= alreadyThere)) return undefined;
   // At the edge of a city, what is around you is in that city too.

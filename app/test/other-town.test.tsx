@@ -1,4 +1,5 @@
 import { loadSmallAreas } from "../src/areas";
+import { otherTown } from "../src/other-town";
 import { placesSaid } from "../src/phone-match";
 import { townSaid } from "../src/spoken-town";
 import { places, towns, traps } from "./fixtures/said-towns.json";
@@ -58,6 +59,32 @@ it("leaves the visits that were tried before where they were", async () => {
   const moved = [];
   for (const { heard } of visits) if ((await said(heard))?.areas) moved.push(heard[1]);
   expect(moved).toEqual([expect.stringMatching(/^Somewhere in Soho/)]);
+});
+
+describe("a town on the way to a place nearby", () => {
+  const nearby = ["Kiln House", "Pier Nine"];
+  const goesTo = async (text: string) =>
+    (await otherTown([text], nearby, [], manchester))?.said.areas[0]!.name;
+
+  it("doesn't move the search", async () => {
+    for (const text of [
+      "we met in Stockport first and then got the train to Pier Nine",
+      "we'd been shopping in Leeds and on the way home we went to Kiln House",
+      "Kiln House with Ana and then we went to Leeds",
+    ]) {
+      expect([text, await goesTo(text)]).toEqual([text, undefined]);
+    }
+  });
+
+  it("does when the place could be in that town", async () => {
+    for (const text of [
+      "Kiln House in Leeds, a nine",
+      "we were in Leeds for the day and went to Kiln House",
+      "met Ana in Stockport first then got the train to Kiln House in Leeds",
+    ]) {
+      expect([text, await goesTo(text)]).toEqual([text, "Leeds"]);
+    }
+  });
 });
 
 describe("finding one name among a whole town's", () => {

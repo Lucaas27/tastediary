@@ -1,0 +1,177 @@
+{
+	"about": "Six made-up visits, said as people talk. TRY_SET=natural asks about these and never more than six, so it costs a fraction of a cent.",
+	"today": "2026-12-27",
+	"nearbyPlaces": [
+		"Rosa's Pizza Napoletana",
+		"Sapori Pasta Kitchen",
+		"Kiln House",
+		"Momo Shack",
+		"Taverna Eleni",
+		"The Crooked Lantern",
+		"Corner Market Hall",
+		"Bao & Bird",
+		"Little Anatolia Restaurant",
+		"Tandoor Terrace",
+		"Noodle Harbour",
+		"The Drowsy Fox",
+		"Paprika & Rye",
+		"Casa Olivetta Ristorante",
+		"Bombay Lantern Street Food",
+		"Pier Nine",
+		"Green Fig Cafe",
+		"Hanoi Corner",
+		"Smokehouse 52",
+		"Luna Rossa Trattoria",
+		"The Wandering Goose",
+		"Pickle & Pint",
+		"Marrakech Nights",
+		"Old Mill Carvery",
+		"Dory's Fish Bar",
+		"Nonna Pina's Deli",
+		"Hopper & Vine",
+		"Umi Sushi Bar",
+		"Café Marguerite",
+		"The Rusty Anchor",
+		"Zaytoun Garden",
+		"Fold & Crust - Mill Street",
+		"Ember & Oak",
+		"Lupo Caffè Romano",
+		"Tariq's Grill House",
+		"Wilson's Bakery",
+		"Wilson's Oyster Bar",
+		"Salt Yard Tapas",
+		"Mango Street",
+		"Stockport Road Fryer"
+	],
+	"diaryPeople": ["Ana", "Ben", "Priya", "Tariq", "Rosie", "Callum"],
+	"examples": [
+		{
+			"id": 1,
+			"words": "Um so last Friday me and Ana were going to go to Rosa's but the queue was massive so we walked round to Sapori instead and I had the ragu which was honestly unreal and she had the gnocchi and yeah like an eight and a half",
+			"expect": {
+				"place": "Sapori Pasta Kitchen",
+				"day": "2026-12-25",
+				"score": 8.5,
+				"price": null,
+				"people": ["Ana"],
+				"dishes": [
+					{
+						"name": "ragu",
+						"rating": "loved"
+					}
+				],
+				"note": "~"
+			}
+		},
+		{
+			"id": 2,
+			"words": "so we met in Stockport first and then got the train to Corner Market Hall and it was absolutely rammed but we found a table in the end and I had the pork dumplings which were lovely and Ben had a burger that he said was dry and it was about thirty quid for me I think and I'd say a seven no actually make it an eight",
+			"expect": {
+				"place": "Corner Market Hall",
+				"day": null,
+				"score": 8,
+				"price": 30,
+				"people": ["Ben"],
+				"dishes": [
+					{
+						"name": "pork dumplings",
+						"rating": "loved"
+					}
+				],
+				"note": "~"
+			}
+		},
+		{
+			"id": 3,
+			"words": "it was my mum's birthday yesterday so we took her to Luna Rossa and it was sixty quid each which is a lot but whatever and I had the sea bass and it was fine nothing special and I tried a bit of my mum's lasagne and that was so much better than mine so next time I'm getting that and it's a seven",
+			"expect": {
+				"place": "Luna Rossa Trattoria",
+				"day": "2026-12-26",
+				"score": 7,
+				"price": 60,
+				"people": ["mum"],
+				"dishes": [
+					{
+						"name": "sea bass",
+						"rating": "ok"
+					},
+					{
+						"name": "lasagne",
+						"rating": "loved"
+					}
+				],
+				"note": "~"
+			}
+		},
+		{
+			"id": 4,
+			"words": "we'd planned to cook but nobody could be bothered so we just went to Wilson's and we shared a dozen oysters and they were incredible and then I had the fish pie which was a bit stodgy I wouldn't get it again and we sat outside even though it was freezing and six out of ten",
+			"expect": {
+				"place": "Wilson's Oyster Bar",
+				"day": null,
+				"score": 6,
+				"price": null,
+				"people": [],
+				"dishes": [
+					{
+						"name": "oysters",
+						"rating": "loved"
+					},
+					{
+						"name": "fish pie",
+						"rating": "not-again"
+					}
+				],
+				"note": "~"
+			}
+		},
+		{
+			"id": 5,
+			"words": "okay so Hanoi Corner on Tuesday with Priya and Callum and honestly it's not as good as Noodle Harbour but the beef pho was decent and the summer rolls were great and Callum gave it a four because his was cold but I'd say a seven and it came to ninety quid between the three of us",
+			"expect": {
+				"place": "Hanoi Corner",
+				"day": "2026-12-22",
+				"score": 7,
+				"price": 90,
+				"people": ["Priya", "Callum"],
+				"dishes": [
+					{
+						"name": "beef pho",
+						"rating": "ok"
+					},
+					{
+						"name": "summer rolls",
+						"rating": "loved"
+					}
+				],
+				"note": "~"
+			}
+		},
+		{
+			"id": 6,
+			"words": "right so this was a bit of a weird one because we'd come back from London and the train was delayed for about an hour and we were absolutely starving and we were meant to be going to the Drowsy Fox but the kitchen had shut by the time we got there so we ended up in the Crooked Lantern which I'd walked past a hundred times and never been in and it was honestly lovely it was really warm and there was a dog and the woman behind the bar was so nice and I had the steak and ale pie and it was amazing the pastry was perfect and Rosie had the scampi and she wasn't that bothered about it and then we shared a sticky toffee pudding which was okay it was a bit dry and I had a pint of something dark no idea what it was and it was about thirty five quid each with the drinks and like I'd give it a nine maybe nine and a half yeah nine and a half and next time you need to book because we only just got the last table",
+			"expect": {
+				"place": "The Crooked Lantern",
+				"day": null,
+				"score": 9.5,
+				"price": 35,
+				"people": ["Rosie"],
+				"dishes": [
+					{
+						"name": "steak and ale pie",
+						"rating": "loved"
+					},
+					{
+						"name": "sticky toffee pudding",
+						"rating": "ok"
+					},
+					{
+						"name": "pint",
+						"rating": "unrated"
+					}
+				],
+				"note": "book"
+			}
+		}
+	]
+}
