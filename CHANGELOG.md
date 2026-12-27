@@ -1,5 +1,11 @@
 # What's new in TasteDiary
 
+## 1.37.0 (2026-12-27)
+
+### New
+
+- See your account code in Settings and other people's on their profile
+
 ## 1.36.0 (2026-12-27)
 
 ### New
