@@ -9,9 +9,11 @@ import { Text } from "./text";
 /** Finds a UK town by its name. */
 export function TownSheet({
   onTown,
+  onNearMe,
   onClose,
 }: {
   onTown: (town: Town) => void;
+  onNearMe: () => void;
   onClose: () => void;
 }) {
   const { colours } = useTheme();
@@ -30,6 +32,13 @@ export function TownSheet({
         autoFocus
         returnKeyType="search"
       />
+      {text.trim() === "" ? (
+        <Pressable accessibilityRole="button" onPress={onNearMe} style={styles.town}>
+          <Text weight={600} size={17} colour={colours.accent}>
+            Near me
+          </Text>
+        </Pressable>
+      ) : null}
       {found.map((town) => (
         <Pressable
           key={`${town.name}, ${town.county}`}

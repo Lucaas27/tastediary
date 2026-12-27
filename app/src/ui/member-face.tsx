@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Image, View } from "react-native";
-import { profilePhotoUri } from "../account";
+import { isFaceFlagged, profilePhotoUri } from "../account";
 import { type Group, nameOf, personIn } from "../list-places";
 import { facePhoto } from "../lists";
 import { useTheme } from "../theme";
@@ -32,7 +32,9 @@ export function MemberFace({
   const mine = isMe ? profilePhotoUri() : undefined;
   const source = mine
     ? { uri: mine }
-    : person && facePhoto(person, group.isPublic || isGuest ? group.listId : undefined);
+    : isMe && isFaceFlagged()
+      ? undefined
+      : person && facePhoto(person, group.isPublic || isGuest ? group.listId : undefined);
   const shape = { width: size, height: size, borderRadius: size / 2 };
   if (source && failed !== source.uri) {
     return (

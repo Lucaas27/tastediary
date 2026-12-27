@@ -1,5 +1,10 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
+import {
+  getForegroundPermissionsAsync,
+  getLastKnownPositionAsync,
+  requestForegroundPermissionsAsync,
+} from "expo-location";
 import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
 import { Alert } from "react-native";
@@ -151,6 +156,52 @@ describe("browsing", () => {
     await fireEvent.press(screen.getByRole("tab", { name: "Diary" }));
     await fireEvent.press(screen.getByRole("tab", { name: "Discover" }));
     expect(await button("Manchester, change town")).toBeOnTheScreen();
+  });
+
+  const allow = (longitude: number, latitude: number) => {
+    jest.mocked(getForegroundPermissionsAsync).mockResolvedValue({ granted: true } as never);
+    jest
+      .mocked(getLastKnownPositionAsync)
+      .mockResolvedValue({ coords: { longitude, latitude, accuracy: 10 } } as never);
+  };
+  afterEach(() => {
+    jest
+      .mocked(getForegroundPermissionsAsync)
+      .mockResolvedValue({ granted: false, canAskAgain: true } as never);
+    jest.mocked(getLastKnownPositionAsync).mockReset();
+    jest.mocked(requestForegroundPermissionsAsync).mockReset();
+  });
+
+  it("opens on the town nearest to this person, not the one they chose before", async () => {
+    saveSetting("town", "Manchester, ");
+    allow(-1.0803, 53.9583);
+    await open("/public");
+    expect(await button("York, change town")).toBeOnTheScreen();
+    expect(await button(/^Best flat whites/)).toBeOnTheScreen();
+    const searches = asked.filter(({ path }) => path.startsWith("/public"));
+    // Only the middle of the town is sent, never where they are.
+    const york = findTowns("york")[0]!;
+    expect(searches.map(({ body }) => body)).toEqual([
+      { latitude: york.latitude, longitude: york.longitude, km: york.km },
+    ]);
+    expect(JSON.stringify(searches)).not.toContain("53.9583");
+  });
+
+  it("keeps the last town outside the UK, and never asks for location by itself", async () => {
+    saveSetting("town", "Manchester, ");
+    allow(2.35, 48.86);
+    await open("/public");
+    expect(await button("Manchester, change town")).toBeOnTheScreen();
+    expect(requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it("asks for location only when this person taps Near me", async () => {
+    await open("/public");
+    await press("Choose a town");
+    allow(-1.0803, 53.9583);
+    jest.mocked(requestForegroundPermissionsAsync).mockResolvedValue({ granted: true } as never);
+    await press("Near me");
+    expect(await button("York, change town")).toBeOnTheScreen();
   });
 
   it("says when there's no signal, and tries again", async () => {

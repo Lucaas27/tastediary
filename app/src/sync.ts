@@ -4,6 +4,7 @@ import {
   call,
   deleteAccount,
   forgetAccount,
+  refreshAccount,
   readAccount,
   send,
   signOut,
@@ -100,9 +101,15 @@ function listen() {
     key = now;
   });
   AppState.addEventListener("change", (state) => {
-    if (state === "active") void sync();
+    if (state !== "active") return;
+    // A photo may have been flagged, or cleared, since.
+    isBack = true;
+    void sync();
   });
 }
+
+/** The app was opened again, and the account hasn't been asked for since. */
+let isBack = false;
 
 function later(seconds: number) {
   if (!readyAccount()) return;
@@ -138,6 +145,9 @@ async function run() {
     failures = 0;
     noteTry();
     refreshStatus("quiet");
+    // Only now, so that a server in trouble isn't asked twice as often.
+    if (isBack) void refreshAccount();
+    isBack = false;
   } catch (error) {
     if (!readAccount()) return refreshStatus("quiet");
     // What's left stays in the outbox.
@@ -514,6 +524,15 @@ const photoPath = ({ file, visit_id }: { file: string; visit_id: string }) =>
 /** Refused for good, until the app is opened again. */
 const refusedPhotos = new Set<string>();
 
+/** A shared photo is checked just after it arrives, which takes a few seconds. */
+const checkTakes = 8;
+let flaggedTimer: ReturnType<typeof setTimeout> | undefined;
+/** Once, however many photos went, so that one that was flagged is soon hidden here too. */
+function askWhatWasFlagged() {
+  clearTimeout(flaggedTimer);
+  flaggedTimer = setTimeout(() => void refreshAccount(), checkTakes * 1000);
+}
+
 async function sendPhotoFiles(check: () => void) {
   if (photosMustWait) return;
   const refused = new Set(
@@ -535,7 +554,10 @@ async function sendPhotoFiles(check: () => void) {
         photosMustWait = true;
         return noteRoomForPhotos(false);
       }
-      if (response.ok) noteRoomForPhotos(true);
+      if (response.ok) {
+        noteRoomForPhotos(true);
+        askWhatWasFlagged();
+      }
       if (response.status === 400 || response.status === 413) {
         refusedPhotos.add(photo.file);
         console.error("The account refused a photo", photo.file);

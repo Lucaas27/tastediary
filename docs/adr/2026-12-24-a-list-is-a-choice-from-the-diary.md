@@ -19,7 +19,7 @@
 - "Interested" on a place to try means "I'd go", so it is no reaction: only people in the list say it or see it, also while the list is public. Adding a place doesn't say it for its author.
 - Making a list public shows only its owner. Everyone else in it is hidden, with what they say there, until they agree, and making it private forgets their answers. An app too old to ask leaves them hidden.
 - Someone who joins a list that is already public shows at once, but only if their app told them so before they joined. Older apps promised to ask first, so the phone says which it was.
-- Looking at public lists needs an account, and the phone sends the middle of the town someone chose, not where they are.
+- Looking at public lists needs an account, and the phone sends the middle of a town, not where they are. It is the town nearest to them, which the phone works out by itself if location is allowed, or one they chose. The owner asked for the nearest on 26 December 2026.
 - Someone who may not see a list gets the same answer as for one that doesn't exist.
 - People join by a link that lets one person in, once, within 14 days. Only a hash of its code is stored. The owner can stop every unused link of a list at once. They also stop, for good, when the list becomes "Only me" and when its owner removes someone. Afterwards, people who share a list can be asked straight into another.
 - A list has room for ten people, counting its owner and those who haven't answered yet.

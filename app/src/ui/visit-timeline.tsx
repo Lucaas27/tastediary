@@ -16,6 +16,7 @@ import {
   type Visit,
 } from "../places";
 import { useTheme } from "../theme";
+import { HiddenPhoto } from "./hidden-photo";
 import { Photo } from "./photo";
 import { RatingMark } from "./rating-mark";
 import { RatingSheet } from "./rating-sheet";
@@ -129,6 +130,11 @@ function TimelineVisit({ visit, kind, before }: { visit: Visit; kind: Kind; befo
             ))}
           </View>
         ) : null}
+        {visit.flaggedPhotos?.map(({ id, asked }) => (
+          <View key={id} style={{ marginTop: 12 }}>
+            <HiddenPhoto hidden={{ id, asked, why: "flagged" }} />
+          </View>
+        ))}
         {before ? (
           <Text size={14} colour={colours.muted} style={{ marginTop: 16 }}>
             {gapName(visit.visitedOn, before.visitedOn)}
