@@ -20,7 +20,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 
 - Two tabs: **Been** and **Want to try**.
 - Your latest visit, the first place by rating or "Where next?" fills the top of the screen, and the two tabs sit either side of its score. It is in the list below as well, with its photo.
-- **Been** opens on **Latest**: every visit by date, newest first and grouped by month, each on its own card with its photo (or the drawing for its kind of place), what you had, who with and the note.
+- **Been** opens on **Latest**: every visit by date, newest first and grouped by month, each on its own card with its photo (or the drawing for its kind of place), what you had, who with and the note. Tap the photo to see all of that visit's, and the rest of the card to open the place.
 - **Rating** shows each place once, with your best photo, score and last visit. The highest score comes first, and tapping it again puts the lowest first.
 - **Month** is a calendar with your photos on the days you went out. A day with several visits shows how many. Tap a day to see its visits. The arrows or a swipe change the month, back to any month and up to this one. Places to try have no day, so that tab has no Month.
 - **Search**, at the top right, finds visits and places to try by place, kind, dish, person or note. It ignores capitals and accents, and runs on the phone. Visits with a dish you loved that matches come first.
@@ -78,6 +78,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - Each visit shows its dishes side by side, with a symbol for the rating. It starts with four, and "+4 more" opens the rest. Someone else's visit in a list does the same, without ratings. "More" never hides just one dish.
 - A tap on a dish of any visit asks "How was it?", and saves the answer at once. A dashed circle marks a dish without a rating, and "Tap a dish to rate it" shows once.
 - Every visit, newest first, on a timeline with the time between them: what you had, who with, price, note and photos.
+- A tap on any photo here, or at the top of the page, opens it whole.
 - In a shared list of two, both scores are shown side by side: "You 9, Sam 6". With three or more, the second one is the group's average. It includes your score, and each person counts once. A small badge on each says whose it is, because colour alone doesn't: the person's photo or initial, or a people icon for the average. Screen readers say it in words. This page also shows everyone's own score.
 - If you haven't been to a place in a shared list, a "+" takes the place of your score, to add your review.
 - A button to log another visit.
@@ -232,7 +233,7 @@ OpenStreetMap is used for the map only. Its place data would bring share-alike r
 ## Look and feel
 
 - Build to the approved mockups in `design/`. Real photos replace the drawings.
-- Photos in shared lists open whole. Swipe for the next, and pinch to look closer.
+- Photos open whole, your own and those in shared lists. Swipe for the next, and pinch to look closer.
 - A place with no photo shows the drawing for its kind, gently moving at the top of a screen and still in lists. Nothing moves for someone who has Reduce Motion on.
 - Clean and calm, with your photos as the main colour. Scores sit in small cups: blue for you, amber for the other person.
 - One main action per screen, with touch targets of at least 44 pt.
