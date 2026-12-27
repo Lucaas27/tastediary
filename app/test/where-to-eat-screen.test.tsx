@@ -10,6 +10,7 @@ import { refreshListContent, refreshLists } from "../src/lists";
 import { forgetTaste } from "../src/my-taste";
 import { type Kind, reloadPlaces, saveVisit, saveWant, today } from "../src/places";
 import { forgetSetting } from "../src/settings";
+import { refreshSharing } from "../src/sharing";
 import { type Food, squareAt } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
 import { keepTown, listedTowns } from "../src/towns";
@@ -74,6 +75,9 @@ const entry = (personId: string, name: string, metres: number, score?: number) =
 });
 let entries: ReturnType<typeof entry>[];
 let isOnline: boolean;
+/** Whoever shares scores, and the averages that they gave. */
+let sharers: { id: string; name: string; photo: null; code: null; names: string[] }[];
+let averages: { id: string; places: { overtureId: string; score: number }[] }[];
 
 beforeEach(() => {
   db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
@@ -82,6 +86,8 @@ beforeEach(() => {
   forgetSetting("town");
   here = { ...here, longitude: here.longitude + 0.0001 };
   entries = [];
+  sharers = [];
+  averages = [];
   asked = [];
   isOnline = true;
   scores = () => Response.json({ places: [], more: false });
@@ -108,6 +114,10 @@ beforeEach(() => {
     const profile = { id: "me", name: "Lee", photo: null, signIns: ["apple"] };
     if (path === "/sign-in/code") return Response.json({ code: "one-time" });
     if (path === "/sign-in") return Response.json({ key: "secret-key", profile });
+    if (path === "/sharing") {
+      return Response.json({ people: sharers, requests: [], asked: [], links: 0, hidden: [] });
+    }
+    if (path === "/sharing/scores") return Response.json({ people: averages });
     if (path === "/me") return Response.json(profile);
     if (path === "/lists") {
       const people = [person("me", "Lee"), person("ana", "Ana"), person("sam", "Sam")];
@@ -346,17 +356,70 @@ describe("a group", () => {
   });
 });
 
+describe("someone who shares scores", () => {
+  const pri = { id: "pri", name: "Priya Shah", photo: null, code: null, names: ["Priya", "Pri"] };
+  beforeEach(async () => {
+    sharers = [pri];
+    averages = [{ id: "pri", places: [{ overtureId: "uk-Noodle Yard", score: 9 }] }];
+    await signIn("apple");
+    await refreshSharing();
+  });
+  const pick = async () => {
+    await press(/^Just me/);
+    await fireEvent.press(
+      await screen.findByRole("checkbox", { name: "Priya, Shares scores with you" }),
+    );
+    await press(whoWords.done);
+  };
+  const hers = /^Noodle Yard.*9 out of 10, Priya gave it 9\. New for you\.$/;
+
+  it("can be picked without a list, and the server isn't told who is eating", async () => {
+    await open();
+    await pick();
+    expect(await button(hers)).toBeOnTheScreen();
+    const about = asked.filter(({ path }) => path === "/sharing/scores");
+    expect(about).toHaveLength(1);
+    expect(Object.keys(JSON.parse(about[0]!.text)).sort()).toEqual(["km", "latitude", "longitude"]);
+  });
+
+  it("still counts without signal, for a week", async () => {
+    await open();
+    await button(/^Noodle Yard/);
+    isOnline = false;
+    await renderRouter("./src/app", { initialUrl: "/where-to-eat" });
+    await pick();
+    expect(await button(hers)).toBeOnTheScreen();
+    jest.spyOn(Date, "now").mockReturnValue(new Date().getTime() + 7 * 24 * 60 * 60 * 1000 + 1);
+    await act(async () => void (await refreshSharing().catch(() => undefined)));
+    const kept = db.getAllSync<{ body: string }>("SELECT body FROM answers");
+    expect(JSON.stringify(kept)).not.toContain("Noodle Yard");
+  });
+
+  it("takes every score with them when it stops", async () => {
+    await open();
+    await button(/^Noodle Yard/);
+    sharers = [];
+    await act(refreshSharing);
+    const kept = db.getAllSync<{ body: string }>("SELECT body FROM answers");
+    expect(JSON.stringify(kept)).not.toContain("Noodle Yard");
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Priya gave/ })).toBeNull());
+  });
+});
+
 describe("saying it", () => {
   it("fills in the town, the people and the food", async () => {
+    sharers = [{ id: "pri", name: "P Shah", photo: null, code: null, names: ["Priya", "Mimi"] }];
     await join();
+    await refreshSharing();
     await open();
-    await hear("For me, Ana and Sam in Leeds, and we fancy a curry");
+    // Any of the names in the diary will do for someone who shares scores.
+    await hear("For me, Ana, Sam and Mimi in Leeds, and we fancy a curry");
     expect(await button(/^Leeds, change area/)).toBeOnTheScreen();
-    expect(await button(/^3 of you/)).toBeOnTheScreen();
+    expect(await button(/^4 of you/)).toBeOnTheScreen();
     await waitFor(async () => expect(await button("Indian")).toBeSelected());
     expect(screen.queryByRole("alert")).toBeNull();
     const words = asked.map(({ text }) => text).join();
-    expect(words).not.toMatch(/fancy|Ana/);
+    expect(words).not.toMatch(/fancy|Ana|Mimi/);
   });
 
   it("leaves what wasn't said, and says what it didn't know", async () => {

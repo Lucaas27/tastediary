@@ -1,8 +1,9 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { AccountProblem, call } from "./account";
 import { ask, keep, type Member, recall, subscribe } from "./lists";
 import { plainName, sameName } from "./names";
 import { serverAddress } from "./server";
+import type { Average } from "./where-to-eat";
 
 // The people you agreed to share scores with. The server holds who they are, and this file is the only
 // one that asks. The phone keeps the last answer, to read without signal. Which names in the diary
@@ -35,7 +36,63 @@ export const useSharing = () => useSyncExternalStore(subscribe, readSharing);
 type Raw<T> = Omit<T, "name"> & { name: string | null };
 const named = <T>(one: Raw<T>) => ({ ...one, name: one.name ?? "Someone" });
 
+const scoresPath = "/sharing/scores";
+/** Scores leave this phone after so long, even without signal. The privacy page promises it. */
+const scoresLast = 7 * 24 * 60 * 60 * 1000;
+/** Of so many towns, the ones asked about last. */
+const mostTowns = 5;
+/** What each person gave the places around a town, by the town. */
+type Kept = Record<
+  string,
+  { at: number; people: { id: string; places: Omit<Average, "personId">[] }[] }
+>;
+type Around = { latitude: number; longitude: number; km: number };
+const townKey = ({ latitude, longitude, km }: Around) => [latitude, longitude, km].join(" ");
+const noScores: Kept = {};
+const readScores = () => recall<Kept>(scoresPath) ?? noScores;
+
+/** Lets go of scores that are too old, or whose owner no longer shares them. */
+function tidyScores(scores = readScores()) {
+  const ids = new Set(readSharing().people.map(({ id }) => id));
+  const next = Object.fromEntries(
+    Object.entries(scores)
+      .filter(([, { at }]) => Math.abs(Date.now() - at) < scoresLast)
+      .sort(([, a], [, b]) => b.at - a.at)
+      .slice(0, mostTowns)
+      .map(([town, { at, people }]) => [
+        town,
+        { at, people: people.filter(({ id }) => ids.has(id)) },
+      ]),
+  );
+  if (JSON.stringify(next) !== JSON.stringify(readScores())) keep(scoresPath, next);
+}
+
+/** Asks for the averages around a town. The server isn't told who is eating. */
+export async function refreshAverages({ latitude, longitude, km }: Around) {
+  if (readSharing().people.length === 0) return;
+  const { people } = (await ask("POST", scoresPath, { latitude, longitude, km })) as Pick<
+    Kept[string],
+    "people"
+  >;
+  const town = townKey({ latitude, longitude, km });
+  tidyScores({ ...readScores(), [town]: { at: Date.now(), people } });
+}
+
+/** The averages around a town that this phone has. */
+export function useAverages(town: Around | undefined): Average[] {
+  const scores = useSyncExternalStore(subscribe, readScores);
+  const { people } = useSharing();
+  const key = town && townKey(town);
+  return useMemo(() => {
+    const ids = new Set(people.map(({ id }) => id));
+    return (key ? (scores[key]?.people ?? []) : [])
+      .filter(({ id }) => ids.has(id))
+      .flatMap(({ id, places }) => places.map((place) => ({ ...place, personId: id })));
+  }, [scores, people, key]);
+}
+
 export async function refreshSharing() {
+  tidyScores();
   const answer = (await ask("GET", path)) as Omit<Sharing, "people" | "requests" | "asked"> & {
     people: Raw<Sharer>[];
     requests: Raw<Account>[];
@@ -54,6 +111,7 @@ export async function refreshSharing() {
   };
   // The same answer stays the same object, so that nothing is worked out again for it.
   if (JSON.stringify(next) !== JSON.stringify(before)) keep(path, next);
+  tidyScores();
 }
 
 /**
@@ -150,4 +208,5 @@ export function forgetSharer(personId: string) {
     requests: others(sharing.requests),
     asked: others(sharing.asked),
   } satisfies Sharing);
+  tidyScores();
 }

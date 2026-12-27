@@ -20,7 +20,9 @@ export type EatSaid = {
   unclear?: { what: "person" | "town"; name: string };
 };
 
+/** Someone with several names is here once for each. */
 type Known = { id: string; name: string };
+const isOne = (known: Known[]) => new Set(known.map(({ id }) => id)).size === 1;
 
 const kindsSaid: [RegExp, Kind][] = [
   [/\b(?:coffees?|cafes?|coffee shop|flat whites?|lattes?|cappuccinos?|espressos?)\b/, "Coffee"],
@@ -94,11 +96,11 @@ function peopleSaid(versions: string[], known: Known[]) {
   for (const name of heard) {
     const full = known.filter((one) => plainWords(one.name) === plainWords(name));
     const could = full.length > 0 ? full : known.filter((one) => firstOf(one.name) === name);
-    if (could.length === 1) ids.add(could[0]!.id);
+    if (isOne(could)) ids.add(could[0]!.id);
   }
   for (const name of heard) {
     const could = known.filter((one) => plainWords(firstOf(one.name)) === plainWords(name));
-    if (could.length > 1 && !could.some(({ id }) => ids.has(id))) unclear = name;
+    if (could.length > 0 && !isOne(could) && !could.some(({ id }) => ids.has(id))) unclear = name;
   }
   return { ids: [...ids], heard: [...heard], unclear };
 }

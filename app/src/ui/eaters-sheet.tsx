@@ -9,7 +9,7 @@ import { Sheet } from "./sheet";
 import { Text } from "./text";
 import { Tick } from "./tick";
 
-/** Says who else is eating: only people in a list with this person. */
+/** Says who else is eating: only people who share something with this person. */
 export function EatersSheet({
   sharers,
   me,
@@ -33,13 +33,13 @@ export function EatersSheet({
       footer={<Button label={whoWords.done} onPress={onClose} style={{ borderRadius: 18 }} />}
     >
       {sharers.length === 0 ? <Text style={{ lineHeight: 23 }}>{whoWords.nobody}</Text> : null}
-      {sharers.map(({ person: { id, name }, lists }) => {
+      {sharers.map(({ person: { id, name }, lists, hasScores }) => {
         const checked = eating.includes(id);
         return (
           <Pressable
             key={id}
             accessibilityRole="checkbox"
-            accessibilityLabel={`${name}, ${whoWords.shares(lists)}`}
+            accessibilityLabel={`${name}, ${whoWords.shares(lists, hasScores)}`}
             accessibilityState={{ checked }}
             onPress={() =>
               onEating(checked ? eating.filter((other) => other !== id) : [...eating, id])
@@ -52,7 +52,7 @@ export function EatersSheet({
                 {name}
               </Text>
               <Text size={15} colour={colours.muted}>
-                {whoWords.shares(lists)}
+                {whoWords.shares(lists, hasScores)}
               </Text>
             </View>
             <Tick checked={checked} />

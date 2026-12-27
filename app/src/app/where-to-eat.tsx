@@ -21,6 +21,7 @@ import { readListContent, useLists } from "../lists";
 import { useMyTaste } from "../my-taste";
 import { today, useEntries, usePlaces, useWants } from "../places";
 import { manchester } from "../search-area";
+import { useAverages, useSharing } from "../sharing";
 import { useTheme } from "../theme";
 import {
   fanciesHere,
@@ -53,8 +54,10 @@ export default function WhereToEatScreen() {
   const taste = useMyTaste();
   const isDiaryEmpty = useEntries().length === 0;
   const { lists } = useLists();
+  const agreed = useSharing().people;
   const { area, why, nearYou, choose, say } = useEatArea();
   const { rows, scores, isReady } = useEatPlaces(area);
+  const averages = useAverages(area?.town);
   const [picked, setPicked] = useState<string[]>([]);
   const [fancy, setFancy] = useState<Fancy>();
   const [count, setCount] = useState(ideasAtOnce);
@@ -62,7 +65,7 @@ export default function WhereToEatScreen() {
   /** What was said and not understood. */
   const [problem, setProblem] = useState<string>();
 
-  const sharers = useMemo(() => sharersIn(lists, me), [lists, me]);
+  const sharers = useMemo(() => sharersIn(lists, me, agreed), [lists, me, agreed]);
   const shared = useMemo(() => sharedIn(lists, sharers, readListContent), [lists, sharers]);
   const names = useMemo(
     () => new Map(sharers.map(({ person }) => [person.id, person.name])),
@@ -77,8 +80,17 @@ export default function WhereToEatScreen() {
   const asked = useMemo(
     () =>
       area &&
-      isReady && { here: area.middle, places, wants, shared, publicScores: scores, rows, taste },
-    [area, isReady, places, wants, shared, scores, rows, taste],
+      isReady && {
+        here: area.middle,
+        places,
+        wants,
+        shared,
+        averages,
+        publicScores: scores,
+        rows,
+        taste,
+      },
+    [area, isReady, places, wants, shared, averages, scores, rows, taste],
   );
   // The tap shows at once, and the ideas follow.
   const lookedFor = useDeferredValue(fancy);
@@ -104,7 +116,9 @@ export default function WhereToEatScreen() {
   };
   const hear = async (versions: string[]) => {
     await loadSmallAreas();
-    const people = sharers.map(({ person: { id, name } }) => ({ id, name }));
+    const people = sharers.flatMap(({ person: { id }, names: all }) =>
+      all.map((name) => ({ id, name })),
+    );
     const said = await eatSaid(versions, people, area?.middle ?? manchester);
     const { town, eating: named, fancy: wished, missed, unclear } = said;
     change(() => {

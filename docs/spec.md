@@ -139,6 +139,7 @@ Two people agree once to see each other's average score for every real place, an
 - **Which names are theirs:** if names in your diary are like theirs, the app asks which ones are them, and you can pick several or none. It doesn't ask otherwise. You can change this later on their page, near the top. The other person never sees it.
 - **One person everywhere:** all the names you picked count as one in the search, on Taste, when you say who was there, and on their page. Your visits keep what you typed.
 - **Hide my score,** in the menu of a real place's page, keeps your average there from everyone you share scores with. A visit in a shared list still shows its own score in that list.
+- **In "Where should I eat?"** the scores count as soon as you both agree. The server gives them by town, and isn't told who is eating. The phone keeps them for a week at most.
 - **Stopping:** either of you can, at any time, in the menu of the other’s page. Invites and requests that nobody has answered can be taken back, all together. Blocking someone stops it too. Up to 20 people.
 
 ### Where should I eat?
@@ -147,7 +148,7 @@ A button at the top of Discover. It needs no account, and no AI.
 
 - Ideas show straight away: ten, and ten more each time. Each says whose score it is, or why it is there without one.
 - Places with a score come first, highest first, then places to try, then places nearby of a kind you like. At least one in three is new to you, if there is one. A place that you or the others scored below 6 isn't there.
-- Change the area, who is eating, or the kind of place or food. You can pick people you share a list with, and it uses only what is in your lists.
+- Change the area, who is eating, or the kind of place or food. You can pick people you share scores or a list with. It uses their average for each place, and otherwise what is in your lists.
 - "Say it instead" fills those in from what you say. It says which names it doesn't know, and never guesses.
 - A place you haven't been to opens a page to find it on a map, save it or log a visit.
 - It never says that a place is good, open or right for a diet, and always says to check the opening times.
