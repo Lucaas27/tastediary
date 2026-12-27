@@ -51,8 +51,11 @@ it("may not send anything anywhere, or be found by a search", async () => {
 	expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
 	expect(response.headers.get("X-Robots-Tag")).toContain("noindex");
 	expect(response.headers.get("Cache-Control")).toBe("no-store, no-transform");
-	// No picture, font, script or link from anywhere else.
-	expect(html).not.toMatch(/https?:|\ssrc=|<link/);
+	// No picture, font or script from anywhere else, and one link: to the app itself.
+	const toTheApp = '<a class="get" href="https://apps.apple.com/gb/app/id6851257019">';
+	expect(html.split(toTheApp)).toHaveLength(2);
+	expect(html.replace(toTheApp, "")).not.toMatch(/https?:|\ssrc=|<link/);
+	expect(html).not.toContain("testers");
 	expect((await open()).html).not.toContain(nonce);
 });
 
