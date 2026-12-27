@@ -1,8 +1,8 @@
 import { today as dayOf, toDate } from "./places";
 
 // Finds the dates in a question about the diary: "last spring", "in November", "since March". A season or
-// a month without a year is the latest one that is over or going on, never one still to come. The label
-// always shows the real days or months, so that people can check.
+// a month without a year is the latest one that is over or going on, never one still to come. With "last"
+// it has to be over. The label always shows the real days or months, so that people can check.
 
 export type DatesSaid = {
   /** The first and the last day, both included. */
@@ -95,6 +95,11 @@ export function findDates(text: string, today: string): DatesFound | undefined {
     // January and February are still in the winter that began the year before.
     return latest(seasons[word]!, 3, inYear);
   };
+  /** "Last winter", said in winter, is the one before. */
+  const orBefore = (found: DatesSaid, all: string, make: (inYear: number) => DatesSaid) =>
+    /\blast (?!year)/.test(all) && found.to >= today
+      ? make(Number(found.from.slice(0, 4)) - 1)
+      : found;
   const monday = d - ((now.getDay() + 6) % 7);
   const countOf = (word: string) => Number(word) || numbers.indexOf(word) + 1;
 
@@ -153,12 +158,23 @@ export function findDates(text: string, today: string): DatesFound | undefined {
       ([all, month, said, whichYear]) => {
         // "May" is a word of its own, and so is "march".
         const isClear = !/^(?:may|march|mar|sat|jan)$/.test(all!);
-        return isClear ? latest(monthOf(month!), 1, yearOf(said, whichYear)) : undefined;
+        if (!isClear) return undefined;
+        const inYear = yearOf(said, whichYear);
+        const found = latest(monthOf(month!), 1, inYear);
+        return inYear === undefined
+          ? orBefore(found, all!, (before) => latest(monthOf(month!), 1, before))
+          : found;
       },
     ],
     [
       `${lead}(?:last |this |past )?(${seasonWord})(?: (?:of |in )?(?:${year}|${which}))?(?! (?:rolls?|onions?|puddings?|greens?|menu|special)\\b)`,
-      ([, one, said, whichYear]) => season(one!, yearOf(said, whichYear)),
+      ([all, one, said, whichYear]) => {
+        const inYear = yearOf(said, whichYear);
+        const found = season(one!, inYear);
+        return inYear === undefined
+          ? orBefore(found, all!, (before) => season(one!, before))
+          : found;
+      },
     ],
     [
       `${lead}(?:last|past|previous) (\\d{1,2}|${numbers.join("|")}|couple of|few) (day|week|month|year)s?`,

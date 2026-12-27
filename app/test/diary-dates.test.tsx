@@ -5,9 +5,14 @@ const label = (text: string, today: string) => findDates(text, today)?.label;
 it.each([
   // [what was typed, today, what it means]
   ["last spring", "2026-12-27", "March to May 2026"],
-  ["last spring", "2026-04-10", "March to May 2026"],
+  ["last spring", "2026-04-10", "March to May 2025"],
+  ["in spring", "2026-04-10", "March to May 2026"],
   ["last spring", "2026-02-28", "March to May 2025"],
-  ["last winter", "2026-01-05", "December 2025 to February 2026"],
+  ["last winter", "2026-01-05", "December 2024 to February 2025"],
+  ["last winter", "2026-12-27", "December 2025 to February 2026"],
+  ["winter last year", "2026-12-27", "December 2025 to February 2026"],
+  ["last december", "2026-12-27", "December 2025"],
+  ["last november", "2026-12-27", "November 2026"],
   ["last winter", "2026-07-01", "December 2025 to February 2026"],
   ["in winter", "2026-12-01", "December 2026 to February 2027"],
   ["winter 2024", "2026-12-27", "December 2024 to February 2025"],
