@@ -10,12 +10,15 @@ export function SearchBox({
   placeholder,
   value,
   onChange,
+  onSubmit,
   autoFocus = false,
 }: {
   label: string;
   placeholder: string;
   value: string;
   onChange: (text: string) => void;
+  /** Search on the keyboard. */
+  onSubmit?: () => void;
   autoFocus?: boolean;
 }) {
   const { colours, isDark } = useTheme();
@@ -34,6 +37,7 @@ export function SearchBox({
         returnKeyType="search"
         value={value}
         onChangeText={onChange}
+        onSubmitEditing={onSubmit}
         style={[styles.input, { color: colours.ink }]}
       />
       {value ? (
