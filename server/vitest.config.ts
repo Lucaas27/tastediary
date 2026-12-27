@@ -16,6 +16,8 @@ export default defineConfig({
 			// The AI only runs at Cloudflare. Tests stand in for it, and never ask or pay the real one.
 			remoteBindings: false,
 			miniflare: {
+				// The pictures of the website, which a build would put beside the code.
+				assets: { directory: `${import.meta.dirname}/public`, binding: "ASSETS" },
 				bindings: {
 					APPLE_PRIVATE_KEY: privateKey,
 					APNS_PRIVATE_KEY: privateKey,
