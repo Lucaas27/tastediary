@@ -1,3 +1,4 @@
+import { written } from "./account-code.ts";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -302,7 +303,7 @@ async function profileOf(db: D1Database, personId: string) {
 	const [people, signIns] = await db.batch<Record<string, string | number | null>>([
 		db
 			.prepare(
-				`SELECT name, photo, ${whyPhotosWait("people.id")} AS wait, ${hiddenFace} AS hidden, ${flaggedPhotos} AS flagged,
+				`SELECT name, photo, code, ${whyPhotosWait("people.id")} AS wait, ${hiddenFace} AS hidden, ${flaggedPhotos} AS flagged,
 					(SELECT iif(for_good, 'banned', 'suspended') FROM suspensions
 						WHERE person_id = people.id) AS suspended,
 					rules_version IS ?2 AS accepted, ${isNew} AS isNew
@@ -317,6 +318,8 @@ async function profileOf(db: D1Database, personId: string) {
 	return {
 		id: personId,
 		name: person?.name ?? null,
+		// Tells them apart from others with the same name. See `account-code.ts`.
+		code: written(person?.code),
 		// Changes with the photo, so a phone knows when to fetch it again.
 		photo: typeof person?.photo === "string" ? await hashOf(person.photo) : null,
 		// Why it doesn't show in public lists yet.

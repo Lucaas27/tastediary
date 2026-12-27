@@ -1,3 +1,4 @@
+import { written } from "./account-code.ts";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -100,7 +101,7 @@ lists.get("/lists", async (c) => {
 			ORDER BY owner_id <> ?1, created_at, id`,
 		).bind(personId),
 		c.env.DB.prepare(
-			`SELECT list_id, people.id, people.name, ${faceFor("?1")} AS photo, joined_at
+			`SELECT list_id, people.id, people.name, people.code, ${faceFor("?1")} AS photo, joined_at
 			FROM list_people JOIN lists ON lists.id = list_id JOIN people ON people.id = person_id
 			WHERE lists.id IN ${mine} AND ${mayOpen} AND (joined_at IS NOT NULL OR lists.owner_id = ?1)
 				AND NOT ${areApart("?1", "people.id")}
@@ -118,6 +119,7 @@ lists.get("/lists", async (c) => {
 			listId: row.list_id,
 			id: row.id,
 			name: row.name,
+			code: written(row.code),
 			photo: typeof row.photo === "string" ? await hashOf(row.photo) : null,
 			joined: row.joined_at !== null,
 		})),

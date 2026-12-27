@@ -1,3 +1,4 @@
+import { written } from "./account-code.ts";
 import { html, raw } from "hono/html";
 import { inDanger, peopleOnAPage, subjectOf, tidy, whichPeople } from "./safety-lists.ts";
 import type { Row, WhichPeople } from "./safety-lists.ts";
@@ -382,6 +383,8 @@ export function reportPage(nonce: string, page: Report) {
 						<dl>
 							<dt>Reason</dt>
 							<dd>${reasonOf(report)}</dd>
+							<dt>Account code</dt>
+							<dd><a href="/person/${report.person_id}">${written(report.code)}</a></dd>
 							<dt>${subject.isGone ? "What it said" : "What was reported"}</dt>
 							<dd>
 								${
@@ -732,7 +735,7 @@ export function peoplePage(
 		nonce,
 		"People",
 		html`<form method="post" action="/people">
-			${searchFor(name, "/people", "Find by name")}
+			${searchFor(name, "/people", "Find by name or code")}
 			<div class="tabs">
 				${whichPeople.map((one) =>
 					go("tab", html`${kinds[one]} <span>${counts[one]}</span>`, one, 1, one === which),
@@ -741,7 +744,7 @@ export function peoplePage(
 			${which === "banned" ? html`<p><a href="/banned">Banned people who deleted their account</a></p>` : ""}
 			${
 				people.length === 0
-					? html`<p class="muted">${name ? "Nobody here has that in their name." : "Nobody."}</p>`
+					? html`<p class="muted">${name ? "Nobody here has that name or code." : "Nobody."}</p>`
 					: html`<ul class="rows">
 							${people.map(
 								(row) =>
@@ -749,7 +752,10 @@ export function peoplePage(
 										<a href="/person/${row.id}"
 											>${initial(row)}<span class="who"
 												><b>${theirs(row.name)}</b
-												><small>Joined ${dayOf(row.created_at)}</small></span
+												><small
+													>${written(row.code)}, ${waysIn[String(row.ways)] ?? "no sign-in"}, joined
+													${dayOf(row.created_at)}</small
+												></span
 											><span class="end"
 												>${chip(row)}${row.reports ? html`<small>${countOf(Number(row.reports), "report", "reports")}</small>` : ""}</span
 											></a
@@ -771,17 +777,22 @@ export const bannedPage = (nonce: string, found: Array<Row>) =>
 		"Banned, account deleted",
 		html`<p class="muted">
 				People you banned who then deleted their account. They can’t make a new one with the same
-				sign-in. Nothing here says whose each was, so ask them which day they deleted it.
+				sign-in. If one of them writes to you, ask for their account code.
 			</p>
 			${
 				found.length === 0
 					? html`<p>There are none.</p>`
 					: html`<ul class="rows">
 							${found.map(
-								({ hash, created_at }) =>
+								({ hash, created_at, code, reason }) =>
 									html`<li>
 										<div class="act">
-											<span class="who"><b>Deleted on ${when(created_at)}</b></span
+											<span class="who"
+												><b>${written(code) ?? "No code"}</b
+												><small
+													>${reason === null ? "No reason" : reasonOf({ reason })}, deleted
+													${when(created_at)}</small
+												></span
 											>${button(`/banned/${hash}`, "let-back")}
 										</div>
 									</li>`,
@@ -816,6 +827,10 @@ export const personPage = (nonce: string, row: Row, reports: Array<Row>, can: Ar
 		nonce,
 		"A person",
 		html`<dl class="card facts">
+				<div>
+					<dt>Account code</dt>
+					<dd>${written(row.code)}</dd>
+				</div>
 				<div>
 					<dt>Joined</dt>
 					<dd>${dayOf(row.created_at)}</dd>

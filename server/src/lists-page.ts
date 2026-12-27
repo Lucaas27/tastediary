@@ -1,3 +1,4 @@
+import { written } from "./account-code.ts";
 import { html } from "hono/html";
 import {
 	button,
@@ -93,7 +94,10 @@ export const listPage = (
 		html`<dl class="card facts">
 				<div>
 					<dt>Owner</dt>
-					<dd><a href="/person/${list.owner_id}">${theirs(list.owner)}</a></dd>
+					<dd>
+						<a href="/person/${list.owner_id}">${theirs(list.owner)}</a>
+						<small>${written(list.code)}</small>
+					</dd>
 				</div>
 				<div>
 					<dt>Made</dt>

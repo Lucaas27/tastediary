@@ -1,3 +1,4 @@
+import { written } from "./account-code.ts";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -200,11 +201,16 @@ publicLists.get("/public/people/:person", async (c) => {
 	const isTheirs = `SELECT lists.id FROM lists JOIN list_people AS who ON who.list_id = lists.id
 		WHERE ${isShown} AND who.person_id = ?2`;
 	const person = await c.env.DB.prepare(
-		`SELECT name, ${face}, strftime('%Y-%m', created_at, 'unixepoch') AS joinedIn
+		`SELECT name, code, ${face}, strftime('%Y-%m', created_at, 'unixepoch') AS joinedIn
 		FROM people WHERE id = ?2 AND EXISTS (${isTheirs})`,
 	)
 		.bind(me, id)
-		.first<{ name: string | null; photo: string | null; joinedIn: string }>();
+		.first<{
+			name: string | null;
+			code: string | null;
+			photo: string | null;
+			joinedIn: string;
+		}>();
 	if (!person) {
 		return c.json({ error: "no_person" }, 404);
 	}
@@ -216,6 +222,7 @@ publicLists.get("/public/people/:person", async (c) => {
 	return c.json({
 		id,
 		name: person.name && mild(person.name),
+		code: written(person.code),
 		photo: person.photo && (await hashOf(person.photo)),
 		// Someone new who takes another's name and photo then looks new. The month is all that anyone needs.
 		joinedIn: person.joinedIn,

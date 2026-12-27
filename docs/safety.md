@@ -80,7 +80,9 @@ On the page, open **People** to find anyone by name, whether they were reported 
 
 Suspending or banning asks why, and has room for a note that only you see. Keep what they wrote out of it. A suspension can end by itself after a week, 30 or 90 days, and then they can share again within a minute. A ban lasts until you undo it. The commands ask none of this.
 
-Under **Banned** is a link to people who were banned and then deleted their account. **Unban** there lets that sign-in make a new account.
+Two people can have the same name, so each account has a **code**, such as `K7F2-9QD4`. No two are the same. People see their own in Settings, and each other's on a profile. The search in **People** takes a code, and the question before a suspension or ban repeats it with the day they joined. We have nobody's email address. If someone complains by email about a person, ask them to use Report in the app, or for the code on that person's profile. If you still can't tell which account it is, don't ban anyone.
+
+Under **Banned** is a link to accounts that were banned and then deleted, with their code and why. **Unban** there lets that person make a new account.
 
 For the commands, the list of reports names the person each is about, and how many there have been. They take that person's ID, and leave the reports waiting, so close those too.
 

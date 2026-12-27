@@ -1,5 +1,6 @@
 // What waits for us and what is held, for the commands in `server/safety/` and the owner's page alike.
 
+import { hasCode } from "./account-code.ts";
 import { photosFor } from "./photo-checks.ts";
 import { isPhotoWaiting, shownVisits } from "./public-lists.ts";
 import { hiddenPhotos, isByItself } from "./hold.ts";
@@ -36,7 +37,7 @@ export const urgentAbout = `(SELECT reports.id FROM reports WHERE reports.person
 /** What we need to know of each report, for those that match `which`. The urgent ones come first. */
 export const reportsThat = (
 	which: string,
-) => `SELECT reports.*, people.name, datetime(reports.created_at, 'unixepoch') AS sent,
+) => `SELECT reports.*, people.name, people.code, datetime(reports.created_at, 'unixepoch') AS sent,
 	(SELECT count(*) FROM reports AS other WHERE other.person_id = reports.person_id) AS about_them,
 	(SELECT iif(for_good, ', banned', ', suspended') FROM suspensions
 		WHERE person_id = reports.person_id) AS stopped,
@@ -82,7 +83,9 @@ export const holds = `SELECT id, date(held_at, 'unixepoch') AS held, date(until,
 			FROM held_reports AS held ORDER BY held_at, id`;
 
 /** Accounts, for us to find one. Only what tells two apart, and nothing from anyone's diary. */
-const peopleThat = (which: string) => `SELECT people.id, people.name, people.created_at,
+const peopleThat = (
+	which: string,
+) => `SELECT people.id, people.name, people.code, people.created_at,
 	(SELECT group_concat(provider, ', ' ORDER BY provider) FROM sign_ins WHERE person_id = people.id) AS ways,
 	(SELECT count(*) FROM lists WHERE owner_id = people.id AND audience <> 'me') AS lists,
 	(SELECT count(*) FROM reports WHERE person_id = people.id) AS reports,
@@ -99,7 +102,7 @@ const areThey: Record<WhichPeople, string> = {
 	suspended: "suspensions.for_good = 0",
 	banned: "suspensions.for_good = 1",
 };
-const isNamed = "(?1 = '' OR instr(lower(people.name), lower(?1)))";
+const isNamed = `(?1 = '' OR instr(lower(people.name), lower(?1)) OR ${hasCode("?1")})`;
 /** The newest first, whose name has ?1 in it, after the first ?2 of them. */
 export const peopleNamed = (which: WhichPeople) =>
 	`${peopleThat(`${isNamed} AND ${areThey[which]}`)} LIMIT ${peopleOnAPage} OFFSET CAST(?2 AS INTEGER)`;
@@ -108,9 +111,9 @@ export const countPeople = `SELECT ${whichPeople
 	.map((which) => `count(*) FILTER (WHERE ${areThey[which]}) AS ${which}`)
 	.join(", ")}
 	FROM people LEFT JOIN suspensions ON suspensions.person_id = people.id WHERE ${isNamed}`;
-/** Sign-ins of people we banned who then deleted their account. Nothing says whose each was. */
-export const bannedSignIns =
-	"SELECT hash, created_at FROM banned_sign_ins ORDER BY created_at DESC, hash";
+/** Accounts that we banned and that were then deleted, each once, whichever ways it had to sign in. */
+export const bannedSignIns = `SELECT min(hash) AS hash, max(created_at) AS created_at, code, reason
+	FROM banned_sign_ins GROUP BY coalesce(code, hash) ORDER BY created_at DESC, hash`;
 export const personWith = peopleThat("people.id = ?1");
 /** Nobody: whoever looks as this sees what a stranger does. */
 export const stranger = "";
@@ -129,7 +132,7 @@ export const listsNamed = `SELECT found.*,
 export const countLists = `SELECT count(*) AS lists FROM lists AS listed
 	JOIN people AS owner ON owner.id = listed.owner_id WHERE ${isListNamed} AND ?1 = ''`;
 /** Public list ?2, and how many visits a stranger sees in it. */
-export const listWith = `SELECT listed.id, listed.name, listed.owner_id, owner.name AS owner, listed.created_at,
+export const listWith = `SELECT listed.id, listed.name, listed.owner_id, owner.name AS owner, owner.code, listed.created_at,
 	suspensions.since, (SELECT count(*) ${shownVisits} AND lists.id = listed.id) AS visits
 	FROM lists AS listed JOIN people AS owner ON owner.id = listed.owner_id
 	LEFT JOIN suspensions ON suspensions.person_id = owner.id
