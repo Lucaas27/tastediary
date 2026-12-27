@@ -60,15 +60,9 @@ Read all of it before launch, and whenever a new company, a paid plan or a new k
 | AI on Cloudflare reads them, and may be outside the UK | `server/src/ai.ts`, the only code that asks an AI. The model runs at Cloudflare, not at the company that made it. Another model there keeps the sentence true. Another company doesn't |
 | We don't keep the words or the places, and they aren't used to train AI | Nothing about them is written to a table, a log, an error or an email: `server/test/voice.test.ts` looks. `collectLog: false` and `skipCache: true` in `server/src/ai.ts`, and logs are off on the gateway `tastediary` too. Never turn them on. Cloudflare's [use of data](https://developers.cloudflare.com/workers-ai/platform/data-usage/) says that it keeps neither what is asked nor the answer once it is given, unless the law makes it, and trains nothing on them. Read it again before changing the model |
 | We count uses each day, and delete the count within two days | `voice_counts`, and `forgetUses` in `server/src/ai-limits.ts`. It keeps who, the day and a number. Days that are over go with the next use by anyone, or with the check that the live server runs three times a day. Copies of the database hold it for longer, as "Safety copies" on the page says. The months hold only what everyone cost |
-
-### What should I order? is off, and not on the page yet
-
-The page needs its words before anyone can use it, with Lucas's yes. What the server does already:
-
-- `orderFrom` in `server/src/order-picks.ts` turns down anything but the lines of a menu, their prices, and a short summary of taste. No names of people, notes, places, days or pictures.
-- The AI gets all of the summary, with **what someone never eats, which can hint at health or religion**. That needs a line of its own on the page.
-- The same AI on Cloudflare reads it, with the same settings as for voice, and nothing is kept or logged: `server/test/what-to-order.test.ts` looks.
-- `order_counts` keeps who, the day and a number, as `voice_counts` does. `forgetUses` in `server/src/ai-limits.ts` deletes it within two days.
+| With What should I order? we get the words on the menu and a short summary of taste, with what someone never eats if they said so. No names of people, notes, places, days or pictures | `orderFrom` in `server/src/order-picks.ts` turns down anything else |
+| The same AI reads them, we don't keep them, and they aren't used to train AI | The same code and settings as for voice, and `server/test/what-to-order.test.ts` looks that nothing is written down |
+| We count those uses each day too, and delete the count within two days | `order_counts`, and `forgetUses` in `server/src/ai-limits.ts`, as for voice |
 
 ## Other companies
 

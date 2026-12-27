@@ -62,11 +62,10 @@ export default defineConfig(({ mode }) => {
 					simple: { limit: 3, period: 60 },
 				}),
 				// "What should I order?" asks the same AI, with counts of its own: see src/order-limits.ts. 0 in
-				// any of the three switches it off for everyone. It has never been on. The owner agrees the
-				// numbers, and the words on the privacy page, before it is.
-				ORDER_A_DAY_EACH: bindings.text("0"),
-				ORDER_A_DAY_IN_ALL: bindings.text("0"),
-				ORDER_DOLLARS_A_MONTH: bindings.text("0"),
+				// any of the three switches it off for everyone. The owner agreed these on 27 December 2026.
+				ORDER_A_DAY_EACH: bindings.text("10"),
+				ORDER_A_DAY_IN_ALL: bindings.text(isTest ? "100" : "500"),
+				ORDER_DOLLARS_A_MONTH: bindings.text(isTest ? "0.50" : "5"),
 				// For one person in a minute.
 				ORDER_LIMIT: bindings.rateLimit({
 					namespace: isTest ? "2024" : "2023",
