@@ -159,12 +159,15 @@ export async function makeGuess(code: string, text: string) {
 
 /** Looks at each again, so that a new time or a deleted dinner is known here too. */
 export async function refreshInvited() {
-  for (const { id, invitation } of invited) {
-    const code = codes[id];
-    if (!code) continue;
-    if (Date.parse(invitation.ends) <= Date.now()) forget(code);
-    else await lookAt(code).catch(() => undefined);
-  }
+  await Promise.all(
+    invited.map(async ({ id, invitation }) => {
+      const code = codes[id];
+      if (!code) return;
+      if (Date.parse(invitation.ends) <= Date.now()) return forget(code);
+      // One that fails leaves the others alone.
+      await lookAt(code).catch(() => undefined);
+    }),
+  );
 }
 
 /** Leaves none of them on this phone. The link still opens it again. */

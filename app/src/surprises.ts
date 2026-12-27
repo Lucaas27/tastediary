@@ -119,6 +119,8 @@ function keep(next: Planned[]) {
 const slot = "surprise-codes";
 const keychain = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 let codes = readCodes(slot);
+/** The codes that the keychain has. The same object as `codes`, unless saving them failed. */
+let savedCodes = codes;
 
 /** Codes by the ID of what each opens. */
 export function readCodes(name: string): Record<string, string> {
@@ -140,9 +142,11 @@ export const saveCodes = (name: string, all: Record<string, string>) =>
 async function keepCodes(next: Record<string, string>) {
   codes = next;
   try {
-    await saveCodes(slot, codes);
+    await saveCodes(slot, next);
+    savedCodes = next;
   } catch {
-    // It can be shared until the app closes.
+    // It can be shared until the app closes. The surprise's page says so, and this is tried again
+    // whenever we ask what is planned.
   }
 }
 
@@ -150,6 +154,8 @@ async function keepCodes(next: Record<string, string>) {
 const linkTo = (code: string) => `${serverAddress}/surprise#${code}`;
 /** Undefined on another phone than the one it was planned on. */
 export const linkOf = (id: string) => (codes[id] ? linkTo(codes[id]) : undefined);
+/** Whether its link will still be here after the app closes. */
+export const isLinkSaved = (id: string) => savedCodes[id] === codes[id];
 export const isMyCode = (code: string) => Object.values(codes).includes(code);
 
 export const readPlanned = () => planned;
@@ -183,7 +189,10 @@ export async function refreshPlanned() {
     if (changes !== before) return;
     keep(answer.surprises.filter(isPlanned));
     const left = Object.entries(codes).filter(([id]) => planned.some((one) => one.id === id));
-    if (left.length < Object.keys(codes).length) await keepCodes(Object.fromEntries(left));
+    if (left.length < Object.keys(codes).length || savedCodes !== codes) {
+      await keepCodes(Object.fromEntries(left));
+      tell();
+    }
   } catch {
     // No signal.
   }

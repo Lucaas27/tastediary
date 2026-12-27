@@ -4,7 +4,14 @@ import { useCallback } from "react";
 import { Platform, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { messageFor, whenWords } from "../../surprise-words";
-import { deleteSurprise, linkOf, refreshPlanned, startOf, usePlanned } from "../../surprises";
+import {
+  deleteSurprise,
+  isLinkSaved,
+  linkOf,
+  refreshPlanned,
+  startOf,
+  usePlanned,
+} from "../../surprises";
 import { useTheme } from "../../theme";
 import { Button, RoundButton } from "../../ui/button";
 import { useConfirm } from "../../ui/confirm";
@@ -101,6 +108,11 @@ export default function PlannedScreen() {
             {problem ? (
               <Text accessibilityRole="alert" weight={600}>
                 {problem}
+              </Text>
+            ) : null}
+            {link && !isLinkSaved(id) ? (
+              <Text accessibilityRole="alert" weight={600}>
+                This phone couldn’t save the link. Share it now, before you close the app.
               </Text>
             ) : null}
             {link ? (

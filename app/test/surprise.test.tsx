@@ -7,7 +7,7 @@ import { Alert, Share } from "react-native";
 import { readAccount, signIn } from "../src/account";
 import { anotherClue, clueKinds, noteCluesSent, readyClues, suggestClues } from "../src/clues";
 import { db } from "../src/db";
-import { forgetInvited, readInvited, refreshInvited } from "../src/invitations";
+import { forgetInvited, lookAt, readInvited, refreshInvited } from "../src/invitations";
 import { reloadPlaces, saveVisit, saveWant } from "../src/places";
 import { forgetSetting, readSetting, saveSetting } from "../src/settings";
 import { setAlerts, turnAlerts } from "../src/surprise-alerts";
@@ -19,7 +19,7 @@ import {
   refreshPlanned,
   type Surprise,
 } from "../src/surprises";
-import { signOutAndClear } from "../src/sync";
+import { deleteEverything, signOutAndClear } from "../src/sync";
 import { daysAfter, timeName, ukClock, ukMoment, ukToday } from "../src/uk-time";
 
 jest.mock("expo-crypto", () => jest.requireActual("node:crypto"));
@@ -94,7 +94,7 @@ function answer(method: string, path: string, body: Record<string, unknown>, key
     const profile = { id: "sam", name: "Sam", photo: null, signIns: ["apple"] };
     return Response.json({ key: "key", profile });
   }
-  if (path === "/sign-out") return none();
+  if (path === "/sign-out" || path === "/me/delete") return none();
   if (!path.startsWith("/surprises")) throw new Error("no signal");
   if (isOff) return Response.json({ error: "not_found" }, { status: 404 });
   if (path === "/surprises/look") {
@@ -370,6 +370,29 @@ describe("planning one", () => {
     expect(screen.queryByText("Surprise someone with dinner")).toBeNull();
   });
 
+  it("shows nothing of it while the server has it off, and a visit is added as before", async () => {
+    isOff = true;
+    await signInAsSam();
+    await act(refreshPlanned);
+    saveWant(place);
+    for (const [address, words] of [
+      ["/", "Where did you last eat or drink?"],
+      ["/lists", "Discover"],
+      [`/place/${wantId()}`, "On your want to try list"],
+      ["/notifications", "Notifications"],
+    ] as const) {
+      await open(address);
+      expect((await screen.findAllByText(words)).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/surprise/i)).toBeNull();
+      expect(screen.queryByLabelText(/surprise/i)).toBeNull();
+    }
+    await open(`/log?placeId=${wantId()}`);
+    await press("8");
+    await press("Save visit");
+    expect(db.getAllSync("SELECT score FROM visits")).toEqual([{ score: 8 }]);
+    expect(scheduled.size).toBe(0);
+  });
+
   it("asks someone without an account to sign in, and keeps what they wrote", async () => {
     saveWant(place);
     await open(`/place/${wantId()}`);
@@ -408,6 +431,33 @@ describe("planning one", () => {
     await press("Make the link");
     await waitFor(() => expect(share).toHaveBeenCalled());
     expect(readSetting("surprise-draft")).toBeUndefined();
+  });
+
+  it("says so when the phone can't save the link, which can still be shared, and tries again", async () => {
+    await signInAsSam();
+    jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error("no keychain"));
+    await act(async () => void (await planSurprise(surprise())));
+    const words = "This phone couldn’t save the link. Share it now, before you close the app.";
+    isDown = true;
+    await open("/planned/s1");
+    expect(await screen.findByText(words)).toBeOnTheScreen();
+    await press("Share the link again");
+    expect(share.mock.calls[0][0].message).toMatch(code);
+    expect(SecureStore.getItem("surprise-codes")).toBeNull();
+    isDown = false;
+    await act(refreshPlanned);
+    expect(SecureStore.getItem("surprise-codes")).toMatch(code);
+    expect(screen.queryByText(words)).toBeNull();
+  });
+
+  it.each([
+    ["too_large", 413, "That’s too long. Make it shorter."],
+    ["invalid_surprise", 400, "Something here can’t be used. Check what you wrote."],
+    ["invalid_guess", 400, "That guess can’t be used. Try another."],
+  ])("has its own words for %s", async (error, status, words) => {
+    refusal = Response.json({ error }, { status });
+    await signInAsSam();
+    await expect(planSurprise(surprise())).rejects.toThrow(words);
   });
 
   it("says in one line when the most are planned", async () => {
@@ -470,6 +520,27 @@ describe("planning one", () => {
     expect(scheduled.size).toBe(0);
     const all = db.getAllSync<{ value: string }>("SELECT value FROM settings");
     expect(JSON.stringify(all)).not.toMatch(secretWords);
+  });
+
+  it.each([
+    ["signing out", signOutAndClear],
+    ["deleting the account", deleteEverything],
+  ])("keeps no dinner, invitation or alert after %s", async (_, leave) => {
+    allow(true);
+    // Invited to one first, and then planning another.
+    kept = { ...surprise(), id: "s0", guesses: [] };
+    await act(async () => void (await lookAt(code)));
+    await signInAsSam();
+    await act(async () => void (await planSurprise(surprise())));
+    await act(() => setAlerts());
+    expect(scheduled.size).toBe(4);
+    await act(async () => void (await leave()));
+    await act(() => setAlerts());
+    expect(readAccount()).toBeUndefined();
+    expect([readPlanned(), readInvited()]).toEqual([[], []]);
+    expect(SecureStore.getItem("surprise-codes")).toBeNull();
+    expect(SecureStore.getItem("surprise-invitations")).toBeNull();
+    expect(scheduled.size).toBe(0);
   });
 
   it("opens Log a visit from the morning-after alert, with the guest filled in", async () => {
@@ -632,6 +703,39 @@ describe("being invited to one", () => {
     await waitFor(() => expect(scheduled.size).toBe(0));
     expect(readInvited()).toEqual([]);
     expect(screen.queryByText(/surprise dinner/)).toBeNull();
+  });
+
+  it("asks for all of them at once, and one that fails leaves the others alone", async () => {
+    invite();
+    const answers: (() => void)[] = [];
+    const codes = ["a", "b"].map((letter) => letter.repeat(43));
+    let isLate = false;
+    jest.spyOn(globalThis, "fetch").mockImplementation(async (_address, options) => {
+      const { code: mine } = JSON.parse(String(options?.body));
+      if (isLate) await new Promise<void>((resolve) => answers.push(resolve));
+      if (isLate && mine === codes[0]) throw new Error("no signal");
+      return Response.json(invitation({}));
+    });
+    for (const one of codes) await act(async () => void (await lookAt(one)));
+    kept!.meet = "The canal";
+    isLate = true;
+    const asking = refreshInvited();
+    await waitFor(() => expect(answers).toHaveLength(2));
+    for (const finish of answers) finish();
+    await act(() => asking);
+    expect(readInvited().map((one) => one.invitation.meet)).toEqual([
+      "Piccadilly Gardens",
+      "The canal",
+    ]);
+  });
+
+  it("isn't covered by the offer to sign in", async () => {
+    forgetSetting("sign-in-offered");
+    invite();
+    await open(`/surprise?code=${code}`);
+    expect(await screen.findByText("Ana, dinner is a secret")).toBeOnTheScreen();
+    expect(screen).toHavePathname("/surprise");
+    expect(readSetting("sign-in-offered")).toBe("yes");
   });
 
   it("says when a link is over, and lets someone try again without signal", async () => {

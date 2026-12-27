@@ -237,7 +237,7 @@ jest.mock("expo-secure-store", () => {
   return {
     AFTER_FIRST_UNLOCK: 0,
     getItem: (name: string) => kept.get(name) ?? null,
-    setItemAsync: async (name: string, value: string) => void kept.set(name, value),
+    setItemAsync: jest.fn(async (name: string, value: string) => void kept.set(name, value)),
     deleteItemAsync: async (name: string) => void kept.delete(name),
   };
 });

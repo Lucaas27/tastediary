@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Gift, MapPin, Utensils, X } from "lucide-react-native";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   AppState,
@@ -71,11 +71,10 @@ const beforeAsking = 900;
 
 function Surprise({ code, toScore }: { code: string; toScore: boolean }) {
   const router = useRouter();
-  const [invitation, setInvitation] = useState(() => {
-    // Before the first screen underneath offers to sign in, which would cover the invitation.
-    saveSetting("sign-in-offered", "yes");
-    return invitedBy(code)?.invitation;
-  });
+  const [invitation, setInvitation] = useState(() => invitedBy(code)?.invitation);
+  // Before the first screen underneath offers to sign in, which would cover the invitation. That one
+  // does so in an ordinary effect, and those all come after this.
+  useLayoutEffect(() => saveSetting("sign-in-offered", "yes"), []);
   const [isOver, setIsOver] = useState(!code);
   const [problem, setProblem] = useState<string>();
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
