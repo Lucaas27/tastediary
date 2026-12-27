@@ -89,6 +89,11 @@ ${phone("surprise", surprisePicture)}
 ${phone("group", "A shared list called Best flat whites, with two scores for each café")}
 </section>
 
+<section class="row in quiet">
+<div class="last-on-phones">${phone("ask", "The answer to “What did I spend eating out in November?”: £92.50 over 4 visits, with each place and price")}</div>
+<div><h2>Ask your diary</h2><p class="lead">“Where did I have that great ramen last spring?” “What did I spend eating out in November?” Type it or say it. Your iPhone finds the answer in your own visits, even without signal.</p></div>
+</section>
+
 <section class="taste in">
 <div><h2>Find out what you really like</h2><p class="lead">The dishes you love, the places you keep going back to, and a map of everywhere you’ve been.</p></div>
 ${phone("map", "Where you’ve been: a map of the UK with the number of places in each town")}
