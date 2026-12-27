@@ -51,6 +51,8 @@ const usage = `Say which server, then what to do: npm run safety live reports
   keep-hidden PHOTO         leaves it hidden, and its author can’t ask again
   hide-photo PHOTO          hides one again that you let others see
   check-photos on           starts checking shared photos, and off stops it
+  list-private <list>       makes a public list “Only me”
+  list-name <list>          gives a public list a plain name
   voice off                 stops logging by voice, and on lets people use it again
   order off                 the same for “What should I order?”
   banned                    shows the sign-ins of banned people who deleted their account

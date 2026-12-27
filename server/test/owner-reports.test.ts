@@ -132,6 +132,7 @@ async function shared() {
 	const body = {
 		place: { name: `Place ${nasty}` },
 		dishes: [nasty],
+		visitedOn: "2026-12-20",
 		photos: ["p.jpg"],
 		note: nasty,
 		noteShared: true,
@@ -273,16 +274,18 @@ it("isn't at any other address of the server, even for the owner", async () => {
 
 it("answers nothing of the app at its own address", async () => {
 	const { sam } = await shared();
-	for (const path of ["/me", "/lists", "/privacy", "/places/current"]) {
+	for (const path of ["/me", "/privacy", "/places/current"]) {
 		const headers = { Authorization: `Bearer ${sam.key}` };
 		await isHidden(await ask(path, { note: null, headers }));
 		expect((await ask(path, { headers })).status).toBe(404);
 	}
 });
 
-it("has a page of its own at /health, and no answer for the app", async () => {
-	await isHidden(await ask("/health", { note: null }));
-	expect(await read("/health")).toMatch(/^<!DOCTYPE html>/);
+it("has pages of its own at two addresses of the app, and no answer for the app", async () => {
+	for (const path of ["/health", "/lists"]) {
+		await isHidden(await ask(path, { note: null }));
+		expect(await read(path)).toMatch(/^<!DOCTYPE html>/);
+	}
 });
 
 it("does nothing that another site asks for", async () => {
@@ -990,4 +993,66 @@ it("lets back a banned sign-in whose account was deleted, and writes down nothin
 	expect(results).toEqual([{ action: "let-back", about: null }]);
 	expect((await ask("/banned/abc123/do/let-back")).status).toBe(409);
 	expect((await ask("/banned/abc123/do/ban")).status).toBe(404);
+});
+
+it("shows a public list as a stranger sees it, and makes it private or renames it", async () => {
+	await env.DB.prepare("UPDATE lists SET audience = 'me'").run();
+	const { alex, sam, us, visit } = await shared();
+	const hidden = await sam.make("Hidden from everyone");
+	expect(await read("/lists")).toContain("There are none.");
+	expect((await ask(`/list/${us}`)).status).toBe(404);
+	await env.DB.prepare("UPDATE lists SET audience = 'public' WHERE id = ?").bind(us).run();
+	await report(alex, visit);
+
+	const lists = await read("/lists");
+	expect(lists).toContain(`href="/list/${us}"`);
+	expect(lists).not.toContain(hidden);
+	expect(plain(lists)).toContain("1 visit");
+	expect(plain(lists)).toContain("1 report");
+	const find = async (name: string) =>
+		(await ask("/lists", { form: { name }, headers: ours })).text();
+	expect(await find("sam")).toContain(us);
+	expect(await find("nothing like it")).toContain("No public list or owner");
+
+	const path = `/list/${us}`;
+	const page = await read(path);
+	expect(page).toContain("Place &lt;script&gt;");
+	expect(page).toContain("December 2026");
+	expect(page).not.toMatch(/<script|<img/);
+	expect(page).toContain("Open reports");
+	const photo = `${path}/photo/${sam.id}/v/0`;
+	expect(page).toContain(`href="${photo}"`);
+	expect(await read(photo)).toContain(`src="${photo}/file"`);
+	const file = async (headers: Record<string, string> = { "Sec-Fetch-Site": "same-origin" }) =>
+		ask(`${photo}/file`, { headers });
+	expect(await (await file()).text()).toBe("the visit");
+	expect((await file({})).status).toBe(404);
+	expect((await ask(`${path}/photo/${sam.id}/v/1`)).status).toBe(404);
+	expect((await ask(`/list/${hidden}/photo/${sam.id}/v/0`)).status).toBe(404);
+
+	// A phone can send a month that there isn't.
+	await env.DB.prepare(
+		"UPDATE diary SET body = json_set(body, '$.visitedOn', '2026-13-20') WHERE person_id = ?",
+	)
+		.bind(sam.id)
+		.run();
+	expect((await ask(path)).status).toBe(200);
+
+	// Where a child may be in danger, no photo of theirs may be opened.
+	await env.DB.prepare("UPDATE reports SET reason = 'child_in_danger'").run();
+	expect(await read(path)).not.toContain(photo);
+	expect((await file()).status).toBe(404);
+	await env.DB.prepare("UPDATE reports SET reason = 'unkind'").run();
+
+	await press(`${path}/do/list-name`);
+	expect(await read(path)).toContain("<bdi>List</bdi>");
+	const { question, to } = await press(`${path}/do/list-private`);
+	expect(question).toContain("nobody else can open it");
+	expect(to).toBe("/lists");
+	expect((await ask(path)).status).toBe(404);
+	expect((await ask(`/list/${hidden}/do/list-private`)).status).toBe(409);
+	expect(await count(`lists WHERE id = '${us}' AND audience = 'me'`)).toBe(1);
+	const { results } = await env.DB.prepare("SELECT about FROM safety_log").all();
+	expect(results).toEqual([{ about: null }, { about: null }]);
+	expect(await count("reports WHERE handled_at IS NULL")).toBe(1);
 });

@@ -11,6 +11,7 @@ Open the link in the email, or `https://reports.tastediary.app`, and sign in. It
 - To lift a suspension or a ban later, open the person under **Suspended or banned**.
 - At the bottom is what was done lately. That is all that we write down: what, when and on which report. It goes after a year, or with the account.
 
+- **Lists** has every public list, with a search by its name or its owner's. One shows what anyone sees in Discover, without the comments, and each photo only after a tap. **Make private** and **Rename to "List"** need no report, and leave open those that there are. Nothing here shows a list that isn't public.
 - **Health** shows how many accounts there are, how much of each limit is used, and the switches for photo checks, voice and "What should I order?". A feature without limits in `server/cloudflare.config.ts` can't be switched on there. "What we rely on" links to the status page of each service.
 
 ## With commands
