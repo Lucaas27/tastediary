@@ -61,7 +61,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 <div class="short">
 <ul>
-<li>Your diary is private unless you put a visit in a list you share. People you share scores with also see your average for each place.</li>
+<li>Your diary is private unless you put a visit in a list you share, or tag someone you share meals with. They also see your average for each place.</li>
 <li>There are no ads and no tracking, and we don’t sell what you write.</li>
 <li>We don’t store where you are.</li>
 <li>You can delete your account, and everything in it, in Settings.</li>
@@ -82,7 +82,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <li><strong>Your devices.</strong> The model of each device you’re signed in on, such as iPhone 17, the version of the app on it, and the day it was last used. This lets you see them in Settings and sign them out, and tells us which versions are still in use. We delete it when you sign out, or after a year without use.</li>
 <li><strong>Your diary.</strong> Places, dates, scores, dishes and how you rated them, prices, notes, photos, who you were with, and places you want to try, with the link to where you saw them.</li>
 <li><strong>Your lists.</strong> Who is in them, invitations, comments, reactions, and the places to try you say you’re interested in. An unused invitation link is kept as a scrambled code, works for one person once, and expires after 14 days. A list can have up to 20 unused links.</li>
-<li><strong>People you share scores with.</strong> Who they are, their names in your diary, and scores you hide. Unused invites are kept as scrambled codes for 14 days, and a no to a request for 30 days.</li>
+<li><strong>People you share meals with.</strong> Who they are, their names in your diary, and scores you hide. Who is tagged in each meal, and who said they weren’t there. Unused invites are kept as scrambled codes for 14 days, and a no to a request for 30 days.</li>
 <li><strong>Surprise dinners.</strong> If you plan one, we keep your guest’s name, the place, when and where you’ll meet, your clues and their guesses. Anyone with the link can see these and your name, but the place only from dinner time. The link stops working a week after the dinner, and we delete everything within a day of that.</li>
 <li><strong>Notifications.</strong> If you switch them on, a code from Apple that lets us reach your phone. We delete it when you switch them all off or sign out. We keep counts for the current UTC day so one person can send you up to 20 notifications, and everyone together up to 60. Counts from earlier days are deleted.</li>
 <li><strong>Safety.</strong> Who you’ve blocked, what you report, and that we stopped you from sharing and when, if we did. If we stopped you from sharing, why, until when, and a short note about it. We delete these with your account. A report keeps a copy of the words you reported. If it’s about a visit or a person, it also keeps a copy of what others could see of the visit or profile, with its photos. The result of the check on each photo, whether you asked us to look again, and what we decided and when.</li>
@@ -96,9 +96,9 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 <h2>Who can see it</h2>
 <ul>
-<li><strong>Only you</strong> see your prices, who you were with, how you rated each dish, and any note you haven’t chosen to share. Links you saved with a place stay private to you.</li>
+<li><strong>Only you</strong> see your prices, and notes you haven’t chosen to share. Who you were with and how you rated dishes stay private too, unless you tag someone you share meals with. Links you saved with a place stay private to you.</li>
 <li><strong>People in a list with you</strong> see your name, photo and account code, the visits you put there, and your comments and reactions. A visit shows its place, day, score, dishes and photos. They also see the places to try you put there, and which ones you say you’re interested in. Nobody outside the list sees either.</li>
-<li><strong>People you share scores with</strong> see your name, photo, account code and average score for each place. A new score can show you went there lately. They don’t see your visits, or places you added by hand. You both agree first, and you can hide a score or stop at any time. Visits in shared lists still show.</li>
+<li><strong>People you share meals with</strong> see the meals you tag them in: place, day, score, dishes and how you rated them, photos, and who was there. So does everyone else tagged in that meal. Anyone you don’t share meals with is counted, not named. They also see your name, photo, account code and average score for each place. A new score can show you went there lately. You both agree first, and you can hide a score or stop at any time. Hiding a score doesn’t hide a meal you tagged them in.</li>
 <li><strong>Anyone with an account</strong> can see the same in a public list. They see the month of each visit, not the day. If you joined someone else’s list that is public, your visits show there only if you agree. Your scores there also count in a place’s average, which shows no names and needs at least three people. If you comment or react on a public list, your name and photo show with it. The month you joined shows on your profile in public lists.</li>
 <li><strong>We</strong> look at someone’s entries only to act on a report, fix a problem they ask us about, or if the law requires it.</li>
 </ul>
@@ -119,7 +119,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <li><strong>Cloudflare</strong> runs our server and stores accounts, diaries and photos, in western Europe. It also passes on the messages you send us. Cloudflare keeps records of traffic to our server, with the address asked for and your internet address, for up to 31 days. It works around the world, so some information may be handled outside the UK, under contract terms that UK law accepts for this. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a>.</li>
 <li><strong>GitHub</strong> makes a safety copy of our database each night. One of its computers holds the copy, without photos, for a few minutes, puts it in Cloudflare’s storage and deletes it. This may happen outside the UK.</li>
 <li><strong>OpenFreeMap</strong> sends the map to your phone. It can see your internet address and which area of the map you look at, but not who you are. See <a href="https://openfreemap.org/privacy/">OpenFreeMap’s privacy policy</a>.</li>
-<li><strong>Apple and Google</strong> handle signing in, if you use them, under their own privacy policies. Apple also runs the inbox that receives your messages to us, and delivers notifications if you switch them on. Those name a person and a list, not what was said.</li>
+<li><strong>Apple and Google</strong> handle signing in, if you use them, under their own privacy policies. Apple also runs the inbox that receives your messages to us, and delivers notifications if you switch them on. Those name a person, and a list if it’s about one. They never say what was said or where you ate.</li>
 <li><strong>Google</strong> also checks photos you share, and your profile photo. We send only the photo, not your name. Google doesn’t store it or use it to train its systems.</li>
 </ul>
 <p>We share your information with nobody else, unless the law requires it.</p>

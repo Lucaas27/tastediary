@@ -219,6 +219,17 @@ Two people can agree to share scores, without a list. The server's part is `serv
 
 `sharesWith` in `server/src/safety.ts` is the one rule for what they see of each other because of it. They can also ask each other into a list without a link. `hidden_scores` holds the real places whose score someone keeps to themselves.
 
+## Sharing meals
+
+People who share scores can agree to share meals too. The server's part is `server/src/meals.ts`. See [the decision](adr/2026-12-27-tagging-someone-shares-the-meal.md).
+
+1. Both say yes, with the first yes from a new app or later through `PUT /sharing/people/:person/meals`. The server then gives both the same `agreement`, a random key.
+2. The app writes `sharedWith` in a visit: each person's ID, the name for them that is on the visit, and that key.
+3. When the visit is saved, `fileMeals` works out `meal_people` from it. Those who are new hear of it, if the meal was today or in the two days before.
+4. `GET /meals` gives someone the meals they are tagged in, 100 at a time. `PUT /meals/:person/:visit/not-there` takes them off one.
+
+`maySeeMeal` in `server/src/safety.ts` is the one rule for who sees a meal, its photos and the faces at it. `forGuests` picks what they get.
+
 ## Surprise dinners
 
 Someone plans a dinner in the app and sends a link. The guest opens it in a browser, without the app or an account. `SURPRISES` in `server/cloudflare.config.ts` switches it off for everyone with anything but "on". To switch it off at once, without a deploy, use Health on [the page for reports](safety.md#on-the-page), which writes it in `switched_off` and can't turn on what the settings have off. Each request reads one row for that. If the database doesn't answer, the routes say `server_error` as others do, and the page goes on asking. While it is off, the routes answer as if they didn't exist, and `/surprise` says that the link doesn't work.
@@ -251,6 +262,8 @@ Settings has a switch for each kind (`app/src/notices.ts`), and the iPhone asks 
 - Sending happens after the answer to the phone, and a problem there never undoes what was saved. Nothing is tried again.
 - When Apple says that a phone is gone, its address is deleted.
 - The test server uses Apple's test service, which reaches only development builds. The live one reaches only TestFlight and App Store builds.
+
+Alerts about surprise dinners don't go through the server or Apple. The phone sets them for itself (`app/src/surprise-alerts.ts`), and corrects them each time the app is opened.
 
 ## Writing to us
 

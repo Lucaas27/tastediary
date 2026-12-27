@@ -3,7 +3,7 @@
 ## Decision
 
 - A visit in an account has a new field, `dishRatings`: a list of a dish's name and `loved`, `ok` or `not-again`. The list of dishes stays as it was, only names.
-- Only the person who wrote them gets them. They are in no shared list, public page, dish idea or report. `server/test/dish-ratings.test.ts` asks every address as someone else, also those added later.
+- Only the person who wrote them gets them, and since 27 December 2026 those they tagged as being there: see "Tagging someone shares the meal". They are in no shared list, public page or dish idea, and in a report only when it is about such a meal. `server/test/dish-ratings.test.ts` asks every address as someone else, also those added later.
 - The app always sends the field, and an empty list when there are none. If a change leaves it out, the server keeps the ratings it has.
 - A rating for a dish that isn't on the visit any more means nothing, and goes with the next change.
 - "Would I go back?" is gone from every screen, from the download and from what others get. The answers already given are deleted for good, on the server and on phones, once the version with ratings is on the owner's phone. The owner approved that on 26 December 2026. Older apps still send theirs, so the database drops them as they come in (`server/migrations/0026_no_would_go_back.sql`). No visit counts as changed because of it. Copies in reports and held reports stay as they were, because they are the record of what was reported, and go with them.

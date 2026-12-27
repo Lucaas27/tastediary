@@ -14,6 +14,7 @@ import {
 import { db, fromLists } from "./db";
 import { forgetDraft } from "./draft";
 import { forgetHaving } from "./having";
+import { forgetInvited } from "./invitations";
 import { forgetTaste } from "./my-taste";
 import { turnOrder } from "./order-choice";
 import {
@@ -669,6 +670,7 @@ function clearDiary() {
   forgetSetting("taste-asked");
   forgetTaste();
   forgetHaving();
+  forgetInvited();
   clearLeftoverPhotos();
   reloadPlaces();
 }

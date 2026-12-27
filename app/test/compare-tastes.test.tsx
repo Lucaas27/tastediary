@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
 import { renderRouter } from "expo-router/testing-library";
 import { signIn } from "../src/account";
-import { closestTo, compareTastes } from "../src/compare-tastes";
+import { closestFirst, compareTastes } from "../src/compare-tastes";
 import { db } from "../src/db";
 import { groupPlaces } from "../src/list-places";
 import type { SharedEntry } from "../src/lists";
@@ -76,11 +76,11 @@ describe("the sums", () => {
     ]);
   });
 
-  it("starts from whoever has the most in common", () => {
+  it("puts whoever has the most in common first, and keeps the list's order otherwise", () => {
     const places = groupPlaces([...both("One", 8, 8), entry("mina", "Two", 8)]);
-    expect(closestTo(places, "alex", ["mina", "sam"])).toBe("sam");
-    expect(closestTo(places, "alex", ["mina"])).toBe("mina");
-    expect(closestTo(places, "alex", [])).toBeUndefined();
+    expect(closestFirst(places, "alex", ["mina", "sam"])).toEqual(["sam", "mina"]);
+    expect(closestFirst(places, "alex", ["mina", "tom"])).toEqual(["mina", "tom"]);
+    expect(closestFirst(places, "alex", [])).toEqual([]);
   });
 });
 
@@ -196,7 +196,9 @@ describe("the screen", () => {
     await open();
     expect(await screen.findByText("You and Sam agree on 3 of 3 places")).toBeOnTheScreen();
     expect(screen.getByText("None. You agree on every place.")).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Sam" })).toBeSelected();
+    const row = screen.getAllByRole("button", { name: /^(Sam|Mina)$/ });
+    expect(row.map((one) => one.props.accessibilityLabel)).toEqual(["Sam", "Mina"]);
+    expect(row[0]).toBeSelected();
     await fireEvent.press(screen.getByRole("button", { name: "Mina" }));
     await waitFor(() =>
       expect(screen.getByText(/^You and Mina have both reviewed 1 place in/)).toBeOnTheScreen(),

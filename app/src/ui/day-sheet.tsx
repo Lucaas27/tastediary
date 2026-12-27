@@ -8,13 +8,18 @@ import { MonthGrid, seventh } from "./month-grid";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
 
-/** Pick the day of a visit. Days still to come can't be picked. */
+/**
+ * Pick the day of a visit. Days still to come can't be picked. With `until`, it is for a day from today
+ * up to that one instead.
+ */
 export function DaySheet({
   day,
+  until,
   onDay,
   onClose,
 }: {
   day: string;
+  until?: string;
   onDay: (day: string) => void;
   onClose: () => void;
 }) {
@@ -27,18 +32,26 @@ export function DaySheet({
   const year = month.getFullYear();
   const index = month.getMonth();
   const isThisMonth = year === now.getFullYear() && index === now.getMonth();
-  const move = (by: number) => setMonth(new Date(year, index + by, 1));
+  const end = until ? toDate(until) : now;
+  const isLast = year === end.getFullYear() && index === end.getMonth();
+  const isFirst = until !== undefined && isThisMonth;
+  const move = (by: number) => {
+    if (!(isFirst && by < 0)) setMonth(new Date(year, index + by, 1));
+  };
   const pick = (next: string) => {
     onDay(next);
     onClose();
   };
-  const yesterday = today(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const beside = (days: number) =>
+    today(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
   return (
-    <Sheet title="When was it?" onClose={onClose}>
+    <Sheet title={until ? "When is it?" : "When was it?"} onClose={onClose}>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {[
           { label: "Today", value: today() },
-          { label: "Yesterday", value: yesterday },
+          until
+            ? { label: "Tomorrow", value: beside(1) }
+            : { label: "Yesterday", value: beside(-1) },
         ].map(({ label, value }) => (
           <Button
             key={label}
@@ -55,18 +68,23 @@ export function DaySheet({
         <Text accessibilityLiveRegion="polite" weight={600} size={17} style={{ flex: 1 }}>
           {month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
         </Text>
-        <RoundButton label="Previous month" icon={ChevronLeft} onPress={() => move(-1)} />
+        <RoundButton
+          label="Previous month"
+          icon={ChevronLeft}
+          disabled={isFirst}
+          onPress={() => move(-1)}
+        />
         <RoundButton
           label="Next month"
           icon={ChevronRight}
-          disabled={isThisMonth}
+          disabled={isLast}
           onPress={() => move(1)}
         />
       </View>
-      <MonthGrid month={month} isLast={isThisMonth} onMove={move} steadyRow={dayHeight}>
+      <MonthGrid month={month} isLast={isLast} onMove={move} steadyRow={dayHeight}>
         {(value, date) => {
           const selected = value === day;
-          const disabled = value > today();
+          const disabled = until ? value < today() || value > until : value > today();
           return (
             <Pressable
               accessibilityRole="button"

@@ -31,6 +31,41 @@ export const areApart = (one: string, other: string) => `(${one} <> ${other} AND
 export const sharesWith = (one: string, other: string) => `(EXISTS (SELECT 1 FROM sharing
 	WHERE sharing.person_id = ${one} AND sharing.other_id = ${other}) AND NOT ${areApart(one, other)})`;
 
+/** Whether both also said yes to sharing the meals that they tag each other in. */
+export const sharesMeals = (one: string, other: string) => `(EXISTS (SELECT 1 FROM sharing
+	WHERE sharing.person_id = ${one} AND sharing.other_id = ${other}
+		AND sharing.agreement IS NOT NULL) AND NOT ${areApart(one, other)})`;
+
+/**
+ * Whether person ?1 may see the visit in `diary` because its author tagged them. Everything that gives
+ * someone a meal, or anything of it, must use this. Its author has it in their own diary.
+ */
+export const maySeeMeal = `(diary.kind = 'visit' AND diary.body IS NOT NULL
+	AND EXISTS (SELECT 1 FROM meal_people AS mine WHERE mine.other_id = ?1
+		AND mine.person_id = diary.person_id AND mine.visit_id = diary.id AND mine.not_there = 0)
+	AND ${sharesMeals("?1", "diary.person_id")}
+	AND NOT EXISTS (SELECT 1 FROM reports WHERE reports.reporter_id = ?1
+		AND reports.person_id = diary.person_id AND reports.entry_id = diary.id
+		AND reports.comment_id IS NULL))`;
+
+/**
+ * Whether person ?1 may know that the one in `guest` was at the meal in `diary`. They needn't share
+ * meals with each other, because they were at the same table. Both share them with its author.
+ */
+export const isAtMeal = `(guest.not_there = 0 AND ${sharesMeals("diary.person_id", "guest.other_id")}
+	AND NOT ${areApart("?1", "guest.other_id")})`;
+
+/** Whether these two were at one meal, and may see each other there. */
+export const wereTogether = async (db: D1Database, personId: string, other: string) =>
+	(await db
+		.prepare(
+			`SELECT 1 FROM meal_people AS guest
+			JOIN diary ON diary.person_id = guest.person_id AND diary.id = guest.visit_id
+			WHERE guest.other_id = ?2 AND ${isAtMeal} AND ${maySeeMeal} LIMIT 1`,
+		)
+		.bind(personId, other)
+		.first()) !== null;
+
 /** Whether the visit in `entry` is one that person ?1 would rather not see, or may not. */
 export const isKeptAway = `(${areApart("?1", "entry.person_id")} OR EXISTS (SELECT 1 FROM reports
 	WHERE reports.reporter_id = ?1 AND reports.person_id = entry.person_id
@@ -83,6 +118,10 @@ const inEachOthers = (who: string) => `(${who} = ?2 AND list_id IN (
 		SELECT id FROM lists WHERE owner_id = ?1))
 	OR (${who} = ?1 AND list_id IN (SELECT id FROM lists WHERE owner_id = ?2))`;
 
+/** Takes the meals of ?1 and ?2 from each other. That they weren't at one stays, or it could come back. */
+export const endMeals = `DELETE FROM meal_people WHERE not_there = 0
+	AND ((other_id = ?1 AND person_id = ?2) OR (other_id = ?2 AND person_id = ?1))`;
+
 /** Rows between ?1 and ?2, whoever of them it was. */
 const betweenThem = `(person_id = ?1 AND other_id = ?2) OR (person_id = ?2 AND other_id = ?1)`;
 
@@ -98,6 +137,7 @@ safety.put("/blocks/:person", async (c) => {
 	await c.env.DB.batch(
 		[
 			"INSERT INTO blocks (person_id, blocked_id) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
+			endMeals,
 			`DELETE FROM sharing WHERE ${betweenThem}`,
 			`DELETE FROM sharing_requests WHERE ${betweenThem}`,
 			`DELETE FROM list_people WHERE ${inEachOthers("person_id")}`,

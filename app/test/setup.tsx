@@ -79,6 +79,10 @@ jest.mock("expo-notifications", () => ({
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   useLastNotificationResponse: jest.fn(),
   clearLastNotificationResponse: jest.fn(),
+  SchedulableTriggerInputTypes: { DATE: "date" },
+  getAllScheduledNotificationsAsync: jest.fn(async () => []),
+  scheduleNotificationAsync: jest.fn(async () => ""),
+  cancelScheduledNotificationAsync: jest.fn(async () => undefined),
 }));
 
 // The phone's database also needs a phone. Node has a real SQLite, so tests run the same SQL.
@@ -233,7 +237,7 @@ jest.mock("expo-secure-store", () => {
   return {
     AFTER_FIRST_UNLOCK: 0,
     getItem: (name: string) => kept.get(name) ?? null,
-    setItemAsync: async (name: string, value: string) => void kept.set(name, value),
+    setItemAsync: jest.fn(async (name: string, value: string) => void kept.set(name, value)),
     deleteItemAsync: async (name: string) => void kept.delete(name),
   };
 });
