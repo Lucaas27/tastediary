@@ -104,7 +104,8 @@ Everything is worked out on the phone, by rules. No AI is asked, and what someon
 - **The order:** places with a score, highest first; then places to try that nobody scored; then places nearby of a kind that someone likes. The score is that of the people eating, else of the others they share a list with, else the public one. One in every three is somewhere none of those eating has been, while there is one.
 - **Below 6 of 10 is never an idea,** whosever score it is: an average, somebody eating's own average, or the latest visit. Nor is a place where every dish they rated is "Not again", or one that is nearly all something they never eat. It never says that a place suits a diet.
 - **"You like ramen"** takes two good visits, and twice as many good as bad ones, or their own word in "Your taste". A kind of place, such as Coffee, takes three.
-- **"Nobody has reviewed this place here yet"** shows only when the phone has every public score of that town.
+- **"No TasteDiary scores yet"** shows only when the phone has every public score of that town.
+- **The files list some places twice.** Of places nearby that nobody scored, two with the same name, number and street within 1 km show once: the one that Overture is surer of, or your own.
 - **The server hears** only the middle of a town from our list, once for each town while the screen is open (`app/src/ui/eat-places.ts`). The name and address of a place come from the place files, before what the scores say.
 
 ## What should I order?

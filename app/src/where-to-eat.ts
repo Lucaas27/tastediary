@@ -17,7 +17,7 @@ import { neverFinder } from "./never";
 import { wantKey } from "./outbox";
 import { type Kind, kinds, type Place, type PlaceInfo, type Want } from "./places";
 import type { Food, PlaceRow, Position } from "./squares";
-import { metresBetween, placeOf } from "./uk-places";
+import { doorOf, metresBetween, placeOf } from "./uk-places";
 
 // "Where should I eat?" Works out the ideas and their order from the diary, the lists that this phone
 // keeps, the scores in public lists and the files of UK places. It asks nobody and draws nothing. The
@@ -33,6 +33,8 @@ const oneNewIn = 3;
 const mostUnscored = 60;
 /** Less sure ones are too often closed. The map leaves them out too. */
 const sureEnough = 0.5;
+/** Two entries with the same name, number and street are one place, unless they are further apart. */
+const sameDoor = 1000;
 
 export type PublicScore = PlaceInfo & {
   overtureId: string;
@@ -493,6 +495,7 @@ function unscored(
   }
 
   const byLike = new Map<string, Idea[]>();
+  const nearby: { idea: Idea; sure: number }[] = [];
   for (const row of rows) {
     if (row[6] < sureEnough) continue;
     const place = placeOf(row, here);
@@ -521,7 +524,23 @@ function unscored(
       knowsPublic: knowsPublic(place),
       shared: [],
     };
-    add(byLike, keyOf(likes.fancy), idea);
+    nearby.push({ idea, sure: row[6] });
+  }
+  // The files list some places twice. Yours stays, and then the one that Overture is surer of.
+  const doors = new Map<string, PlaceInfo[]>();
+  const isListed = (place: PlaceInfo) => {
+    const door = doorOf(place);
+    if (!door) return false;
+    const listed = doors.get(door)?.some(({ position }) => {
+      return position && place.position && metresBetween(position, place.position) <= sameDoor;
+    });
+    if (!listed) add(doors, door, place);
+    return listed;
+  };
+  for (const { place } of known.values()) isListed(place);
+  nearby.sort((a, b) => b.sure - a.sure || a.idea.metres - b.idea.metres);
+  for (const { idea } of nearby) {
+    if (!isListed(idea.place)) add(byLike, keyOf(idea.likes!.fancy), idea);
   }
   const order = [...liked.values()]
     .sort(

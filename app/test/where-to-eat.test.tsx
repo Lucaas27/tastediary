@@ -142,7 +142,7 @@ describe("the order", () => {
     ).toEqual([
       "Mine 7: You gave it 7.",
       "Wanted -: You want to try it.",
-      "Noodle Yard -: You like ramen. Nobody has reviewed this place here yet.",
+      "Noodle Yard -: You like ramen. No TasteDiary scores yet.",
     ]);
   });
 
@@ -265,7 +265,7 @@ describe("what someone likes", () => {
 
   it("counts a loved dish, and what they said themselves", () => {
     const loved = { dishes: ["Ramen"], dishRatings: [{ dish: "Ramen", rating: "loved" as const }] };
-    const love = "Noodle Yard -: You love ramen. Nobody has reviewed this place here yet.";
+    const love = "Noodle Yard -: You love ramen. No TasteDiary scores yet.";
     expect(likes({ places: [been("Broth", 9000, [visit(7, loved), visit(7, loved)])] })).toEqual([
       love,
     ]);
@@ -276,21 +276,20 @@ describe("what someone likes", () => {
   });
 
   it("never says that nobody has reviewed it when we can't know", () => {
-    const line = "Noodle Yard -: You like ramen. We don’t know of a review of this place yet.";
+    const line = "Noodle Yard -: You like ramen. We don’t know of a TasteDiary score yet.";
     expect(likes({ places: ramenFan, publicScores: undefined })).toEqual([line]);
     expect(likes({ places: ramenFan, publicScores: open([], true) })).toEqual([line]);
   });
 
   it("isn't needed for a kind they picked", () => {
     expect(likes({ fancy: { food: "ramen" } })).toEqual([
-      "Noodle Yard -: Nobody has reviewed this place here yet.",
+      "Noodle Yard -: No TasteDiary scores yet.",
     ]);
     expect(likes({ fancy: { food: "thai" } })).toEqual([]);
   });
 
   it("calls it what they had or said", () => {
-    const line = (words: string) =>
-      `Noodle Yard -: You ${words}. Nobody has reviewed this place here yet.`;
+    const line = (words: string) => `Noodle Yard -: You ${words}. No TasteDiary scores yet.`;
     expect(likes({ taste: { loves: ["Noodles"], notKeen: [], neverEats: [] } })).toEqual([
       line("love noodles"),
     ]);
@@ -390,8 +389,8 @@ describe("a group", () => {
         publicScores: open([]),
       }),
     ).toEqual([
-      "Noodle Yard -: You all like ramen. Nobody has reviewed this place here yet.",
-      "Pizza Place -: Sam likes pizza. Nobody has reviewed this place here yet.",
+      "Noodle Yard -: You all like ramen. No TasteDiary scores yet.",
+      "Pizza Place -: Sam likes pizza. No TasteDiary scores yet.",
     ]);
   });
 });
@@ -498,4 +497,55 @@ it("is quick with a very large diary", () => {
   const took = performance.now() - from;
   // Far more than it takes, so that a busy computer passes too.
   expect(took).toBeLessThan(1500);
+});
+
+describe("a place that the files list twice", () => {
+  const listed = (id: string, name: string, metres: number, address: string, sure = 0.9) => {
+    const one = row(name, metres, "italian");
+    [one[0], one[3], one[6]] = [id, address, sure];
+    return one;
+  };
+  const found = (rows: PlaceRow[], asked: Partial<Asked> = {}) =>
+    ideas({ rows, fancy: { food: "italian" }, ...asked }).map(({ key }) => key);
+
+  it("shows once, although the street is written differently and the pins are apart", () => {
+    expect(
+      found([
+        listed("far", "The Olive Link", 700, "12-14 Mill Street, Leeds"),
+        listed("near", "Olive Link", 120, "12-14 Mill St, Leeds"),
+      ]),
+    ).toEqual(["place:near"]);
+  });
+
+  it("shows the entry that is surer", () => {
+    expect(
+      found([
+        listed("near", "Olive Link", 120, "TBC, 8 Mill Lane, Leeds", 0.6),
+        listed("sure", "Olive Link", 300, "8 Mill Ln, Leeds", 1),
+      ]),
+    ).toEqual(["place:sure"]);
+  });
+
+  it("shows every branch of a chain", () => {
+    expect(
+      found([
+        listed("a", "Olive Link", 100, "8 West Street, Leeds"),
+        listed("b", "Olive Link", 200, "9 West Street, Leeds"),
+        listed("c", "Olive Link", 300, "8 East Street, Leeds"),
+        listed("d", "Olive Link", 400, "Unit 1, North Retail Park, Leeds"),
+        listed("e", "Olive Link", 500, "Unit 1, South Retail Park, Leeds"),
+        listed("f", "Olive Link", 600, "West Street, Leeds"),
+        listed("g", "Olive Link", 700, "West Street, Leeds"),
+        listed("h", "Olive Link", 2500, "8 West Street, Morley"),
+      ]),
+    ).toHaveLength(8);
+  });
+
+  it("doesn’t come back as new, or at all when they didn’t like it", () => {
+    const rows = [listed("twin", "Olive Link", 300, "1 Olive Link Rd, Leeds")];
+    const mine = (score: number) => ({ places: [been("Olive Link", 100, [visit(score)])] });
+    expect(found(rows, mine(8))).toHaveLength(0);
+    expect(ideas({ rows, ...mine(8) }).map(({ savedId }) => savedId)).toEqual(["my-Olive Link"]);
+    expect(ideas({ rows, fancy: { kind: "Restaurant" }, ...mine(3) })).toEqual([]);
+  });
 });
