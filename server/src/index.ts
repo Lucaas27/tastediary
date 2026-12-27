@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { forgetUses } from "./ai-limits.ts";
 import { appLinks } from "./app-links.ts";
 import { accounts, forgetDeleted } from "./accounts.ts";
 import { contact } from "./contact.ts";
@@ -14,6 +15,8 @@ import { logProblem } from "./log.ts";
 import { forgetCounts, notices } from "./notices.ts";
 import { notTooManyPages } from "./not-too-often.ts";
 import { isOurOwn, onlyWhatMayBeRecorded } from "./own-address.ts";
+import { order } from "./what-to-order.ts";
+import { whatToOrder } from "./order-limits.ts";
 import { ownerReports } from "./owner-reports.ts";
 import { checkOnTime, everyMinute, photoChecks } from "./photo-checks.ts";
 import { places } from "./places.ts";
@@ -25,7 +28,7 @@ import { safety } from "./safety.ts";
 import { forgetLog } from "./safety-actions.ts";
 import { notTooOld } from "./too-old.ts";
 import { voice } from "./voice.ts";
-import { forgetVoice } from "./voice-limits.ts";
+import { byVoice } from "./voice-limits.ts";
 
 const app = new Hono<{ Bindings: Cloudflare.Env }>();
 
@@ -86,6 +89,7 @@ app.route("/", photoChecks);
 app.route("/", contact);
 app.route("/", notices);
 app.route("/", voice);
+app.route("/", order);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 
@@ -114,7 +118,8 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 				forgetDeleted(env.DB),
 				forgetCounts(env.DB),
 				forgetLog(env.DB),
-				...forgetVoice(env.DB),
+				...forgetUses(byVoice, env.DB),
+				...forgetUses(whatToOrder, env.DB),
 			]),
 	]) {
 		// One that fails mustn't stop the others, today and every day after.

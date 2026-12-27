@@ -75,7 +75,7 @@ The server's part. It has been on since 26 December 2026.
 
 1. The app asks `GET /voice` whether to show the microphone. Anyone may ask, and it reads only the settings.
 2. The phone sends the words it heard, the names of places nearby or the one that was chosen, and its own day to `POST /voice`. That needs an account. Nothing else may be in it (`server/src/voice-visit.ts`).
-3. The server counts the call before it asks (`server/src/voice-limits.ts`), asks the AI (`server/src/ai.ts`), checks every field of the answer, and sends it back. It waits eight seconds at most.
+3. The server counts the call before it asks (`server/src/ai-limits.ts`), asks the AI (`server/src/ai.ts`), checks every field of the answer, and sends it back. It waits eight seconds at most.
 4. For every answer but a 200, the ordinary form opens with the words in the note.
 
 Nothing of it is saved or logged. `voice_counts` holds how often each person used it today, how often everyone did, and what each month cost. Days that are over are deleted by the next call, or by the check that runs three times a day.
@@ -87,6 +87,30 @@ npx cf d1 query b1394878-f347-4886-b7c2-0fd716cec4f5 --sql "SELECT period, used 
 ```
 
 `npm run try-voice` there asks the real AI about made-up visits and says how many it got right and what it cost, about a cent. It uses `app/src/phone-match.ts` for the phone's half of the work, so the app's packages must be installed, and your own Cloudflare sign-in. `TRY_PHONE` names that file somewhere else. It never runs by itself. See [the decision](adr/2026-12-26-deepseek-on-cloudflare-reads-spoken-visits.md).
+
+## What should I order?
+
+The server's part. **It is off everywhere, and has never been on.** The app doesn't use it yet.
+
+1. The app asks `GET /what-to-order` whether it is on. Anyone may ask, and it reads only the settings.
+2. The phone reads the menu itself, and sends its lines with their prices and a short summary of the person's taste to `POST /what-to-order`. That needs an account. Nothing else may be in it (`server/src/order-picks.ts`).
+3. The server takes out what clearly holds something the person never eats (`server/src/never-eats.ts`), counts the call, and asks the AI. The AI answers with the numbers of lines and codes of the summary.
+4. The server drops every dish that isn't on the menu, every reason that isn't in the summary, and a dish whose ingredients, as the AI gives them, hold what is never eaten. It sends back up to three dishes, up to three to skip, and those it left out. The phone checks them again.
+
+| Answer | Means |
+|---|---|
+| 200 | At least one suggestion. |
+| 400 `invalid_order` | Something is wrong with what was sent, or is there that shouldn't be |
+| 422 `no_taste` | Nothing they love or fancy was sent, so any reason would be made up. The AI wasn't asked |
+| 422 `no_match` | Nothing on the menu fits |
+| 429 `you`, `everyone` or `too-fast` | A limit was met |
+| 503 `failed` or `off` | The AI didn't answer well, or it is switched off |
+
+Nothing of it is saved or logged. `order_counts` holds the same as `voice_counts` does for voice, for as long, and `server/src/ai-limits.ts` counts for both. The limits are `ORDER_A_DAY_EACH`, `ORDER_A_DAY_IN_ALL` and `ORDER_DOLLARS_A_MONTH` in `server/cloudflare.config.ts`. 0 in any of them is off for everyone.
+
+**Before switching it on,** the words about it must be on the privacy page, and the owner must agree the numbers.
+
+`npm run try-order` in `server/` asks the real AI about made-up menus, about 2 cents for all of them. It keeps each answer in a file on your Mac that git ignores, so the same question is never paid for twice. `TRY_DOLLARS` is the most that all the kept answers together may cost, and `TRY_DOLLARS=0` only marks them again. See [the decision](adr/2026-12-27-the-ai-answers-a-menu-in-numbers.md).
 
 ## Saving a place from another app
 
@@ -273,6 +297,7 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Photos in an account | 5,000, of 3 MB each |
 | Photos that Google looks at | 5,000 in a calendar month for everyone together, and 200 on the test server, on the same bill. Then new ones wait until the next month |
 | Visits logged by voice | 20 a day and about 3 a minute for each person, 1,000 a day for everyone together, and $10 in a calendar month. On the test server 20, 100 and $0.50. In UTC |
+| Menus in What should I order? | 0, so it is off. About 3 a minute for each person once it is on. A menu has at most 200 lines and 12,000 letters |
 | Changes of someone's own photo | About 60 a minute, of 1 MB each |
 | Visits and places to try of one person in a list | 500 |
 | Saving to the account | About 60 batches of changes and 300 photos a minute, and 25,000 database rows a day |
@@ -290,6 +315,6 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Messages from Contact us | 3 a minute from one internet address, and 20 in all. What the first turns down doesn't count for the second. |
 | Codes for signing in | 10 a minute from one internet address |
 | Files of UK places | 300 a minute from one internet address. A move of the map asks for up to nine |
-| `/health`, `/join`, `/privacy`, `/help`, `/terms`, `/rules`, whether voice is on, and the file that links the app to our address | 60 a minute each from one internet address |
+| `/health`, `/join`, `/privacy`, `/help`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
 
 A whole IPv6 network, a /64, counts as one internet address. The server reads the address to count and never logs or saves it. Cloudflare counts in each of its locations separately, and only roughly. We tried it on the test server: a steady stream over one connection was held back, but hundreds of requests over new connections all got through. So these slow a careless script down, and don't stop a determined one.
