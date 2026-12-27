@@ -151,7 +151,7 @@ ${choices}
 <p>If someone asks you for sexual photos, or talks to you about sex, and you’re under 18, you can tell the police’s child protection team at <a href="https://www.ceop.police.uk/Safety-Centre/">CEOP</a>. If you’re in danger, call 999.</p>
 
 <h2>If your photo is hidden</h2>
-<p>A computer checks shared photos and profile photos for nudity before other people see them. It can get it wrong, for example with a beach photo. You still see your photo, and the app says beside it that others can’t. If we got it wrong, tap “Ask us to look again” there, and send the message.</p>
+<p>A computer checks shared photos and profile photos for nudity before other people see them. It can get it wrong, for example with a beach photo. If yours is hidden, you can’t see it either, and the app says so where it was. If we got it wrong, tap “Ask us to look again” there, and send the message. We look again once, and the app shows what we decided.</p>
 
 <h2>If you don’t agree with us</h2>
 <p>Tell us if we removed something of yours or closed your account, or if you reported something and we left it. Say what happened and why you disagree. We’ll look again and tell you what we decide.</p>
