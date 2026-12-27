@@ -7,7 +7,7 @@ import { hashOf, newKey } from "./keys.ts";
 import { tell } from "./notices.ts";
 import { checkPhotos, faceFor, openPhoto } from "./photo-checks.ts";
 import { mustAcceptRules, rulesFirst } from "./rules.ts";
-import { areApart, isSuspended } from "./safety.ts";
+import { areApart, isSuspended, sharesWith } from "./safety.ts";
 import { noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
@@ -255,7 +255,7 @@ lists.delete("/lists/:list/links", async (c) => {
 	return c.body(null, 204);
 });
 
-/** Asks someone the owner already shares a list with. Nobody else can be found this way. */
+/** Asks someone the owner already shares a list or scores with. Nobody else can be found this way. */
 lists.put("/lists/:list/people/:person", async (c) => {
 	const id = c.req.param("list");
 	const other = c.req.param("person");
@@ -454,7 +454,7 @@ const ownList = (c: Context<SignedIn>, id: string) =>
 		.first<{ audience: string }>();
 
 /** Whether both are in a list that the first can open, and neither blocked the other. Only being asked isn't enough. */
-async function know(db: D1Database, personId: string, other: string) {
+export async function shareAList(db: D1Database, personId: string, other: string) {
 	const shared = await db
 		.prepare(
 			`SELECT 1 FROM lists JOIN list_people AS them ON them.list_id = lists.id
@@ -465,6 +465,14 @@ async function know(db: D1Database, personId: string, other: string) {
 		.first();
 	return shared !== null;
 }
+
+/** Whether both are in a list, as above, or share scores. */
+const know = async (db: D1Database, personId: string, other: string) =>
+	(await shareAList(db, personId, other)) ||
+	(await db
+		.prepare(`SELECT 1 WHERE ${sharesWith("?1", "?2")}`)
+		.bind(personId, other)
+		.first()) !== null;
 
 const isIn = (db: D1Database, listId: string, personId: string) =>
 	db
