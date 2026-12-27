@@ -23,6 +23,7 @@ import {
 } from "../../lists";
 import { countOf, listed, useEntries } from "../../places";
 import { leaveBehind } from "../../safety";
+import { useSharing } from "../../sharing";
 import { useTheme } from "../../theme";
 import { AboveKeyboard } from "../../ui/above-keyboard";
 import { Button, RoundButton } from "../../ui/button";
@@ -320,7 +321,13 @@ function People({
 }) {
   const { colours } = useTheme();
   const confirm = useConfirm();
-  const known = peopleYouKnow(listId);
+  const sharers = useSharing().people;
+  const inLists = peopleYouKnow(listId);
+  // Someone you share scores with may be in none of your lists yet.
+  const known = [
+    ...inLists,
+    ...sharers.filter(({ id }) => ![...inLists, ...others].some((one) => one.id === id)),
+  ].sort((a, b) => a.name.localeCompare(b.name));
   const isFull = others.length + 1 >= mostPeople;
 
   const askToRemove = ({ id, name, joined }: Member) =>

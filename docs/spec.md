@@ -24,7 +24,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - **Rating** shows each place once, with your best photo, score and last visit. The highest score comes first, and tapping it again puts the lowest first.
 - **Month** is a calendar with your photos on the days you went out. A day with several visits shows how many. Tap a day to see its visits. The arrows or a swipe change the month, back to any month and up to this one. Places to try have no day, so that tab has no Month.
 - **Search**, at the top right, finds visits and places to try by place, kind, dish, person or note. It ignores capitals and accents, and runs on the phone. Visits with a dish you loved that matches come first. People whose name matches are above them.
-- **A person's page:** tap a name on a visit, in the search or on Taste to see every visit with them. It's worked out from the names on your visits, on the phone. Two people with the same name share a page.
+- **A person's page:** tap a name on a visit, in the search or on Taste to see every visit with them. It's worked out from the names on your visits, on the phone. Two people with the same name share a page. From there you can ask to share scores: see [Sharing scores](#sharing-scores-with-someone).
 - **Ask your diary,** in the same search: "Where did I have that great ramen last spring?" is answered once you tap Search on the keyboard, tap an example or say it. The phone works out the dish or kind of food, place, person, town, dates, score, loved or not again, and spending, by rules. Nothing is sent, and it needs no connection or account. Each thing it understood is a filter that you can take off.
 - The answer is one line, with the visits it comes from. A total says how many visits have no price or no location and aren't counted. When a part isn't understood, the answer says which part first. When nothing fits, it shows the visits that come closest.
 - A season or month without a year is the latest one that is over or going on. "Last winter" is one that is over. The filter shows the real months. Up to four examples come from your own diary, and only those with an answer.
@@ -44,7 +44,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - **Optional, on the same screen:** photos (up to 6), what you had (tap a dish that you, people in your lists, or at least two people in public lists had there before, tap it on a photo of the menu, or type it), how each dish was, price, the date, who you were with (find anyone by typing, or tap one of the ten people most often with you), and a note for future you.
 - **Rating a dish:** tapping a dish asks "How was it?": Loved it, OK or Not again. You can also add it without a rating, and tapping outside adds nothing. A small symbol on the dish shows its rating. Its name opens the question again, and its × takes the dish off. "Tap a dish to rate it" shows only while one has no rating. Dishes added several at once from a menu aren't asked about one by one.
 - The date starts as today. It can be any earlier day, never one still to come.
-- People are only names. You type a name once, and it's offered again. The ten people most often with you come first, and typing finds anyone else. The app never reads your contacts.
+- People are only names, until you both agree to share scores. You type a name once, and it's offered again. The ten people most often with you come first, and typing finds anyone else. The app never reads your contacts.
 - "Good for" tags (a date, a group, a quick bite, working, a special occasion) come later, with the filters.
 - The app suggests places near you. You can also search by name, or add one by hand with a name and a pin.
 - If the signal drops, the visit is kept on the phone and tried again later. Nothing shows for the first three days, because it nearly always mends itself. After that, a card on the profile says that it isn't backed up yet.
@@ -104,7 +104,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - **Inviting someone new:** the app makes a link, and you send it with WhatsApp, Messages or anything else on your phone. It works for one person, once, within 14 days. The app says how many links nobody has used yet, and can stop them all at once. Making the list "Only me", or removing someone, stops them too.
 - **While making a list,** you can invite people straight away. The first invitation saves the list.
 - **Opening the link:** they see who invited them and to which list, sign in if they haven't, then join or say no. On an iPhone with the app, the link opens it straight away. Without the app, the link opens a web page that says how to get it.
-- **People you know:** anyone you share a list with now can be invited to another with one tap. The invitation waits in their lists until they accept it or say no.
+- **People you know:** anyone you share a list or scores with now can be invited to another with one tap. The invitation waits in their lists until they accept it or say no.
 - The app never reads your contacts, and nobody can look you up.
 - **Public lists** are found by town and kind of place, under **Discover** in the menu. It opens on the town nearest to you, if location is allowed, or else on the one you chose last. They also show on your profile. Lists with places that several people have been to, and lists that people outside them reacted to, come first. Anyone signed in can look, save a place to try, comment and react. Only the owner and the people they invite can add visits.
 - **People outside a public list see the month of each visit,** such as "December 2026", and never the day. The people in the list see the day.
@@ -129,6 +129,17 @@ You can change or delete only your own visits and comments. A list's owner can t
 **What others see:** the place, score, date, dishes and photos. **Never** what you paid, who you were with or how you rated a dish. A visit's note is private too, unless you switch on **Share this note** for that visit. The switch shows once the visit has a note and is in a list.
 
 **Someone's profile:** tap a person to see their name, photo and the lists you're allowed to see. You can open the profile of anyone you share a list with, or whose public list you're looking at. If they show themselves in a public list, it also says the month they joined.
+
+### Sharing scores with someone
+
+Two people agree once to see each other's average score for every real place, and new ones as they go. Never visits, photos, notes or prices, and never a place that was added by hand.
+
+- **Asking:** from their page, under "Share scores with Ana". There are three ways: "Ask", for someone in a list with you; a code for them to scan; or an invite in a message. The code and the message are the same invite. It works for one person, once, within 14 days.
+- **Answering:** a request waits at the top of the lists. An invite or a request opens a page that says what both would see. "Not now" tells nobody. After a no, the same person can't ask again for 30 days, and isn't told.
+- **Which names are theirs:** if names in your diary are like theirs, the app asks which ones are them, and you can pick several or none. It doesn't ask otherwise. You can change this later on their page, under "Also in your diary as". The other person never sees it.
+- **One person everywhere:** all the names you picked count as one in the search, on Taste, when you say who was there, and on their page. Your visits keep what you typed.
+- **Hide my score,** in the menu of a real place's page, keeps your average there from everyone you share scores with. A visit in a shared list still shows its own score in that list.
+- **Stopping:** either of you can, at any time, on the other's page. Blocking someone stops it too. Up to 20 people.
 
 ### Where should I eat?
 
@@ -170,7 +181,7 @@ What your diary says about you. The phone works it out from your own visits, and
 - **One page to sign in or sign up,** with Apple or Google. There are no passwords. The first time, it makes an account; after that, it opens the one you have.
 - **The Terms and Conditions** come first for a new account: one screen to accept them and say that you are 13 or over. Accounts from before them are asked once. Saying no keeps the diary and private lists as they are, and only stops things in public.
 - **A new account** then asks what to call you, filled in from Apple or Google if they share it, and you can add a photo. Only you see them until you share a list.
-- **Your profile** shows your name, photo and totals, your three best-scored places, your lists, and the people you share them with.
+- **Your profile** shows your name, photo and totals, your three best-scored places, your lists, and up to twelve people: those you share scores with, those in your lists, then the names most often on your visits.
 - **Settings,** a button on the profile, has your name and photo, dark mode, a switch for logging by voice, your taste for "What should I order?" once that is on, a switch for each kind of notification, a way to download your diary, a form for writing to us, the Terms and Conditions, the privacy policy, a page of help and safety, the map and data credits, the app's version, the devices you're signed in on, with a way to sign out any of them, signing out and, at the foot of the page, deleting your account.
 - An account opens with the one that made it, Apple or Google. Using the other one makes a new account. Accounts are never joined by matching email addresses. We don't store your email address.
 - Signing in is offered on first opening and from the profile button, and "Not now" is always there. Without an account the app works as before, but only on that phone, and it says so.
@@ -178,7 +189,7 @@ What your diary says about you. The phone works it out from your own visits, and
 - **On a new phone,** sign in and everything comes back: visits first, so you can use the app straight away, then photos.
 - Signing in on a phone that already has visits adds them to the account. Nothing is lost on either side.
 - The same visit changed on two phones keeps the latest change. A visit deleted on one phone goes from the others.
-- The names of who you were with are stored in your account so they can come back. Only you see them, and they are never in shared links.
+- The names of who you were with are stored in your account so they can come back. So is which of them you share scores with. Only you see them, and they are never in shared links.
 - **Download my diary** makes one file with every visit, place to try and photo on the phone, and your own lists. It needs no account, and holds nothing that others wrote. It is a copy to keep, and the app can't read it back in.
 - Signing out takes your diary off that phone and leaves it in your account. If something hasn't been saved yet, the app says so first.
 - Delete your account from inside the app. It erases your visits and photos from the account and the phone, for good.

@@ -14,6 +14,7 @@ import {
   yearsOf,
 } from "../../taste";
 import { pageOf } from "../../people";
+import { useSharing } from "../../sharing";
 import { useTheme } from "../../theme";
 import { Button } from "../../ui/button";
 import { Drawing } from "../../ui/drawing";
@@ -116,7 +117,8 @@ function YourTaste({ entries, height }: { entries: Entry[]; height: number }) {
   // A year whose last visit was just deleted is gone.
   const period =
     picked === "all" || (picked && years.includes(picked)) ? picked : firstPeriod(entries);
-  const taste = useMemo(() => tasteOf(entries, period), [entries, period]);
+  const { people } = useSharing();
+  const taste = useMemo(() => tasteOf(entries, period, people), [entries, period, people]);
   return (
     <>
       <RimWithSeat
@@ -253,7 +255,7 @@ function Habits({ taste: { mostVisited, mostWith, kinds } }: { taste: Taste }) {
       label: "Most often with",
       value: mostWith.name,
       visits: mostWith.visits,
-      href: pageOf(mostWith.name),
+      href: pageOf(mostWith.name, mostWith.sharer?.id),
     },
   ].filter((fact) => fact !== undefined);
   return (

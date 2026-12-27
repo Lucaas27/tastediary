@@ -5,7 +5,9 @@ import { answerWords, askLabel, askWords, closeLine, notesLine } from "../ask-wo
 import { answerTo, type Close } from "../diary-answer";
 import { type Question, without } from "../diary-question";
 import { eachName, sameName } from "../names";
-import { type Entry, toPounds, usePeople } from "../places";
+import { calledNow, useEveryone } from "../people";
+import { type Entry, toPounds } from "../places";
+import { useSharing } from "../sharing";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { FoundVisit } from "./found-row";
@@ -32,7 +34,8 @@ export function DiaryAnswer({
   onChange: (question?: Question) => void;
 }) {
   const { colours } = useTheme();
-  const answer = useMemo(() => answerTo(question, entries), [question, entries]);
+  const { people } = useSharing();
+  const answer = useMemo(() => answerTo(question, entries, people), [question, entries, people]);
   const { title, more } = answerWords(question, answer);
   const isPrice = question.asks === "spent" || question.asks === "spent on average";
   const sections: Section[] =
@@ -53,12 +56,14 @@ export function DiaryAnswer({
   const filters = [...question.filters].sort(
     (a, b) => order.indexOf(a.type) - order.indexOf(b.type),
   );
-  const known = usePeople();
+  const known = useEveryone();
   const asked = filters.filter(({ type }) => type === "person");
   const [who] = asked;
   const person =
-    asked.length === 1 && who?.type === "person" && eachName(who.names).length === 1
-      ? known.find(({ name }) => sameName(name, who.names[0]!))
+    asked.length === 1 &&
+    who?.type === "person" &&
+    eachName(who.names.map((name) => calledNow(name, people))).length === 1
+      ? known.find(({ name }) => sameName(name, calledNow(who.names[0]!, people)))
       : undefined;
   const change = (next: Question) =>
     onChange(next.filters.length > 0 || next.asks !== "visits" ? next : undefined);

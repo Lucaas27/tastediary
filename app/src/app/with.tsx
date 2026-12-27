@@ -1,29 +1,60 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
-import { useMemo } from "react";
-import { FlatList, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { useCallback, useMemo, useState } from "react";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useProfile } from "../account";
+import { useLists } from "../lists";
 import { sameName } from "../names";
-import { togetherWords, visitsWith } from "../people";
-import { useEntries } from "../places";
+import { sharerCalled, togetherWords, visitsWith } from "../people";
+import { listed, useEntries } from "../places";
+import { nameOnPhone, refreshSharing, type Sharer, stopSharing, useSharing } from "../sharing";
 import { onPicture, useTheme } from "../theme";
+import { Button } from "../ui/button";
+import { useConfirm } from "../ui/confirm";
 import { FoundVisit } from "../ui/found-row";
-import { Initial } from "../ui/initial";
+import { ListRow } from "../ui/list-row";
+import { NamesSheet } from "../ui/names-sheet";
+import { PersonFace } from "../ui/person-face";
 import { ProfileTop, useProfileHeight } from "../ui/profile-top";
+import { useReportOrBlock } from "../ui/report-or-block";
 import { PictureButton, StatusBarOverPicture, usePastPicture } from "../ui/rim";
+import { ShareScoresSheet } from "../ui/share-scores";
 import { Text } from "../ui/text";
+import { useWork } from "../ui/work";
 
-/** Someone you eat with, who is only a name in your diary, and your visits together. */
+/**
+ * Someone you eat with, and your visits together. They are only a name in your diary until you both agree
+ * to share scores. `id` is for someone who shares but has no name here, or somebody else's.
+ */
 export default function WithScreen() {
-  const { name: asked = "" } = useLocalSearchParams<{ name: string }>();
+  const { name: asked = "", id } = useLocalSearchParams<{ name: string; id?: string }>();
   const { colours } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const isSignedIn = useProfile() !== undefined;
+  const sharers = useSharing().people;
+  const sharer = sharers.find((one) => one.id === id) ?? sharerCalled(asked, sharers);
   const entries = useEntries();
-  const together = useMemo(() => visitsWith(entries, asked), [entries, asked]);
+  const together = useMemo(
+    () => visitsWith(entries, sharer?.names ?? [asked]),
+    [entries, sharer, asked],
+  );
   const { isPast, onScroll } = usePastPicture(useProfileHeight());
   // As it was written last.
-  const name = (together[0]?.visit.people.find((one) => sameName(one, asked)) ?? asked).trim();
+  const name = sharer
+    ? nameOnPhone(sharer)
+    : (together[0]?.visit.people.find((one) => sameName(one, asked)) ?? asked).trim();
+  const [isAsking, setIsAsking] = useState(false);
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const count = together.length > 0 ? togetherWords(together.length) : undefined;
+
+  useFocusEffect(
+    useCallback(() => {
+      // Without signal, this is as the phone last heard.
+      if (isSignedIn) refreshSharing().catch(() => undefined);
+    }, [isSignedIn]),
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colours.background }}>
@@ -44,16 +75,30 @@ export default function WithScreen() {
           <>
             <ProfileTop
               name={name}
-              text={together.length > 0 ? togetherWords(together.length) : undefined}
-              face={<Initial name={name} size={76} />}
+              text={sharer ? ["Sharing scores", count].filter(Boolean).join(". ") : count}
+              face={<PersonFace person={{ name, visits: together.length, sharer }} size={76} />}
             />
+            {sharer ? null : (
+              <View style={[styles.card, { backgroundColor: colours.card }]}>
+                <Text accessibilityRole="header" weight={600} size={17}>
+                  {`Does ${name} use TasteDiary?`}
+                </Text>
+                <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
+                  See each other’s average score for every place. You only agree once.
+                </Text>
+                <Button
+                  label={`Share scores with ${name}`}
+                  onPress={() =>
+                    isSignedIn
+                      ? setIsAsking(true)
+                      : router.push({ pathname: "/sign-in", params: { then: "back" } })
+                  }
+                  style={{ borderRadius: 18, marginTop: 6 }}
+                />
+              </View>
+            )}
             {together.length > 0 ? (
-              <Text
-                accessibilityRole="header"
-                weight={600}
-                size={20}
-                style={{ marginHorizontal: 20, marginTop: 20, marginBottom: 8 }}
-              >
+              <Text accessibilityRole="header" weight={600} size={20} style={styles.title}>
                 {`Your visits with ${name}`}
               </Text>
             ) : null}
@@ -64,15 +109,102 @@ export default function WithScreen() {
             {`No visits with ${name} in your diary.`}
           </Text>
         }
+        ListFooterComponent={sharer ? <Shared sharer={sharer} name={name} /> : undefined}
       />
       <View style={{ position: "absolute", left: 16, top: insets.top + 4 }}>
-        <PictureButton
-          label="Back"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-        >
+        <PictureButton label="Back" onPress={goBack}>
           <ChevronLeft size={22} color={onPicture.ink} />
         </PictureButton>
       </View>
+      {sharer ? <More id={sharer.id} name={name} onLeft={goBack} /> : null}
+      {isAsking && !sharer ? (
+        <ShareScoresSheet name={name} onClose={() => setIsAsking(false)} />
+      ) : null}
     </View>
   );
 }
+
+/** What there is only once you both agreed. */
+function Shared({ sharer, name }: { sharer: Sharer; name: string }) {
+  const { colours } = useTheme();
+  const confirm = useConfirm();
+  const { busy, problem, run } = useWork();
+  const [isNaming, setIsNaming] = useState(false);
+  const lists = useLists().lists.filter(({ people }) =>
+    people.some((one) => one.id === sharer.id && one.joined),
+  );
+  const others = sharer.names.slice(1);
+  const names = `Also in your diary as ${others.length > 0 ? listed(others) : "another name?"}`;
+  return (
+    <View style={styles.shared}>
+      {lists.length > 0 ? (
+        <View style={{ gap: 18 }}>
+          <Text accessibilityRole="header" weight={600} size={20}>
+            Lists you share
+          </Text>
+          {lists.map((list) => (
+            <ListRow key={list.id} list={list} isTogether />
+          ))}
+        </View>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={names}
+        onPress={() => setIsNaming(true)}
+        style={({ pressed }) => [styles.names, { opacity: pressed ? 0.8 : 1 }]}
+      >
+        <Text style={{ flex: 1, lineHeight: 24 }}>{names}</Text>
+        <ChevronRight size={20} color={colours.muted} />
+      </Pressable>
+      {problem ? (
+        <Text accessibilityRole="alert" weight={600}>
+          {problem}
+        </Text>
+      ) : null}
+      <Button
+        label="Stop sharing"
+        tone="card"
+        disabled={busy}
+        onPress={() =>
+          confirm(
+            `Stop sharing scores with ${name}?`,
+            "You won’t see each other’s scores any more. Your visits stay as they are.",
+            "Stop sharing",
+            () => run(async () => void (await stopSharing(sharer.id))),
+          )
+        }
+        style={{ borderRadius: 18 }}
+      />
+      {isNaming ? <NamesSheet sharer={sharer} onClose={() => setIsNaming(false)} /> : null}
+    </View>
+  );
+}
+
+function More({ id, name, onLeft }: { id: string; name: string; onLeft: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { button, sheet, problem } = useReportOrBlock(id, name, onLeft);
+  const { colours } = useTheme();
+  return (
+    <>
+      <View style={{ position: "absolute", right: 16, top: insets.top + 4 }}>{button}</View>
+      {sheet}
+      {problem ? (
+        <View
+          style={[styles.problem, { backgroundColor: colours.card, bottom: insets.bottom + 16 }]}
+        >
+          <Text accessibilityRole="alert" weight={600}>
+            {problem}
+          </Text>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { margin: 20, marginBottom: 0, borderRadius: 22, padding: 18, gap: 6 },
+  title: { marginHorizontal: 20, marginTop: 20, marginBottom: 8 },
+  shared: { paddingHorizontal: 20, paddingTop: 24, gap: 18 },
+  names: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
+  problem: { position: "absolute", left: 16, right: 16, borderRadius: 18, padding: 16 },
+});

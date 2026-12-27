@@ -28,7 +28,7 @@ function distance(a: string, b: string) {
 }
 
 /** The people whose name is like this one, the closest first, then those most often with you. */
-export function similarNames(name: string, people: Person[]): Person[] {
+export function similarNames<T extends Person>(name: string, people: T[]): T[] {
   if (!plainName(name)) return [];
   return people
     .flatMap((person) => {

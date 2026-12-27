@@ -56,7 +56,7 @@ describe("someone's page", () => {
       score: 7,
       visits: [visit],
     };
-    expect(visitsWith([{ visit, place }], "Sam")).toHaveLength(1);
+    expect(visitsWith([{ visit, place }], ["Sam"])).toHaveLength(1);
     expect(peopleIn([place])).toEqual([{ name: "Sam", visits: 1 }]);
   });
 

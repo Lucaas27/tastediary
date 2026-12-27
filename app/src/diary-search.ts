@@ -1,5 +1,6 @@
 import { lovedDishes } from "./dish-ratings";
-import type { Entry, Person, Want } from "./places";
+import { type Known, namesOf } from "./people";
+import type { Entry, Want } from "./places";
 
 /** One letter at a time without its accent or capital, so a match can be found in the original. */
 const letters = (text: string) => Array.from(text.normalize("NFC"));
@@ -79,11 +80,11 @@ export function searchDiary(text: string, entries: Entry[], wants: Want[]) {
 const mostPeople = 5;
 
 /** The people with every word you typed in their name, the ones you eat with most first. */
-export function searchPeople(text: string, people: Person[], most = mostPeople) {
+export function searchPeople<T extends Known>(text: string, people: T[], most = mostPeople) {
   const words = wordsIn(text);
   if (words.length === 0) return [];
   return people
-    .filter(({ name }) => hasAll(words, foldAll(name)))
+    .filter((person) => namesOf(person).some((name) => hasAll(words, foldAll(name))))
     .sort((a, b) => b.visits - a.visits)
     .slice(0, most);
 }

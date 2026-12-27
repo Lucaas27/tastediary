@@ -2,8 +2,9 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable } from "react-native";
 import { eachName, sameName } from "../names";
-import { pageOf } from "../people";
-import { listed, usePeople } from "../places";
+import { calledNow, pageOf, useEveryone } from "../people";
+import { listed } from "../places";
+import { useSharing } from "../sharing";
 import { useTheme } from "../theme";
 import { PersonRow } from "./person-row";
 import { Sheet } from "./sheet";
@@ -14,7 +15,8 @@ export function WhoWith({ people }: { people: string[] }) {
   const { colours } = useTheme();
   const router = useRouter();
   const [isAsking, setIsAsking] = useState(false);
-  const names = eachName(people);
+  const sharers = useSharing().people;
+  const names = eachName(people.map((name) => calledNow(name, sharers)));
   const close = () => setIsAsking(false);
   return (
     <>
@@ -49,7 +51,7 @@ export function WhoWith({ people }: { people: string[] }) {
 
 /** Only once asked for, because counting everyone's visits takes a moment, and a place has many of these. */
 function Everyone({ names, onPress }: { names: string[]; onPress: () => void }) {
-  const known = usePeople();
+  const known = useEveryone();
   return names.map((name) => (
     <PersonRow
       key={name}

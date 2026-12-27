@@ -11,12 +11,12 @@ import {
 } from "react-native";
 import { searchPeople } from "../diary-search";
 import { sameName } from "../names";
-import { oftenWith, togetherWords } from "../people";
-import { usePeople } from "../places";
+import { hasAnyOf, namesOf, oftenWith, togetherWords, useEveryone } from "../people";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { CheckTag, spokenCheck } from "./check-tag";
 import { Initial } from "./initial";
+import { PersonFace } from "./person-face";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
 
@@ -36,21 +36,21 @@ export function PeopleSheet({
   onPeople: (people: string[]) => void;
   onClose: () => void;
 }) {
-  const known = usePeople();
+  const known = useEveryone();
   const [text, setText] = useState("");
   const { colours, isDark } = useTheme();
   const picked = useRef<ScrollViewInstance>(null);
   const has = (names: string[], name: string) => names.some((other) => sameName(other, name));
 
   const typed = text.trim();
-  const left = known.filter(({ name }) => !has(people, name));
+  const left = known.filter((person) => !hasAnyOf(people, person));
   // The very name comes first, or "Al" could be lost behind six people such as Alex.
   const found = [
-    ...left.filter(({ name }) => sameName(name, typed)),
-    ...searchPeople(typed, left, mostFound).filter(({ name }) => !sameName(name, typed)),
+    ...left.filter((person) => has(namesOf(person), typed)),
+    ...searchPeople(typed, left, mostFound).filter((person) => !has(namesOf(person), typed)),
   ].slice(0, mostFound);
   const isNew =
-    typed !== "" && !has(people, typed) && !known.some(({ name }) => sameName(name, typed));
+    typed !== "" && !has(people, typed) && !known.some((person) => has(namesOf(person), typed));
   const often = oftenWith(known, people);
 
   /** As the diary already writes it, if it does. */
@@ -58,7 +58,7 @@ export function PeopleSheet({
     const name = given.trim();
     setText("");
     if (!name || has(people, name)) return;
-    const added = known.find((person) => sameName(person.name, name))?.name ?? name;
+    const added = known.flatMap(namesOf).find((one) => sameName(one, name)) ?? name;
     onPeople([...people, added]);
     // What was tapped goes away, so nothing else tells a screen reader.
     AccessibilityInfo.announceForAccessibility(`Added ${added}`);
@@ -126,25 +126,28 @@ export function PeopleSheet({
       </ScrollView>
       {typed ? (
         <View>
-          {found.map(({ name, visits }) => (
-            <Pressable
-              key={name}
-              accessibilityRole="button"
-              accessibilityLabel={`${name}, ${togetherWords(visits)}`}
-              onPress={() => add(name)}
-              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.8 : 1 }]}
-            >
-              <Initial name={name} size={42} />
-              <View style={{ flex: 1, gap: 1 }}>
-                <Text weight={600} size={17}>
-                  {name}
-                </Text>
-                <Text size={14} colour={colours.muted}>
-                  {togetherWords(visits)}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
+          {found.map((person) => {
+            const { name, visits } = person;
+            return (
+              <Pressable
+                key={name}
+                accessibilityRole="button"
+                accessibilityLabel={`${name}, ${togetherWords(visits)}`}
+                onPress={() => add(name)}
+                style={({ pressed }) => [styles.row, { opacity: pressed ? 0.8 : 1 }]}
+              >
+                <PersonFace person={person} size={42} />
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text weight={600} size={17}>
+                    {name}
+                  </Text>
+                  <Text size={14} colour={colours.muted}>
+                    {togetherWords(visits)}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
           {isNew ? (
             <Pressable
               accessibilityRole="button"
@@ -171,20 +174,23 @@ export function PeopleSheet({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ gap: 6 }}
           >
-            {often.map(({ name }) => (
-              <Pressable
-                key={name}
-                accessibilityRole="button"
-                accessibilityLabel={name}
-                onPress={() => add(name)}
-                style={({ pressed }) => [styles.face, { opacity: pressed ? 0.8 : 1 }]}
-              >
-                <Initial name={name} size={54} />
-                <Text size={14} numberOfLines={1} maxFontSizeMultiplier={1.4}>
-                  {name}
-                </Text>
-              </Pressable>
-            ))}
+            {often.map((person) => {
+              const { name } = person;
+              return (
+                <Pressable
+                  key={name}
+                  accessibilityRole="button"
+                  accessibilityLabel={name}
+                  onPress={() => add(name)}
+                  style={({ pressed }) => [styles.face, { opacity: pressed ? 0.8 : 1 }]}
+                >
+                  <PersonFace person={person} size={54} />
+                  <Text size={14} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+                    {name}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </ScrollView>
         </View>
       ) : null}

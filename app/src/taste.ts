@@ -1,6 +1,8 @@
 import { latestRating } from "./dish-ratings";
-import { eachName, plainName } from "./names";
-import { type Entry, type Kind, kinds, type Person, type Place, type Visit } from "./places";
+import { plainName } from "./names";
+import { eachPerson, type Known } from "./people";
+import { type Entry, type Kind, kinds, type Place, type Visit } from "./places";
+import type { Sharer } from "./sharing";
 
 // What the diary says about this person's taste. All of it is worked out on the phone.
 
@@ -45,7 +47,7 @@ export type Taste = {
   loved: LovedDish[];
   /** Only somewhere visited more than once. */
   mostVisited?: { place: Place; visits: number };
-  mostWith?: Person;
+  mostWith?: Known;
   /** Those with visits, in the order the app always has them. */
   kinds: { kind: Kind; visits: number }[];
   /** Every place, the one visited most first, then the one with the highest score. */
@@ -57,21 +59,15 @@ const most = <T>(all: T[], of: (one: T) => number) =>
   all.reduce<T | undefined>((top, one) => (top && of(top) >= of(one) ? top : one), undefined);
 
 /** `entries` must have the latest first, as the diary does. */
-export function tasteOf(entries: Entry[], period: Period): Taste {
+export function tasteOf(entries: Entry[], period: Period, sharers: Sharer[] = []): Taste {
   const chosen = period === "all" ? entries : entries.filter((entry) => yearOf(entry) === period);
   const byPlace = new Map<string, { place: Place; visits: Visit[] }>();
   const byKind = new Map<Kind, number>();
-  const byPerson = new Map<string, Person>();
   for (const { visit, place } of chosen) {
     const found = byPlace.get(place.id);
     if (found) found.visits.push(visit);
     else byPlace.set(place.id, { place, visits: [visit] });
     byKind.set(place.kind, (byKind.get(place.kind) ?? 0) + 1);
-    for (const name of eachName(visit.people)) {
-      const person = byPerson.get(plainName(name));
-      if (person) person.visits += 1;
-      else byPerson.set(plainName(name), { name, visits: 1 });
-    }
   }
   const been = [...byPlace.values()];
   const top = most(been, ({ visits }) => visits.length);
@@ -86,7 +82,7 @@ export function tasteOf(entries: Entry[], period: Period): Taste {
     loved: been.flatMap(lovedAt).sort((a, b) => b.times - a.times),
     mostVisited:
       top && top.visits.length > 1 ? { place: top.place, visits: top.visits.length } : undefined,
-    mostWith: most([...byPerson.values()], ({ visits }) => visits),
+    mostWith: most(eachPerson(chosen, sharers), ({ visits }) => visits),
     kinds: kinds.flatMap((kind) => {
       const visits = byKind.get(kind);
       return visits ? [{ kind, visits }] : [];

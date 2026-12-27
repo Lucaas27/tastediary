@@ -17,17 +17,10 @@ import { answerTo } from "../diary-answer";
 import { examplesFrom } from "../diary-examples";
 import { askedOf, type Question } from "../diary-question";
 import { searchDiary, searchPeople } from "../diary-search";
+import { type Known, useEveryone } from "../people";
+import { readSharing } from "../sharing";
 import { expectedWords } from "../listening";
-import {
-  countOf,
-  type Entry,
-  today,
-  useEntries,
-  useWants,
-  type Want,
-  type Person,
-  usePeople,
-} from "../places";
+import { countOf, type Entry, today, useEntries, useWants, type Want } from "../places";
 import { mapStart } from "../search-area";
 import { useTheme } from "../theme";
 import { AboveKeyboard } from "../ui/above-keyboard";
@@ -46,7 +39,7 @@ import { buttonWords } from "../voice-words";
 const fewestWords = 3;
 
 type Found =
-  | { type: "person"; person: Person }
+  | { type: "person"; person: Known }
   | { type: "entry"; entry: Entry }
   | { type: "want"; want: Want };
 
@@ -86,7 +79,10 @@ export default function SearchScreen() {
     }
     Keyboard.dismiss();
     setQuestion(asked.question);
-    const { title, more } = answerWords(asked.question, answerTo(asked.question, entries));
+    const { title, more } = answerWords(
+      asked.question,
+      answerTo(asked.question, entries, readSharing().people),
+    );
     AccessibilityInfo.announceForAccessibility([title, ...more].join(" "));
   };
   /** The keyboard already covers the space that is kept free at the foot of the phone. */
@@ -218,7 +214,7 @@ function Matches({
   mayAsk: boolean;
 }) {
   const { colours } = useTheme();
-  const people = usePeople();
+  const people = useEveryone();
   const sections = useMemo(() => {
     const found = searchDiary(typed, entries, wants);
     return [

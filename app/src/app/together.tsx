@@ -5,7 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { AccountProblem, useProfile } from "../account";
 import { facePhoto } from "../lists";
 import { sameName } from "../names";
-import { pageOf } from "../people";
+import { pageOf, sharerCalled } from "../people";
 import { type Person, usePeople } from "../places";
 import { saveSetting } from "../settings";
 import { type Account, answerRequest, joinSharing, lookAtInvite, useSharing } from "../sharing";
@@ -125,7 +125,10 @@ function Request({ id }: { id: string }) {
     <Agree
       name={person.name}
       person={person}
-      onYes={(names) => answerRequest(id, names)}
+      onYes={async (names) => {
+        await answerRequest(id, names);
+        return id;
+      }}
       onGone={() => setIsOver(true)}
     />
   );
@@ -140,31 +143,36 @@ function Agree({
 }: {
   name: string;
   person?: Account;
-  onYes: (names: string[]) => Promise<unknown>;
+  /** Gives the ID of whoever they share with now. */
+  onYes: (names: string[]) => Promise<string>;
   onGone: () => void;
 }) {
   const { colours } = useTheme();
   const router = useRouter();
   const close = useClose();
   const isSignedIn = useProfile() !== undefined;
-  const people = usePeople();
+  const sharers = useSharing().people;
+  // Not the names of someone else you already share with.
+  const everyone = usePeople();
+  const people = everyone.filter((one) => !sharerCalled(one.name, sharers));
   const { busy, problem, run } = useWork();
   const [alike, setAlike] = useState<Person[]>();
 
   const say = (names: string[]) =>
     run(async () => {
+      let id: string;
       try {
-        await onYes(names);
+        id = await onYes(names);
       } catch (error) {
         if (!isGone(error)) throw error;
         onGone();
         return;
       }
-      router.replace(pageOf(names[0] ?? name));
+      router.replace(pageOf(names[0] ?? name, id));
     });
   // Their own name, so that a visit you add later is with them. Not when it is somebody else's too.
   const ownName = () =>
-    name === "Someone" || people.some((one) => sameName(one.name, name)) ? [] : [name];
+    name === "Someone" || everyone.some((one) => sameName(one.name, name)) ? [] : [name];
   const agree = () => {
     const found = similarNames(name, people);
     if (found.length > 0) setAlike(found);

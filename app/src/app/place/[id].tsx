@@ -13,6 +13,7 @@ import {
   useWants,
 } from "../../places";
 import { onPicture, useTheme } from "../../theme";
+import { useHideScore } from "../../ui/hide-score";
 import { KindPicture } from "../../ui/kind-picture";
 import { KindTitle } from "../../ui/kind-title";
 import { DishesHad } from "../../ui/dishes-had";
@@ -75,6 +76,7 @@ function PlaceDetails({ place }: { place: Place }) {
   const height = insets.top + 310;
   const { isPast, onScroll } = usePastPicture(height);
   const hasPhotos = photosOf(place).length > 0;
+  const { isHidden, problem, button } = useHideScore(place);
   return (
     <>
       <StatusBarOverPicture isPast={isPast} />
@@ -113,6 +115,16 @@ function PlaceDetails({ place }: { place: Place }) {
         <Text size={14} colour={colours.muted} style={{ textAlign: "center" }}>
           {countOf(visits.length, "visit")}
         </Text>
+        {isHidden ? (
+          <Text size={14} colour={colours.muted} style={{ textAlign: "center" }}>
+            People you share scores with can’t see your average
+          </Text>
+        ) : null}
+        {problem ? (
+          <Text accessibilityRole="alert" weight={600} style={{ margin: 20 }}>
+            {problem}
+          </Text>
+        ) : null}
         <View style={styles.body}>
           <DishesHad place={place} />
           <View>
@@ -124,6 +136,7 @@ function PlaceDetails({ place }: { place: Place }) {
         </View>
       </ScrollView>
       <PlaceActions place={place} start={{ placeId: place.id }} />
+      <View style={{ position: "absolute", right: 16, top: insets.top + 4 }}>{button}</View>
     </>
   );
 }
