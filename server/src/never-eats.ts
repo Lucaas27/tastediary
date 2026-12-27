@@ -75,7 +75,7 @@ const foods: Record<string, Food> = {
 	},
 	"other meat": {
 		words:
-			"meat,meaty,meatball,meatloaf,mixed grill,keema,biltong,jerky,gyro,gyros,shawarma,doner,kebab,carne,viande,spare rib,rib,foie gras,pate",
+			"meat,meaty,meatball,meatloaf,mixed grill,keema,halal sausage,halal hot dog,halal bacon,halal ham,halal pepperoni,biltong,jerky,gyro,gyros,shawarma,doner,kebab,carne,viande,spare rib,rib,foie gras,pate",
 		except:
 			"halloumi kebab,vegetable kebab,veg kebab,mushroom kebab,paneer kebab,falafel kebab,fish kebab,prawn kebab,mushroom pate,mackerel pate,salmon pate,crab meat,chilli sin carne",
 		notIn: "vegetarian",
@@ -177,6 +177,12 @@ const families: Record<string, string> = {
 	"non kosher": "pork,shellfish",
 };
 
+const diets = new Set(
+	"vegan,non vegan,vegetarian,veggie,non vegetarian,pescatarian,halal,non halal,haram,kosher,non kosher"
+		.split(",")
+		.map((name) => ` ${name} `),
+);
+
 /** Says nothing about which food it is. */
 const filler = new Set(
 	"a,all,am,any,anything,at,because,contain,containing,contains,do,dont,dish,eat,eating,ever,every,everything,food,from,has,have,i,im,in,is,it,item,kind,like,made,me,meal,my,never,not,of,on,product,really,some,sort,stuff,that,the,thing,to,type,with"
@@ -237,12 +243,16 @@ const byName = new Map(
 	].map(([name, members]) => [plain(name), members] as const),
 );
 
-type Finder = {
+type Group = {
 	words: Set<string>;
 	/** Long ones by their first letter, to look for one that a camera misread. */
 	long: Map<string, Array<string>>;
 	phrases: Array<string>;
+	/** Only for this group: a chicken burger isn't beef, and it is still chicken. */
 	except: Array<string>;
+};
+type Finder = {
+	groups: Array<Group>;
 	/** "Dairy-free" says that nothing of it is there. */
 	free: Array<string>;
 	notIn: Array<string | undefined>;
@@ -260,18 +270,28 @@ function singles(all: Iterable<string>) {
 	return { words, long };
 }
 
+const groupOf = (words: Array<string>, except: Array<string>): Group => ({
+	...singles(words.filter((word) => !word.trim().includes(" "))),
+	phrases: words.filter((word) => word.trim().includes(" ")),
+	except,
+});
+
 function finderFor(name: string): Finder {
 	const members = byName.get(name);
 	const groups = (members ?? []).flatMap((member) => known.get(member) ?? []);
-	const words = members ? groups.flatMap((group) => group.words) : [name];
 	// "Oysters" is no group, but what looks like one and isn't is known from the group it is in.
 	const looksLike = members
 		? groups
 		: [...known.values()].filter((group) => group.words.includes(name));
 	return {
-		...singles(words.filter((word) => !word.trim().includes(" "))),
-		phrases: words.filter((word) => word.trim().includes(" ")),
-		except: looksLike.flatMap((group) => group.except),
+		groups: members
+			? groups.map(({ words, except }) => groupOf(words, except))
+			: [
+					groupOf(
+						[name],
+						looksLike.flatMap((group) => group.except),
+					),
+				],
 		free: [name, ...(members ?? []).map(plain)].map((word) => `${word}free `),
 		notIn: looksLike.map((group) => group.notIn),
 	};
@@ -306,10 +326,7 @@ const readDish = (dish: string): Dish => {
 	};
 };
 
-function finds(
-	{ words, long, phrases, except, free, notIn }: Finder,
-	{ words: all, rest: said, plant }: Dish,
-) {
+function finds({ groups, free, notIn }: Finder, { words: all, rest: said, plant }: Dish) {
 	if (free.some((sign) => all.includes(sign))) {
 		return false;
 	}
@@ -320,6 +337,10 @@ function finds(
 	) {
 		return false;
 	}
+	return groups.some((group) => isIn(group, said));
+}
+
+function isIn({ words, long, phrases, except }: Group, said: string) {
 	const left = except.reduce(
 		(rest, looksLike) => (rest.includes(looksLike) ? rest.replaceAll(looksLike, " | ") : rest),
 		said,
@@ -338,24 +359,39 @@ function finds(
 }
 
 /** Every finder in one of these must find something: "goat's cheese" is about both words. */
-type Meaning = { phrase: string; finders: Array<Finder> };
+type Meaning = {
+	phrase: string;
+	finders: Array<Finder>;
+	/** Named by how someone eats. Its foods are those they don't eat, so they are never an exception. */
+	isDiet: boolean;
+};
 
 function meaningsOf(never: string): Array<Meaning> {
 	const [mostly = "", ...unless] = plain(never).split(/ (?:except|but|apart|unless|other than) /);
+	const exceptions = unless.flatMap(meaningsIn);
 	const spared = new Set(
-		unless
-			.flatMap(meaningsIn)
+		exceptions
+			.filter(({ isDiet }) => !isDiet)
 			.flatMap(({ finders }) => finders)
+			.flatMap(({ groups }) => groups)
 			.flatMap(({ words, phrases }) => [...words, ...phrases]),
 	);
-	return meaningsIn(mostly).map(({ phrase, finders }) => ({
-		phrase,
-		finders: finders.map((finder) => ({
-			...finder,
-			...singles([...finder.words].filter((word) => !spared.has(word))),
-			phrases: finder.phrases.filter((word) => !spared.has(word)),
+	return [
+		...meaningsIn(mostly).map(({ finders, ...meaning }) => ({
+			...meaning,
+			finders: finders.map((finder) => ({
+				...finder,
+				groups: finder.groups.map(({ words, phrases, except }) =>
+					groupOf(
+						[...words, ...phrases].filter((word) => !spared.has(word)),
+						except,
+					),
+				),
+			})),
 		})),
-	}));
+		// "Meat except halal" is someone who eats halal, so pork is out as well.
+		...exceptions.filter(({ isDiet, finders }) => isDiet && finders.length === 1),
+	];
 }
 
 const meaningsIn = (words: string): Array<Meaning> =>
@@ -366,7 +402,8 @@ const meaningsIn = (words: string): Array<Meaning> =>
 			: part.split(" ").filter((word) => word && word !== "|" && !filler.has(word));
 		const phrase = whole || ` ${left.join(" ")} `;
 		const names = byName.has(phrase) ? [phrase] : left.map((word) => ` ${word} `);
-		return names.length > 0 ? [{ phrase, finders: names.map(finderFor) }] : [];
+		const isDiet = names.some((name) => diets.has(name));
+		return names.length > 0 ? [{ phrase, finders: names.map(finderFor), isDiet }] : [];
 	});
 
 /** Which of what someone never eats is clearly in a dish, by its position. */
