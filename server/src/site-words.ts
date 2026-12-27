@@ -145,7 +145,7 @@ ${phone("where", wherePicture, true)}
 <dl>
 <div><dt>Somewhere you loved</dt><dd>“You gave it 9, and haven’t been since June.” The good ones you’ve forgotten come back.</dd></div>
 <div><dt>Somewhere you’ve been meaning to go</dt><dd>“Ana gave it 8.5, and you want to try it.” Your list of places to try finally gets used.</dd></div>
-<div><dt>Somewhere new</dt><dd>“You love ramen. Nobody has reviewed this place here yet.” It says so when it’s a guess.</dd></div>
+<div><dt>Somewhere new</dt><dd>“You love ramen. No TasteDiary scores yet.” It says so when it’s a guess.</dd></div>
 </dl>
 </section>
 
