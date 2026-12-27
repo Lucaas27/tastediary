@@ -26,11 +26,12 @@ import {
   PlacePicker,
   useChosenPlace,
 } from "../ui/place-picker";
+import { FromPhotosButton, StartPhotos } from "../ui/start-from-photos";
 import { Text } from "../ui/text";
 import { useAskBeforeClosing, useKeptDraft } from "../ui/unsaved";
 import { type Candidate, useVoice, type Voice } from "../ui/use-voice";
-import { useVisitDraft, VisitForm } from "../ui/visit-form";
-import { VoiceFoot, VoiceSheets } from "../ui/voice-parts";
+import { useVisitDraft, type VisitDraft, VisitForm } from "../ui/visit-form";
+import { VoiceFoot, VoiceProblem, VoiceSheets } from "../ui/voice-parts";
 
 function firstChoice({ placeId, overtureId, listId, from, entry }: Start): PlaceChoice {
   if (placeId) return { step: "saved", id: placeId };
@@ -143,6 +144,7 @@ export default function LogVisitScreen() {
   if (!chosen.place || choice.step === "search" || choice.step === "hand") {
     return (
       <WhichPlace
+        draft={draft}
         choice={choice}
         onChoice={setChoice}
         missing={chosen.missing}
@@ -185,6 +187,7 @@ export default function LogVisitScreen() {
 
 /** The first step, unless the visit starts from a place's own page. */
 function WhichPlace({
+  draft,
   choice,
   onChoice,
   missing,
@@ -193,6 +196,7 @@ function WhichPlace({
   onUse,
   onClose,
 }: {
+  draft: VisitDraft;
   choice: PlaceChoice;
   onChoice: (choice: PlaceChoice) => void;
   missing: string | undefined;
@@ -205,6 +209,7 @@ function WhichPlace({
   const insets = useSafeAreaInsets();
   // On iPhone the screen is a card that already starts below the status bar.
   const top = Platform.OS === "ios" ? 20 : insets.top + 12;
+  const hasPhotos = draft.photos.photos.length > 0;
   return (
     <View style={{ flex: 1, backgroundColor: colours.background }}>
       <ScrollView
@@ -219,8 +224,10 @@ function WhichPlace({
           </Text>
           <RoundButton label="Close" icon={X} onPress={onClose} />
         </View>
+        <StartPhotos draft={draft} />
         <PlacePicker
           label="Where did you go?"
+          photosTakenAt={draft.photosTakenAt}
           choice={choice}
           onChoice={onChoice}
           onArea={onArea}
@@ -237,8 +244,16 @@ function WhichPlace({
             style={{ borderRadius: 18 }}
           />
         </View>
+      ) : hasPhotos && !voice.isOpen ? (
+        // Voice sends the names of places near you, and with photos the list is near those. The
+        // form has a microphone too.
+        <View style={{ paddingHorizontal: 20 }}>
+          <VoiceProblem voice={voice} />
+        </View>
       ) : (
-        <VoiceFoot voice={voice} />
+        <VoiceFoot voice={voice}>
+          <FromPhotosButton draft={draft} />
+        </VoiceFoot>
       )}
       <VoiceSheets voice={voice} />
     </View>
