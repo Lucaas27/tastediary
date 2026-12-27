@@ -21,9 +21,11 @@ it("shows the privacy policy to anyone, and runs nothing", async () => {
 
 // What the page says must be what the code does. docs/privacy-promises.md names the code for each.
 it.each([
-	"Your diary is private unless you put a visit in a list you share. People you share scores with also see your average for each place.",
-	"<strong>People you share scores with.</strong> Who they are, their names in your diary, and scores you hide. Unused invites are kept as scrambled codes for 14 days, and a no to a request for 30 days.",
-	"<strong>People you share scores with</strong> see your name, photo, account code and average score for each place. A new score can show you went there lately. They don’t see your visits, or places you added by hand. You both agree first, and you can hide a score or stop at any time. Visits in shared lists still show.",
+	"Your diary is private unless you put a visit in a list you share, or tag someone you share meals with. They also see your average for each place.",
+	"<strong>People you share meals with.</strong> Who they are, their names in your diary, and scores you hide. Who is tagged in each meal, and who said they weren’t there. Unused invites are kept as scrambled codes for 14 days, and a no to a request for 30 days.",
+	"<strong>People you share meals with</strong> see the meals you tag them in: place, day, score, dishes and how you rated them, photos, and who was there. So does everyone else tagged in that meal. Anyone you don’t share meals with is counted, not named. They also see your name, photo, account code and average score for each place. A new score can show you went there lately. You both agree first, and you can hide a score or stop at any time. Hiding a score doesn’t hide a meal you tagged them in.",
+	"<strong>Only you</strong> see your prices, and notes you haven’t chosen to share. Who you were with and how you rated dishes stay private too, unless you tag someone you share meals with.",
+	"Those name a person, and a list if it’s about one. They never say what was said or where you ate.",
 	"<strong>Sharing scores:</strong> until either of you stops. Scores leave the other person’s phone within a week.",
 	"<strong>The Terms and Conditions.</strong> When you accepted them, and which version.",
 	"that we stopped you from sharing and when, if we did.",

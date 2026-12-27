@@ -7,7 +7,7 @@ import { hashOf, newKey } from "./keys.ts";
 import { tell } from "./notices.ts";
 import { checkPhotos, faceFor, openPhoto } from "./photo-checks.ts";
 import { mustAcceptRules, rulesFirst } from "./rules.ts";
-import { areApart, isSuspended, sharesWith } from "./safety.ts";
+import { areApart, isSuspended, sharesWith, wereTogether } from "./safety.ts";
 import { noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
@@ -427,8 +427,10 @@ for (const path of ["/invitations/join", "/invitations/:code/join"]) {
 
 lists.get("/people/:person/photo", async (c) => {
 	const other = c.req.param("person");
+	const me = c.get("personId");
 	const photo =
-		(await know(c.env.DB, c.get("personId"), other)) &&
+		// Those at one meal see each other there, and can do nothing else with each other.
+		((await know(c.env.DB, me, other)) || (await wereTogether(c.env.DB, me, other))) &&
 		(await c.env.DB.prepare("SELECT photo FROM people WHERE id = ?")
 			.bind(other)
 			.first<string>("photo"));
