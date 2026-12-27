@@ -54,4 +54,8 @@ Everything with the name in it waits for the first line: the address, the store 
 - [ ] Apple's privacy answers, which must match the privacy policy, and the question about encryption.
 - [ ] After the next upload, read Apple's emails for a "missing API declaration". If they name one, add it to `privacyManifests` in `app/app.json`.
 - [ ] Send the build for review, with a way for Apple to sign in and try sharing.
-- [ ] The web page that explains the app and leads to the store.
+- [x] The web page that explains the app: `tastediary.app`.
+- [ ] On the website, replace "Coming soon to iPhone" with the link to the App Store, in `server/src/site-page.ts` and `server/src/site-words.ts`. "Where should I eat?" and "Surprise dinner" must work in the app by then, because the website describes both.
+- [ ] On the website, replace the pictures of those two with the app's real screens. Today's come from the approved designs.
+- [ ] Send `www.tastediary.app` to `tastediary.app`, in Cloudflare.
+- [ ] Add `tastediary.app` to Google Search Console, and give it `https://tastediary.app/sitemap.xml`. It needs Lucas's Google sign-in.

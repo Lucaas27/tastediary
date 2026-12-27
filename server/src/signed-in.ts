@@ -27,7 +27,7 @@ const staysOpen =
 	/^\/(?:sign-out(?:\/others)?|me\/(?:delete|sign-ins|device|devices\/\w+|rules|refuse-rules)|diary\/.+)$/;
 
 /** These read too. What they ask for is private, so it comes in a body and not in the address. */
-const readsWithBody = new Set(["/public/lists/search", "/public/dishes"]);
+const readsWithBody = new Set(["/public/lists/search", "/public/dishes", "/public/places/scores"]);
 
 /**
  * Whether this version of the app can ask someone to sign in again. Older ones don't say so, and must

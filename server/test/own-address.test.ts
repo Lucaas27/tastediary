@@ -74,7 +74,12 @@ it.each([own, earlier])(
 			status: 404,
 			error: "no_invitation",
 		});
-		for (const path of ["/invitations/join", "/public/lists/search", "/public/dishes"]) {
+		for (const path of [
+			"/invitations/join",
+			"/public/lists/search",
+			"/public/dishes",
+			"/public/places/scores",
+		]) {
 			expect(await answer("POST", `${host}${path}`)).toEqual({ status: 401, error: "signed_out" });
 		}
 		expect((await request("GET", `${host}/health`)).status).toBe(200);
