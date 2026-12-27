@@ -26,8 +26,9 @@ const closest = (all: (Place | Want)[], here: Position): PlaceInfo | undefined =
 };
 
 /**
- * The place someone seems to be at. It never asks for location, and where they are is neither kept nor
- * sent. Without it, or with nothing close by, they choose the place themselves.
+ * The place someone seems to be at. It never asks for location, and works this out on the phone: the server
+ * only hears the square of about 3 km that any search asks for. Without it, or with nothing close by, they
+ * choose the place themselves.
  */
 export function useSeemHere() {
   const all = [...usePlaces(), ...useWants()];
