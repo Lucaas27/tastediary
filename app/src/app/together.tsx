@@ -4,17 +4,21 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { AccountProblem, useProfile } from "../account";
 import { facePhoto } from "../lists";
-import { sameName } from "../names";
+import { eachName, sameName } from "../names";
 import { pageOf, sharerCalled } from "../people";
 import { type Person, usePeople } from "../places";
 import { saveSetting } from "../settings";
 import {
   type Account,
+  agreeToMeals,
   answerRequest,
   joinSharing,
   lookAtInvite,
+  nameOnPhone,
   readSharing,
   refreshSharing,
+  setNames,
+  type Sharer,
   useSharing,
 } from "../sharing";
 import { similarNames } from "../similar-names";
@@ -27,8 +31,9 @@ import { Text } from "../ui/text";
 import { useWork, wordsFor } from "../ui/work";
 
 /**
- * Where someone agrees to share scores. An invite leads here as a list's link leads to `join.tsx`, with
- * its code after the # or in `?code=`. A request from someone in a list has `?from=` with who it is.
+ * Where someone agrees to share meals, or only scores with someone whose app is from before meals. An
+ * invite leads here as a list's link leads to `join.tsx`, with its code after the # or in `?code=`.
+ * `?from=` is a request from someone in a list, or someone who shares only scores with you so far.
  */
 export default function TogetherScreen() {
   const {
@@ -56,7 +61,7 @@ const isGone = (error: unknown) =>
 
 type Step =
   | { name: "looking" }
-  | { name: "asked"; from: string }
+  | { name: "asked"; from: string; meals: boolean }
   | { name: "gone" }
   | { name: "unknown"; problem: string };
 
@@ -72,7 +77,7 @@ function Invite({ code }: { code: string }) {
   useEffect(() => {
     if (!isLooking) return;
     lookAtInvite(code).then(
-      (from) => setStep({ name: "asked", from }),
+      (found) => setStep({ name: "asked", ...found }),
       (error: unknown) =>
         setStep(isGone(error) ? { name: "gone" } : { name: "unknown", problem: wordsFor(error) }),
     );
@@ -85,7 +90,8 @@ function Invite({ code }: { code: string }) {
       return (
         <Agree
           name={step.from}
-          onYes={(names, before) => joinSharing(code, names, before)}
+          meals={step.meals}
+          onYes={(names, before) => joinSharing(code, names, step.meals, before)}
           onGone={() => setStep({ name: "gone" })}
         />
       );
@@ -116,10 +122,14 @@ function Invite({ code }: { code: string }) {
 
 function Request({ id }: { id: string }) {
   const close = useClose();
-  const found = useSharing().requests.find((one) => one.id === id);
+  const { people, requests } = useSharing();
+  const sharer = people.find((one) => one.id === id && one.meals && !one.meals.mine);
+  const request = requests.find((one) => one.id === id);
+  const found = sharer ? { sharer } : request && { request };
   // Keeps the page as it was once it is answered.
   const [person, setPerson] = useState(found);
-  if (found && found !== person) setPerson(found);
+  if (found && (found.sharer !== person?.sharer || found.request !== person?.request))
+    setPerson(found);
   const [isOver, setIsOver] = useState(false);
   if (!person || isOver)
     return (
@@ -129,15 +139,33 @@ function Request({ id }: { id: string }) {
         no={{ label: "Close", onPress: close }}
       />
     );
+  const onGone = () => setIsOver(true);
+  if (person.sharer)
+    return (
+      <Agree
+        name={nameOnPhone(person.sharer)}
+        person={person.sharer}
+        meals
+        isMine={!person.sharer.meals?.theirs}
+        isKnown
+        onYes={async () => {
+          await agreeToMeals(id);
+          return id;
+        }}
+        onGone={onGone}
+      />
+    );
+  const { name, meals = false } = person.request;
   return (
     <Agree
-      name={person.name}
-      person={person}
+      name={name}
+      person={person.request}
+      meals={meals}
       onYes={async (names) => {
-        await answerRequest(id, names);
+        await answerRequest(id, { names, meals });
         return id;
       }}
-      onGone={() => setIsOver(true)}
+      onGone={onGone}
     />
   );
 }
@@ -146,13 +174,22 @@ function Request({ id }: { id: string }) {
 function Agree({
   name,
   person,
+  meals,
+  isMine = false,
+  isKnown = false,
   onYes,
   onGone,
 }: {
   name: string;
   person?: Account;
+  /** Whether it is about meals, on top of scores. */
+  meals: boolean;
+  /** Whether you are the one who asks. */
+  isMine?: boolean;
+  /** Whether the diary has names for them already. */
+  isKnown?: boolean;
   /** Gives the ID of whoever they share with now. */
-  onYes: (names: string[], before: string[]) => Promise<string>;
+  onYes: (names: string[], before: Sharer[]) => Promise<string>;
   onGone: () => void;
 }) {
   const { colours } = useTheme();
@@ -163,12 +200,19 @@ function Agree({
   const { busy, problem, run } = useWork();
   const [alike, setAlike] = useState<Person[]>();
   /** Who you shared with before the first yes here. */
-  const before = useRef<string[]>(undefined);
+  const before = useRef<Sharer[]>(undefined);
+  const what = meals ? "meals" : "scores";
 
   const yes = async (names: string[]) => {
     let id: string;
     try {
       id = await onYes(names, before.current ?? []);
+      // An invite can be from someone you share scores with. The server then keeps their old names.
+      const had = before.current?.find((one) => one.id === id)?.names;
+      if (had && names.length > 0) {
+        // The yes worked by now, so nothing may look as if it hadn't. Their page can change the names too.
+        await setNames(id, eachName([...had, ...names])).catch(() => undefined);
+      }
     } catch (error) {
       if (!isGone(error)) throw error;
       onGone();
@@ -186,9 +230,10 @@ function Agree({
       : [name];
   const agree = () =>
     run(async () => {
+      if (isKnown) return yes([]);
       // A phone that has just signed in doesn't know yet who shares already.
       await refreshSharing();
-      before.current ??= readSharing().people.map(({ id }) => id);
+      before.current ??= readSharing().people;
       const taken = readSharing().people;
       const found = similarNames(
         name,
@@ -212,7 +257,7 @@ function Agree({
     );
   return (
     <InvitationPage
-      title={`${name} wants to share scores with you`}
+      title={isMine ? `Share meals with ${name}` : `${name} wants to share ${what} with you`}
       problem={problem}
       seat={<Face name={name} photo={person && facePhoto(person)} size={84} />}
       no={{ label: "Not now", onPress: close }}
@@ -221,6 +266,15 @@ function Agree({
           <Text accessibilityRole="header" weight={600}>
             You’ll both see
           </Text>
+          {meals ? (
+            <View style={styles.line}>
+              <Check size={20} color={colours.accent} />
+              <Text style={styles.words}>
+                The meals you tag each other in: the place, day, score, dishes and how they were,
+                photos, and who was there
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.line}>
             <Check size={20} color={colours.accent} />
             <Text style={styles.words}>
@@ -236,17 +290,21 @@ function Agree({
           </Text>
           <View style={styles.line}>
             <X size={20} color={colours.muted} />
-            <Text style={styles.words}>Visits, photos, notes or prices</Text>
+            <Text style={styles.words}>
+              {meals ? "Prices, or notes you keep to yourself" : "Visits, photos, notes or prices"}
+            </Text>
           </View>
           <Text colour={colours.muted}>
-            Places you added by hand aren’t shared. You can stop at any time.
+            {meals
+              ? "Everyone tagged in a meal sees it. You can stop at any time."
+              : "Places you added by hand aren’t shared. You can stop at any time."}
           </Text>
         </View>
       }
     >
       {isSignedIn ? (
         <Button
-          label={busy ? "One moment…" : `Share scores with ${name}`}
+          label={busy ? "One moment…" : `Share ${what} with ${name}`}
           disabled={busy}
           onPress={agree}
           style={styles.button}

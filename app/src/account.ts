@@ -359,7 +359,7 @@ const words: Record<string, string> = {
   list_private: "Only you can see this list. Let people in before you invite them.",
   no_list: "You can’t open this list. It was deleted or made private, or you’re no longer in it.",
   no_invitation: "This invitation doesn’t work any more. Ask for a new one.",
-  own_invitation: "This is your own invite. Send it to the person you want to share scores with.",
+  own_invitation: "This is your own invite. Send it to the person you want to share meals with.",
   too_many_people:
     "One of you already shares scores with 20 people, which is the most there’s room for.",
   too_many_invites:

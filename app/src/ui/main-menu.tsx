@@ -12,7 +12,7 @@ import { useEffect } from "react";
 import { AppState, Pressable, StyleSheet, View } from "react-native";
 import { useProfile } from "../account";
 import { refreshLists, useLists } from "../lists";
-import { refreshSharing, useSharing } from "../sharing";
+import { refreshSharing, useRequests } from "../sharing";
 import { useTheme } from "../theme";
 import { discoverPages, lastDiscoverPage } from "./discover-top";
 import { Text } from "./text";
@@ -126,7 +126,7 @@ function Tab({
 function useNews() {
   const me = useProfile()?.id;
   const { lists, invitations } = useLists();
-  const { requests } = useSharing();
+  const { requests, forMeals } = useRequests();
   useEffect(() => {
     if (!me) return;
     // Without signal, the dot stays as it was.
@@ -140,7 +140,9 @@ function useNews() {
     });
     return () => back.remove();
   }, [me]);
-  return invitations.length > 0 || requests.length > 0 || lists.some(({ news }) => news > 0);
+  return (
+    invitations.length + requests.length + forMeals.length > 0 || lists.some(({ news }) => news > 0)
+  );
 }
 
 const styles = StyleSheet.create({

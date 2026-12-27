@@ -27,12 +27,12 @@ export const eatWords = {
 };
 export const whoWords = {
   title: "Who’s eating?",
-  about: "People you share scores or a list with. We only use what they’ve shared with you.",
+  about: "People you share meals or a list with. We only use what they’ve shared with you.",
   shares: (lists: number, hasScores: boolean) => {
     const inLists = lists === 0 ? [] : [lists === 1 ? "1 list" : `${lists} lists`];
     return `Shares ${[...(hasScores ? ["scores"] : []), ...inLists].join(" and ")} with you`;
   },
-  nobody: "Nobody yet. Share scores or a list with someone and you can pick them here.",
+  nobody: "Nobody yet. Share meals or a list with someone and you can pick them here.",
   done: "Done",
 };
 export const saidWords = {

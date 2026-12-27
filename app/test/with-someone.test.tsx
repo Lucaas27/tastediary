@@ -18,6 +18,7 @@ let asked: { method: string; path: string; body: unknown }[];
 let sharing: Record<string, unknown>;
 const done = () => new Response(null, { status: 204 });
 const ana = { id: "ana", name: "Ana Reed", code: "ABCD-EFGH", photo: "face", names: ["Ana"] };
+const both = { meals: { mine: true, theirs: true }, agreement: "key" };
 const member = (id: string, name: string) => ({ id, name, photo: null, joined: true });
 const ramen = {
   id: "ramen",
@@ -93,13 +94,13 @@ describe("someone who is only a name", () => {
       return done();
     };
     await open("/with?name=Ana");
-    await press("Share scores with Ana");
+    await press("Share meals with Ana");
     const rows = await screen.findAllByRole("button", { name: /^Ask / });
     expect(rows.map((one) => one.props.accessibilityLabel)).toEqual(["Ask Ana Reed", "Ask Tom"]);
     expect(screen.getAllByText("In Best ramen with you")).toHaveLength(2);
     await press("Ask Ana Reed");
     expect(await screen.findByText("Asked")).toBeOnTheScreen();
-    expect(sent("PUT", "/sharing/requests/ana")).toEqual([{ names: ["Ana"] }]);
+    expect(sent("PUT", "/sharing/requests/ana")).toEqual([{ names: ["Ana"], meals: true }]);
     expect(screen.queryByRole("button", { name: "Ask Ana Reed" })).toBeNull();
   });
 
@@ -107,7 +108,7 @@ describe("someone who is only a name", () => {
     visited("Corner Cup", "2026-03-02", ["Mum"]);
     await signedIn();
     await open("/with?name=Mum");
-    await press("Share scores with Mum");
+    await press("Share meals with Mum");
     expect(sent("POST", "/sharing/links")).toEqual([]);
     await press("Show a code to scan");
     expect(await screen.findByLabelText("A code for Mum to scan")).toBeOnTheScreen();
@@ -117,7 +118,7 @@ describe("someone who is only a name", () => {
       message: expect.stringMatching(/newest version.* https:\/\/[^ ]+\/together#a-code$/),
     });
     // One invite, not two.
-    expect(sent("POST", "/sharing/links")).toEqual([{ names: ["Mum"] }]);
+    expect(sent("POST", "/sharing/links")).toEqual([{ names: ["Mum"], meals: true }]);
   });
 
   it("can have unused invites stopped, once sure", async () => {
@@ -129,7 +130,7 @@ describe("someone who is only a name", () => {
     };
     await signedIn();
     await open("/with?name=Mum");
-    await press("Share scores with Mum");
+    await press("Share meals with Mum");
     expect(
       await screen.findByText("2 invites and requests haven’t been answered yet."),
     ).toBeOnTheScreen();
@@ -142,7 +143,7 @@ describe("someone who is only a name", () => {
   it("needs an account first", async () => {
     visited("Corner Cup", "2026-03-02", ["Ana"]);
     await open("/with?name=Ana");
-    await press("Share scores with Ana");
+    await press("Share meals with Ana");
     expect(screen).toHavePathname("/sign-in");
   });
 });
@@ -158,7 +159,7 @@ describe("invites and requests that wait", () => {
     };
     await signedIn();
     await open("/with?name=Ana");
-    await press("Share scores with Ana");
+    await press("Share meals with Ana");
     expect(
       await screen.findByText("1 invite or request hasn’t been answered yet."),
     ).toBeOnTheScreen();
@@ -170,7 +171,7 @@ describe("invites and requests that wait", () => {
   it("makes a new invite once the last one was used", async () => {
     await signedIn();
     await open("/with?name=Ana");
-    await press("Share scores with Ana");
+    await press("Share meals with Ana");
     await press("Send an invite");
     await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(1));
     sharing.links = 0;
@@ -182,41 +183,41 @@ describe("invites and requests that wait", () => {
   it("sees the yes while the code is still showing", async () => {
     await signedIn();
     await open("/with?name=Ana");
-    await press("Share scores with Ana");
+    await press("Share meals with Ana");
     await press("Show a code to scan");
     await screen.findByLabelText("A code for Ana to scan");
     sharing.links = 0;
-    sharing.people = [ana];
+    sharing.people = [{ ...ana, ...both }];
     expect(
-      await screen.findByText("Sharing scores. 1 visit together", {}, { timeout: 8000 }),
+      await screen.findByText("Sharing meals. 1 visit together", {}, { timeout: 8000 }),
     ).toBeOnTheScreen();
     expect(screen.queryByLabelText("A code for Ana to scan")).toBeNull();
   }, 15_000);
 
   it("shows a dot on Discover for a request, as soon as the app opens", async () => {
     await signedIn();
-    sharing.requests = [{ id: "ana", name: "Ana Reed", code: null, photo: null }];
+    sharing.requests = [{ id: "ana", name: "Ana Reed", code: null, photo: null, meals: true }];
     await open("/");
     expect(await screen.findByRole("tab", { name: "Discover, something new" })).toBeOnTheScreen();
   });
 });
 
-describe("someone you share scores with", () => {
+describe("someone you share meals with", () => {
   beforeEach(async () => {
     visited("Corner Cup", "2026-03-02", ["Ana", "Annie"]);
     visited("Noodle Arch", "2026-02-01", ["Annie"]);
     visited("Pasta Corner", "2026-01-05", ["Mum"]);
-    sharing.people = [{ ...ana, names: ["Ana", "Annie"] }];
+    sharing.people = [{ ...ana, ...both, names: ["Ana", "Annie"] }];
     await signedIn();
   });
 
   it("is one person, however many names they have", async () => {
     await open("/with?name=Annie");
     expect(await screen.findByRole("header", { name: "Ana" })).toBeOnTheScreen();
-    expect(screen.getByText("Sharing scores. 2 visits together")).toBeOnTheScreen();
+    expect(screen.getByText("Sharing meals. 2 visits together")).toBeOnTheScreen();
     expect(screen.getByText("Corner Cup")).toBeOnTheScreen();
     expect(screen.getByText("Noodle Arch")).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Share scores with Ana" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share meals with Ana" })).toBeNull();
     expect(screen.getByText("Best ramen")).toBeOnTheScreen();
     expect(screen.getByTestId("face-photo")).toBeOnTheScreen();
   });
@@ -275,12 +276,12 @@ describe("someone you share scores with", () => {
     const [{ options }, then] = jest.mocked(ActionSheetIOS.showActionSheetWithOptions).mock
       .lastCall!;
     await act(async () => then(options.indexOf("Stop sharing")));
-    expect(jest.mocked(Alert.alert).mock.lastCall![0]).toBe("Stop sharing scores with Ana?");
+    expect(jest.mocked(Alert.alert).mock.lastCall![0]).toBe("Stop sharing meals with Ana?");
   });
 
   it("can lose every name, and still has a page", async () => {
     answers["PUT /sharing/people/ana"] = () => {
-      sharing.people = [{ ...ana, names: [] }];
+      sharing.people = [{ ...ana, ...both, names: [] }];
       return done();
     };
     await open("/with?name=Ana&id=ana");
@@ -302,8 +303,9 @@ describe("someone you share scores with", () => {
     await open("/with?name=Ana");
     await press("Stop sharing");
     expect(sent("DELETE", "/sharing/people/ana")).toEqual([]);
-    await agree(/Stop sharing scores with Ana\?/);
-    expect(await screen.findByRole("button", { name: "Share scores with Ana" })).toBeOnTheScreen();
+    expect(jest.mocked(Alert.alert).mock.lastCall![1]).toMatch(/meals and scores/);
+    await agree(/Stop sharing meals with Ana\?/);
+    expect(await screen.findByRole("button", { name: "Share meals with Ana" })).toBeOnTheScreen();
     expect(screen.getByText("1 visit together")).toBeOnTheScreen();
   });
 
@@ -324,10 +326,10 @@ describe("someone you share scores with", () => {
 
 it("opens someone whose name in the diary is somebody else's", async () => {
   visited("Corner Cup", "2026-03-02", ["Ana Reed"]);
-  sharing.people = [{ ...ana, names: [] }];
+  sharing.people = [{ ...ana, ...both, names: [] }];
   await signedIn();
   await open("/with?name=Ana%20Reed&id=ana");
-  expect(await screen.findByText("Sharing scores")).toBeOnTheScreen();
+  expect(await screen.findByText("Sharing meals")).toBeOnTheScreen();
   expect(screen.queryByText("Corner Cup")).toBeNull();
   await open("/with?name=Ana%20Reed");
   expect(await screen.findByText("1 visit together")).toBeOnTheScreen();
@@ -344,20 +346,93 @@ it("counts a visit once when it has two names of one person", () => {
   ]);
 });
 
+describe("someone you only share scores with", () => {
+  const sharer = (mine: boolean, theirs: boolean) => ({
+    ...ana,
+    meals: { mine, theirs },
+    agreement: mine && theirs ? "key" : null,
+  });
+  beforeEach(() => {
+    visited("Corner Cup", "2026-03-02", ["Ana"]);
+    answers["PUT /sharing/people/ana/meals"] = () => {
+      const [{ meals }] = sharing.people as [ReturnType<typeof sharer>];
+      sharing.people = [sharer(true, meals.theirs)];
+      return done();
+    };
+  });
+
+  it("can be asked to share meals, once you have read what that means", async () => {
+    sharing.people = [sharer(false, false)];
+    await signedIn();
+    await open("/with?name=Ana");
+    expect(await screen.findByText("Sharing scores. 1 visit together")).toBeOnTheScreen();
+    await press("Share meals with Ana");
+    expect(screen).toHavePathname("/together");
+    expect(await screen.findByText(/^The meals you tag each other in/)).toBeOnTheScreen();
+    expect(sent("PUT", "/sharing/people/ana/meals")).toEqual([]);
+    await press("Share meals with Ana");
+    await waitFor(() => expect(screen).toHavePathname("/with"));
+    expect(sent("PUT", "/sharing/people/ana/meals")).toHaveLength(1);
+    expect(
+      await screen.findByText("You said yes to sharing meals. Ana hasn’t yet."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Share meals with Ana" })).toBeNull();
+  });
+
+  it("asks you at the top of Lists, and starts with your yes", async () => {
+    sharing.people = [sharer(false, true)];
+    await signedIn();
+    await open("/lists");
+    expect(await screen.findByText("Ana wants to share meals with you")).toBeOnTheScreen();
+    await press("See what you’d share");
+    await press("Share meals with Ana");
+    expect(await screen.findByText("Sharing meals. 1 visit together")).toBeOnTheScreen();
+  });
+
+  it("stops asking in Lists after a no, and can still be found on their page", async () => {
+    sharing.people = [sharer(false, true)];
+    await signedIn();
+    await open("/lists");
+    await press("Not now, Ana");
+    expect(screen.queryByText(/wants to share meals/)).toBeNull();
+    await open("/lists");
+    await screen.findByRole("button", { name: /^Best ramen/ });
+    expect(screen.queryByText(/wants to share meals/)).toBeNull();
+    await open("/with?name=Ana");
+    expect(await screen.findByText("Ana wants to share meals with you")).toBeOnTheScreen();
+  });
+
+  it("says that only scores stop", async () => {
+    sharing.people = [sharer(false, false)];
+    await signedIn();
+    await open("/with?name=Ana");
+    await press("Stop sharing");
+    expect(jest.mocked(Alert.alert).mock.lastCall![0]).toBe("Stop sharing scores with Ana?");
+  });
+
+  it("offers nothing while the server knows nothing of meals", async () => {
+    sharing.people = [ana];
+    await signedIn();
+    await open("/with?name=Ana");
+    await screen.findByText("Sharing scores. 1 visit together");
+    expect(screen.queryByRole("button", { name: "Share meals with Ana" })).toBeNull();
+  });
+});
+
 describe("requests in Lists", () => {
   beforeEach(async () => {
-    sharing.requests = [{ id: "ana", name: "Ana Reed", code: null, photo: null }];
+    sharing.requests = [{ id: "ana", name: "Ana Reed", code: null, photo: null, meals: true }];
     await signedIn();
   });
 
   it("wait at the top, and open what both would see", async () => {
     await open("/lists");
-    expect(await screen.findByText("Ana Reed wants to share scores with you")).toBeOnTheScreen();
+    expect(await screen.findByText("Ana Reed wants to share meals with you")).toBeOnTheScreen();
     expect(screen.getByText("You’re both in Best ramen.")).toBeOnTheScreen();
     await press("See what you’d share");
     expect(screen).toHavePathname("/together");
     expect(
-      await screen.findByRole("button", { name: "Share scores with Ana Reed" }),
+      await screen.findByRole("button", { name: "Share meals with Ana Reed" }),
     ).toBeOnTheScreen();
   });
 
@@ -368,7 +443,7 @@ describe("requests in Lists", () => {
     };
     await open("/lists");
     await press("No thanks, Ana Reed");
-    await waitFor(() => expect(screen.queryByText(/wants to share scores/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/wants to share meals/)).toBeNull());
     expect(sent("DELETE", "/sharing/requests/ana")).toHaveLength(1);
   });
 
@@ -384,7 +459,7 @@ describe("the people on your profile", () => {
   it("has everyone once: those you share with, those in your lists, then names you write", async () => {
     visited("Corner Cup", "2026-03-02", ["Ana", "Mum"]);
     visited("Noodle Arch", "2026-03-01", ["Mum"]);
-    sharing.people = [ana];
+    sharing.people = [{ ...ana, ...both }];
     await signedIn();
     await open("/profile");
     expect(await screen.findByRole("header", { name: "People" })).toBeOnTheScreen();
@@ -405,7 +480,7 @@ describe("the people on your profile", () => {
   });
 });
 
-it("can invite someone you share scores with to a list, without another list together", async () => {
+it("can invite someone you share meals with to a list, without another list together", async () => {
   sharing.people = [{ ...ana, id: "kim", name: "Kim Lee", names: ["Kim"] }];
   answers["PUT /lists/ramen/people/kim"] = done;
   await signedIn();
@@ -441,12 +516,12 @@ describe("hiding a score", () => {
     await press("More about Corner Cup");
     await choose("Hide my score");
     expect(
-      await screen.findByText("People you share scores with can’t see your average"),
+      await screen.findByText("People you share meals with can’t see your average"),
     ).toBeOnTheScreen();
     await press("More about Corner Cup");
     await choose("Show my score");
     await waitFor(() =>
-      expect(screen.queryByText("People you share scores with can’t see your average")).toBeNull(),
+      expect(screen.queryByText("People you share meals with can’t see your average")).toBeNull(),
     );
     expect(sent("PUT", "/sharing/hidden")).toEqual([
       { place: "real", hidden: true },

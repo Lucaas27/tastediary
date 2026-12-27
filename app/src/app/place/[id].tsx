@@ -122,7 +122,7 @@ function PlaceDetails({ place }: { place: Place }) {
         </Text>
         {isHidden ? (
           <Text size={14} colour={colours.muted} style={{ textAlign: "center" }}>
-            People you share scores with can’t see your average
+            People you share meals with can’t see your average
           </Text>
         ) : null}
         {problem ? (

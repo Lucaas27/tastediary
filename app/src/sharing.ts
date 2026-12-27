@@ -5,7 +5,7 @@ import { plainName, sameName } from "./names";
 import { serverAddress } from "./server";
 import type { Average } from "./where-to-eat";
 
-// The people you agreed to share scores with. The server holds who they are, and this file is the only
+// The people you agreed to share scores with, and meals if you both said yes to those too. The server holds who they are, and this file is the only
 // one that asks. The phone keeps the last answer, to read without signal. Which names in the diary
 // are the same person is yours alone: the other one never gets it.
 
@@ -14,11 +14,17 @@ export type Account = Pick<Member, "id" | "name" | "photo" | "code">;
 export type Sharer = Account & {
   /** What you call them in your diary. */
   names: string[];
+  /** Who said yes to sharing meals. Missing while the server knows nothing of meals. */
+  meals?: { mine: boolean; theirs: boolean };
+  /** The key that a tag needs, once both said yes. See `SharedWith` in places.ts. */
+  agreement?: string | null;
 };
+/** Someone who asks to share scores with you, and meals too unless their app is from before those. */
+export type Request = Account & { meals?: boolean };
 export type Sharing = {
   people: Sharer[];
   /** They asked you, and wait for an answer. */
-  requests: Account[];
+  requests: Request[];
   /** You asked them. */
   asked: { id: string; name: string }[];
   /** Invites that nobody has used. */
@@ -32,6 +38,31 @@ const nobody: Sharing = { people: [], requests: [], asked: [], links: 0, hidden:
 
 export const readSharing = () => recall<Sharing>(path) ?? nobody;
 export const useSharing = () => useSyncExternalStore(subscribe, readSharing);
+
+export const sharesMeals = ({ meals, agreement }: Sharer) =>
+  Boolean(meals?.mine && meals.theirs && agreement);
+
+const laterPath = "/sharing/not-now";
+const noOne: string[] = [];
+const readLater = () => recall<string[]>(laterPath) ?? noOne;
+
+/** Hides that someone asks to share meals, on this phone. Their page still has it. */
+export const answerLater = (id: string) => keep(laterPath, [...readLater(), id]);
+
+/** Everyone who waits for a yes: those who share nothing with you yet, and those who share scores. */
+export function useRequests() {
+  const { people, requests } = useSharing();
+  const later = useSyncExternalStore(subscribe, readLater);
+  return useMemo(
+    () => ({
+      requests,
+      forMeals: people.filter(
+        ({ id, meals }) => meals?.theirs && !meals.mine && !later.includes(id),
+      ),
+    }),
+    [people, requests, later],
+  );
+}
 
 type Raw<T> = Omit<T, "name"> & { name: string | null };
 const named = <T>(one: Raw<T>) => ({ ...one, name: one.name ?? "Someone" });
@@ -102,7 +133,7 @@ export async function refreshSharing() {
   tidyScores();
   const answer = (await ask("GET", path)) as Omit<Sharing, "people" | "requests" | "asked"> & {
     people: Raw<Sharer>[];
-    requests: Raw<Account>[];
+    requests: Raw<Request>[];
     asked: Raw<{ id: string; name: string }>[];
   };
   const before = readSharing();
@@ -111,7 +142,7 @@ export async function refreshSharing() {
       answer.people.map((one) => named<Sharer>(one)),
       before.people,
     ),
-    requests: answer.requests.map((one) => named<Account>(one)),
+    requests: answer.requests.map((one) => named<Request>(one)),
     asked: answer.asked.map((one) => named<{ id: string; name: string }>(one)),
     links: answer.links,
     hidden: answer.hidden,
@@ -155,7 +186,7 @@ export const nameOnPhone = ({ name, names }: Pick<Sharer, "name" | "names">) => 
 
 /** A link that lets one person say yes, once, within 14 days. */
 export async function makeInvite(names: string[]) {
-  const { code } = (await ask("POST", `${path}/links`, { names })) as { code: string };
+  const { code } = (await ask("POST", `${path}/links`, { names, meals: true })) as { code: string };
   // For the number of unused invites. There is one by now, so nothing may look as if there wasn't.
   await refreshSharing().catch(() => undefined);
   // After a #, so that apps that fetch a link to show a preview never send us the code.
@@ -165,24 +196,35 @@ export async function makeInvite(names: string[]) {
 /** Stops every invite and request that waits. */
 export const stopInvites = () => change("DELETE", "/links");
 
-/** Who an invite is from. Works before signing in. */
+/** Who an invite is from, and whether it is about meals too. Works before signing in. */
 export async function lookAtInvite(code: string) {
-  const { from } = (await call("POST", `${path}/look`, { code })) as { from: string | null };
-  return from ?? "Someone";
+  const { from, meals = false } = (await call("POST", `${path}/look`, { code })) as {
+    from: string | null;
+    meals?: boolean;
+  };
+  return { from: from ?? "Someone", meals };
 }
 
 /**
  * Says yes to an invite, and gives the ID of whoever sent it. `before` is who you shared with when it
  * was opened. An invite works once, so if the answer to a yes was lost, whoever is new since then is them.
+ * With `meals`, someone you shared only scores with is new too, once you share those.
  */
-export async function joinSharing(code: string, names: string[], before: string[]) {
+export async function joinSharing(code: string, names: string[], meals: boolean, before: Sharer[]) {
   try {
-    const { id } = (await change("POST", "/join", { code, names })) as { id: string };
+    const { id } = (await change("POST", "/join", {
+      code,
+      names,
+      ...(meals && { meals }),
+    })) as { id: string };
     return id;
   } catch (error) {
     if (!(error instanceof AccountProblem && error.reason === "no_invitation")) throw error;
     await refreshSharing();
-    const isNew = readSharing().people.find(({ id }) => !before.includes(id));
+    const isNew = readSharing().people.find((one) => {
+      const had = before.find(({ id }) => id === one.id);
+      return !had || (meals && sharesMeals(one) && !sharesMeals(had));
+    });
     if (!isNew) throw error;
     return isNew.id;
   }
@@ -190,11 +232,16 @@ export async function joinSharing(code: string, names: string[], before: string[
 
 /** Asks someone in a list with you. */
 export const askToShare = (id: string, names: string[]) =>
-  change("PUT", `/requests/${id}`, { names });
+  change("PUT", `/requests/${id}`, { names, meals: true });
 
-/** Says yes, with what you call them, or no without. */
-export const answerRequest = (id: string, names: string[] | undefined) =>
-  names ? change("POST", `/requests/${id}/yes`, { names }) : change("DELETE", `/requests/${id}`);
+/** Says yes, with what you call them and whether it is about meals too, or no without. */
+export const answerRequest = (id: string, yes?: { names: string[]; meals: boolean }) =>
+  yes
+    ? change("POST", `/requests/${id}/yes`, { names: yes.names, ...(yes.meals && { meals: true }) })
+    : change("DELETE", `/requests/${id}`);
+
+/** Says yes to meals with someone you share scores with. It starts once both have. */
+export const agreeToMeals = (id: string) => change("PUT", `/people/${id}/meals`);
 
 export const setNames = (id: string, names: string[]) => change("PUT", `/people/${id}`, { names });
 

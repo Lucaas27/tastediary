@@ -88,11 +88,11 @@ it("puts the code of an invite after a #, and sends it back in a body", async ()
   await act(async () => void (link = await makeInvite(["Ana"])));
   expect(new URL(link)).toMatchObject({ pathname: "/together", hash: "#abc", search: "" });
   answers["POST /sharing/look"] = () => Response.json({ from: null });
-  expect(await lookAtInvite("abc")).toBe("Someone");
+  expect(await lookAtInvite("abc")).toEqual({ from: "Someone", meals: false });
   answers["POST /sharing/join"] = () => Response.json({ id: "ana" });
-  await act(async () => expect(await joinSharing("abc", ["Ana"], [])).toBe("ana"));
+  await act(async () => expect(await joinSharing("abc", ["Ana"], false, [])).toBe("ana"));
   expect(sent()).toEqual([
-    { method: "POST", path: "/sharing/links", body: { names: ["Ana"] } },
+    { method: "POST", path: "/sharing/links", body: { names: ["Ana"], meals: true } },
     { method: "POST", path: "/sharing/look", body: { code: "abc" } },
     { method: "POST", path: "/sharing/join", body: { code: "abc", names: ["Ana"] } },
   ]);
@@ -112,16 +112,16 @@ it("asks, answers, changes names, hides a score and stops", async () => {
     answers[route] = done;
   await act(async () => {
     await askToShare("ana", ["Ana"]);
-    await answerRequest("ana", ["Ana"]);
-    await answerRequest("ana", undefined);
+    await answerRequest("ana", { names: ["Ana"], meals: true });
+    await answerRequest("ana");
     await setNames("ana", ["Ana", "Mum"]);
     await hideScore("place", true);
     await stopInvites();
     await stopSharing("ana");
   });
   expect(sent()).toEqual([
-    { method: "PUT", path: "/sharing/requests/ana", body: { names: ["Ana"] } },
-    { method: "POST", path: "/sharing/requests/ana/yes", body: { names: ["Ana"] } },
+    { method: "PUT", path: "/sharing/requests/ana", body: { names: ["Ana"], meals: true } },
+    { method: "POST", path: "/sharing/requests/ana/yes", body: { names: ["Ana"], meals: true } },
     { method: "DELETE", path: "/sharing/requests/ana", body: undefined },
     { method: "PUT", path: "/sharing/people/ana", body: { names: ["Ana", "Mum"] } },
     { method: "PUT", path: "/sharing/hidden", body: { place: "place", hidden: true } },

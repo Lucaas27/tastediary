@@ -45,7 +45,7 @@ beforeEach(() => {
     "POST /sign-out": done,
     "GET /lists": () => Response.json({ lists: [], invitations: [] }),
     "GET /sharing": () => Response.json(nobody),
-    "POST /sharing/look": () => Response.json({ from: "Sam" }),
+    "POST /sharing/look": () => Response.json({ from: "Sam", meals: true }),
     "POST /sharing/join": () => {
       answers["GET /sharing"] = () => Response.json({ ...nobody, people: [{ ...sam, names: [] }] });
       return Response.json({ id: "sam" });
@@ -69,17 +69,51 @@ afterEach(async () => {
 it("says what both will see and never see, and shares only after a yes", async () => {
   await signedIn();
   await open(`https://tastediary.app/together#${code}`);
-  await header("Sam wants to share scores with you");
+  await header("Sam wants to share meals with you");
   expect(
     screen.getByText("Each other’s average score for every place, and new ones as you go"),
   ).toBeOnTheScreen();
-  expect(screen.getByText("Visits, photos, notes or prices")).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      "The meals you tag each other in: the place, day, score, dishes and how they were, photos, and who was there",
+    ),
+  ).toBeOnTheScreen();
+  expect(screen.getByText("Prices, or notes you keep to yourself")).toBeOnTheScreen();
+  expect(screen.getByText(/^Everyone tagged in a meal sees it\./)).toBeOnTheScreen();
   expect(sent("POST", "/sharing/join")).toEqual([]);
   // Nobody in the diary has a name like it, so nothing is asked.
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   await waitFor(() => expect(screen).toHavePathname("/with"));
-  expect(sent("POST", "/sharing/join")).toEqual([{ code, names: ["Sam"] }]);
+  expect(sent("POST", "/sharing/join")).toEqual([{ code, names: ["Sam"], meals: true }]);
   expect(readSharing().people).toHaveLength(1);
+});
+
+it("says nothing of meals for an invite that is only about scores", async () => {
+  answers["POST /sharing/look"] = () => Response.json({ from: "Sam", meals: false });
+  await signedIn();
+  await open(`/together?code=${code}`);
+  await header("Sam wants to share scores with you");
+  expect(screen.getByText("Visits, photos, notes or prices")).toBeOnTheScreen();
+  expect(screen.queryByText(/meals/)).toBeNull();
+  await press("Share scores with Sam");
+  await waitFor(() => expect(sent("POST", "/sharing/join")).toEqual([{ code, names: ["Sam"] }]));
+});
+
+it("knows that a yes to meals worked, from someone they share scores with already", async () => {
+  const scores = { ...sam, names: ["Sam"], meals: { mine: false, theirs: false }, agreement: null };
+  answers["GET /sharing"] = () => Response.json({ ...nobody, people: [scores] });
+  await signedIn();
+  await open(`/together?code=${code}`);
+  answers["POST /sharing/join"] = () => {
+    const people = [{ ...scores, meals: { mine: true, theirs: true }, agreement: "key" }];
+    answers["GET /sharing"] = () => Response.json({ ...nobody, people });
+    throw new Error("lost");
+  };
+  await press("Share meals with Sam");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/no connection/);
+  answers["POST /sharing/join"] = () => refused("no_invitation");
+  await press("Share meals with Sam");
+  await waitFor(() => expect(screen).toHavePathname("/with"));
 });
 
 it("asks which names they are only when some are alike, and takes more than one", async () => {
@@ -88,7 +122,7 @@ it("asks which names they are only when some are alike, and takes more than one"
   eaten("Sammy");
   eaten("Samantha");
   await open(`/together?code=${code}`);
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   await header("Which of these are Sam?");
   expect(sent("POST", "/sharing/join")).toEqual([]);
   expect(screen.queryByText("Priya")).toBeNull();
@@ -98,40 +132,42 @@ it("asks which names they are only when some are alike, and takes more than one"
   await fireEvent.press(box(/^Sammy,/));
   await press("Done");
   await waitFor(() => expect(sent("POST", "/sharing/join")).toHaveLength(1));
-  expect(sent("POST", "/sharing/join")).toEqual([{ code, names: ["Sam", "Sammy"] }]);
+  expect(sent("POST", "/sharing/join")).toEqual([{ code, names: ["Sam", "Sammy"], meals: true }]);
 });
 
 it("doesn't join them to the same name in the diary when it is somebody else", async () => {
   await signedIn();
   eaten("Sam");
   await open(`/together?code=${code}`);
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   await press("None of these");
-  await waitFor(() => expect(sent("POST", "/sharing/join")).toEqual([{ code, names: [] }]));
+  await waitFor(() =>
+    expect(sent("POST", "/sharing/join")).toEqual([{ code, names: [], meals: true }]),
+  );
 });
 
 it("can't be done without a name picked, unless it is none of them", async () => {
   await signedIn();
   eaten("Sam");
   await open(`/together?code=${code}`);
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   await fireEvent.press(await screen.findByRole("checkbox", { name: /^Sam,/ }));
   expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
 });
 
 it("comes back after signing in", async () => {
   await open(`/together?code=${code}`);
-  await header("Sam wants to share scores with you");
+  await header("Sam wants to share meals with you");
   await press("Sign in to share");
   await press("Sign in with Apple");
-  expect(await screen.findByRole("button", { name: "Share scores with Sam" })).toBeOnTheScreen();
+  expect(await screen.findByRole("button", { name: "Share meals with Sam" })).toBeOnTheScreen();
   expect(screen).toHavePathname("/together");
 });
 
 it("says no without telling the server anything", async () => {
   await signedIn();
   await open(`/together?code=${code}`);
-  await header("Sam wants to share scores with you");
+  await header("Sam wants to share meals with you");
   await press("Not now");
   expect(screen).toHavePathname("/");
   expect(sent("POST", "/sharing/join")).toEqual([]);
@@ -143,10 +179,10 @@ it("explains an invite that is over, that has no code, or that is their own", as
   expect(await header("This invite doesn’t work any more")).toBeOnTheScreen();
   await open(`/together?code=${code}`);
   answers["POST /sharing/join"] = () => refused("own_invitation");
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   expect(await screen.findByRole("alert")).toHaveTextContent(/your own invite/);
   answers["POST /sharing/join"] = () => refused("no_invitation");
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   expect(await header("This invite doesn’t work any more")).toBeOnTheScreen();
 });
 
@@ -154,20 +190,20 @@ it("tries again without signal", async () => {
   delete answers["POST /sharing/look"];
   await open(`/together?code=${code}`);
   await header("Your invite didn’t open");
-  answers["POST /sharing/look"] = () => Response.json({ from: "Sam" });
+  answers["POST /sharing/look"] = () => Response.json({ from: "Sam", meals: true });
   await press("Try again");
-  expect(await header("Sam wants to share scores with you")).toBeOnTheScreen();
+  expect(await header("Sam wants to share meals with you")).toBeOnTheScreen();
 });
 
 it("answers a request from someone in a list, without a code", async () => {
   await signedIn();
-  answers["GET /sharing"] = () => Response.json({ ...nobody, requests: [sam] });
+  answers["GET /sharing"] = () => Response.json({ ...nobody, requests: [{ ...sam, meals: true }] });
   await act(refreshSharing);
   answers["POST /sharing/requests/sam/yes"] = done;
   await open("/together?from=sam");
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   await waitFor(() => expect(screen).toHavePathname("/with"));
-  expect(sent("POST", "/sharing/requests/sam/yes")).toEqual([{ names: ["Sam"] }]);
+  expect(sent("POST", "/sharing/requests/sam/yes")).toEqual([{ names: ["Sam"], meals: true }]);
   expect(sent("POST", "/sharing/look")).toEqual([]);
 });
 
@@ -185,10 +221,10 @@ it("knows that it worked when only the answer to the yes was lost", async () => 
     void works();
     throw new Error("lost");
   };
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   expect(await screen.findByRole("alert")).toHaveTextContent(/no connection/);
   answers["POST /sharing/join"] = () => refused("no_invitation");
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   await waitFor(() => expect(screen).toHavePathname("/with"));
 });
 
@@ -198,7 +234,7 @@ it("doesn't take somebody already shared with for the one who sent a dead invite
   await signedIn();
   await open(`/together?code=${code}`);
   answers["POST /sharing/join"] = () => refused("no_invitation");
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   expect(await header("This invite doesn’t work any more")).toBeOnTheScreen();
 });
 
@@ -207,17 +243,19 @@ it("doesn't give a second Sam the name of the first", async () => {
     Response.json({ ...nobody, people: [{ ...sam, id: "other", names: ["Sam"] }] });
   await signedIn();
   await open(`/together?code=${code}`);
-  await press("Share scores with Sam");
-  await waitFor(() => expect(sent("POST", "/sharing/join")).toEqual([{ code, names: [] }]));
+  await press("Share meals with Sam");
+  await waitFor(() =>
+    expect(sent("POST", "/sharing/join")).toEqual([{ code, names: [], meals: true }]),
+  );
 });
 
 it("can be left from the question about names", async () => {
   await signedIn();
   eaten("Sam");
   await open(`/together?code=${code}`);
-  await press("Share scores with Sam");
+  await press("Share meals with Sam");
   await header("Which of these are Sam?");
   await press("Not now");
-  expect(await header("Sam wants to share scores with you")).toBeOnTheScreen();
+  expect(await header("Sam wants to share meals with you")).toBeOnTheScreen();
   expect(sent("POST", "/sharing/join")).toEqual([]);
 });

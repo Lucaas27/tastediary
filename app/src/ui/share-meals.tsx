@@ -24,8 +24,8 @@ import { useWork } from "./work";
 /** How often to look for a yes while someone may be scanning the code. */
 const lookEvery = 4000;
 
-/** The ways to ask someone in your diary to share scores. */
-export function ShareScoresSheet({ name, onClose }: { name: string; onClose: () => void }) {
+/** The ways to ask someone in your diary to share meals. */
+export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () => void }) {
   const { colours } = useTheme();
   const { lists } = useLists();
   const { people, asked, links } = useSharing();
@@ -62,7 +62,7 @@ export function ShareScoresSheet({ name, onClose }: { name: string; onClose: () 
     run(async () => {
       const link = await inviteOnce();
       await Share.share({
-        message: `Share scores with me in TasteDiary. It needs the newest version: ${link}`,
+        message: `Share meals with me in TasteDiary. It needs the newest version: ${link}`,
       });
     });
   const show = () =>
@@ -85,7 +85,7 @@ export function ShareScoresSheet({ name, onClose }: { name: string; onClose: () 
     );
 
   return (
-    <Sheet title={`Share scores with ${name}`} onClose={onClose}>
+    <Sheet title={`Share meals with ${name}`} onClose={onClose}>
       {problem ? (
         <Text accessibilityRole="alert" weight={600}>
           {problem}

@@ -1,15 +1,52 @@
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { facePhoto, useLists } from "../lists";
-import { type Account, answerRequest } from "../sharing";
+import { answerLater, answerRequest, nameOnPhone, type Request, type Sharer } from "../sharing";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { Face } from "./face";
 import { Text } from "./text";
 import { useWork } from "./work";
 
-/** Someone in a list with you who asked to share scores, until you answer. */
-export function RequestCard({ from }: { from: Account }) {
+/** Someone who asked to share meals, or only scores from an older app, until you answer. */
+export function RequestCard({ from }: { from: Request }) {
+  return (
+    <Card
+      from={from}
+      name={from.name}
+      what={from.meals ? "meals" : "scores"}
+      no="No thanks"
+      onNo={async () => void (await answerRequest(from.id))}
+    />
+  );
+}
+
+/** Someone you share scores with, who said yes to meals too. */
+export function MealsCard({ from }: { from: Sharer }) {
+  return (
+    <Card
+      from={from}
+      name={nameOnPhone(from)}
+      what="meals"
+      no="Not now"
+      onNo={async () => answerLater(from.id)}
+    />
+  );
+}
+
+function Card({
+  from,
+  name,
+  what,
+  no,
+  onNo,
+}: {
+  from: Request | Sharer;
+  name: string;
+  what: "meals" | "scores";
+  no: string;
+  onNo: () => Promise<void>;
+}) {
   const { colours } = useTheme();
   const router = useRouter();
   const { busy, problem, run } = useWork();
@@ -19,10 +56,10 @@ export function RequestCard({ from }: { from: Account }) {
   return (
     <View style={[styles.card, { backgroundColor: colours.card }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <Face name={from.name} photo={facePhoto(from)} size={44} />
+        <Face name={name} photo={facePhoto(from)} size={44} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text weight={600} size={17}>
-            {`${from.name} wants to share scores with you`}
+            {`${name} wants to share ${what} with you`}
           </Text>
           {shared ? (
             <Text size={15} colour={colours.muted}>
@@ -45,12 +82,12 @@ export function RequestCard({ from }: { from: Account }) {
           style={styles.answer}
         />
         <Button
-          label="No thanks"
-          accessibilityLabel={`No thanks, ${from.name}`}
+          label={no}
+          accessibilityLabel={`${no}, ${name}`}
           tone="float"
           height={46}
           disabled={busy}
-          onPress={() => run(async () => void (await answerRequest(from.id, undefined)))}
+          onPress={() => run(onNo)}
           style={styles.answer}
         />
       </View>

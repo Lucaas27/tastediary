@@ -8,7 +8,14 @@ import { useLists } from "../lists";
 import { sameName } from "../names";
 import { sharerCalled, togetherWords, visitsWith } from "../people";
 import { listed, useEntries } from "../places";
-import { nameOnPhone, refreshSharing, type Sharer, stopSharing, useSharing } from "../sharing";
+import {
+  nameOnPhone,
+  refreshSharing,
+  type Sharer,
+  sharesMeals,
+  stopSharing,
+  useSharing,
+} from "../sharing";
 import { onPicture, useTheme } from "../theme";
 import { Button } from "../ui/button";
 import { useConfirm } from "../ui/confirm";
@@ -19,13 +26,13 @@ import { PersonFace } from "../ui/person-face";
 import { ProfileTop, useProfileHeight } from "../ui/profile-top";
 import { useReportOrBlock } from "../ui/report-or-block";
 import { PictureButton, StatusBarOverPicture, usePastPicture } from "../ui/rim";
-import { ShareScoresSheet } from "../ui/share-scores";
+import { ShareMealsSheet } from "../ui/share-meals";
 import { Text } from "../ui/text";
 import { useWork } from "../ui/work";
 
 /**
  * Someone you eat with, and your visits together. They are only a name in your diary until you both agree
- * to share scores. `id` is for someone who shares but has no name here, or somebody else's.
+ * to share meals. `id` is for someone who shares but has no name here, or somebody else's.
  */
 export default function WithScreen() {
   const { name: asked = "", id } = useLocalSearchParams<{ name: string; id?: string }>();
@@ -77,7 +84,13 @@ export default function WithScreen() {
           <>
             <ProfileTop
               name={name}
-              text={sharer ? ["Sharing scores", count].filter(Boolean).join(". ") : count}
+              text={
+                sharer
+                  ? [sharesMeals(sharer) ? "Sharing meals" : "Sharing scores", count]
+                      .filter(Boolean)
+                      .join(". ")
+                  : count
+              }
               face={<PersonFace person={{ name, visits: together.length, sharer }} size={76} />}
             />
             {sharer ? null : (
@@ -86,10 +99,11 @@ export default function WithScreen() {
                   {`Does ${name} use TasteDiary?`}
                 </Text>
                 <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
-                  See each other’s average score for every place. You only agree once.
+                  When one of you tags the other in a visit, you both see that meal. You also see
+                  each other’s average score for every place. You only agree once.
                 </Text>
                 <Button
-                  label={`Share scores with ${name}`}
+                  label={`Share meals with ${name}`}
                   onPress={() =>
                     isSignedIn
                       ? setIsAsking(true)
@@ -99,6 +113,9 @@ export default function WithScreen() {
                 />
               </View>
             )}
+            {sharer?.meals && !sharesMeals(sharer) ? (
+              <MealsToo id={sharer.id} name={name} meals={sharer.meals} />
+            ) : null}
             {sharer ? <Names sharer={sharer} name={name} /> : null}
             {together.length > 0 ? (
               <Text accessibilityRole="header" weight={600} size={20} style={styles.title}>
@@ -119,10 +136,45 @@ export default function WithScreen() {
           <ChevronLeft size={22} color={onPicture.ink} />
         </PictureButton>
       </View>
-      {sharer ? <More id={sharer.id} name={name} onLeft={goBack} /> : null}
+      {sharer ? <More sharer={sharer} name={name} onLeft={goBack} /> : null}
       {isAsking && !sharer ? (
-        <ShareScoresSheet name={name} onClose={() => setIsAsking(false)} />
+        <ShareMealsSheet name={name} onClose={() => setIsAsking(false)} />
       ) : null}
+    </View>
+  );
+}
+
+/** For someone you share only scores with, until you both said yes to meals. */
+function MealsToo({
+  id,
+  name,
+  meals,
+}: {
+  id: string;
+  name: string;
+  meals: NonNullable<Sharer["meals"]>;
+}) {
+  const { colours } = useTheme();
+  const router = useRouter();
+  if (meals.mine)
+    return (
+      <Text colour={colours.muted} style={styles.waiting}>
+        {`You said yes to sharing meals. ${name} hasn’t yet.`}
+      </Text>
+    );
+  return (
+    <View style={[styles.card, { backgroundColor: colours.card }]}>
+      <Text accessibilityRole="header" weight={600} size={17}>
+        {meals.theirs ? `${name} wants to share meals with you` : "Share meals too?"}
+      </Text>
+      <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
+        When one of you tags the other in a visit, you both see that meal.
+      </Text>
+      <Button
+        label={meals.theirs ? "See what you’d share" : `Share meals with ${name}`}
+        onPress={() => router.push({ pathname: "/together", params: { from: id } })}
+        style={{ borderRadius: 18, marginTop: 6 }}
+      />
     </View>
   );
 }
@@ -155,15 +207,16 @@ function Names({ sharer, name }: { sharer: Sharer; name: string }) {
   );
 }
 
-function useStop({ id }: Pick<Sharer, "id">, name: string) {
+function useStop(sharer: Sharer, name: string) {
+  const what = sharesMeals(sharer) ? "meals" : "scores";
   const confirm = useConfirm();
   const { busy, problem, run } = useWork();
   const ask = () =>
     confirm(
-      `Stop sharing scores with ${name}?`,
-      "You won’t see each other’s scores any more. Your visits stay as they are.",
+      `Stop sharing ${what} with ${name}?`,
+      `You won’t see each other’s ${what === "meals" ? "meals and scores" : "scores"} any more. Your own visits stay as they are.`,
       "Stop sharing",
-      () => run(async () => void (await stopSharing(id))),
+      () => run(async () => void (await stopSharing(sharer.id))),
     );
   return { busy, problem, ask };
 }
@@ -202,15 +255,15 @@ function Shared({ sharer, name }: { sharer: Sharer; name: string }) {
   );
 }
 
-function More({ id, name, onLeft }: { id: string; name: string; onLeft: () => void }) {
+function More({ sharer, name, onLeft }: { sharer: Sharer; name: string; onLeft: () => void }) {
   const insets = useSafeAreaInsets();
   const { colours } = useTheme();
-  const stop = useStop({ id }, name);
+  const stop = useStop(sharer, name);
   const {
     button,
     sheet,
     problem: notBlocked,
-  } = useReportOrBlock(id, name, onLeft, [{ text: "Stop sharing", onPress: stop.ask }]);
+  } = useReportOrBlock(sharer.id, name, onLeft, [{ text: "Stop sharing", onPress: stop.ask }]);
   const problem = notBlocked ?? stop.problem;
   return (
     <>
@@ -231,6 +284,7 @@ function More({ id, name, onLeft }: { id: string; name: string; onLeft: () => vo
 
 const styles = StyleSheet.create({
   card: { margin: 20, marginBottom: 0, borderRadius: 22, padding: 18, gap: 6 },
+  waiting: { marginHorizontal: 20, marginTop: 20, lineHeight: 24 },
   title: { marginHorizontal: 20, marginTop: 20, marginBottom: 8 },
   shared: { paddingHorizontal: 20, paddingTop: 24, gap: 18 },
   names: {
