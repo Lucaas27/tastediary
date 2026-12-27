@@ -84,7 +84,7 @@ const peopleThat = (which: string) => `SELECT people.id, people.name, people.cre
 	(SELECT group_concat(provider, ', ' ORDER BY provider) FROM sign_ins WHERE person_id = people.id) AS ways,
 	(SELECT count(*) FROM lists WHERE owner_id = people.id AND audience <> 'me') AS lists,
 	(SELECT count(*) FROM reports WHERE person_id = people.id) AS reports,
-	suspensions.for_good, suspensions.since
+	suspensions.for_good, suspensions.since, suspensions.reason, suspensions.until, suspensions.note
 	FROM people LEFT JOIN suspensions ON suspensions.person_id = people.id
 	WHERE ${which} ORDER BY people.created_at DESC, people.id`;
 export const peopleOnAPage = 25;
@@ -106,6 +106,9 @@ export const countPeople = `SELECT ${whichPeople
 	.map((which) => `count(*) FILTER (WHERE ${areThey[which]}) AS ${which}`)
 	.join(", ")}
 	FROM people LEFT JOIN suspensions ON suspensions.person_id = people.id WHERE ${isNamed}`;
+/** Sign-ins of people we banned who then deleted their account. Nothing says whose each was. */
+export const bannedSignIns =
+	"SELECT hash, created_at FROM banned_sign_ins ORDER BY created_at DESC, hash";
 export const personWith = peopleThat("people.id = ?1");
 /** The reports about person ?1, the newest first. */
 export const reportsAbout = `SELECT id, reason, created_at, handled_at FROM reports WHERE person_id = ?1

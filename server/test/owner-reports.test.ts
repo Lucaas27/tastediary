@@ -103,7 +103,14 @@ async function press(path: string, more: Record<string, string> = {}) {
 	const question = await read(path);
 	// The form goes where it says, or to its own address.
 	const to = /<form method="post" action="([^"]+)"/.exec(question)?.[1] ?? path;
-	const response = await ask(to, { form: { seal: sealIn(question), ...more }, headers: ours });
+	const response = await ask(to, {
+		form: {
+			seal: sealIn(question),
+			...(question.includes('name="reason"') && { reason: "spam" }),
+			...more,
+		},
+		headers: ours,
+	});
 	return { question, status: response.status, to: response.headers.get("Location") };
 }
 
@@ -307,7 +314,7 @@ it("does nothing that another site asks for", async () => {
 	expect((await ask(`${path}?seal=${seal}`)).status).toBe(200);
 	expect(await sam.status("GET", "/lists")).toBe(200);
 	expect([await count("suspensions"), await count("safety_log")]).toEqual([0, 0]);
-	expect((await ask(path, { form: { seal }, headers: ours })).status).toBe(303);
+	expect((await ask(path, { form: { seal, reason: "spam" }, headers: ours })).status).toBe(303);
 	expect(await count("suspensions")).toBe(1);
 });
 
@@ -919,4 +926,68 @@ it("shows how much of Cloudflare's free limits is used, and carries on without a
 		answer = wrong;
 		expect(await health()).toContain("Cloudflare didn’t answer");
 	}
+});
+
+/** The job that runs every minute. */
+const minute = () =>
+	app.scheduled(
+		{ cron: "* * * * *", scheduledTime: Date.now(), noRetry: () => {} },
+		ready,
+		createExecutionContext(),
+	);
+
+it("asks why someone is stopped, and lets them share again once the time is over", async () => {
+	const { sam } = await shared();
+	const path = `/person/${sam.id}`;
+	const row = () =>
+		env.DB.prepare(
+			"SELECT for_good, reason, note, until - unixepoch() AS left FROM suspensions WHERE person_id = ?",
+		)
+			.bind(sam.id)
+			.first();
+	const { question } = await press(`${path}/do/suspend`, { reason: "nothing we offer" });
+	expect(question).toContain("Private note");
+	expect(await row()).toBeNull();
+	await press(`${path}/do/suspend`, { days: "-5" });
+	expect(await row()).toBeNull();
+	await press(`${path}/do/suspend`, { reason: "unkind", days: "7", note: ` Twice. ${nasty} ` });
+	expect(await row()).toMatchObject({ for_good: 0, reason: "unkind", note: `Twice. ${nasty}` });
+	expect(Number((await row())?.left)).toBeGreaterThan(7 * 86_400 - 60);
+	const page = await read(path);
+	expect(page).toContain("Unkind or bullying");
+	expect(page).toContain("Twice. &lt;script&gt;");
+	expect(page).not.toContain("<script");
+	// They hear that they are suspended, and nothing of what we wrote.
+	const mine = await (await sam.call("GET", "/me")).text();
+	expect(mine).toContain('"suspended":"suspended"');
+	expect(mine).not.toContain("Twice");
+
+	await minute();
+	expect(await row()).not.toBeNull();
+	await env.DB.prepare("UPDATE suspensions SET until = unixepoch() - 1").run();
+	await minute();
+	expect(await row()).toBeNull();
+
+	// A ban has no end, and keeps what was said before if nothing new is.
+	await press(`${path}/do/suspend`, { reason: "unkind", days: "7", note: "First" });
+	expect((await read(`${path}/do/ban`)).includes('name="days"')).toBe(false);
+	await press(`${path}/do/ban`, { reason: "other", days: "7" });
+	expect(await row()).toEqual({ for_good: 1, reason: "other", note: "First", left: null });
+	await env.DB.prepare("DELETE FROM suspensions").run();
+});
+
+it("lets back a banned sign-in whose account was deleted, and writes down nothing about it", async () => {
+	await env.DB.prepare("DELETE FROM banned_sign_ins").run();
+	expect(await read("/banned")).toContain("There are none.");
+	expect(await read("/people?show=banned")).toContain('href="/banned"');
+	await env.DB.prepare("INSERT INTO banned_sign_ins (hash) VALUES ('abc123')").run();
+	expect(await read("/banned")).toContain('href="/banned/abc123/do/let-back"');
+	const { question, to } = await press("/banned/abc123/do/let-back");
+	expect(question).toContain("<h1>Unban?</h1>");
+	expect(to).toBe("/banned");
+	expect(await count("banned_sign_ins")).toBe(0);
+	const { results } = await env.DB.prepare("SELECT action, about FROM safety_log").all();
+	expect(results).toEqual([{ action: "let-back", about: null }]);
+	expect((await ask("/banned/abc123/do/let-back")).status).toBe(409);
+	expect((await ask("/banned/abc123/do/ban")).status).toBe(404);
 });

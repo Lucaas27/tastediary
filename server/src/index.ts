@@ -25,7 +25,7 @@ import { publicLists } from "./public-lists.ts";
 import { clearHandled, remindUs, reports } from "./reports.ts";
 import { rulesPage } from "./rules-page.ts";
 import { safety } from "./safety.ts";
-import { forgetLog } from "./safety-actions.ts";
+import { endSuspensions, forgetLog } from "./safety-actions.ts";
 import { notTooOld } from "./too-old.ts";
 import { voice } from "./voice.ts";
 import { byVoice } from "./voice-limits.ts";
@@ -102,7 +102,17 @@ app.onError((error, c) => {
 // `triggers` in cloudflare.config.ts says when.
 const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (controller, env) => {
 	if (controller.cron === everyMinute) {
-		return checkOnTime(env, controller.scheduledTime);
+		// One that fails mustn't stop the other.
+		const [ended, checked] = await Promise.allSettled([
+			endSuspensions(env.DB).run(),
+			checkOnTime(env, controller.scheduledTime),
+		]);
+		for (const result of [ended, checked]) {
+			if (result.status === "rejected") {
+				throw result.reason;
+			}
+		}
+		return;
 	}
 	const problems: Array<unknown> = [];
 	for (const job of [

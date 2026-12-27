@@ -15,6 +15,8 @@ export type Command = {
 	about: "report" | "held report" | "person" | "sign-in" | "photo" | "setting";
 	/** What it needs after that, if anything. Its steps take that as ?2. */
 	more?: { isGood: RegExp; wants: string };
+	/** Asks why, and until when if it can end. Its steps take the answer as ?2, in JSON, or nothing. */
+	why?: { canEnd: boolean };
 	/** Finds what it is about, and names it in the words of `says`. */
 	look: string;
 	/** What it will do, or why it can't. */
@@ -71,6 +73,10 @@ const someone = `SELECT people.name, suspensions.for_good,
 
 const whatStops = ({ name, lists }: Row) =>
 	`Nobody else sees what ${tidy(name)} shares, and they see nothing of others. ${lists === 1 ? "1 list" : `${lists} lists`} of theirs ${lists === 1 ? "closes" : "close"} to everyone else. They keep their diary, and the app tells them.`;
+
+/** What the owner answered to `why`. A command asks nothing, and then each of these is empty. */
+const answered = (field: "reason" | "days" | "note") =>
+	`nullif(nullif(?2, '') ->> '$.${field}', '')`;
 
 /** Said before anything that closes a report, because its copy goes soon after. */
 const holdFirst = ({ reason, is_held, held_until }: Row) =>
@@ -263,9 +269,12 @@ export const commands: Record<string, Command> = {
 				? { will: `Suspends ${tidy(found.name)}. ${whatStops(found)} You can undo it.` }
 				: { cannot: `They are ${found.for_good ? "banned" : "suspended"} already.` },
 		steps: [
-			`INSERT INTO suspensions (person_id) SELECT id FROM people WHERE id = ?1
+			`INSERT INTO suspensions (person_id, reason, until, note)
+			SELECT id, ${answered("reason")}, unixepoch('now', '+' || ${answered("days")} || ' days'),
+				${answered("note")} FROM people WHERE id = ?1
 			ON CONFLICT DO NOTHING`,
 		],
+		why: { canEnd: true },
 	},
 	ban: {
 		about: "person",
@@ -275,9 +284,12 @@ export const commands: Record<string, Command> = {
 				? { cannot: "They are banned already." }
 				: { will: `Bans ${tidy(found.name)}. ${whatStops(found)} You can undo it.` },
 		steps: [
-			`INSERT INTO suspensions (person_id, for_good) SELECT id, 1 FROM people WHERE id = ?1
-			ON CONFLICT DO UPDATE SET for_good = 1`,
+			`INSERT INTO suspensions (person_id, for_good, reason, note)
+			SELECT id, 1, ${answered("reason")}, ${answered("note")} FROM people WHERE id = ?1
+			ON CONFLICT DO UPDATE SET for_good = 1, until = NULL,
+				reason = coalesce(excluded.reason, reason), note = coalesce(excluded.note, note)`,
 		],
+		why: { canEnd: false },
 	},
 	lift: {
 		about: "person",
@@ -392,6 +404,10 @@ export function stepsOf(name: string, command: Command, { id, more = "", via, do
 export const hasWorked = ({ proof }: Command, results: Array<Array<Row>>) =>
 	!proof || Boolean(results.at(-1)?.length);
 export const didNotWork = "That didn’t work: it went in the meantime.";
+
+/** Lets those share again whose suspension is over. */
+export const endSuspensions = (db: D1Database) =>
+	db.prepare("DELETE FROM suspensions WHERE until <= unixepoch()");
 
 /** Lets go of what we wrote down about our own actions, after a year. */
 export const forgetLog = (db: D1Database) =>
