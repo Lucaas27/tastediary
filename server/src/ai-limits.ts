@@ -8,6 +8,8 @@ import { mailProblem, mailUs } from "./mail.ts";
 type Letter = { subject: string; text: string };
 /** Each feature has its own numbers, tables and emails, so that one can't use up what another has. */
 export type Feature = {
+	/** Its name among those we can switch off on the page for reports. */
+	name: "voice" | "order";
 	/** As they stand in the settings. */
 	limits: (env: Cloudflare.Env) => { each: string; inAll: string; dollars: string };
 	/** Never from outside, because they go into the database's words as they are. */
@@ -15,7 +17,7 @@ export type Feature = {
 	letters: Record<"day" | "month" | "credit", Letter>;
 };
 
-function limitsOf({ limits }: Feature, env: Cloudflare.Env) {
+export function limitsOf({ limits }: Feature, env: Cloudflare.Env) {
 	const { each, inAll, dollars } = limits(env);
 	return {
 		each: Number(each) || 0,
@@ -25,9 +27,16 @@ function limitsOf({ limits }: Feature, env: Cloudflare.Env) {
 	};
 }
 
-/** Any limit of 0 switches it off for everyone. */
-export const isOn = (feature: Feature, env: Cloudflare.Env) =>
+/** Any limit of 0 switches it off for everyone, and then only a deploy can switch it on. */
+export const hasLimits = (feature: Feature, env: Cloudflare.Env) =>
 	Boolean(env.AI) && Object.values(limitsOf(feature, env)).every((limit) => limit > 0);
+
+/** Whether people can use it: it has limits, and we didn't switch it off. */
+export const isOn = async (feature: Feature, env: Cloudflare.Env) =>
+	hasLimits(feature, env) &&
+	(await env.DB.prepare("SELECT 1 FROM switched_off WHERE feature = ?")
+		.bind(feature.name)
+		.first()) === null;
 
 const everyone = "coalesce(person_id, '') = ''";
 

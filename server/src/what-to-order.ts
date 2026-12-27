@@ -21,9 +21,9 @@ import type { SignedIn } from "./signed-in.ts";
 
 export const order = new Hono<SignedIn>();
 
-/** Whether to show the button. Anyone may ask. It says nothing else, and reads only the settings. */
-order.get("/what-to-order", notTooManyPages, noStore, (c) =>
-	c.json({ on: isOn(whatToOrder, c.env) }),
+/** Whether to show the button. Anyone may ask. It says nothing else. */
+order.get("/what-to-order", notTooManyPages, noStore, async (c) =>
+	c.json({ on: await isOn(whatToOrder, c.env) }),
 );
 
 /** The most that may be sent, in letters that take three bytes each, fits well inside. */
@@ -34,7 +34,7 @@ order.post(
 	noStore,
 	signedIn,
 	async (c, next) => {
-		if (!isOn(whatToOrder, c.env)) {
+		if (!(await isOn(whatToOrder, c.env))) {
 			return c.json({ error: "off" }, 503);
 		}
 		const { success } = await c.env.ORDER_LIMIT.limit({ key: c.get("personId") });

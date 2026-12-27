@@ -80,7 +80,7 @@ The server's part. It has been on since 26 December 2026.
 
 Nothing of it is saved or logged. `voice_counts` holds how often each person used it today, how often everyone did, and what each month cost. Days that are over are deleted by the next call, or by the check that runs three times a day.
 
-**To change a limit, or switch it off,** change `VOICE_A_DAY_EACH`, `VOICE_A_DAY_IN_ALL` or `VOICE_DOLLARS_A_MONTH` in `server/cloudflare.config.ts` and merge. 0 in any of them is off for everyone. Read what a month cost, in millionths of a dollar, in `server/`:
+**To change a limit, or switch it off,** change `VOICE_A_DAY_EACH`, `VOICE_A_DAY_IN_ALL` or `VOICE_DOLLARS_A_MONTH` in `server/cloudflare.config.ts` and merge. 0 in any of them is off for everyone. To switch it off at once, without a deploy, use Health on [the page for reports](safety.md#on-the-page), which writes it in `switched_off`. Read what a month cost, in millionths of a dollar, in `server/`:
 
 ```bash
 npx cf d1 query b1394878-f347-4886-b7c2-0fd716cec4f5 --sql "SELECT period, used FROM voice_counts WHERE person_id IS NULL"
@@ -90,7 +90,7 @@ npx cf d1 query b1394878-f347-4886-b7c2-0fd716cec4f5 --sql "SELECT period, used 
 
 ## What should I order?
 
-The server's part. **It is off everywhere, and has never been on.** The app doesn't use it yet.
+The server's part. The owner agreed its words and limits on 27 December 2026.
 
 1. The app asks `GET /what-to-order` whether it is on. Anyone may ask, and it reads only the settings.
 2. The phone reads the menu itself, and sends its lines with their prices and a short summary of the person's taste to `POST /what-to-order`. That needs an account. Nothing else may be in it (`server/src/order-picks.ts`).
@@ -107,8 +107,6 @@ The server's part. **It is off everywhere, and has never been on.** The app does
 | 503 `failed` or `off` | The AI didn't answer well, or it is switched off |
 
 Nothing of it is saved or logged. `order_counts` holds the same as `voice_counts` does for voice, for as long, and `server/src/ai-limits.ts` counts for both. The limits are `ORDER_A_DAY_EACH`, `ORDER_A_DAY_IN_ALL` and `ORDER_DOLLARS_A_MONTH` in `server/cloudflare.config.ts`. 0 in any of them is off for everyone.
-
-**Before switching it on,** the words about it must be on the privacy page, and the owner must agree the numbers.
 
 `npm run try-order` in `server/` asks the real AI about made-up menus, about 2 cents for all of them. It keeps each answer in a file on your Mac that git ignores, so the same question is never paid for twice. `TRY_DOLLARS` is the most that all the kept answers together may cost, and `TRY_DOLLARS=0` only marks them again. See [the decision](adr/2026-12-27-the-ai-answers-a-menu-in-numbers.md).
 
@@ -210,6 +208,7 @@ The form in Settings sends to `/contact` (`server/src/contact.ts`), which emails
 | `BAN_KEY` | Any long random text. It scrambles the sign-ins of banned people who delete their account (`server/src/banned.ts`). The server works without it, and then a ban ends with the account. A new key forgets the old bans, so don't change it. |
 | `GOOGLE_VISION_KEY` | An API key that may only use Google's Cloud Vision API, used only in `server/src/photo-judge-google.ts`. A different one on each server. The server works without it while photo checks are off. Once they are on, new photos wait without it. |
 | `REPORTS_ADDRESS`, `ACCESS_TEAM`, `ACCESS_APP`, `OWNER_EMAIL` | The private page for reports: its name (`reports.tastediary.app`), the team's sign-in address (`https://TEAM.cloudflareaccess.com`), the AUD tag of its Access application, and the one email address that may come in. Used only in `server/src/owner.ts`. Only on the live server. Without all four there is no page. |
+| `USAGE_KEY`, `USAGE_ACCOUNT` | A Cloudflare key that may only read analytics (Account, Account Analytics, Read), and the ID of our account. Used only in `server/src/cloudflare-usage.ts`, for Health on the page for reports. Only on the live server. Without them that page says it can't show the usage. |
 
 The two servers have different Apple keys, named in `server/cloudflare.config.ts`. The test one's notification key reaches only Apple's test service and this app. Never put a live key on the test server: it runs pull requests before anyone has read them. Apple allows two Sign in with Apple keys for each app and both are in use, so to replace the live one, revoke the test one first.
 
@@ -297,7 +296,7 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Photos in an account | 5,000, of 3 MB each |
 | Photos that Google looks at | 5,000 in a calendar month for everyone together, and 200 on the test server, on the same bill. Then new ones wait until the next month |
 | Visits logged by voice | 20 a day and about 3 a minute for each person, 1,000 a day for everyone together, and $10 in a calendar month. On the test server 20, 100 and $0.50. In UTC |
-| Menus in What should I order? | 0, so it is off. About 3 a minute for each person once it is on. A menu has at most 200 lines and 12,000 letters |
+| Menus in What should I order? | 10 a day and about 3 a minute for each person, 500 a day for everyone together, and $5 in a calendar month. On the test server 10, 100 and $0.50. In UTC. A menu has at most 200 lines and 12,000 letters |
 | Changes of someone's own photo | About 60 a minute, of 1 MB each |
 | Visits and places to try of one person in a list | 500 |
 | Saving to the account | About 60 batches of changes and 300 photos a minute, and 25,000 database rows a day |

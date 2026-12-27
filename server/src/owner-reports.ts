@@ -1,3 +1,8 @@
+import { hasLimits, isOn, limitsOf } from "./ai-limits.ts";
+import { usageToday } from "./cloudflare-usage.ts";
+import { healthPage, servicesPage } from "./health-page.ts";
+import { whatToOrder } from "./order-limits.ts";
+import { byVoice } from "./voice-limits.ts";
 import { Hono } from "hono";
 import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -358,13 +363,82 @@ desk.get("/person/:id", async (c) => {
 		: c.notFound();
 });
 
-/** What the address asks for, if this page offers it for that report, photo or person. */
+const forSettings = ["check-photos", "voice", "order"];
+const everyones = "person_id IS NULL AND period";
+desk.get("/health", async (c) => {
+	const { env } = c;
+	const today = new Date().toISOString().slice(0, 10);
+	const month = today.slice(0, 7);
+	const features = [
+		{ name: "Voice", feature: byVoice },
+		{ name: "What should I order?", feature: whatToOrder },
+	];
+	const [[[totals = {}] = [], [photos] = [], ...uses], usage, ...on] = await Promise.all([
+		queryOf(env.DB)([
+			{
+				sql: `SELECT (SELECT count(*) FROM people) AS people,
+					(SELECT count(*) FROM people WHERE created_at > unixepoch('now', '-7 days')) AS fresh,
+					(SELECT count(*) FROM lists WHERE audience = 'public') AS lists,
+					EXISTS (SELECT 1 FROM photo_checking) AS checks`,
+			},
+			{ sql: "SELECT asked FROM photo_check_counts WHERE month = ?1", params: [month] },
+			...features.map(({ feature: { tables } }) => ({
+				sql: `SELECT (SELECT used FROM ${tables.counts} WHERE ${everyones} = ?1) AS today,
+					(SELECT used FROM ${tables.counts} WHERE ${everyones} = ?2) AS spent`,
+				params: [today, month],
+			})),
+		]),
+		usageToday(env),
+		...features.map(async ({ feature }) => isOn(feature, env)),
+	]);
+	return c.html(
+		healthPage(c.get("nonce"), {
+			totals,
+			usage,
+			photos: { used: Number(photos?.asked ?? 0), limit: Number(env.PHOTO_CHECKS_A_MONTH) },
+			features: features.map(({ name, feature }, index) => {
+				const { inAll, money } = limitsOf(feature, env);
+				const used = uses[index]?.[0];
+				return {
+					name,
+					inAll,
+					money,
+					today: Number(used?.today ?? 0),
+					spent: Number(used?.spent ?? 0),
+				};
+			}),
+			switches: [
+				{
+					command: "check-photos",
+					name: "Photo checks",
+					isOn: Boolean(totals.checks),
+					off: "While off, others see photos that nobody checked, and the privacy page is wrong.",
+				},
+				...features.map(({ name, feature }, index) => ({
+					command: feature.name,
+					name,
+					isOn: on[index] ?? false,
+					off: "While off, the app doesn’t offer it.",
+					missing: hasLimits(feature, env)
+						? undefined
+						: "It has no limits yet, so it can’t be turned on here.",
+				})),
+			],
+		}),
+	);
+});
+desk.get("/services", (c) => c.html(servicesPage(c.get("nonce"))));
+
+/** What the address asks for, if this page offers it for that report, photo, person or setting. */
 async function targetOf(c: Context<Private>) {
 	const id = c.req.param("id") ?? "";
 	const action = c.req.param("action") ?? "";
 	if (c.req.path.startsWith("/photo/")) {
 		const row = await findPhoto(c);
 		return row && targetsAt(row).find(({ name }) => name === action);
+	}
+	if (c.req.path.startsWith("/switch/")) {
+		return targetsOf(forSettings, id).find(({ name }) => name === action);
 	}
 	if (c.req.path.startsWith("/person/")) {
 		return targetsOf(forPeople, id).find(({ name }) => name === action);
@@ -374,7 +448,7 @@ async function targetOf(c: Context<Private>) {
 
 /** Asks before doing it, in the words that the command would use. */
 async function confirm(c: Context<Private>, { name, command, id }: Target, problem?: string) {
-	const back = c.req.path.replace(/\/do\/[^/]+$/, "");
+	const back = backFrom(c.req.path);
 	const [[found] = []] = await queryOf(c.env.DB)([{ sql: command.look, params: [id] }]);
 	const answer = found ? command.says(found) : { cannot: "That is gone." };
 	if ("cannot" in answer) {
@@ -390,6 +464,7 @@ async function confirm(c: Context<Private>, { name, command, id }: Target, probl
 			problem,
 			wants: command.more?.wants,
 			isBanned: Boolean(found?.for_good),
+			turn: command.about === "setting" ? id : undefined,
 		}),
 		problem ? 409 : 200,
 	);
@@ -398,7 +473,12 @@ async function confirm(c: Context<Private>, { name, command, id }: Target, probl
 const whatIsAsked = (name: string, id: string, found: Row | undefined) =>
 	JSON.stringify([name, id, found]);
 
-for (const path of ["/report/:id/do/:action", "/photo/:id/do/:action", "/person/:id/do/:action"]) {
+/** Where someone goes back to from `/…/do/…`. A switch has no page of its own. */
+const backFrom = (path: string) =>
+	path.startsWith("/switch/") ? "/health" : path.replace(/\/do\/[^/]+$/, "");
+
+for (const what of ["report", "photo", "person", "switch"]) {
+	const path = `/${what}/:id/do/:action`;
 	// Signing in again halfway comes back here without the yes, and so asks once more.
 	desk.get(path, async (c) => {
 		const target = await targetOf(c);
@@ -423,7 +503,7 @@ for (const path of ["/report/:id/do/:action", "/photo/:id/do/:action", "/person/
 		if (command.more && !command.more.isGood.test(extra)) {
 			return confirm(c, target, `Add ${command.more.wants}, without spaces.`);
 		}
-		const back = c.req.path.replace(/\/do\/[^/]+$/, "");
+		const back = backFrom(c.req.path);
 		const steps = stepsOf(name, command, {
 			id,
 			more: extra,
