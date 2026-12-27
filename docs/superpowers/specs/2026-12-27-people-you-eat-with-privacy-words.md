@@ -1,6 +1,6 @@
 # Privacy words for "The people you eat with"
 
-Status: waiting for Lucas. Each set goes on the privacy page before its part ships. Everything else on the page stays.
+Status: both sets approved by Lucas on 27 December 2026. Each set goes on the privacy page before its part ships. Everything else on the page stays.
 
 ## 1. Sharing scores (part 2)
 
