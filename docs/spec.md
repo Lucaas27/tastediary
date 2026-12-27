@@ -126,6 +126,17 @@ You can change or delete only your own visits and comments. A list's owner can t
 
 **Someone's profile:** tap a person to see their name, photo and the lists you're allowed to see. You can open the profile of anyone you share a list with, or whose public list you're looking at. If they show themselves in a public list, it also says the month they joined.
 
+### Where should I eat?
+
+A button at the top of Discover. It needs no account, and no AI.
+
+- Ideas show straight away: ten, and ten more each time. Each says whose score it is, or why it is there without one.
+- Places with a score come first, highest first, then places to try, then places nearby of a kind you like. At least one in three is new to you, if there is one. A place that you or the others scored below 6 isn't there.
+- Change the area, who is eating, or the kind of place or food. You can pick people you share a list with, and it uses only what is in your lists.
+- "Say it instead" fills those in from what you say. It says which names it doesn't know, and never guesses.
+- A place you haven't been to opens a page to find it on a map, save it or log a visit.
+- It never says that a place is good, open or right for a diet, and always says to check the opening times.
+
 ### What should I order?
 
 Hidden until it is switched on. A button at the top of Discover.
@@ -172,8 +183,8 @@ What your diary says about you. The phone works it out from your own visits, and
 
 ### Location
 
-- The app explains in one line why it wants your location, then the phone asks. In "What should I order?" the phone asks straight away, and its own question says why.
-- It's used only to suggest and sort places, to guess which one you're at in "What should I order?", to show you on the map, to open the diary's map where you are, and to say when a place you want to try is near. We don't store where you are.
+- The app explains in one line why it wants your location, then the phone asks. In "What should I order?" and "Where should I eat?" the phone asks straight away, and its own question says why.
+- It's used only to suggest and sort places, to guess which one you're at in "What should I order?", to find somewhere to eat near you, to show you on the map, to open the diary's map where you are, and to say when a place you want to try is near. We don't store where you are.
 - If you refuse, everything still works by searching for a name, and the map opens on central Manchester.
 
 ### Rules

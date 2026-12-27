@@ -1,0 +1,91 @@
+import { loadSmallAreas } from "../src/areas";
+import { eatSaid } from "../src/eat-said";
+
+const leeds = { latitude: 53.7974, longitude: -1.5438 };
+const known = [
+  { id: "ana", name: "Ana" },
+  { id: "sam", name: "Sam Okoro" },
+  { id: "priya", name: "Priya" },
+];
+const hear = async (words: string, people = known) => {
+  const said = await eatSaid([words], people, leeds);
+  return {
+    ...said,
+    town: typeof said.town === "object" ? said.town.name : said.town,
+    eating: said.eating?.sort(),
+  };
+};
+beforeAll(loadSmallAreas);
+
+describe("what someone says", () => {
+  it.each([
+    [
+      "Somewhere for me, Ana and Sam in Leeds, and we fancy a curry",
+      { town: "Leeds", eating: ["ana", "sam"], fancy: { food: "indian" } },
+    ],
+    [
+      "for me, Ana and Sam in Leeds, and we fancy a curry",
+      { town: "Leeds", eating: ["ana", "sam"], fancy: { food: "indian" } },
+    ],
+    ["Ramen in York", { town: "York", fancy: { food: "ramen" } }],
+    ["We fancy noodles", { fancy: { food: "ramen" } }],
+    ["In York", { town: "York" }],
+    ["York", { town: "York" }],
+    ["Me and Anna", { eating: ["ana"] }],
+    ["With Priya and Sam near me", { town: "near-me", eating: ["priya", "sam"] }],
+    ["Priya fancies sushi", { eating: ["priya"], fancy: { food: "sushi" } }],
+    ["Just me", { eating: [] }],
+    [
+      "Just me, a coffee in Headingley",
+      { town: "Headingley", eating: [], fancy: { kind: "Coffee" } },
+    ],
+    ["We want a Thai curry", { fancy: { food: "thai" } }],
+    ["Not Indian, a pizza", { fancy: { food: "pizza" } }],
+    ["Anywhere but Indian, in Leeds", { town: "Leeds" }],
+    ["For Sam’s birthday in York", { town: "York" }],
+    ["Fish and chips please", { fancy: { food: "fish_and_chips" } }],
+    [
+      "A pub near Leeds station with Ana",
+      { town: "Leeds", eating: ["ana"], fancy: { kind: "Pub or bar" } },
+    ],
+  ])("%s", async (words, parts) => {
+    const nothing = { town: undefined, eating: undefined, fancy: undefined, unclear: undefined };
+    expect(await hear(words)).toEqual({ ...nothing, missed: [], ...parts });
+  });
+
+  it("says which names it doesn't know, and keeps the rest", async () => {
+    expect(await hear("For me, Ana and Zoltan in Leeds")).toMatchObject({
+      town: "Leeds",
+      eating: ["ana"],
+      missed: ["Zoltan"],
+    });
+    expect(await hear("Pizza in Narnia")).toMatchObject({
+      town: undefined,
+      fancy: { food: "pizza" },
+      missed: ["Narnia"],
+    });
+    // Nobody is taken out because of a name it missed.
+    expect(await hear("For me and Zoltan")).toMatchObject({
+      eating: undefined,
+      missed: ["Zoltan"],
+    });
+    expect(await hear("We fancy goulash")).toMatchObject({ fancy: undefined, missed: ["goulash"] });
+  });
+
+  it("doesn't choose between two people with the same name", async () => {
+    const two = [...known, { id: "other", name: "Ana Reyes" }, { id: "third", name: "Sam Low" }];
+    expect(await hear("With Sam", two)).toMatchObject({
+      eating: undefined,
+      unclear: { what: "person", name: "Sam" },
+    });
+    // Said in full, it is clear.
+    expect(await hear("With Sam Low", two)).toMatchObject({
+      eating: ["third"],
+      unclear: undefined,
+    });
+  });
+
+  it("finds nothing in other words", async () => {
+    expect(await hear("Um, somewhere nice for tonight")).toEqual({ missed: [] });
+  });
+});

@@ -150,6 +150,9 @@ async function tour() {
   await measure("open the month", () => press("Month"));
   await measure("back to the list again", () => press("List"));
   await measure("open the profile", () => router.navigate("/profile"), { quiet: 1500 });
+  await measure("open Where should I eat?", () => router.push("/where-to-eat"), { quiet: 2000 });
+  await measure("choose a kind to eat", () => pressWords("Coffee"), { quiet: 1000 });
+  await measure("close Where should I eat?", () => router.back());
   await measure("back to the diary", () => router.navigate("/"));
 
   const all = require("../../src/db").db.getAllSync(

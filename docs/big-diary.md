@@ -38,6 +38,8 @@ From 26 December 2026, on an iPhone 17 with iOS 27.2 simulated on a Mac with an 
 | Sign in on a new phone: every visit | 19,486 | 5,493 | 2,594 | 1,673 | 8,000 |
 | Sign in on a new phone: photos in 20 seconds | 248 | 5,000 (all) | 86 | 64 | at least 2,000 |
 
+"Where should I eat?" was measured on 27 December 2026 on the same Mac, while it was very busy. With 2,500 made-up places in each square nearby, which `run.sh` doesn't have by itself, it settled in 1,724 to 1,764 and froze for up to 530. Choosing a kind settled in 261 to 308 and froze for up to 240. It should be measured again when the Mac is quiet, before it gets a budget.
+
 Nothing changed in opening the app with an empty diary. The difference there is how busy the Mac was, so treat smaller differences elsewhere as noise.
 
 The tests count work instead of time, so they give the same answer on any machine: how often every place is read for a page of changes, how often the list of photos is read for each photo, how many photos are looked for on a new phone, how often the diary is read for a search or when nothing waits, how many saved photos are opened as the app starts, and how many pins the map draws.
