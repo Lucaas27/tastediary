@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { notTooManyPages } from "./not-too-often.ts";
 import { siteFiles } from "./site-files.ts";
 
 // The video of the website. Cloudflare's static files always send a whole file, and Safari plays a
@@ -23,7 +24,7 @@ function partOf(range: string | undefined, size: number): [number, number] | "no
 	return from !== "" && to !== "" && Number(to) < first ? undefined : [first, last];
 }
 
-siteFilm.get("/site/film/:name", async (c) => {
+siteFilm.get("/site/film/:name", notTooManyPages, async (c) => {
 	if (c.req.path !== film) {
 		return c.notFound();
 	}

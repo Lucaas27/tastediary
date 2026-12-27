@@ -25,7 +25,7 @@ const wherePicture =
 const surprisePicture = "An invitation that says “Ana, dinner is a secret”, with three clues";
 const orderPicture = "Order this: black daal and lamb biryani, because you loved them before";
 
-const homePage: SitePage = {
+const homePage: SitePage & { path: string } = {
 	path: "/",
 	title: "TasteDiary: a diary of everywhere you eat and drink",
 	description:
@@ -40,7 +40,7 @@ ${phone("two", "A shared list in TasteDiary, with both people’s scores for Gol
 ${rim}
 </header>
 <main>
-<div class="dial" id="dial">${verdicts.map((_, index) => `<b aria-hidden="true">${index + 1}</b>`).join("")}<div class="cup" aria-hidden="true"><i>9</i></div><input type="range" min="1" max="10" step="1" value="9" autocomplete="off" aria-label="Give a place a score"></div>
+<div class="dial" id="dial">${verdicts.map((_, index) => `<b aria-hidden="true">${index + 1}</b>`).join("")}<div class="cup" aria-hidden="true"><i>9</i></div><input type="range" min="1" max="10" step="1" value="9" autocomplete="off" aria-label="Give a place a score" disabled></div>
 <p class="verdict" id="verdict" aria-live="polite"><strong>${verdict}</strong><span>${more}</span></p>
 
 <section class="why in">
@@ -122,7 +122,7 @@ ${questions([
 </main>`,
 };
 
-const wherePage: SitePage = {
+const wherePage: SitePage & { path: string } = {
 	path: "/where-should-i-eat",
 	title: "Where should I eat? Ideas from places you trust, TasteDiary",
 	description:
@@ -182,7 +182,7 @@ ${questions([
 </main>`,
 };
 
-const surprisePage: SitePage = {
+const surprisePage: SitePage & { path: string } = {
 	path: "/surprise-dinner",
 	title: "Plan a surprise dinner with clues, TasteDiary",
 	description:
@@ -226,3 +226,13 @@ ${questions([
 };
 
 export const sitePages = [homePage, wherePage, surprisePage];
+
+export const missingPage: SitePage = {
+	title: "This page isn’t here, TasteDiary",
+	description: "There is nothing at this address of TasteDiary.",
+	body: `<header class="navy">
+${topOf()}
+<div class="missing in"><h1>This page isn’t here</h1><p class="lead">The address may have a typing mistake, or the page has gone.</p><a class="soon" href="/">Go to the home page</a></div>
+</header>
+<main></main>`,
+};
