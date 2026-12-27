@@ -3,6 +3,7 @@ import { beforeEach, expect, it } from "vite-plus/test";
 import app from "../src/index.ts";
 import { join, mail, person } from "./people.ts";
 import type { Person } from "./people.ts";
+import { sitePages } from "../src/site-words.ts";
 
 // How someone rated a dish is for them alone. These look at everything the server gives anyone else.
 
@@ -97,7 +98,9 @@ it("gives nobody else a rating, or whether someone would go back, at any address
 		if (address === `${sam.id} /diary/changes`) {
 			continue;
 		}
-		for (const word of [secret, "dishRatings", "loved", "wouldGoBack"]) {
+		// The website is the same for everyone, and says "loved" in its own words.
+		const isWebsite = sitePages.some(({ path }) => address.endsWith(` ${path}`));
+		for (const word of [secret, "dishRatings", "wouldGoBack", ...(isWebsite ? [] : ["loved"])]) {
 			expect([address, text.includes(word)]).toEqual([address, false]);
 		}
 	}

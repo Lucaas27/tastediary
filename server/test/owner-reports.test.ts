@@ -158,18 +158,25 @@ const isHidden = async (response: Response) => {
 	expect(response.headers.get("Content-Security-Policy")).toBeNull();
 };
 
+/** Everywhere but at the reports' own address, "/" is the website, which is the same for everyone. */
+const isTheWebsite = async (response: Response) => {
+	expect(response.status).toBe(200);
+	expect(await response.text()).toContain('<link rel="canonical" href="https://tastediary.app/">');
+};
+
 // Ways in that must fail.
 
 it("answers as if it weren't there while any setting is missing or looks wrong", async () => {
 	expect((await ask("/")).status).toBe(200);
 	for (const name of Object.keys(settings)) {
 		for (const value of [undefined, "", " ", "x"]) {
-			await isHidden(await ask("/", { on: { ...ready, [name]: value } }));
+			await isTheWebsite(await ask("/", { on: { ...ready, [name]: value } }));
 			await isHidden(await ask("/report/x", { on: { ...ready, [name]: value } }));
 		}
 	}
 	// As the test server and every test but these run it.
-	await isHidden(await ask("/", { on: testEnv }));
+	await isTheWebsite(await ask("/", { on: testEnv }));
+	await isHidden(await ask("/report/x", { on: testEnv }));
 	expect(settingsOf(env)).toBeUndefined();
 });
 
@@ -265,10 +272,11 @@ it("isn't at any other address of the server, even for the owner", async () => {
 		"https://x.reports.tastediary.example.com",
 		"http://reports.tastediary.example.com",
 	]) {
-		for (const path of ["/", `/report/${id}`, `/report/${id}/do/ban`]) {
-			await isHidden(
-				await ask(path, { from, headers: { "X-Forwarded-Host": new URL(host).hostname } }),
-			);
+		const headers = { "X-Forwarded-Host": new URL(host).hostname };
+		const answersAtHome = from.startsWith("https:") ? isTheWebsite : isHidden;
+		await answersAtHome(await ask("/", { from, headers }));
+		for (const path of [`/report/${id}`, `/report/${id}/do/ban`]) {
+			await isHidden(await ask(path, { from, headers }));
 		}
 	}
 });

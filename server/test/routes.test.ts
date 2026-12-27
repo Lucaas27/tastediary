@@ -10,6 +10,7 @@ afterEach(() => {
 
 /** Everything that answers without a key. Anything else that does has a door open by mistake. */
 const open = [
+	"GET /",
 	"GET /.well-known/apple-app-site-association",
 	"GET /health",
 	"GET /help",
@@ -18,11 +19,17 @@ const open = [
 	"GET /places/:version/:square",
 	"GET /places/current",
 	"GET /privacy",
+	"GET /robots.txt",
 	"GET /rules",
 	"GET /site/film/:name",
+	"GET /sitemap.xml",
+	"GET /surprise-dinner",
+	"GET /surprise-dinner/",
 	"GET /terms",
 	"GET /voice",
 	"GET /what-to-order",
+	"GET /where-should-i-eat",
+	"GET /where-should-i-eat/",
 	"POST /contact",
 	"POST /invitations/look",
 	"POST /sign-in",
@@ -57,6 +64,7 @@ it("has no route that answers to every method, which the test above would miss",
 	// These only look at a request on its way to a route. Add to them with care.
 	const passing = app.routes.flatMap(({ method, path }) => (method === "ALL" ? [path] : []));
 	expect([...new Set(passing)].toSorted()).toEqual([
+		"/",
 		"/*",
 		"/blocks/*",
 		"/diary/*",
@@ -69,7 +77,9 @@ it("has no route that answers to every method, which the test above would miss",
 		"/public/*",
 		"/reports/*",
 		"/rules",
+		"/surprise-dinner",
 		"/terms",
+		"/where-should-i-eat",
 	]);
 });
 

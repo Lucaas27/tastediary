@@ -1,7 +1,7 @@
 // Written by site/name-files.ts. Don't change it by hand.
 export const siteFiles = {
-	"film-still-360.webp": "/site/film-still-360.f9dd3997.webp",
-	"film-still-590.webp": "/site/film-still-590.0d7388d8.webp",
+	"film-still-360.webp": "/site/film-still-360.b5884f6d.webp",
+	"film-still-590.webp": "/site/film-still-590.1b803d50.webp",
 	"film/voice.mp4": "/site/film/voice.893cecb4.mp4",
 	"group-360.webp": "/site/group-360.e6baadc0.webp",
 	"group-720.webp": "/site/group-720.02f20f01.webp",

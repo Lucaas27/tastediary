@@ -1,0 +1,141 @@
+import { expect, it } from "vite-plus/test";
+import { siteFiles } from "../src/site-files.ts";
+import { request } from "./people.ts";
+
+const own = "https://tastediary.app";
+const test = "https://tastediary-staging.lucasggomees.workers.dev";
+const paths = ["/", "/where-should-i-eat", "/surprise-dinner"];
+
+const read = async (path: string, from = own) => (await request("GET", from + path)).text();
+const titleOf = (html: string) => /<title>([^<]+)<\/title>/.exec(html)?.[1] ?? "";
+const descriptionOf = (html: string) =>
+	/<meta name="description" content="([^"]+)">/.exec(html)?.[1] ?? "";
+
+it.each(paths)("tells people and search engines what %s is", async (path) => {
+	const response = await request("GET", own + path);
+	const html = await response.text();
+	expect(response.status).toBe(200);
+	expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
+	expect(response.headers.get("X-Robots-Tag")).toBeNull();
+	expect(html).not.toContain("noindex");
+	expect(html.match(/<h1/g)).toHaveLength(1);
+	expect(html.match(/<main/g)).toHaveLength(1);
+	expect(html).toContain(`<link rel="canonical" href="${own}${path}">`);
+	expect(html).toContain(`<meta property="og:url" content="${own}${path}">`);
+	expect(html).toContain(`<meta property="og:image" content="${own}${siteFiles["share.jpg"]}">`);
+	expect(titleOf(html).length).toBeLessThanOrEqual(60);
+	expect(descriptionOf(html).length).toBeGreaterThanOrEqual(70);
+	expect(descriptionOf(html).length).toBeLessThanOrEqual(155);
+	expect(html).toContain("Coming soon to iPhone");
+	expect(html).not.toMatch(/coming soon(?! to iPhone)/i);
+});
+
+it.each(paths)("runs only its own script on %s, and asks no other company", async (path) => {
+	const response = await request("GET", own + path);
+	const html = await response.text();
+	const nonce = /<style nonce="([\w-]{43})">/.exec(html)?.[1];
+	expect(response.headers.get("Content-Security-Policy")).toBe(
+		"default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; " +
+			`style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; ` +
+			"base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+	);
+	expect(response.headers.get("Cache-Control")).toBe("no-cache, no-transform");
+	expect(response.headers.get("Set-Cookie")).toBeNull();
+	// A style or a script in an attribute would be ignored, because only those with the nonce count.
+	expect(html).not.toMatch(/\sstyle=|\son\w+=/);
+	expect(html).not.toMatch(/https?:\/\/(?!tastediary\.app|schema\.org|www\.w3\.org)/);
+	expect(html).not.toContain("innerHTML");
+	expect(html).not.toContain("undefined");
+});
+
+it.each(paths)(
+	"loads only the first picture of %s at once, and says what each shows",
+	async (path) => {
+		const html = await read(path);
+		const pictures = html.match(/<img[^>]*srcset[^>]*>/g) ?? [];
+		expect(pictures.length).toBeGreaterThan(0);
+		pictures.forEach((picture, index) => {
+			expect(picture).toMatch(/alt="[^"]+"/);
+			expect(picture).toMatch(/width="\d+" height="\d+"/);
+			expect(picture.includes('fetchpriority="high"')).toBe(index === 0);
+			expect(picture.includes('loading="lazy"')).toBe(index > 0);
+		});
+		// The video waits until someone is near it.
+		expect(html).not.toMatch(/<video[^>]*\s(?:src|poster|autoplay)\b/);
+	},
+);
+
+it.each(paths)("only names files that exist on %s", async (path) => {
+	const named = (await read(path)).match(/\/site\/[\w./-]+/g) ?? [];
+	expect(
+		named.filter((file) => !(Object.values(siteFiles) as Array<string>).includes(file)),
+	).toEqual([]);
+});
+
+it.each(paths)("leads from %s to the other pages", async (path) => {
+	const html = await read(path);
+	for (const other of [...paths, "/help", "/privacy", "/terms"]) {
+		expect(html).toContain(`href="${other}"`);
+	}
+});
+
+it("describes each page in its own words", async () => {
+	const pages = await Promise.all(paths.map((path) => read(path)));
+	expect(new Set(pages.map(titleOf)).size).toBe(paths.length);
+	expect(new Set(pages.map(descriptionOf)).size).toBe(paths.length);
+});
+
+it.each(paths)("keeps %s out of searches everywhere but on our own address", async (path) => {
+	const response = await request("GET", test + path);
+	expect(response.status).toBe(200);
+	expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+	expect(await response.text()).toContain(`<link rel="canonical" href="${own}${path}">`);
+});
+
+it("keeps what a link adds to the address out of the canonical one", async () => {
+	expect(await read("/?fbclid=x")).toContain(`<link rel="canonical" href="${own}/">`);
+});
+
+it.each(["/where-should-i-eat", "/surprise-dinner"])("forgives a slash after %s", async (path) => {
+	const response = await request("GET", `${own}${path}/`);
+	expect(response.status).toBe(301);
+	expect(response.headers.get("Location")).toBe(path);
+});
+
+it("lists the pages for search engines", async () => {
+	const robots = await request("GET", `${own}/robots.txt`);
+	expect(robots.headers.get("Content-Type")).toMatch(/^text\/plain/);
+	expect(await robots.text()).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${own}/sitemap.xml\n`);
+	const sitemap = await request("GET", `${own}/sitemap.xml`);
+	expect(sitemap.headers.get("Content-Type")).toMatch(/^application\/xml/);
+	const listed = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, at]) => at);
+	expect(listed).toEqual(paths.map((path) => own + path));
+});
+
+it("tells search engines the name and the logo", async () => {
+	const data = /<script type="application\/ld\+json">(.+?)<\/script>/s.exec(await read("/"))?.[1];
+	expect(JSON.parse(data ?? "")).toEqual({
+		"@context": "https://schema.org",
+		"@graph": [
+			{ "@type": "WebSite", name: "TasteDiary", url: `${own}/` },
+			{
+				"@type": "Organization",
+				name: "TasteDiary",
+				url: `${own}/`,
+				logo: own + siteFiles["icon-512.png"],
+			},
+		],
+	});
+});
+
+it.each(paths)("keeps %s under 20 KB on its way", async (path) => {
+	const squeezed = new Response(await read(path)).body?.pipeThrough(new CompressionStream("gzip"));
+	expect((await new Response(squeezed).arrayBuffer()).byteLength).toBeLessThan(20_000);
+});
+
+it("is whole without its script, and still for those who ask for less motion", async () => {
+	const html = (await read("/")).replaceAll(/<script nonce.*?<\/script>/gs, "");
+	expect(html).toContain("You’re going back.");
+	expect(html).toContain("@media (prefers-reduced-motion: reduce)");
+	expect(html).toContain("font-display: swap");
+});
