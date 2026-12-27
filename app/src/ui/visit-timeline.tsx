@@ -130,9 +130,9 @@ function TimelineVisit({ visit, kind, before }: { visit: Visit; kind: Kind; befo
             ))}
           </View>
         ) : null}
-        {visit.flaggedPhotos?.map(({ id, asked }) => (
+        {visit.flaggedPhotos?.map(({ id, asked, decided }) => (
           <View key={id} style={{ marginTop: 12 }}>
-            <HiddenPhoto hidden={{ id, asked, why: "flagged" }} />
+            <HiddenPhoto hidden={{ id, asked, decided, why: "flagged" }} />
           </View>
         ))}
         {before ? (

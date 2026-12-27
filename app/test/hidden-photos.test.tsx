@@ -114,6 +114,16 @@ it("tells someone beside their photo that it was hidden, and lets them ask us to
   await askAboutIt();
 });
 
+it("says that we looked again and kept it hidden, with nothing more to ask", async () => {
+  const decided = "We looked again at a photo from this visit and decided to keep it hidden";
+  hidden = [{ id: "f00d", photo: "q.jpg", why: "flagged", asked: true, decided: true }];
+  await open(place);
+  expect(await screen.findByText(new RegExp(decided))).toBeOnTheScreen();
+  expect(screen.queryByText(words)).toBeNull();
+  expect(screen.queryByText("You’ve asked us to look again.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Ask us to look again" })).toBeNull();
+});
+
 it("shows the drawing in the list once the only photo was flagged, and still says why", async () => {
   only = true;
   hidden = [{ id: "f00d", photo: "p.jpg", why: "flagged", asked: false }];
@@ -162,6 +172,16 @@ describe("in their own diary", () => {
     await act(async () => void (await refreshAccount()));
     expect(screen.queryByText(words)).toBeNull();
     expect(screen.getByLabelText("Photo 2 from this visit")).toBeOnTheScreen();
+  });
+
+  it("says on the visit that we looked again", async () => {
+    const { place_id } = inDiary();
+    flagged = [{ id: "f00d", photo: "p.jpg", asked: true, decided: true }];
+    await open(`/place/${place_id}`);
+    expect(
+      await screen.findByText(/^We looked again at a photo from this visit/),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Ask us to look again" })).toBeNull();
   });
 
   it("shows the drawing when it was the only photo", async () => {
