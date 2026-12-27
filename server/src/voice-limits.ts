@@ -2,6 +2,7 @@ import type { Feature } from "./ai-limits.ts";
 
 /** "Log a visit by voice", for `ai-limits.ts`. The numbers are in cloudflare.config.ts. */
 export const byVoice: Feature = {
+	name: "voice",
 	limits: (env) => ({
 		each: env.VOICE_A_DAY_EACH,
 		inAll: env.VOICE_A_DAY_IN_ALL,

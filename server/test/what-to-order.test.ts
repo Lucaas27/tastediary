@@ -534,11 +534,12 @@ it("is off for everyone when any of the limits is 0 or isn't a number, and voice
 	expect(think).not.toHaveBeenCalled();
 });
 
-it("says whether it is on to anyone, from the settings alone, and suggests only to someone signed in", async () => {
+it("says whether it is on to anyone, from the settings and our switch alone, and suggests only to someone signed in", async () => {
 	const prepare = vi.spyOn(testEnv.DB, "prepare");
 	const response = await request("GET", "/what-to-order");
 	expect([response.status, await response.json()]).toEqual([200, { on: true }]);
-	expect(prepare).not.toHaveBeenCalled();
+	expect(prepare).toHaveBeenCalledOnce();
+	expect(prepare).toHaveBeenCalledWith("SELECT 1 FROM switched_off WHERE feature = ?");
 	expect((await request("POST", "/what-to-order", undefined, body)).status).toBe(401);
 });
 

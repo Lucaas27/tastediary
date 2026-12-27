@@ -246,12 +246,13 @@ it("is off for everyone when any of the limits is 0 or isn't a number", async ()
 	expect(think).not.toHaveBeenCalled();
 });
 
-it("says whether it is on to anyone, from the settings alone, and not too often", async () => {
+it("says whether it is on to anyone, from the settings and our switch alone, and not too often", async () => {
 	const prepare = vi.spyOn(testEnv.DB, "prepare");
 	const from = { "CF-Connecting-IP": "one-phone" };
 	const response = await request("GET", "/voice", undefined, undefined, from);
 	expect([response.status, await response.json()]).toEqual([200, { on: true }]);
-	expect(prepare).not.toHaveBeenCalled();
+	expect(prepare).toHaveBeenCalledOnce();
+	expect(prepare).toHaveBeenCalledWith("SELECT 1 FROM switched_off WHERE feature = ?");
 	const more = await Promise.all(
 		Array.from({ length: 150 }, () => request("GET", "/voice", undefined, undefined, from)),
 	);
