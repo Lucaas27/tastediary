@@ -41,9 +41,14 @@ export const coverFor = (viewer: string) =>
 
 /** How long a photo waits before its author hears of it. Most take a second or two. */
 const waitsQuietly = 60;
+/**
+ * Whether its author asked us to look again, and whether we then decided. They can ask once. Versions of
+ * the app from before `decided` offer to ask unless `asked` is true, so it is true for both.
+ */
+const howAsked = `'asked', json(iif(coalesce(hidden.asked_at, hidden.decided_at) IS NULL, 'false', 'true')),
+	'decided', json(iif(hidden.decided_at IS NULL, 'false', 'true'))`;
 /** What the author of the photo in `hidden` is told: that others don't see it, and `why`. */
-const toItsAuthor = `json_object('id', hidden.id, 'photo', hidden.photo, 'why', hidden.state,
-	'asked', json(iif(hidden.asked_at IS NULL, 'false', 'true')))`;
+const toItsAuthor = `json_object('id', hidden.id, 'photo', hidden.photo, 'why', hidden.state, ${howAsked})`;
 const isWorthTelling = `(hidden.state = 'flagged' OR (${isOn} AND (hidden.state = 'failed'
 	OR (hidden.state = 'waiting' AND hidden.due_at IS NOT NULL
 		AND hidden.since <= unixepoch() - ${waitsQuietly}))))`;
@@ -59,7 +64,7 @@ export const hiddenFace = `(SELECT ${toItsAuthor} FROM photo_checks AS hidden
 
 /** Every photo of the visits of the person in `people` that was flagged, so that their phone hides it too. */
 export const flaggedPhotos = `(SELECT json_group_array(json_object('id', hidden.id, 'photo', hidden.photo,
-	'asked', json(iif(hidden.asked_at IS NULL, 'false', 'true')))) FROM photo_checks AS hidden
+	${howAsked})) FROM photo_checks AS hidden
 	WHERE hidden.person_id = people.id AND hidden.visit_id <> '' AND hidden.state = 'flagged')`;
 
 type Photo = { personId: string; visitId: string; photo: string };
@@ -103,10 +108,10 @@ export async function noteUpload(
 	const isSame = before !== null && before.etag === now?.etag ? 1 : 0;
 	await db
 		.prepare(
-			`UPDATE photo_checks SET version = ?4, hash = ?5, (state, said, since, tries, due_at, checked_at, asked_at) = (
-				SELECT state, said, since, tries, due_at, checked_at, asked_at
+			`UPDATE photo_checks SET version = ?4, hash = ?5, (state, said, since, tries, due_at, checked_at, asked_at, decided_at) = (
+				SELECT state, said, since, tries, due_at, checked_at, asked_at, decided_at
 					WHERE hash = ?5 OR (state = 'old' AND hash IS NULL AND ?6)
-				UNION ALL SELECT iif(${isOn}, 'waiting', 'old'), NULL, unixepoch(), 0, unixepoch(), NULL, NULL
+				UNION ALL SELECT iif(${isOn}, 'waiting', 'old'), NULL, unixepoch(), 0, unixepoch(), NULL, NULL, NULL
 				LIMIT 1)
 			WHERE person_id = ?1 AND visit_id = ?2 AND photo = ?3`,
 		)
@@ -306,11 +311,11 @@ export async function checkOnTime(env: Cloudflare.Env, time: number) {
 export const photoChecks = new Hono<SignedIn>();
 photoChecks.use("/photo-checks/*", noStore, signedIn);
 
-/** Someone asked us to look again at a photo of theirs. What they wrote comes by `/contact`. */
+/** Someone asked us to look again at a photo of theirs, which they can until we have decided. What they wrote comes by `/contact`. */
 photoChecks.put("/photo-checks/:id/asked", async (c) => {
 	const { meta } = await c.env.DB.prepare(
 		`UPDATE photo_checks SET asked_at = coalesce(asked_at, unixepoch())
-		WHERE id = ? AND person_id = ? AND state = 'flagged'`,
+		WHERE id = ? AND person_id = ? AND state = 'flagged' AND decided_at IS NULL`,
 	)
 		.bind(c.req.param("id"), c.get("personId"))
 		.run();

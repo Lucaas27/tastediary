@@ -226,7 +226,7 @@ Apple requires these of any app where people see each other's words. The owner a
 - **Reporting** works for a comment, a visit, a place to try, a list's name or a person. It hides that comment, visit or place from whoever reported it, at once. There are five reasons, with "A child may be in danger" first, and room to add something. `docs/safety.md` says how reports are looked at. The app promises that we look within 3 to 5 business days, says what can happen and names places that help. Whoever reports can block the person in the same step.
 - **We can suspend or ban someone.** Nobody else then sees what they shared, and they see nothing of others. Their diary still works and saves, and they can delete their account. The app tells them.
 - **Some photos wait** before people outside a public list see them: all of an account's in its first three days, and those that two different people reported, until we have looked. The people in the list see them all the same, and the app tells their author why.
-- **A flagged photo is hidden from everyone,** its author too. The drawing for the kind of place stands in if there is no other photo, and the visit says that one was hidden, with a way to ask us to look again.
+- **A flagged photo is hidden from everyone,** its author too. The drawing for the kind of place stands in if there is no other photo, and the visit says that one was hidden, with a way to ask us once to look again. After that it says what we decided.
 - **The worst swear words lose a letter** in public lists, as in "shi*", and slurs lose nearly all of theirs. Nothing is turned down. Lists for chosen people, and names of places and dishes, stay as written.
 
 ## Done when

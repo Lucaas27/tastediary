@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { inDanger, subjectOf, tidy } from "./safety-lists.ts";
+import { inDanger, mostPeople, subjectOf, tidy } from "./safety-lists.ts";
 import type { Row } from "./safety-lists.ts";
 import { look } from "./web-page.ts";
 
@@ -110,6 +110,7 @@ const labels: Record<string, { button: string; done: string; isStrong?: boolean 
 	lift: { button: "Lift", done: "Suspension or ban lifted" },
 	"show-photo": { button: "Show", done: "Hidden photo shown" },
 	"keep-hidden": { button: "Keep hidden", done: "Photo kept hidden" },
+	"hide-photo": { button: "Hide again", done: "Photo hidden again" },
 };
 export const labelOf = (name: string) => labels[name]?.button ?? name;
 
@@ -155,6 +156,7 @@ export function homePage(
 		nonce,
 		"Reports",
 		html`<p class="muted">${count === 0 ? "Nothing is waiting." : `${count} waiting`}</p>
+			<div class="actions"><a class="button" href="/people">People</a></div>
 			<ul class="cards">
 				${withoutAccount.map(
 					({ id, goes }) =>
@@ -226,23 +228,12 @@ export function homePage(
 					? html`<h2>Suspended or banned</h2>
 							<ul class="cards">
 								${stopped.map(
-									({ name, for_good, since, report_id }) =>
+									({ id, name, for_good, since }) =>
 										html`<li>
-											${
-												report_id === null
-													? html`<p class="card">
-															<b>${theirs(name)}</b><br /><small
-																>${for_good ? "Banned" : "Suspended"} on ${when(since)}, without a
-																report. To undo it, use the lift command.</small
-															>
-														</p>`
-													: html`<a href="/report/${report_id}"
-															><b>${theirs(name)}</b
-															><small
-																>${for_good ? "Banned" : "Suspended"} on ${when(since)}</small
-															></a
-														>`
-											}
+											<a href="/person/${id}"
+												><b>${theirs(name)}</b
+												><small>${for_good ? "Banned" : "Suspended"} on ${when(since)}</small></a
+											>
 										</li>`,
 								)}
 							</ul>`
@@ -260,11 +251,10 @@ export function homePage(
 
 const history = (log: Array<Row>, hasLinks = false) =>
 	html`<ul>
-		${log.map(({ action, about, done_at, via }) => {
+		${log.map(({ action, about, done_at, via, is_photo }) => {
 			const done = labels[String(action)]?.done ?? tidy(action ?? null);
-			const isPhoto = action === "show-photo" || action === "keep-hidden";
 			return html`<li>
-				${hasLinks && about !== null && !isPhoto ? html`<a href="/report/${about}">${done}</a>` : done}
+				${hasLinks && about !== null ? html`<a href="${is_photo ? "/photo" : "/report"}/${about}">${done}</a>` : done}
 				<span class="muted">on ${when(done_at)}${via === "command" ? ", by command" : ""}</span>
 			</li>`;
 		})}
@@ -355,7 +345,7 @@ export function reportPage(nonce: string, page: Report) {
 									: ""
 							}
 							<dt>From</dt>
-							<dd>${theirs(report.name)}</dd>
+							<dd><a href="/person/${report.person_id}">${theirs(report.name)}</a></dd>
 							<dt>Suspended or banned</dt>
 							<dd>${stoppedAs(report.stopped)}</dd>
 							<dt>Reports about this person</dt>
@@ -510,17 +500,30 @@ export const photoPage = (nonce: string, back: string, file: string) =>
 			</p>`,
 	);
 
-export function hiddenPhotoPage(nonce: string, row: Row, can: Array<string>) {
+export function hiddenPhotoPage(nonce: string, row: Row, can: Array<string>, log: Array<Row>) {
 	const path = `/photo/${row.id}`;
+	const isDecided = row.decided_at !== null;
+	const isShown = row.state === "clear";
+	const them = can.filter((name) => ["suspend", "ban", "lift"].includes(name));
+	const about = can.filter((name) => !them.includes(name));
 	return shell(
 		nonce,
-		"A hidden photo",
+		isShown ? "A photo you let others see" : "A hidden photo",
 		html`<div class="card">
 				<dl>
 					<dt>From</dt>
-					<dd>${theirs(row.name)}</dd>
-					<dt>Asked</dt>
-					<dd>${when(row.asked_at)}</dd>
+					<dd><a href="/person/${row.person_id}">${theirs(row.name)}</a></dd>
+					<dt>Suspended or banned</dt>
+					<dd>${stoppedAs(row.stopped)}</dd>
+					${
+						isDecided
+							? html`<dt>Decided</dt>
+									<dd>
+										${isShown ? "Others can see it" : "Kept hidden"}, on ${when(row.decided_at)}
+									</dd>`
+							: html`<dt>Asked</dt>
+									<dd>${when(row.asked_at)}</dd>`
+					}
 					<dt>What the check said</dt>
 					<dd>${theirs(row.said)}</dd>
 					<dt>Photo</dt>
@@ -536,10 +539,113 @@ export function hiddenPhotoPage(nonce: string, row: Row, can: Array<string>) {
 					</dd>
 				</dl>
 			</div>
-			${row.is_unseen ? "" : html`<p>Look before you decide, and answer their message by email.</p>`}
-			${buttons(path, can)}`,
+			${row.is_unseen || isDecided ? "" : html`<p>Look before you decide, and answer their message by email.</p>`}
+			${
+				about.length > 0
+					? html`${isDecided ? html`<h2>Change your decision</h2>` : ""}${buttons(path, about)}`
+					: ""
+			}
+			${
+				them.length > 0
+					? html`<h2>The person</h2>
+							${buttons(path, them)}`
+					: ""
+			}
+			${
+				log.length > 0
+					? html`<h2>What you did</h2>
+							${history(log)}`
+					: ""
+			}`,
 	);
 }
+
+const howStopped = ({ for_good, since }: Row) =>
+	since === null ? "No" : `${for_good ? "Banned" : "Suspended"} on ${when(since)}`;
+
+/** Every account, whether it was reported or not. */
+export const peoplePage = (nonce: string, people: Array<Row>, name: string) =>
+	shell(
+		nonce,
+		"People",
+		html`<form method="post" action="/people">
+				<label
+					>Name<input
+						name="name"
+						value="${name}"
+						maxlength="100"
+						autocomplete="off"
+						autocapitalize="off"
+						spellcheck="false"
+				/></label>
+				<div class="actions">
+					<button class="button">Find</button
+					>${name ? html`<a class="button" href="/people">Show all</a>` : ""}
+				</div>
+			</form>
+			${people.length === 0 ? html`<p class="muted">Nobody has that in their name.</p>` : ""}
+			<ul class="cards">
+				${people.slice(0, mostPeople).map(
+					(row) =>
+						html`<li>
+							<a href="/person/${row.id}"
+								><b>${theirs(row.name)}</b
+								><small
+									>Joined
+									${when(row.created_at)}${row.since === null ? "" : html`. ${howStopped(row)}`}${row.reports ? html`. ${countOf(Number(row.reports), "report", "reports")}` : ""}</small
+								></a
+							>
+						</li>`,
+				)}
+			</ul>
+			${people.length > mostPeople ? html`<p class="muted">These are the newest ${mostPeople}. Look for a name to find others.</p>` : ""}`,
+	);
+
+const waysIn: Record<string, string> = {
+	apple: "Apple",
+	google: "Google",
+	"apple, google": "Apple and Google",
+};
+export const personPage = (nonce: string, row: Row, reports: Array<Row>, can: Array<string>) =>
+	shell(
+		nonce,
+		"A person",
+		html`<nav><a href="/people">All people</a></nav>
+			<div class="card">
+				<dl>
+					<dt>Name</dt>
+					<dd>${theirs(row.name)}</dd>
+					<dt>Joined</dt>
+					<dd>${when(row.created_at)}</dd>
+					<dt>Signs in with</dt>
+					<dd>${waysIn[String(row.ways)] ?? "Nothing"}</dd>
+					<dt>Lists of theirs that others can open</dt>
+					<dd>${row.lists}</dd>
+					<dt>Suspended or banned</dt>
+					<dd>${howStopped(row)}</dd>
+				</dl>
+			</div>
+			${buttons(`/person/${row.id}`, can)}
+			${
+				reports.length > 0
+					? html`<h2>Reports about them</h2>
+							<ul class="cards">
+								${reports.map(
+									(report) =>
+										html`<li>
+											<a href="/report/${report.id}"
+												><b>${reasonOf(report)}</b
+												><small
+													>${when(report.created_at)}.
+													${report.handled_at === null ? "Waiting" : "Closed"}</small
+												></a
+											>
+										</li>`,
+								)}
+							</ul>`
+					: ""
+			}`,
+	);
 
 export type Question = {
 	name: string;

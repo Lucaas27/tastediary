@@ -79,16 +79,41 @@ export const holds = `SELECT id, date(held_at, 'unixepoch') AS held, date(until,
 			(SELECT count(*) FROM held_files WHERE report_id = held.id AND state = 'waiting') AS waiting
 			FROM held_reports AS held ORDER BY held_at, id`;
 
+/** Accounts, for us to find one. Only what tells two apart, and nothing from anyone's diary. */
+const peopleThat = (which: string) => `SELECT people.id, people.name, people.created_at,
+	(SELECT group_concat(provider, ', ' ORDER BY provider) FROM sign_ins WHERE person_id = people.id) AS ways,
+	(SELECT count(*) FROM lists WHERE owner_id = people.id AND audience <> 'me') AS lists,
+	(SELECT count(*) FROM reports WHERE person_id = people.id) AS reports,
+	suspensions.for_good, suspensions.since
+	FROM people LEFT JOIN suspensions ON suspensions.person_id = people.id
+	WHERE ${which} ORDER BY people.created_at DESC, people.id`;
+export const mostPeople = 50;
+/** The newest whose name has ?1 in it, and one more than we show. */
+export const peopleNamed = `${peopleThat("?1 = '' OR instr(lower(people.name), lower(?1))")} LIMIT ${mostPeople + 1}`;
+export const personWith = peopleThat("people.id = ?1");
+/** The reports about person ?1, the newest first. */
+export const reportsAbout = `SELECT id, reason, created_at, handled_at FROM reports WHERE person_id = ?1
+	ORDER BY created_at DESC, id LIMIT 20`;
+
 /** All that is held of report ?1, without its photos. */
 export const heldOf = `SELECT what, body FROM (SELECT rowid AS nth, what, body FROM held_things WHERE report_id = ?1
 			UNION ALL SELECT 1 << 60, 'photo', json_object('name', name, 'state', state) FROM held_files
 				WHERE report_id = ?1) ORDER BY nth, body`;
 
-/** Photos that a computer hid, whose author asked us to look again. */
-export const askedAgain = `SELECT photo_checks.id, person_id, people.name, said, ${urgentAbout},
+const photosThat = (
+	which: string,
+) => `SELECT photo_checks.id, person_id, people.name, said, state, decided_at, ${urgentAbout},
 				datetime(asked_at, 'unixepoch') AS asked, asked_at, photo_checks.version,
+				(SELECT iif(for_good, ', banned', ', suspended') FROM suspensions
+					WHERE suspensions.person_id = photo_checks.person_id) AS stopped,
 				${mayNotBeSeen("photo_checks.person_id")} AS is_unseen,
 				iif(visit_id = '', photo_checks.photo,
 					'people/' || person_id || '/visits/' || visit_id || '/' || photo_checks.photo) AS file
 			FROM photo_checks JOIN people ON people.id = person_id
-			WHERE asked_at IS NOT NULL AND state = 'flagged' ORDER BY asked_at, photo_checks.id`;
+			WHERE ${which} ORDER BY asked_at, photo_checks.id`;
+/** Photos that a computer hid, whose author asked us to look again. */
+export const askedAgain = photosThat("asked_at IS NOT NULL AND state = 'flagged'");
+/** Photo ?1, if it is one of those, or one that we decided about, so that we can change our mind. */
+export const photoToDecide =
+	photosThat(`photo_checks.id = ?1 AND ((asked_at IS NOT NULL AND state = 'flagged')
+	OR (decided_at IS NOT NULL AND state IN ('flagged', 'clear')))`);

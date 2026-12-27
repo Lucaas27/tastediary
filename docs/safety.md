@@ -74,7 +74,9 @@ Don't tell the person why, unless the Agency says that you may.
 
 ## Stop someone
 
-The list of reports names the person each is about, and how many there have been. These take that person's ID, and leave the reports waiting, so close those too.
+On the page, open **People** to find anyone by name, whether they were reported or not, and suspend, ban or lift there. A report and a hidden photo have the same buttons, and lead to the person. With no name, People shows the 50 newest accounts. It shows a name, when they joined, how they sign in, how many lists others can open, and the reports about them, and nothing from their diary. Two people can have the same name, so check the rest before you ban.
+
+For the commands, the list of reports names the person each is about, and how many there have been. They take that person's ID, and leave the reports waiting, so close those too.
 
 | Command | What it does |
 |---|---|
@@ -88,14 +90,17 @@ Someone suspended can delete their account and start again. Someone banned can't
 
 ## Photos that a computer hid
 
-When this is on, Google looks at each photo before others can see it. See [the decision](adr/2026-12-26-a-computer-checks-shared-photos.md). It can be wrong, so someone whose photo was hidden can ask us to look again. Their message arrives like any other, and names the photo.
+When this is on, Google looks at each photo before others can see it. See [the decision](adr/2026-12-26-a-computer-checks-shared-photos.md). It can be wrong, so someone whose photo was hidden can ask us to look again, once. Their message arrives like any other, and names the photo.
 
 | Command | What it does |
 |---|---|
 | `npm run safety live photos` | Shows the photos someone asked about, with Google's answer and the `KEY` to see each. |
 | `npm run safety live show-photo PHOTO` | Lets others see it. Only that very picture: another one in its place is checked again. |
-| `npm run safety live keep-hidden PHOTO` | Leaves it hidden, and takes it off the list. |
+| `npm run safety live keep-hidden PHOTO` | Leaves it hidden, and takes it off the list. Its author can't ask again. |
+| `npm run safety live hide-photo PHOTO` | Hides one again that you let others see. |
 | `npm run safety live check-photos on` | Starts checking. `off` stops it: what waits shows at once, and what was hidden stays hidden. |
+
+You can change either decision. On the page, open it under **Done lately**. The app tells the author what we decided, and no longer offers to ask. The server turns down a message about that photo from a phone that hasn't heard yet. They can still write to us about anything, as the Terms promise.
 
 Look only at a photo that someone asked about. If its author is in an open report that a child may be in danger, `photos` gives no address, and `show-photo` warns you: deal with that report first. Answer their message by email. A photo in swimwear may be hidden by mistake.
 

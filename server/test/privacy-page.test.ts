@@ -56,9 +56,9 @@ it.each([
 	"We’ll confirm that we have your complaint within 30 days, and usually much sooner. We’ll look into it and tell you what we found.",
 	"it asks our server for an area about 3 km across, never your exact position. We keep no record of which one.",
 	"When you accept the Terms and Conditions, you also say that you’re 13 or over.",
-	"When you share a photo, or add one to your profile, a computer checks it for nudity and sexual content before other people can see it. Google does the check, and it may take place outside the UK. If a photo is flagged, the app hides it from everyone, including you. We keep it in your account, and you can ask us to look again. The check can make mistakes. We also check photos you shared before this began. People can still see those until they are checked.",
+	"When you share a photo, or add one to your profile, a computer checks it for nudity and sexual content before other people can see it. Google does the check, and it may take place outside the UK. If a photo is flagged, the app hides it from everyone, including you. We keep it in your account, and you can ask us once to look again. The check can make mistakes. We also check photos you shared before this began. People can still see those until they are checked.",
 	"<strong>Google</strong> also checks photos you share, and your profile photo. We send only the photo, not your name. Google doesn’t store it or use it to train its systems.",
-	"The result of the check on each photo, and whether you asked us to look again.",
+	"The result of the check on each photo, whether you asked us to look again, and what we decided and when.",
 	"A computer decides two things about you by itself. One is the photo check below. The other is whether your photos wait before everyone can see them in public lists.",
 	"The people in your lists still see them once they’ve been checked.",
 ])("promises: %s", async (sentence) => {

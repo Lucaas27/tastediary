@@ -10,6 +10,8 @@ import {
 	hiddenPhotoPage,
 	homePage,
 	messagePage,
+	peoplePage,
+	personPage,
 	photoPage,
 	reportPage,
 } from "./owner-page.ts";
@@ -22,6 +24,10 @@ import {
 	heldOf,
 	holds,
 	inDanger,
+	peopleNamed,
+	personWith,
+	photoToDecide,
+	reportsAbout,
 	reportsThat,
 	waiting,
 	withoutAccount,
@@ -125,11 +131,14 @@ desk.get("/", async (c) => {
 		{ sql: askedAgain },
 		{ sql: holds },
 		{
-			sql: `SELECT people.name, for_good, since, (SELECT id FROM reports
-					WHERE reports.person_id = people.id ORDER BY created_at DESC, id LIMIT 1) AS report_id
+			sql: `SELECT people.id, people.name, for_good, since
 				FROM suspensions JOIN people ON people.id = person_id ORDER BY since DESC, people.id`,
 		},
-		{ sql: "SELECT action, about, done_at, via FROM safety_log ORDER BY id DESC LIMIT 10" },
+		{
+			sql: `SELECT action, about, done_at, via,
+					EXISTS (SELECT 1 FROM photo_checks WHERE id = about) AS is_photo
+				FROM safety_log ORDER BY safety_log.id DESC LIMIT 10`,
+		},
 	]);
 	return c.html(
 		homePage(c.get("nonce"), {
@@ -155,7 +164,7 @@ const forReports = [
 	"release",
 ];
 const forPeople = ["suspend", "ban", "lift"];
-const forPhotos = ["show-photo", "keep-hidden"];
+const forPhotos = ["show-photo", "keep-hidden", "hide-photo"];
 
 type Target = { name: string; command: Command; id: string };
 /** Only what this page offers. The other commands stay commands. */
@@ -241,14 +250,14 @@ async function reportedPhoto(c: Context<Private>) {
 		: undefined;
 }
 
-/** The file of a hidden photo whose author asked us to look again, and only the one that was checked. */
+/** The file of a photo that we are to decide about, or did, and only the one that was checked. */
 async function askedPhoto(c: Context<Private>) {
 	const row = await findPhoto(c);
 	return row && !row.is_unseen ? { key: String(row.file), version: row.version } : undefined;
 }
 async function findPhoto(c: Context<Private>) {
 	const [[row] = []] = await queryOf(c.env.DB)([
-		{ sql: `SELECT * FROM (${askedAgain}) WHERE id = ?1`, params: [c.req.param("id") ?? ""] },
+		{ sql: photoToDecide, params: [c.req.param("id") ?? ""] },
 	]);
 	return row;
 }
@@ -285,19 +294,63 @@ desk.get("/photo/:id", async (c) => {
 	if (!row) {
 		return c.notFound();
 	}
-	const can = await possible(queryOf(c.env.DB), targetsOf(namesFor(row), c.req.param("id")));
-	return c.html(hiddenPhotoPage(c.get("nonce"), row, can));
+	const query = queryOf(c.env.DB);
+	const [[log = []], can] = await Promise.all([
+		query([
+			{
+				sql: "SELECT action, about, done_at, via FROM safety_log WHERE about = ?1 ORDER BY id DESC",
+				params: [c.req.param("id")],
+			},
+		]),
+		possible(query, targetsAt(row)),
+	]);
+	return c.html(hiddenPhotoPage(c.get("nonce"), row, can, log));
 });
-/** Nobody can say that a photo is fine without looking at it. */
-const namesFor = ({ is_unseen }: Row) => (is_unseen ? ["keep-hidden"] : forPhotos);
+/** What can be done about a photo and its author. Nobody can say that one is fine without looking at it. */
+const targetsAt = ({ id, person_id, is_unseen }: Row) => [
+	...targetsOf(
+		is_unseen ? forPhotos.filter((name) => name !== "show-photo") : forPhotos,
+		String(id),
+	),
+	...targetsOf(forPeople, String(person_id)),
+];
 
-/** What the address asks for, if this page offers it for that report or photo. */
+const longestName = 100;
+/** What was looked for comes in the form, because Cloudflare keeps addresses and a name says who. */
+async function showPeople(c: Context<Private>, name = "") {
+	const [found = []] = await queryOf(c.env.DB)([{ sql: peopleNamed, params: [name] }]);
+	return c.html(peoplePage(c.get("nonce"), found, name));
+}
+desk.get("/people", async (c) => showPeople(c));
+desk.post("/people", isFromHere, bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+	const { name } = await c.req.parseBody();
+	return showPeople(c, typeof name === "string" ? name.trim().slice(0, longestName) : "");
+});
+
+desk.get("/person/:id", async (c) => {
+	const id = c.req.param("id");
+	const query = queryOf(c.env.DB);
+	const [[row] = [], reports = []] = await query([
+		{ sql: personWith, params: [id] },
+		{ sql: reportsAbout, params: [id] },
+	]);
+	return row
+		? c.html(
+				personPage(c.get("nonce"), row, reports, await possible(query, targetsOf(forPeople, id))),
+			)
+		: c.notFound();
+});
+
+/** What the address asks for, if this page offers it for that report, photo or person. */
 async function targetOf(c: Context<Private>) {
 	const id = c.req.param("id") ?? "";
 	const action = c.req.param("action") ?? "";
 	if (c.req.path.startsWith("/photo/")) {
 		const row = await findPhoto(c);
-		return row && targetsOf(namesFor(row), id).find(({ name }) => name === action);
+		return row && targetsAt(row).find(({ name }) => name === action);
+	}
+	if (c.req.path.startsWith("/person/")) {
+		return targetsOf(forPeople, id).find(({ name }) => name === action);
 	}
 	return (await findReport(queryOf(c.env.DB), id)).targets.find(({ name }) => name === action);
 }
@@ -327,7 +380,7 @@ async function confirm(c: Context<Private>, { name, command, id }: Target, probl
 const whatIsAsked = (name: string, id: string, found: Row | undefined) =>
 	JSON.stringify([name, id, found]);
 
-for (const path of ["/report/:id/do/:action", "/photo/:id/do/:action"]) {
+for (const path of ["/report/:id/do/:action", "/photo/:id/do/:action", "/person/:id/do/:action"]) {
 	// Signing in again halfway comes back here without the yes, and so asks once more.
 	desk.get(path, async (c) => {
 		const target = await targetOf(c);
@@ -353,8 +406,13 @@ for (const path of ["/report/:id/do/:action", "/photo/:id/do/:action"]) {
 			return confirm(c, target, `Add ${command.more.wants}, without spaces.`);
 		}
 		const back = c.req.path.replace(/\/do\/[^/]+$/, "");
-		const reportId = c.req.path.startsWith("/report/") ? c.req.param("id") : undefined;
-		const steps = stepsOf(name, command, { id, more: extra, via: "page", reportId });
+		const steps = stepsOf(name, command, {
+			id,
+			more: extra,
+			via: "page",
+			// The log never says whose it was, so nothing about a person alone.
+			doneOn: c.req.path.startsWith("/person/") ? undefined : c.req.param("id"),
+		});
 		if (!hasWorked(command, await query(steps))) {
 			return c.html(messagePage(c.get("nonce"), "Nothing was changed", didNotWork, back), 409);
 		}
@@ -364,7 +422,7 @@ for (const path of ["/report/:id/do/:action", "/photo/:id/do/:action"]) {
 			),
 		);
 		// To the page itself, so that going back or reloading never does it twice.
-		return c.redirect(back.startsWith("/photo/") ? "/" : back, 303);
+		return c.redirect(forPhotos.includes(name) ? "/" : back, 303);
 	});
 }
 

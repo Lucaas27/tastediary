@@ -83,7 +83,7 @@ const heldOne = `SELECT *, ${isByItself} AS is_short, date(sent_at, 'unixepoch')
 
 const notAList = { cannot: "That report isn’t about a list, or the list is gone." };
 
-const flagged = `SELECT people.name, photo_checks.state, photo_checks.version, ${urgentAbout} FROM photo_checks
+const flagged = `SELECT people.name, photo_checks.state, photo_checks.version, decided_at, ${urgentAbout} FROM photo_checks
 	JOIN people ON people.id = person_id WHERE photo_checks.id = ?1`;
 const notFlagged = { cannot: "That photo isn’t hidden by a check any more." };
 
@@ -281,19 +281,39 @@ export const commands: Record<string, Command> = {
 					}
 				: notFlagged,
 		steps: [
-			"UPDATE photo_checks SET state = 'clear', asked_at = NULL WHERE id = ?1 AND state = 'flagged'",
+			`UPDATE photo_checks SET state = 'clear', asked_at = NULL, decided_at = unixepoch()
+				WHERE id = ?1 AND state = 'flagged'`,
 		],
 	},
 	"keep-hidden": {
 		about: "photo",
 		look: flagged,
-		says: ({ name, state }) =>
-			state === "flagged"
+		says: ({ name, state, decided_at }) =>
+			state !== "flagged"
+				? notFlagged
+				: decided_at === null
+					? {
+							will: `Leaves this photo of ${tidy(name)}’s hidden, and takes it off the list. The app tells them, and they can’t ask about it again. You can still change this.`,
+						}
+					: { cannot: "You kept that photo hidden already." },
+		steps: [
+			`UPDATE photo_checks SET asked_at = NULL, decided_at = unixepoch()
+				WHERE id = ?1 AND state = 'flagged'`,
+		],
+	},
+	"hide-photo": {
+		about: "photo",
+		look: flagged,
+		says: ({ name, state, decided_at }) =>
+			state === "clear" && decided_at !== null
 				? {
-						will: `Leaves this photo of ${tidy(name)}’s hidden, and takes it off the list. They can ask again.`,
+						will: `Hides this photo of ${tidy(name)}’s again, from them too. The app tells them, and they can’t ask about it again. You can still change this.`,
 					}
-				: notFlagged,
-		steps: ["UPDATE photo_checks SET asked_at = NULL WHERE id = ?1 AND state = 'flagged'"],
+				: { cannot: "That isn’t a photo that you let others see." },
+		steps: [
+			`UPDATE photo_checks SET state = 'flagged', decided_at = unixepoch()
+				WHERE id = ?1 AND state = 'clear' AND decided_at IS NOT NULL`,
+		],
 	},
 	"check-photos": {
 		about: "setting",
@@ -327,15 +347,15 @@ type Doing = {
 	/** What the action needs beside the ID, such as a reference. */
 	more?: string;
 	via: "page" | "command";
-	/** The report it was done on, if `id` is a person. */
-	reportId?: string;
+	/** The report or photo it was done on, if `id` is a person. */
+	doneOn?: string;
 };
 
 /**
  * All that a command runs, in one go: what it does, a line in the log, and its proof last. The log only
- * says what, when and on which report, and only if it worked.
+ * says what, when and on which report or photo, and only if it worked.
  */
-export function stepsOf(name: string, command: Command, { id, more = "", via, reportId }: Doing) {
+export function stepsOf(name: string, command: Command, { id, more = "", via, doneOn }: Doing) {
 	const { about, steps, proof } = command;
 	const isNamed = about === "report" || about === "held report" || about === "photo";
 	return [
@@ -343,7 +363,7 @@ export function stepsOf(name: string, command: Command, { id, more = "", via, re
 		{
 			sql: `INSERT INTO safety_log (action, about, via) SELECT ?2, nullif(?3, ''), ?4
 				WHERE ?1 = ?1${proof ? ` AND EXISTS (${proof})` : ""}`,
-			params: [id, name, reportId ?? (isNamed ? id : ""), via],
+			params: [id, name, doneOn ?? (isNamed ? id : ""), via],
 		},
 		...(proof ? [{ sql: proof, params: [id] }] : []),
 	];
