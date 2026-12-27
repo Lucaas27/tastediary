@@ -219,6 +219,17 @@ Two people can agree to share scores, without a list. The server's part is `serv
 
 `sharesWith` in `server/src/safety.ts` is the one rule for what they see of each other because of it. They can also ask each other into a list without a link. `hidden_scores` holds the real places whose score someone keeps to themselves.
 
+## Sharing meals
+
+People who share scores can agree to share meals too. The server's part is `server/src/meals.ts`. See [the decision](adr/2026-12-27-tagging-someone-shares-the-meal.md).
+
+1. Both say yes, with the first yes from a new app or later through `PUT /sharing/people/:person/meals`. The server then gives both the same `agreement`, a random key.
+2. The app writes `sharedWith` in a visit: each person's ID, the name for them that is on the visit, and that key.
+3. When the visit is saved, `fileMeals` works out `meal_people` from it. Those who are new hear of it, if the meal was today or in the two days before.
+4. `GET /meals` gives someone the meals they are tagged in, 200 at a time. `PUT /meals/:person/:visit/not-there` takes them off one.
+
+`maySeeMeal` in `server/src/safety.ts` is the one rule for who sees a meal, its photos and the faces at it. `forGuests` picks what they get.
+
 ## Surprise dinners
 
 Someone plans a dinner in the app and sends a link. The guest opens it in a browser, without the app or an account. It is off on the live server until `SURPRISES` in `server/cloudflare.config.ts` is "on". While it is off, the routes answer as if they didn't exist, and `/surprise` says that the link doesn't work.

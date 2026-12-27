@@ -43,7 +43,7 @@ The server lets go of these copies within a day of the report being closed, or a
 | Command | What it does |
 |---|---|
 | `npm run safety live delete-comment REPORT` | Deletes the comment, for good. |
-| `npm run safety live take-out REPORT` | Takes the visit, or the place to try, out of the list it was reported in, and out of any other that is public. What was said about it there is deleted. It stays in its author's own diary, but neither its author nor the list's owner can put it back in those lists. |
+| `npm run safety live take-out REPORT` | Takes the visit, or the place to try, out of the list it was reported in, and out of any other that is public. What was said about it there is deleted. It stays in its author's own diary, but neither its author nor the list's owner can put it back in those lists. A meal that was reported by someone tagged in it goes from the app of everyone tagged in it. |
 | `npm run safety live rename-list REPORT` | Changes the name of a list that was reported to "List". Its owner can change it again. |
 | `npm run safety live make-private REPORT` | Closes a list that was reported to everyone but its owner, and stops its unused links. Its owner can share it again. |
 | `npm run safety live remove-photo REPORT` | Takes the profile photo of a person who was reported off, for good. They can add another. The server deletes the file within a day, once what is held of theirs is copied. The page does it at once. |
