@@ -9,3 +9,4 @@
 - **Someone must look at reports.** The app promises an answer within 3 to 5 business days, and the server emails the owner about each new one. The private page for reports (pull request 131) is live on the server and has been switched on since 26 December 2026, and its owner has signed in on it. See [Reports](safety.md).
 - **Check the privacy policy** before launch, and before adding ads, tracking, payments or a new outside service. See [Privacy promises](privacy-promises.md).
 - **Releases:** finished changes go to TestFlight without asking, once every part is merged.
+- **Moving to `tastediary.app`:** the server, the reports page and `hello@tastediary.app` moved on 27 December 2026. The first app version after v1.33.0 uses the new address. Once every phone has it, take the earlier address away: see [Our own address](our-own-address.md#taking-the-earlier-address-away). The owner wants that done, and says yes to the exact list first.
