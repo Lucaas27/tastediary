@@ -427,8 +427,10 @@ for (const path of ["/invitations/join", "/invitations/:code/join"]) {
 
 lists.get("/people/:person/photo", async (c) => {
 	const other = c.req.param("person");
+	const me = c.get("personId");
 	const photo =
-		(await know(c.env.DB, c.get("personId"), other)) &&
+		// Those at one meal see each other there, and can do nothing else with each other.
+		((await know(c.env.DB, me, other)) || (await wereTogether(c.env.DB, me, other))) &&
 		(await c.env.DB.prepare("SELECT photo FROM people WHERE id = ?")
 			.bind(other)
 			.first<string>("photo"));
@@ -466,14 +468,13 @@ export async function shareAList(db: D1Database, personId: string, other: string
 	return shared !== null;
 }
 
-/** Whether both are in a list, as above, share scores, or were at one meal. */
+/** Whether both are in a list, as above, or share scores. */
 const know = async (db: D1Database, personId: string, other: string) =>
 	(await shareAList(db, personId, other)) ||
 	(await db
 		.prepare(`SELECT 1 WHERE ${sharesWith("?1", "?2")}`)
 		.bind(personId, other)
-		.first()) !== null ||
-	wereTogether(db, personId, other);
+		.first()) !== null;
 
 const isIn = (db: D1Database, listId: string, personId: string) =>
 	db

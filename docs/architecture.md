@@ -226,7 +226,7 @@ People who share scores can agree to share meals too. The server's part is `serv
 1. Both say yes, with the first yes from a new app or later through `PUT /sharing/people/:person/meals`. The server then gives both the same `agreement`, a random key.
 2. The app writes `sharedWith` in a visit: each person's ID, the name for them that is on the visit, and that key.
 3. When the visit is saved, `fileMeals` works out `meal_people` from it. Those who are new hear of it, if the meal was today or in the two days before.
-4. `GET /meals` gives someone the meals they are tagged in, 200 at a time. `PUT /meals/:person/:visit/not-there` takes them off one.
+4. `GET /meals` gives someone the meals they are tagged in, 100 at a time. `PUT /meals/:person/:visit/not-there` takes them off one.
 
 `maySeeMeal` in `server/src/safety.ts` is the one rule for who sees a meal, its photos and the faces at it. `forGuests` picks what they get.
 

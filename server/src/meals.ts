@@ -80,7 +80,7 @@ export const isAMeal = `EXISTS (SELECT 1 FROM meal_people WHERE meal_people.pers
 export const meals = new Hono<SignedIn>();
 meals.use("/meals/*", noStore, signedIn);
 
-const page = 200;
+const page = 100;
 type Row = { person_id: string; id: string; body: string; photos: string; guests: string };
 
 /** The meals that others tagged this person in. The phone puts them in order. */

@@ -12,7 +12,7 @@ Read all of it before launch, and whenever a new company, a paid plan or a new k
 | When they accepted the Terms and Conditions, and which version | `/me/rules` in `server/src/accounts.ts`, and `rules_version` and `rules_accepted_at` in `people` |
 | Your phone's code for notifications goes when they are all off, or on signing out | `server/src/notices.ts`, and `devices`, which goes with the session |
 | The model of each signed-in device, the version of the app on it and the day it was last used, until it signs out or a year without use | `model`, `app_version` and `last_used_at` in `sessions`. Health shows only how many devices have each version. `modelOf` in `server/src/signed-in.ts` takes the model and nothing else, never the name someone gave their phone |
-| How many notifications each person's activity sends someone, for a day | `notice_counts`, `mostFromOne`, `mostToOne` and `forgetCounts` in `server/src/notices.ts`. It keeps who, whom and a number, never what was said, and deletes earlier days |
+| How many notifications each person's activity sends someone, for a day | `notice_counts`, `mostFromOne`, `mostToOne` and `forgetCounts` in `server/src/notices.ts`. It keeps who, whom, a number, and the random ID of a list or meal they were told of, never what was said, and deletes earlier days |
 | Unused invitation links, as scrambled codes, for one person once and 14 days, up to 20 per list | `list_links` stores only `code_hash`; `linkLasts` and `mostLinks` in `server/src/lists.ts` set the limits |
 | People you share meals with: who they are, their names in your diary, and scores you hide | `sharing`, `sharing_requests` and `hidden_scores`, only through `server/src/sharing.ts`. Each person gets their own names for the other, and never the other's. `sharing.meals` is each one's own yes to meals |
 | Who is tagged in each meal, and who said they weren't there | `sharedWith` in the visit, and `meal_people`, which `fileMeals` in `server/src/meals.ts` keeps in step with it. `not_there` stays until the visit is deleted |
@@ -86,7 +86,7 @@ Read all of it before launch, and whenever a new company, a paid plan or a new k
 | Cloudflare keeps the address asked for and the internet address, for up to 31 days | That is what it keeps for a name on our own domain. We can't switch it off, and never copy it anywhere. [Our own address](our-own-address.md) lists what each address says. Nothing that says where someone is, or lets someone in, may be in one. Look at the 31 days again if the plan changes |
 | GitHub makes the nightly copy, holds it for a few minutes and deletes it | `server/backup.sh`, run by `.github/workflows/backup.yml`. It exports the database only, never the photos, removes its folder when it ends, and logs nothing about what is inside. Never keep the copy as a file of the run |
 | OpenFreeMap sees an internet address and an area of the map, not who it is | `app/src/ui/map-style.ts`. Nothing about the person goes with those requests |
-| Notifications name a person and a list, not what was said | `tell` in `server/src/notices.ts` |
+| Notifications name a person, and a list if it is about one, not what was said | `tell` in `server/src/notices.ts` |
 | Nobody else gets anything | Habit: a new company goes on the page before it goes in the code |
 
 ## How long

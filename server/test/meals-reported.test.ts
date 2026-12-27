@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from "vite-plus/test";
 import { run } from "../safety/commands.ts";
 import type { Step } from "../safety/commands.ts";
 import { pair, save, visit } from "./meal-makers.ts";
-import { person } from "./people.ts";
+import { join, person } from "./people.ts";
 import type { Person } from "./people.ts";
 
 beforeEach(async () => {
@@ -110,6 +110,25 @@ it("takes a reported meal from everyone's app, for good, and leaves the diary", 
 	const left = "SELECT count(*) AS n FROM diary WHERE id = 'v1' AND body IS NOT NULL";
 	expect(await env.DB.prepare(left).first("n")).toBe(1);
 	expect(await type(`live take-out ${id}`)).toContain("Close the report instead");
+});
+
+it("takes a visit from a list and from a meal, whichever of the two reports we act on", async () => {
+	for (const isFromList of [true, false]) {
+		const { sam, ana, about, body } = await meal();
+		const bob = await person("Bob");
+		const list = await sam.make();
+		expect(await join(bob, await sam.link(list))).toBe(200);
+		await save(sam, "v1", { ...body, lists: [list] });
+		const fromList = await send(bob, { ...about, listId: list });
+		const fromMeal = await send(await person("Eve"), about);
+		expect([fromList.status, fromMeal.status]).toEqual([204, 204]);
+		expect(await seen(ana)).toBe(1);
+		const { id } = isFromList ? fromList : fromMeal;
+		expect(await type(`live take-out ${id}`)).toMatch(/everyone they tagged in it.*1 list/s);
+		expect(await seen(ana)).toBe(0);
+		const out = "SELECT taken_out FROM list_entries WHERE list_id = ?";
+		expect(await env.DB.prepare(out).bind(list).first("taken_out")).toBe(1);
+	}
 });
 
 it("holds a reported meal, and other meals of the two weeks before, with who saw them", async () => {

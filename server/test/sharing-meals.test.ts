@@ -115,6 +115,45 @@ it("keeps its key when someone says yes twice, and gets another after stopping",
 	expect((await pairOf(sam))?.agreement).not.toBe(first);
 });
 
+it("counts a yes to an invite between two who share scores already", async () => {
+	const { sam, ana } = await pair();
+	const tom = await person("Tom");
+	const code = await invite(sam, true);
+	expect(await accept(ana, code, true)).toBe(200);
+	expect(await pairOf(sam)).toMatchObject({ meals: both, agreement: expect.any(String) });
+	expect((await pairOf(ana))?.agreement).toBe((await pairOf(sam))?.agreement);
+	// It was used, so it works for nobody else.
+	expect(await accept(tom, code, true)).toBe(404);
+});
+
+it("leaves an invite for someone else when it changes nothing", async () => {
+	const { sam, ana } = await pair(true, true);
+	const key = (await pairOf(sam))?.agreement;
+	const code = await invite(sam, true);
+	expect(await accept(ana, code, true)).toBe(200);
+	expect((await pairOf(sam))?.agreement).toBe(key);
+	expect(await accept(await person("Tom"), code, true)).toBe(200);
+});
+
+it("takes no yes to meals from an invite or an app that is only about scores", async () => {
+	const first = await pair();
+	expect(await accept(first.ana, await invite(first.sam), true)).toBe(200);
+	expect(await pairOf(first.ana)).toMatchObject({ meals: { mine: true, theirs: false } });
+	const second = await pair();
+	expect(await accept(second.ana, await invite(second.sam, true))).toBe(200);
+	expect(await pairOf(second.ana)).toMatchObject({ meals: none, agreement: null });
+});
+
+it("counts a request, or a yes to one, between two who share scores already", async () => {
+	const { sam, ana } = await pair();
+	expect(await join(ana, await sam.link(await sam.make()))).toBe(200);
+	const body = { names: [], meals: true };
+	expect(await sam.status("PUT", `/sharing/requests/${ana.id}`, body)).toBe(204);
+	expect(await pairOf(ana)).toMatchObject({ meals: { mine: false, theirs: true } });
+	expect(await ana.status("POST", `/sharing/requests/${sam.id}/yes`, body)).toBe(204);
+	expect(await pairOf(sam)).toMatchObject({ meals: both, agreement: expect.any(String) });
+});
+
 it("can't be agreed with a stranger, or with someone suspended", async () => {
 	const { sam, ana } = await pair();
 	const eve = await person("Eve");

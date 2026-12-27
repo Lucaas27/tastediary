@@ -183,20 +183,52 @@ it("shows guests each other's face, for as long as they see each other there", a
 	expect(await ana.status("GET", face)).toBe(404);
 });
 
-it("gives 200 meals at a time without reading too much", async () => {
+it("doesn't let two guests invite each other to a list", async () => {
+	const { ana, tom } = await dinner();
+	const list = await tom.make();
+	expect(await tom.status("PUT", `/lists/${list}/people/${ana.id}`)).toBe(404);
+});
+
+it("checks the photos that were on a visit before someone was tagged", async () => {
+	const { sam, ana, tag } = await pair();
+	const body = visit({ photos: ["a.jpg", "b.jpg"] });
+	await save(sam, "v1", body);
+	// From before photos were checked, and so in no queue.
+	expect(await sam.status("PUT", "/diary/visits/v1/photos/a.jpg", picture)).toBe(204);
+	await env.DB.prepare("INSERT INTO photo_checking (only) VALUES (1)").run();
+	expect(await sam.status("PUT", "/diary/visits/v1/photos/b.jpg", otherPicture)).toBe(204);
+	await save(sam, "v1", { ...body, sharedWith: [tag] });
+	const { results } = await env.DB.prepare(
+		"SELECT photo, state FROM photo_checks WHERE visit_id = 'v1' ORDER BY photo",
+	).all();
+	await env.DB.prepare("DELETE FROM photo_checking").run();
+	expect(results.map(({ photo }) => photo)).toEqual(["a.jpg", "b.jpg"]);
+	expect(results.map(({ state }) => state)).not.toContain("old");
+	expect(await meals(ana)).toHaveLength(1);
+});
+
+it("gives 100 meals at a time without reading too much", async () => {
 	const { sam, ana, tag } = await pair();
 	const tags = [tag];
-	for (const name of ["B", "C", "D", "E"]) {
+	for (let index = 1; index < 20; index += 1) {
+		const name = `Guest ${index}`;
 		const other = await person(name);
 		tags.push({ id: other.id, name, agreement: await shareMeals(sam, other) });
 	}
-	const body = JSON.stringify(visit({ people: tags.map(({ name }) => name), sharedWith: tags }));
-	const numbers = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 250)`;
+	const photos = ["1", "2", "3", "4", "5", "6"].map((name) => `${name}.jpg`);
+	const body = JSON.stringify(
+		visit({ people: tags.map(({ name }) => name), sharedWith: tags, photos }),
+	);
+	const numbers = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 150)`;
 	await env.DB.batch([
 		env.DB.prepare(
 			`${numbers} INSERT INTO diary (person_id, id, kind, body, changed_at, seq)
 			SELECT ?1, 'v' || printf('%03d', i), 'visit', ?2, i, i FROM n`,
 		).bind(sam.id, body),
+		env.DB.prepare(
+			`${numbers} INSERT INTO diary_photos (person_id, visit_id, photo)
+			SELECT ?1, 'v' || printf('%03d', i), photo.value FROM n, json_each(?2) AS photo`,
+		).bind(sam.id, JSON.stringify(photos)),
 		env.DB.prepare(
 			`${numbers} INSERT INTO meal_people (person_id, visit_id, other_id)
 			SELECT ?1, 'v' || printf('%03d', i), tag.value FROM n, json_each(?2) AS tag`,
@@ -221,7 +253,7 @@ it("gives 200 meals at a time without reading too much", async () => {
 	});
 	const first = await answer(ana);
 	spy.mockRestore();
-	expect(first.meals).toHaveLength(200);
+	expect(first.meals).toHaveLength(100);
 	expect(first.more).toBe(true);
 	expect(read.length).toBeGreaterThan(0);
 	expect(Math.max(...read)).toBeLessThan(25_000);

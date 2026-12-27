@@ -42,16 +42,21 @@ const handle = `UPDATE reports SET handled_at = unixepoch() WHERE handled_at IS 
 const itsList = `(id, owner_id) = (SELECT list_id, person_id FROM reports WHERE id = ?1
 	AND entry_id IS NULL)`;
 
-/** Where the visit in report ?1 is: the list it was reported in, and any other that is public. */
+/** Every report of the same visit as report ?1. Acting on one closes them all, so it must see to them all. */
+const sameVisit = `FROM reports AS one JOIN reports AS asked ON asked.id = ?1
+	AND asked.person_id = one.person_id AND asked.entry_id = one.entry_id
+	WHERE one.comment_id IS NULL`;
+
+/** Where the visit in report ?1 is: the lists it was reported in, and any other that is public. */
 const itsPlaces = `(person_id, entry_id) = (SELECT person_id, entry_id FROM reports WHERE id = ?1
 		AND comment_id IS NULL)
-	AND taken_out = 0 AND list_id IN (SELECT list_id FROM reports WHERE id = ?1
+	AND taken_out = 0 AND list_id IN (SELECT one.list_id ${sameVisit} AND one.list_id IS NOT NULL
 		UNION SELECT id FROM lists WHERE audience = 'public')`;
 
-/** Who else sees the visit in report ?1 because they were there, when that is where it was reported. */
+/** Who else sees the visit in report ?1 because they were there, when anyone reported it as a meal. */
 const itsGuests = `(person_id, visit_id) = (SELECT person_id, entry_id FROM reports WHERE id = ?1
-		AND comment_id IS NULL AND list_id IS NULL)
-	AND not_there = 0`;
+		AND comment_id IS NULL)
+	AND not_there = 0 AND EXISTS (SELECT 1 ${sameVisit} AND one.list_id IS NULL)`;
 
 const reported = `SELECT reports.*, people.name, people.photo,
 	(SELECT count(*) FROM list_comments WHERE id = reports.comment_id
@@ -173,17 +178,17 @@ export const commands: Record<string, Command> = {
 	"take-out": {
 		about: "report",
 		look: reported,
-		says: ({ entry_id, comment_id, list_id, lists, guests, name, ...rest }) =>
+		says: ({ entry_id, comment_id, lists, guests, name, ...rest }) =>
 			entry_id === null || comment_id !== null
 				? { cannot: "That report isn’t about a visit or a place to try." }
-				: list_id === null && guests !== 0
+				: guests !== 0
 					? {
-							will: `Takes this of ${tidy(name)}’s from the app of everyone they tagged in it, for good${lists === 0 ? "" : ", and out of any list that is public"}. It stays in their diary. The report is closed.${holdFirst(rest)}`,
+							will: `Takes this of ${tidy(name)}’s from the app of everyone they tagged in it, for good${lists === 0 ? "" : `, and out of ${lists === 1 ? "1 list" : `${lists} lists`}`}. It stays in their diary. The report is closed.${holdFirst(rest)}`,
 						}
 					: lists === 0
 						? { cannot: "Nobody else sees that any more. Close the report instead." }
 						: {
-								will: `Takes this of ${tidy(name)}’s out of ${lists === 1 ? "1 list" : `${lists} lists`}, for good, with what was said about it. That is the list it was reported in, and any other that is public. It stays in their diary. The report is closed.${holdFirst(rest)}`,
+								will: `Takes this of ${tidy(name)}’s out of ${lists === 1 ? "1 list" : `${lists} lists`}, for good, with what was said about it. That is any list it was reported in, and any other that is public. It stays in their diary. The report is closed.${holdFirst(rest)}`,
 							},
 		steps: [
 			`UPDATE list_entries SET taken_out = 1 WHERE ${itsPlaces}`,
