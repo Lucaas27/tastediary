@@ -72,4 +72,3 @@ If personal information got out, write down what, whose and when you learned of 
 | iPhone certificate and profile | A year after they were made | `docs/testflight.md` |
 | Apple developer membership | Yearly | Apple Developer, Membership |
 | `tastediary.app`, which the app uses for the account, and our emails come from | Yearly | Cloudflare, Domain Registration |
-| `lucasgomes.dev`, which versions before the move to `tastediary.app` use | Yearly, until nobody has them | Cloudflare, Domain Registration |

@@ -16,7 +16,7 @@
       "bundleIdentifier": "com.tastediary.app",
       "supportsTablet": false,
       "usesAppleSignIn": true,
-      "associatedDomains": ["applinks:tastediary.app", "applinks:tastediary.lucasgomes.dev"],
+      "associatedDomains": ["applinks:tastediary.app"],
       "config": {
         "usesNonExemptEncryption": false
       },

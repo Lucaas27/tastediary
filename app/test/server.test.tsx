@@ -24,11 +24,7 @@ it("uses our own address for people, except for the map, which is recorded nowhe
     placesAddress: places,
   });
   // The phone opens the app for exactly the address that invitations are made with.
-  expect(app.expo.ios.associatedDomains).toEqual([
-    "applinks:tastediary.app",
-    // For invitations that earlier versions sent.
-    "applinks:tastediary.lucasgomes.dev",
-  ]);
+  expect(app.expo.ios.associatedDomains).toEqual(["applinks:tastediary.app"]);
 });
 
 it("uses the test server for everything in development, or the one it is told", () => {

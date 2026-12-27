@@ -1179,7 +1179,7 @@ it("tells two people with the same name apart by their codes", async () => {
 });
 
 const versionsShown = async () => plain(await read("/health")).split("App versions ")[1] ?? "";
-it("counts the devices on each version of the app, and marks those that need the earlier address", async () => {
+it("counts the devices on each version of the app", async () => {
 	const robin = await person("Robin Versions");
 	await env.DB.prepare(
 		"UPDATE sessions SET app_version = NULL, last_used_at = unixepoch() - 86400 * 31",
@@ -1187,7 +1187,7 @@ it("counts the devices on each version of the app, and marks those that need the
 	const use = (version: string) =>
 		request("GET", "/me", robin.key, undefined, { "App-Version": version });
 	await use("1.34.1");
-	expect(await versionsShown()).toContain("1.34.1 1 device Earlier address");
+	expect(await versionsShown()).toContain("1.34.1 1 device");
 	// It keeps the latest one, and nothing that isn't a version.
 	await use("1.37.0");
 	await use("<b>1.0</b>");
