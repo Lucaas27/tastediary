@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { type LucideIcon, ScanText, Utensils } from "lucide-react-native";
-import { type ReactNode, useCallback } from "react";
+import { useCallback } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { eatTitle } from "../eat-words";
 import { useCanOrder } from "../order";
@@ -20,7 +20,7 @@ export const lastDiscoverPage = (): DiscoverPage =>
   readSetting("discover") === "public" ? "public" : "lists";
 
 /** The same top for both pages, so that going from one to the other looks like changing tabs. */
-export function DiscoverTop({ page, children }: { page: DiscoverPage; children?: ReactNode }) {
+export function DiscoverTop({ page }: { page: DiscoverPage }) {
   const { colours } = useTheme();
   const router = useRouter();
   const canOrder = useCanOrder();
@@ -31,12 +31,9 @@ export function DiscoverTop({ page, children }: { page: DiscoverPage; children?:
   );
   return (
     <View style={{ gap: 10 }}>
-      <View style={styles.top}>
-        <Text accessibilityRole="header" weight={600} size={30} style={styles.title}>
-          Discover
-        </Text>
-        {children}
-      </View>
+      <Text accessibilityRole="header" weight={600} size={30} style={styles.title}>
+        Discover
+      </Text>
       <View style={styles.asks}>
         <Ask title={eatTitle} icon={Utensils} onPress={() => router.push("/where-to-eat")} />
         {canOrder ? (
@@ -98,8 +95,7 @@ function Ask({
 }
 
 const styles = StyleSheet.create({
-  top: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
-  title: { flex: 1, lineHeight: 36 },
+  title: { lineHeight: 36, paddingVertical: 4 },
   // Beside each other while the words fit, and one above the other in large text.
   asks: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   ask: {

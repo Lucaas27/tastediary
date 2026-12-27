@@ -178,7 +178,7 @@ describe("your lists", () => {
     lists = [listOf("us", "Us")];
     await open("/lists");
     expect(screen.getByRole("header", { name: "Lists need an account" })).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Make a list" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New list" })).toBeNull();
     expect(sent("GET", "/lists")).toEqual([]);
     await press("Sign in or create an account");
     await press("Sign in with Apple");
@@ -288,6 +288,19 @@ describe("your lists", () => {
 });
 
 describe("making a list", () => {
+  it("is the first row above the lists there are", async () => {
+    lists = [listOf("us", "Us")];
+    await signedIn();
+    await open("/lists");
+    await screen.findByRole("button", { name: /^Us,/ });
+    const names = screen
+      .getAllByRole("button")
+      .map((one) => String(one.props.accessibilityLabel ?? ""));
+    expect(names.indexOf("New list")).toBe(names.findIndex((name) => name.startsWith("Us,")) - 1);
+    await press("New list");
+    expect(screen).toHavePathname("/share/new");
+  });
+
   it("makes only one when the first answer is lost", async () => {
     await signedIn();
     await open("/lists");

@@ -15,8 +15,8 @@ appLinks.get("/.well-known/apple-app-site-association", notTooManyPages, (c) =>
 				details: [
 					{
 						appIDs: [`${c.env.APPLE_TEAM_ID}.${c.env.APPLE_CLIENT_ID}`],
-						// Only invitations. The other pages open in a browser, for people without the app.
-						components: [{ "/": "/join" }],
+						// Only invitations, to a list and to share scores. The other pages open in a browser, for people without the app.
+						components: [{ "/": "/join" }, { "/": "/together" }],
 					},
 				],
 			},

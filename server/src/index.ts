@@ -28,6 +28,7 @@ import { clearHandled, remindUs, reports } from "./reports.ts";
 import { rulesPage } from "./rules-page.ts";
 import { safety } from "./safety.ts";
 import { endSuspensions, forgetLog } from "./safety-actions.ts";
+import { forgetSharing, sharing } from "./sharing.ts";
 import { notTooOld } from "./too-old.ts";
 import { isBrowsing, missing, site } from "./site.ts";
 import { siteFilm } from "./site-film.ts";
@@ -45,6 +46,7 @@ const webPages = new Set([
 	"/where-should-i-eat",
 	"/surprise-dinner",
 	"/join",
+	"/together",
 	"/surprise",
 	"/privacy",
 	"/terms",
@@ -102,6 +104,7 @@ app.route("/", listEntries);
 app.route("/", listInterests);
 app.route("/", listTalk);
 app.route("/", publicLists);
+app.route("/", sharing);
 app.route("/", safety);
 app.route("/", reports);
 app.route("/", photoChecks);
@@ -159,6 +162,7 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 				forgetCounts(env.DB),
 				forgetLog(env.DB),
 				...forgetRuns(env.DB),
+				...forgetSharing(env.DB),
 				...forgetUses(byVoice, env.DB),
 				...forgetUses(whatToOrder, env.DB),
 			]),

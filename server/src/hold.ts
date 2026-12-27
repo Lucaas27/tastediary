@@ -169,6 +169,12 @@ export const holdSteps = [
 				OR lists.id = (SELECT list_id FROM reports WHERE id = ?1))`,
 	),
 	hold(
+		"sharing",
+		`json_object('personId', other_id, 'since', ${time("sharing.created_at")})`,
+		`FROM held_reports AS held JOIN sharing ON sharing.person_id = held.person_id
+			WHERE held.id = ?1`,
+	),
+	hold(
 		"shared",
 		`json_object('id', diary.id, 'kind', diary.kind, 'listId', entry.list_id,
 			'added', ${time("entry.added_at")}, ${seenByOthers}, 'checks', ${itsChecks})`,
