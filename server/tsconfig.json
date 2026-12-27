@@ -12,5 +12,13 @@
 		"verbatimModuleSyntax": true,
 		"skipLibCheck": true
 	},
-	"include": ["src", "test", "try-order", "try-voice", "cloudflare.config.ts", ".cloudflare/types"]
+	"include": [
+		"src",
+		"test",
+		"site",
+		"try-order",
+		"try-voice",
+		"cloudflare.config.ts",
+		".cloudflare/types"
+	]
 }

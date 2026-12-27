@@ -18,6 +18,13 @@ export default defineConfig(({ mode }) => {
 			workersDev: true,
 			// Only the newest version answers. Older ones are kept for going back, without an address.
 			previewUrls: false,
+			// The pictures and font of the website, from public/. Cloudflare answers for them by itself, on
+			// every address, so they cost nothing. Only the video comes to us: see src/site-film.ts.
+			assets: {
+				htmlHandling: "none",
+				notFoundHandling: "none",
+				runWorkerFirst: ["/site/film/*"],
+			},
 			// Looks for reports that have waited too long, three times a day, and clears away what the
 			// privacy policy says goes. Only on the live server, because nobody answers what is reported on
 			// the test one. Every minute it also checks a few shared photos that still wait. The test one
@@ -43,6 +50,7 @@ export default defineConfig(({ mode }) => {
 					: bindings.d1({ name: "tastediary", id: "b1394878-f347-4886-b7c2-0fd716cec4f5" }),
 				PHOTOS: bindings.r2({ name: isTest ? "photos-staging" : "photos" }),
 				PLACES: bindings.r2({ name: "places" }),
+				ASSETS: bindings.assets(),
 				// The most shared photos that Google looks at for us in a calendar month, in UTC, every try
 				// counted. Past it, new ones stay hidden from others. After the first 1,000, each 1,000 cost
 				// $1.50.

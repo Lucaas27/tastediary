@@ -1,0 +1,27 @@
+// Written by site/name-files.ts. Don't change it by hand.
+export const siteFiles = {
+	"film-still-360.webp": "/site/film-still-360.f9dd3997.webp",
+	"film-still-590.webp": "/site/film-still-590.0d7388d8.webp",
+	"film/voice.mp4": "/site/film/voice.893cecb4.mp4",
+	"group-360.webp": "/site/group-360.e6baadc0.webp",
+	"group-720.webp": "/site/group-720.02f20f01.webp",
+	"icon-180.png": "/site/icon-180.e96fb0ce.png",
+	"icon-512.png": "/site/icon-512.57de41fe.png",
+	"icon.svg": "/site/icon.984435f9.svg",
+	"map-360.webp": "/site/map-360.dfbeed79.webp",
+	"map-720.webp": "/site/map-720.a2b058d1.webp",
+	"onest-licence.txt": "/site/onest-licence.071195d8.txt",
+	"onest.woff2": "/site/onest.68263d38.woff2",
+	"order-360.webp": "/site/order-360.f7e5d44f.webp",
+	"order-414.webp": "/site/order-414.0777f0c7.webp",
+	"share.jpg": "/site/share.28825bd3.jpg",
+	"surprise-360.webp": "/site/surprise-360.eb315862.webp",
+	"surprise-720.webp": "/site/surprise-720.94d297ee.webp",
+	"table-360.webp": "/site/table-360.daf8492d.webp",
+	"table-720.webp": "/site/table-720.46363781.webp",
+	"two-360.webp": "/site/two-360.9b188a1e.webp",
+	"two-720.webp": "/site/two-720.c36002bf.webp",
+	"where-360.webp": "/site/where-360.42672d87.webp",
+	"where-720.webp": "/site/where-720.68f49a63.webp",
+} as const;
+export type SiteFile = keyof typeof siteFiles;
