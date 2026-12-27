@@ -36,7 +36,7 @@ Each town is its middle square and the eight around it. The largest foods are In
 
 - A place has one food only, the narrowest: a sushi restaurant is Sushi, not Japanese too.
 - Vague categories are left out, such as "Asian". So is "American", because many of those are chicken shops or Chinese takeaways.
-- Overture's ramen category holds many general noodle bars.
+- Overture's ramen category holds many general noodle bars, so the app says "Ramen and noodles".
 - Halal, kosher and gluten-free are left out on purpose. Overture lists too few, and a mistake there matters more.
 
 The job stops if fewer than a fifth of all places have a food, if any food has no places, or if one loses more than half of its places since the last version. Between the November and December releases, the biggest fall was 1%. The first version with foods has nothing to compare with, so only the first two checks apply to it.

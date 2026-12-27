@@ -54,7 +54,7 @@ export const foods = {
   pakistani: "Pakistani",
   pizza: "Pizza",
   portuguese: "Portuguese",
-  ramen: "Ramen",
+  ramen: "Ramen and noodles",
   sandwiches: "Sandwiches",
   seafood: "Seafood",
   spanish: "Spanish",
