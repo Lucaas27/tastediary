@@ -1,8 +1,12 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { renderRouter } from "expo-router/testing-library";
+import { useState } from "react";
 import { db } from "../src/db";
-import { visitsWith } from "../src/people";
+import { oftenWith, visitsWith } from "../src/people";
 import { deleteVisit, peopleIn, type Place, reloadPlaces, saveVisit } from "../src/places";
+import { ThemeProvider } from "../src/theme";
+import { spokenCheck } from "../src/ui/check-tag";
+import { PeopleSheet } from "../src/ui/people-sheet";
 
 const open = (initialUrl: string) => renderRouter("./src/app", { initialUrl });
 const press = async (name: string | RegExp) =>
@@ -136,5 +140,88 @@ describe("opening it from a name", () => {
     });
     await press("Sam, 2 visits together");
     expect(screen).toHavePathname("/with");
+  });
+});
+
+describe("saying who was there", () => {
+  const field = () => screen.getByLabelText("Find or add a name");
+  const type = async (text: string) => fireEvent.changeText(field(), text);
+  /** Twelve people, each on as many visits as their number. */
+  const twelve = () => {
+    for (let visit = 1; visit <= 12; visit++) {
+      const there = Array.from({ length: 13 - visit }, (_, index) => `Person ${index + visit}`);
+      visited("Corner Cup", `2026-01-${String(visit).padStart(2, "0")}`, there);
+    }
+  };
+  const openSheet = async () => {
+    await openForm();
+    await press("With, Add people");
+  };
+  const openForm = async () => {
+    await open(`/place/${idOf("SELECT id FROM places")}`);
+    await press("Log a visit");
+    await press("8");
+  };
+
+  it("offers the ten most often with you, without those already picked", () => {
+    const people = Array.from({ length: 12 }, (_, index) => ({
+      name: `Person ${index + 1}`,
+      visits: index + 1,
+    }));
+    expect(oftenWith(people, ["person 12"]).map(({ name }) => name)).toEqual(
+      [11, 10, 9, 8, 7, 6, 5, 4, 3, 2].map((number) => `Person ${number}`),
+    );
+  });
+
+  it("finds anyone by typing, and adds them with a tap", async () => {
+    twelve();
+    await openSheet();
+    expect(screen.getByRole("button", { name: "Person 12" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Person 1" })).toBeNull();
+    await type("person 1");
+    await press("Person 1");
+    expect(screen.getByRole("button", { name: "Remove Person 1" })).toBeOnTheScreen();
+    expect(field().props.value).toBe("");
+  });
+
+  it("adds a new name, and takes one away", async () => {
+    visited("Corner Cup", "2026-03-02", ["Sam"]);
+    await openSheet();
+    await type("Kit");
+    await press("Add “Kit”");
+    await press("Remove Kit");
+    expect(screen.queryByRole("button", { name: "Remove Kit" })).toBeNull();
+    // Not for a name that is already there, however it's written.
+    await type("SAM");
+    expect(screen.queryByRole("button", { name: /^Add “/ })).toBeNull();
+  });
+
+  it("adds what was typed when it closes, as the diary writes it", async () => {
+    visited("Corner Cup", "2026-03-02", ["Alex"]);
+    await openSheet();
+    await type(" alex ");
+    // The dimmed space outside the sheet, which screen readers can't reach.
+    await fireEvent.press(
+      screen.getAllByLabelText("Close", { includeHiddenElements: true }).at(-1)!,
+    );
+    expect(await screen.findByRole("button", { name: "With, Alex" })).toBeOnTheScreen();
+  });
+
+  it("marks a name that was only heard", async () => {
+    function Heard() {
+      const [people, setPeople] = useState(["Sam"]);
+      return (
+        <ThemeProvider>
+          <PeopleSheet
+            people={people}
+            toCheck={["Sam"]}
+            onPeople={setPeople}
+            onClose={() => undefined}
+          />
+        </ThemeProvider>
+      );
+    }
+    await renderRouter({ index: Heard }, { initialUrl: "/" });
+    expect(screen.getByRole("button", { name: `Remove Sam, ${spokenCheck}` })).toBeOnTheScreen();
   });
 });

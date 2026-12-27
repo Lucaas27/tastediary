@@ -938,6 +938,6 @@ it("gives the names of people in the form a tag each", async () => {
   await openForm();
   await speak("Lunch with Bonita");
   await press(/^With.*check$/);
-  const person = await screen.findByRole("checkbox", { name: "Bonita, check" });
+  const person = await screen.findByRole("button", { name: "Remove Bonita, check" });
   expect(within(person).getByText("Check")).toBeOnTheScreen();
 });
