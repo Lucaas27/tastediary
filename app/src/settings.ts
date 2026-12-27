@@ -11,7 +11,12 @@ type Setting =
   | "nearby-hidden"
   | "discover"
   | "voice"
-  | "voice-server";
+  | "voice-server"
+  | "order"
+  | "order-server"
+  | "taste"
+  | "taste-asked"
+  | "having";
 
 export function readSetting(name: Setting) {
   return db.getAllSync<{ value: string }>("SELECT value FROM settings WHERE name = ?", [name])[0]

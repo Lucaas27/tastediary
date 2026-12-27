@@ -39,6 +39,31 @@ type Step =
   | { at: "which-place"; could: Candidate[] };
 const closed: Step = { at: "closed" };
 
+/** What the panel at the foot of the screen says it is doing. */
+export const panelTitle = (step: { at: string; why?: WhyStopped }) =>
+  step.at === "stopped"
+    ? ((step.why && stoppedWords[step.why]) ?? panelWords.stopped)
+    : step.at === "starting"
+      ? panelWords.starting
+      : step.at === "thinking"
+        ? panelWords.thinking
+        : step.at === "nothing"
+          ? panelWords.nothing
+          : step.at === "cannot-start"
+            ? panelWords.cannotStart
+            : panelWords.listening;
+
+export const sayMicrophoneIsOff = (isDark: boolean) =>
+  Alert.alert(
+    microphoneOffWords.title,
+    microphoneOffWords.text,
+    [
+      { text: microphoneOffWords.no, style: "cancel" },
+      { text: microphoneOffWords.yes, onPress: () => void Linking.openSettings() },
+    ],
+    { userInterfaceStyle: isDark ? "dark" : "light" },
+  );
+
 /** The steps where the panel at the foot of the screen is up. */
 const onPanel = ["starting", "listening", "thinking", "nothing", "cannot-start", "stopped"];
 /** How many places to offer when it isn't clear which one was said. */
@@ -151,15 +176,7 @@ export function useVoice({
       setStep((one) => (one.at === "starting" ? { at: "listening" } : one));
     } else if (answer === "denied") {
       setStep(closed);
-      Alert.alert(
-        microphoneOffWords.title,
-        microphoneOffWords.text,
-        [
-          { text: microphoneOffWords.no, style: "cancel" },
-          { text: microphoneOffWords.yes, onPress: () => void Linking.openSettings() },
-        ],
-        { userInterfaceStyle: isDark ? "dark" : "light" },
-      );
+      sayMicrophoneIsOff(isDark);
     } else setStep({ at: "cannot-start" });
   };
 
@@ -313,18 +330,7 @@ export function useVoice({
     // Once there is a place, it isn't asked for.
     problem: place && problem === placeWords.choose ? undefined : problem,
     isOpen: onPanel.includes(step.at),
-    title:
-      step.at === "stopped"
-        ? (stoppedWords[step.why] ?? panelWords.stopped)
-        : step.at === "starting"
-          ? panelWords.starting
-          : step.at === "thinking"
-            ? panelWords.thinking
-            : step.at === "nothing"
-              ? panelWords.nothing
-              : step.at === "cannot-start"
-                ? panelWords.cannotStart
-                : panelWords.listening,
+    title: panelTitle(step),
     tap,
     pause: () => void pause(),
     done: () => void done(),

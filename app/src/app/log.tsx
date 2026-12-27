@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { draftFrom, type Start, startOf } from "../draft";
+import { forgetHaving, formFor, readHaving } from "../having";
 import { readListContent } from "../lists";
 import {
   changeKind,
@@ -35,7 +36,9 @@ import { type Candidate, useVoice, type Voice } from "../ui/use-voice";
 import { useVisitDraft, type VisitDraft, VisitForm } from "../ui/visit-form";
 import { VoiceFoot, VoiceProblem, VoiceSheets } from "../ui/voice-parts";
 
-function firstChoice({ placeId, overtureId, listId, from, entry }: Start): PlaceChoice {
+function firstChoice({ placeId, overtureId, listId, from, entry, having }: Start): PlaceChoice {
+  const meal = having && readHaving();
+  if (meal) return { step: "found", place: meal.place };
   if (placeId) return { step: "saved", id: placeId };
   if (overtureId) return choiceFromMap(overtureId);
   const entries = (listId && readListContent(listId)?.entries) || [];
@@ -85,14 +88,21 @@ export default function LogVisitScreen() {
   const [choice, setChoice] = useState(() => kept?.choice ?? firstChoice(start));
   const chosen = useChosenPlace(choice);
   // Kept here, so that changing the place loses nothing else.
-  const draft = useVisitDraft(undefined, { fromList: start.listId, kept: kept?.visit });
+  const [meal] = useState(() => (start.having && !kept ? readHaving() : undefined));
+  const draft = useVisitDraft(undefined, {
+    fromList: start.listId,
+    kept: kept?.visit ?? (meal && formFor(meal)),
+  });
+  /** The form as they were having it. Closing that loses nothing, because the diary asks again. */
+  const [asHaving] = useState(() => meal && JSON.stringify(draft.written));
   /** Another kind for a place that is already saved, kept until the visit is. */
   const [newKind, setNewKind] = useState<{ id: string; kind: Kind } | undefined>(kept?.newKind);
   const [failed, setFailed] = useState(false);
   const router = useRouter();
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
-  const hasWork = draft.hasWork || newKind !== undefined || isTyped(choice);
+  const isUntouched = asHaving !== undefined && asHaving === JSON.stringify(draft.written);
+  const hasWork = (draft.hasWork && !isUntouched) || newKind !== undefined || isTyped(choice);
   const forget = useKeptDraft(
     hasWork
       ? {
@@ -162,6 +172,7 @@ export default function LogVisitScreen() {
       return;
     }
     saved.current = true;
+    if (start.having) forgetHaving();
     forget();
     leave();
     close();

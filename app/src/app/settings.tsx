@@ -4,6 +4,9 @@ import { type ReactNode, useCallback, useState } from "react";
 import { Alert, Pressable, StyleSheet, Switch, View } from "react-native";
 import { confirmsWith, useProfile } from "../account";
 import { openPage } from "../link";
+import { useMyTaste } from "../my-taste";
+import { useCanOrder } from "../order";
+import { eachTimeWords } from "../order-words";
 import { type Status, useStatus } from "../outbox";
 import { countOf, useTotals } from "../places";
 import { helpAddress, rulesAddress } from "../rules";
@@ -36,6 +39,8 @@ export default function SettingsScreen() {
   const [isDeleting, setDeleting] = useState(false);
   const canSpeak = useCanSpeak();
   const isVoiceOn = useVoiceOn();
+  const canOrder = useCanOrder();
+  const taste = useMyTaste();
   const [isAskingVoice, setAskingVoice] = useState(false);
   const blocked = useBlockedCount(profile?.id);
   const toProfile = () => router.dismissTo("/profile");
@@ -120,6 +125,11 @@ export default function SettingsScreen() {
                 style={{ alignSelf: "center" }}
               />
             </View>
+          ) : null}
+          {canOrder || taste ? (
+            <Row label={eachTimeWords.taste} onPress={() => router.push("/my-taste")}>
+              <ChevronRight size={18} color={colours.muted} />
+            </Row>
           ) : null}
           {profile ? (
             <Row label="Notifications" onPress={() => router.push("/notifications")}>

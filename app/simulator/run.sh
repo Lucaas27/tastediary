@@ -51,7 +51,7 @@ folder_now() {
   local index
   index="$(mktemp -d)"
   cp "$(git rev-parse --git-path index)" "$index/index"
-  GIT_INDEX_FILE="$index/index" git add -A app
+  GIT_INDEX_FILE="$index/index" git add -A app server/src/never-eats.ts
   GIT_INDEX_FILE="$index/index" git write-tree
   rm -rf "$index"
 }

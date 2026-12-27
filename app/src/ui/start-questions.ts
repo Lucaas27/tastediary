@@ -17,7 +17,7 @@ import { suspensions } from "./suspension";
 // that was being written.
 
 /** Someone is in the middle of something here, so the next one waits until they are done. */
-const busyScreens = /^\/(?:update|rules|name|sign-in|welcome|contact|log|want)$/;
+const busyScreens = /^\/(?:update|rules|name|sign-in|welcome|contact|log|want|order|my-taste)$/;
 
 /** How long the last two wait for the server, which may have something that goes before them. */
 const patience = 2000;

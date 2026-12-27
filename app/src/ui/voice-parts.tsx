@@ -117,8 +117,14 @@ export function VoiceFoot({ voice, children }: { voice: Voice; children?: ReactN
   );
 }
 
+/** What the panel needs, for anything else that listens too. */
+export type Listening = Pick<
+  Voice,
+  "step" | "words" | "title" | "pause" | "done" | "cancel" | "tryAgain"
+>;
+
 /** Slides up from the foot of the screen with the words, as they are spoken. */
-export function VoicePanel({ voice }: { voice: Voice }) {
+export function VoicePanel({ voice }: { voice: Listening }) {
   const { colours, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -291,7 +297,7 @@ export function TurnOnSheet({ onYes, onClose }: { onYes: () => void; onClose: ()
   );
 }
 
-function DownloadSheet({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+export function DownloadSheet({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const [state, setState] = useState<"ask" | "waiting" | "failed">("ask");
   const [part, setPart] = useState(0);
   const isOpen = useRef(true);
@@ -345,7 +351,7 @@ function DownloadSheet({ onDone, onClose }: { onDone: () => void; onClose: () =>
   );
 }
 
-function Answers({
+export function Answers({
   yes,
   no,
   isBusy = false,
