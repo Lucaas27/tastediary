@@ -1,5 +1,11 @@
 # What's new in TasteDiary
 
+## 1.35.0 (2026-12-27)
+
+### New
+
+- Move your account and invitation links to tastediary.app
+
 ## 1.34.0 (2026-12-27)
 
 ### New
