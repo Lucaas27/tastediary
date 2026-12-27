@@ -232,10 +232,10 @@ People who share scores can agree to share meals too. The server's part is `serv
 
 ## Surprise dinners
 
-Someone plans a dinner in the app and sends a link. The guest opens it in a browser, without the app or an account. `SURPRISES` in `server/cloudflare.config.ts` switches it off for everyone with anything but "on". While it is off, the routes answer as if they didn't exist, and `/surprise` says that the link doesn't work.
+Someone plans a dinner in the app and sends a link. The guest opens it in a browser, without the app or an account. `SURPRISES` in `server/cloudflare.config.ts` switches it off for everyone with anything but "on". To switch it off at once, without a deploy, use Health on [the page for reports](safety.md#on-the-page), which writes it in `switched_off` and can't turn on what the settings have off. Each request reads one row for that. If the database doesn't answer, the routes say `server_error` as others do, and the page goes on asking. While it is off, the routes answer as if they didn't exist, and `/surprise` says that the link doesn't work.
 
 1. `server/src/surprises.ts` keeps the plan and gives the phone a code, once. The database holds only its hash. The code comes after the `#` in `/surprise#CODE`, as in an invitation to a list.
-2. The page (`server/src/surprise-page.ts`) is the same for everyone and reads nothing from the database. Its script sends the code in a body to `/surprises/look`, and asks again when a clue opens and at dinner time.
+2. The page (`server/src/surprise-page.ts`) is the same for everyone and reads only that switch from the database. Its script sends the code in a body to `/surprises/look`, and asks again when a clue opens and at dinner time.
 3. **The place, its address and its kind don't leave the server for the guest before dinner time.** `invitationFrom` names each thing that a guest gets. The page always holds the drawings for every kind of place, so it gives nothing away. `server/test/surprises.test.ts` looks through every answer for them, up to a second before dinner and over both changes of the clocks. Keep it that way when you add a field.
 4. Times are UK times (`server/src/surprise-times.ts`). The second clue opens at 9:00 two days before, and the third at 9:00 the day before.
 5. A guess goes with the latest open clue that has none. Nobody can change it.

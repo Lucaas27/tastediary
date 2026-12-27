@@ -9,6 +9,7 @@ import { healthPage, servicesPage } from "./health-page.ts";
 import { askTotals, firstDay, metricsFrom, spans } from "./metrics.ts";
 import { isWeekly, metricsPage, weeklyPage } from "./metrics-page.ts";
 import { whatToOrder } from "./order-limits.ts";
+import { areSurprisesSet, hasSurprises } from "./surprises.ts";
 import { byVoice } from "./voice-limits.ts";
 import { Hono } from "hono";
 import type { Context, MiddlewareHandler } from "hono";
@@ -379,7 +380,7 @@ desk.get("/person/:id", async (c) => {
 		: c.notFound();
 });
 
-const forSettings = ["check-photos", "voice", "order"];
+const forSettings = ["check-photos", "voice", "order", "surprises"];
 const everyones = "person_id IS NULL AND period";
 desk.get("/health", async (c) => {
 	const { env } = c;
@@ -393,6 +394,7 @@ desk.get("/health", async (c) => {
 		[[totals = {}] = [], [runs = {}] = [], versions = [], [photos] = [], ...uses],
 		usage,
 		onGitHub,
+		surprisesOn,
 		...on
 	] = await Promise.all([
 		queryOf(env.DB)([
@@ -413,6 +415,7 @@ desk.get("/health", async (c) => {
 		]),
 		usageToday(env),
 		lastRunsOnGitHub(),
+		hasSurprises(env),
 		...features.map(async ({ feature }) => isOn(feature, env)),
 	]);
 	return c.html(
@@ -451,6 +454,15 @@ desk.get("/health", async (c) => {
 						? undefined
 						: "It has no limits yet, so it can’t be turned on here.",
 				})),
+				{
+					command: "surprises",
+					name: "Surprise dinner",
+					isOn: surprisesOn,
+					off: "While off, nobody can plan one, and links don’t work.",
+					missing: areSurprisesSet(env)
+						? undefined
+						: "It’s off in the settings, so it can’t be turned on here.",
+				},
 			],
 		}),
 	);

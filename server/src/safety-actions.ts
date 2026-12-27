@@ -6,6 +6,7 @@ import { written } from "./account-code.ts";
 import { holdSteps, isByItself } from "./hold.ts";
 import { howHeld, inDanger, tidy, urgentAbout } from "./safety-lists.ts";
 import type { Row } from "./safety-lists.ts";
+import type { Switchable } from "./switched-off.ts";
 
 export type Step = { sql: string; params?: Array<string> };
 /** Runs these together in one database, and gives the rows of each. */
@@ -110,8 +111,15 @@ const flagged = `SELECT people.name, photo_checks.state, photo_checks.version, d
 	JOIN people ON people.id = person_id WHERE photo_checks.id = ?1`;
 const notFlagged = { cannot: "That photo isn’t hidden by a check any more." };
 
-/** Switches off a feature that asks the AI, or leaves it to its limits again. */
-const switchFor = (feature: "voice" | "order", name: string): Command => ({
+/** Switches off a feature, or leaves it to its settings again. */
+const switchFor = (
+	feature: Switchable,
+	name: string,
+	{ on, off }: { on: string; off: string } = {
+		on: `Lets everyone use ${name} again, up to its limits.`,
+		off: `Stops ${name} for everyone, at once. Nothing they have is lost.`,
+	},
+): Command => ({
 	about: "setting",
 	look: `SELECT ?1 AS wanted, NOT EXISTS (SELECT 1 FROM switched_off WHERE feature = '${feature}') AS is_on
 		WHERE ?1 IN ('on', 'off')`,
@@ -119,8 +127,8 @@ const switchFor = (feature: "voice" | "order", name: string): Command => ({
 		(wanted === "on") === Boolean(is_on)
 			? { cannot: `${name} is ${tidy(wanted)} already.` }
 			: wanted === "on"
-				? { will: `Lets everyone use ${name} again, up to its limits.` }
-				: { will: `Stops ${name} for everyone, at once. Nothing they have is lost.` },
+				? { will: on }
+				: { will: off },
 	steps: [
 		`INSERT INTO switched_off (feature) SELECT '${feature}' WHERE ?1 = 'off' ON CONFLICT DO NOTHING`,
 		`DELETE FROM switched_off WHERE feature = '${feature}' AND ?1 = 'on'`,
@@ -158,6 +166,10 @@ export const commands: Record<string, Command> = {
 	},
 	voice: switchFor("voice", "logging by voice"),
 	order: switchFor("order", "“What should I order?”"),
+	surprises: switchFor("surprises", "surprise dinner", {
+		on: "People can plan one again. Links already sent work again.",
+		off: "People can’t plan one, and links already sent stop working. Nothing is deleted, and turning it on again brings back every dinner that isn’t over.",
+	}),
 	"delete-comment": {
 		about: "report",
 		look: reported,

@@ -56,6 +56,7 @@ const usage = `Say which server, then what to do: npm run safety live reports
   list-name <list>          gives a public list a plain name
   voice off                 stops logging by voice, and on lets people use it again
   order off                 the same for “What should I order?”
+  surprises off             the same for surprise dinners, whose links then stop working
   banned                    shows the sign-ins of banned people who deleted their account
   let-back SIGN-IN          lets one of those make an account again`;
 
