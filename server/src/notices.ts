@@ -1,3 +1,4 @@
+import { countProblem } from "./what-runs.ts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { sendToPhone } from "./apns.ts";
@@ -139,6 +140,7 @@ export async function tell(env: Cloudflare.Env, told: Told) {
 					}
 				} catch (error) {
 					console.error(problemOf(error));
+					await countProblem(env.DB, error);
 				}
 			}),
 		);

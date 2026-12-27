@@ -1,8 +1,9 @@
 import { html } from "hono/html";
 import { freeLimits } from "./cloudflare-usage.ts";
 import type { Usage } from "./cloudflare-usage.ts";
-import { shell } from "./owner-page.ts";
+import { countOf, shell } from "./owner-page.ts";
 import type { Row } from "./safety-lists.ts";
+import { lateAfter } from "./what-runs.ts";
 
 // How TasteDiary is doing, for the owner: totals, limits, switches, and the services it needs.
 
@@ -66,14 +67,49 @@ const switchRow = ({ command, name, isOn, off, missing }: Switch) =>
 		</div>
 	</li>`;
 
+/** After this many days an open report comes close to the 5 business days that the app promises. */
+const soon = 3;
+const aDay = 24 * 60 * 60;
+const ago = (at: number, now: number) => {
+	const minutes = Math.max(0, Math.round((now - at) / 60));
+	if (minutes < 60) {
+		return `${countOf(minutes, "minute", "minutes")} ago`;
+	}
+	const hours = Math.floor(minutes / 60);
+	return hours < 48
+		? `${countOf(hours, "hour", "hours")} ago`
+		: `${countOf(Math.floor(hours / 24), "day", "days")} ago`;
+};
+/** One fact, with a word in red if it needs a look. */
+const fact = (name: string, said: string, problem?: string) =>
+	html`<li class="usage">
+		<p>
+			<b>${name}</b
+			><span>${said}${problem ? html` <span class="chip banned">${problem}</span>` : ""}</span>
+		</p>
+	</li>`;
+type Run = { name: string; at: number | undefined; late: number; none: string };
+const lastRun = ({ name, at, late, none }: Run, now: number) =>
+	at === undefined
+		? fact(name, none)
+		: fact(name, ago(at, now), now - at > late ? "Late" : undefined);
+const numberIn = (value: Row[string] | undefined) => (value ? Number(value) : undefined);
+
 export type Health = {
+	/** From `howItRuns`. */
+	runs: Row;
+	onGitHub: { backup?: number; places?: number };
+	now: number;
 	totals: Row;
 	photos: { used: number; limit: number };
 	features: Array<Asked>;
 	usage: Usage | "no key" | undefined;
 	switches: Array<Switch>;
 };
-export const healthPage = (nonce: string, { totals, photos, features, usage, switches }: Health) =>
+export const healthPage = (
+	nonce: string,
+	{ totals, runs, onGitHub, now, photos, features, usage, switches }: Health,
+) =>
 	shell(
 		nonce,
 		"Health",
@@ -91,6 +127,45 @@ export const healthPage = (nonce: string, { totals, photos, features, usage, swi
 					<dd>${totals.lists}</dd>
 				</div>
 			</dl>
+			<h2>Waiting</h2>
+			<ul class="rows">
+				${fact(
+					"Open reports",
+					runs.oldest ? `${runs.reports}, oldest ${ago(Number(runs.oldest), now)}` : "None",
+					runs.oldest && now - Number(runs.oldest) > soon * aDay ? "Answer soon" : undefined,
+				)}
+				${fact("Photos unchecked for an hour", runs.photos ? String(runs.photos) : "None", runs.photos ? "Stuck" : undefined)}
+			</ul>
+			<h2>Last good run</h2>
+			<ul class="rows">
+				${[
+					{
+						name: "Nightly copy",
+						at: onGitHub.backup,
+						late: lateAfter.backup,
+						none: "GitHub names none",
+					},
+					{
+						name: "UK places",
+						at: onGitHub.places,
+						late: lateAfter.places,
+						none: "GitHub names none",
+					},
+					{ name: "Clean-up", at: numberIn(runs.daily), late: lateAfter.daily, none: "Not yet" },
+					{
+						name: "Photo checks",
+						at: numberIn(runs.minute),
+						late: lateAfter.minute,
+						none: "Not yet",
+					},
+				].map((run) => lastRun(run, now))}
+			</ul>
+			<h2>Problems</h2>
+			<ul class="rows">
+				${fact("Server errors today", typeof usage === "object" ? inWords.format(usage.errors) : "Unknown")}
+				${fact("Notifications not sent in 7 days", inWords.format(Number(runs.notices)))}
+				${runs.reasons ? fact("Why", String(runs.reasons)) : ""}
+			</ul>
 			<h2>Limits we set</h2>
 			<ul class="rows">
 				${counted("Photo checks", photos.used, photos.limit, "this month")} ${features.map(asked)}
