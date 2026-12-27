@@ -57,5 +57,5 @@ Everything with the name in it waits for the first line: the address, the store 
 - [x] The web page that explains the app: `tastediary.app`.
 - [ ] On the website, replace "Coming soon to iPhone" with the link to the App Store, in `server/src/site-page.ts` and `server/src/site-words.ts`. "Where should I eat?" and "Surprise dinner" must work in the app by then, because the website describes both.
 - [ ] On the website, replace the pictures of those two with the app's real screens. Today's come from the approved designs.
-- [ ] Send `www.tastediary.app` to `tastediary.app`, in Cloudflare.
-- [ ] Add `tastediary.app` to Google Search Console, and give it `https://tastediary.app/sitemap.xml`. It needs Lucas's Google sign-in.
+- [x] Send `www.tastediary.app` to `tastediary.app`, in Cloudflare. It is a redirect rule, and a `www` record that only the rule uses.
+- [x] Add `tastediary.app` to Google Search Console, and give it `https://tastediary.app/sitemap.xml`. Keep the `google-site-verification` record in Cloudflare, or Google forgets that the site is ours.

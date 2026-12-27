@@ -29,14 +29,14 @@ export const headersOfSite = (nonce: string, isPublic: boolean): Record<string, 
 
 /** Each picture's two widths, and its height at the larger one. */
 const pictures = {
-	two: [360, 720, 1565],
-	group: [360, 720, 1565],
-	map: [360, 720, 1565],
-	table: [360, 720, 1565],
-	where: [360, 720, 1563],
+	two: [360, 720, 1566],
+	group: [360, 720, 1566],
+	map: [360, 720, 1566],
+	table: [360, 720, 1566],
+	where: [360, 720, 1564],
 	surprise: [360, 720, 1521],
 	order: [360, 414, 900],
-	"film-still": [360, 590, 1282],
+	"film-still": [360, 590, 1285],
 } as const;
 export type Picture = keyof typeof pictures;
 
@@ -53,7 +53,7 @@ export const phone = (name: Picture, alt: string, isFirst = false) =>
 
 /** Its picture stays under the video until that plays, and is all there is without the script. */
 export const film = (alt: string) =>
-	`<figure class="phone film">${image("film-still", alt, false)}<video data-src="${siteFiles["film/voice.mp4"]}" width="590" height="1282" preload="none" muted loop playsinline></video><button type="button" aria-label="Play the video"></button></figure>`;
+	`<figure class="phone film">${image("film-still", alt, false)}<video data-src="${siteFiles["film/voice.mp4"]}" width="590" height="1282" preload="none" muted loop playsinline></video><button type="button" aria-label="Play the video" hidden></button></figure>`;
 
 export const soon = '<span class="soon">Coming soon to iPhone</span>';
 /** The curve of a saucer's rim, where one colour meets white. */
@@ -65,7 +65,7 @@ const features = [
 	["/surprise-dinner", "Surprise dinner"],
 ] as const;
 
-export const topOf = (path: string) => `<div class="in top">
+export const topOf = (path?: string) => `<div class="in top">
 <a class="brand" href="/"><img src="${siteFiles["icon.svg"]}" width="40" height="40" alt="">TasteDiary</a>
 <nav aria-label="Main">${features.map(([to, name]) => `<a href="${to}"${to === path ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav>
 </div>`;
@@ -83,7 +83,8 @@ const about = JSON.stringify({
 	],
 });
 
-export type SitePage = { path: string; title: string; description: string; body: string };
+/** Without a path, it is for an address that isn't there, so it has none of its own to give. */
+export type SitePage = { path?: string; title: string; description: string; body: string };
 
 export const sitePage = ({ path, title, description, body, nonce }: SitePage & { nonce: string }) =>
 	`<!DOCTYPE html>
@@ -93,7 +94,12 @@ export const sitePage = ({ path, title, description, body, nonce }: SitePage & {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <meta name="description" content="${description}">
-<link rel="canonical" href="${home}${path}">
+${
+	path === undefined
+		? ""
+		: `<link rel="canonical" href="${home}${path}">
+<meta property="og:url" content="${home}${path}">`
+}
 <link rel="preload" href="${siteFiles["onest.woff2"]}" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="${siteFiles["icon.svg"]}" type="image/svg+xml">
 <link rel="icon" href="${siteFiles["icon-512.png"]}" type="image/png" sizes="512x512">
@@ -104,7 +110,6 @@ export const sitePage = ({ path, title, description, body, nonce }: SitePage & {
 <meta property="og:locale" content="en_GB">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
-<meta property="og:url" content="${home}${path}">
 <meta property="og:image" content="${home}${siteFiles["share.jpg"]}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">

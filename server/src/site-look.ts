@@ -74,6 +74,9 @@ ${marks}
 .navy .lead, .navy .ways p { color: #a9b1c6; }
 .navy .phone { border-color: #343d54; background: #343d54; }
 .navy .row { padding-bottom: calc(var(--dip) + clamp(56px, 7vw, 90px)); }
+.missing { padding-top: clamp(56px, 8vw, 110px); padding-bottom: clamp(72px, 10vw, 140px); }
+.missing .lead { margin: 22px 0 32px; }
+a.soon { text-decoration: none; }
 .amber { position: relative; background: var(--amber); color: var(--brown); }
 .amber .brand img { box-shadow: 0 0 0 3px #fff; }
 .amber .soon { background: var(--brown); color: #fff; }
@@ -150,6 +153,7 @@ if (dial) {
 	const verdicts = ${JSON.stringify(verdicts)};
 	const input = dial.querySelector("input"), cup = dial.querySelector("i"), marks = dial.querySelectorAll("b");
 	const [verdict, more] = document.getElementById("verdict").children;
+	input.disabled = false;
 	const move = (score) => {
 		dial.style.setProperty("--at", .07 + (score - 1) / 9 * .86);
 		cup.textContent = Math.round(score);
@@ -196,6 +200,7 @@ if (dial) {
 const film = document.querySelector("video");
 if (film) {
 	const button = film.nextElementSibling;
+	button.hidden = false;
 	let stopped = still;
 	const play = () => {
 		film.src ||= film.dataset.src;

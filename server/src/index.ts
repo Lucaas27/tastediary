@@ -29,7 +29,7 @@ import { rulesPage } from "./rules-page.ts";
 import { safety } from "./safety.ts";
 import { endSuspensions, forgetLog } from "./safety-actions.ts";
 import { notTooOld } from "./too-old.ts";
-import { site } from "./site.ts";
+import { isBrowsing, missing, site } from "./site.ts";
 import { siteFilm } from "./site-film.ts";
 import { voice } from "./voice.ts";
 import { byVoice } from "./voice-limits.ts";
@@ -106,7 +106,7 @@ app.route("/", notices);
 app.route("/", voice);
 app.route("/", order);
 
-app.notFound((c) => c.json({ error: "not_found" }, 404));
+app.notFound((c) => (isBrowsing(c) ? missing(c) : c.json({ error: "not_found" }, 404)));
 
 // The details go to our logs. The phone gets a plain answer with nothing private in it.
 app.onError((error, c) => {

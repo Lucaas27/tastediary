@@ -1,6 +1,9 @@
-import { expect, it } from "vite-plus/test";
+import { env } from "cloudflare:workers";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { siteFiles } from "../src/site-files.ts";
 import { request } from "./people.ts";
+
+afterEach(() => vi.restoreAllMocks());
 
 const own = "https://tastediary.app";
 const test = "https://tastediary-staging.lucasggomees.workers.dev";
@@ -138,4 +141,78 @@ it("is whole without its script, and still for those who ask for less motion", a
 	expect(html).toContain("You’re going back.");
 	expect(html).toContain("@media (prefers-reduced-motion: reduce)");
 	expect(html).toContain("font-display: swap");
+});
+
+/** As a browser asks when someone opens an address. */
+const browse = (url: string, method = "GET") =>
+	request(method, url, undefined, undefined, {
+		Accept: "text/html,application/xhtml+xml,*/*;q=0.8",
+	});
+
+it.each(["/surprise-diner", "/index.html", "/Surprise-Dinner"])(
+	"shows a page to someone who opens %s, which isn't there",
+	async (path) => {
+		const response = await browse(own + path);
+		const html = await response.text();
+		expect(response.status).toBe(404);
+		expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
+		expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+		expect(response.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+		expect(html).toContain("<h1>This page isn’t here</h1>");
+		expect(html).toContain('href="/"');
+		expect(html).not.toContain('rel="canonical"');
+		// What someone typed is never put in the page.
+		expect(html).not.toContain(path);
+	},
+);
+
+it("still answers the app in its own way about what isn't there", async () => {
+	for (const response of [
+		await request("GET", `${own}/surprise-diner`),
+		await request("GET", `${own}/surprise-diner`, undefined, undefined, { Accept: "*/*" }),
+		await browse(`${own}/surprise-diner`, "POST"),
+	]) {
+		expect(response.status).toBe(404);
+		expect(await response.json()).toEqual({ error: "not_found" });
+	}
+});
+
+it.each(["/robots.txt", "/sitemap.xml", siteFiles["film/voice.mp4"]])(
+	"limits how often one address asks for %s",
+	async (path) => {
+		const limit = vi.spyOn(env.PAGE_LIMIT, "limit");
+		expect((await request("GET", own + path)).status).toBe(200);
+		limit.mockResolvedValue({ success: false });
+		expect((await request("GET", own + path)).status).toBe(429);
+	},
+);
+
+it("offers nothing to press that only works with its script", async () => {
+	const html = await read("/");
+	expect(html).toMatch(/<input type="range"[^>]* disabled/);
+	expect(html).toMatch(/<button type="button"[^>]* hidden/);
+	expect(html).toContain("input.disabled = false");
+	expect(html).toContain("button.hidden = false");
+});
+
+const vp8x = 1_448_097_880;
+/** The width and height that a WebP file says it has. */
+const sizeOf = (file: DataView) => {
+	const kind = file.getUint32(12);
+	if (kind === vp8x) {
+		const at = (from: number) => (file.getUint16(from, true) | (file.getUint8(from + 2) << 16)) + 1;
+		return [at(24), at(27)];
+	}
+	return [file.getUint16(26, true) & 16_383, file.getUint16(28, true) & 16_383];
+};
+
+it.each(paths)("says the true size of each picture on %s, so that nothing jumps", async (path) => {
+	const pictures = (await read(path)).matchAll(
+		/<img src="([^"]+)" srcset[^>]*? width="(\d+)" height="(\d+)"/g,
+	);
+	for (const [, file = "", width, height] of pictures) {
+		const answer = await env.ASSETS.fetch(own + file);
+		const size = sizeOf(new DataView(await answer.arrayBuffer()));
+		expect([file, ...size]).toEqual([file, Number(width), Number(height)]);
+	}
 });
