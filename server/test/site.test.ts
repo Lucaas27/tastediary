@@ -29,10 +29,10 @@ it.each(paths)("tells people and search engines what %s is", async (path) => {
 	expect(titleOf(html).length).toBeLessThanOrEqual(60);
 	expect(descriptionOf(html).length).toBeGreaterThanOrEqual(70);
 	expect(descriptionOf(html).length).toBeLessThanOrEqual(155);
-	// The app isn't out, so the badge never stands without these words, and leads nowhere yet.
+	// The app isn't out, so the badge leads nowhere yet.
 	const badge = `<img src="${siteFiles["app-store.svg"]}" width="197" height="66" alt="Download on the App Store">`;
 	expect(html.split(badge)).toHaveLength(3);
-	expect(html.split(`${badge}<small>Coming soon</small>`)).toHaveLength(3);
+	expect(html).not.toContain("<small>");
 	expect(html).not.toContain("Android later");
 });
 
@@ -220,20 +220,28 @@ it.each(paths)("says the true size of each picture on %s, so that nothing jumps"
 	}
 });
 
-it.each([...paths, "/surprise-diner"])(
-	"is dark on %s until someone asks for light",
+it.each(["/", "/where-should-i-eat", "/surprise-dinner", "/surprise-diner"])(
+	"looks on %s as the phone does, until someone chooses",
 	async (path) => {
 		const html = await (await browse(own + path)).text();
 		expect(html).toContain('<html lang="en-GB">');
-		expect(html).toContain('<meta name="color-scheme" content="dark light">');
-		expect(html).toMatch(/:root \{ color-scheme: dark;/);
-		expect(html).toMatch(/:root\[data-look="light"\] \{ color-scheme: light;/);
-		expect(html).not.toContain("prefers-color-scheme");
+		expect(html).toContain('<meta name="color-scheme" content="light dark">');
+		expect(html).toMatch(/^:root \{ color-scheme: light;/m);
+		// Works without the script too.
 		expect(html).toMatch(
-			/<button type="button" class="look" aria-label="Use light colours" hidden>/,
+			/@media \(prefers-color-scheme: dark\) \{ :root:not\(\[data-look="light"\]\) \{ color-scheme: dark;/,
 		);
-		// Before anything is drawn, or a page in light would flash dark first.
-		const [head = ""] = html.split("</head>");
+		expect(html).toMatch(/^:root\[data-look="dark"\] \{ color-scheme: dark;/m);
+		expect(html).toMatch(/<button type="button" class="look" aria-label="[^"]+" hidden>/);
+		// Before anything is drawn, or the page would flash in the other look first.
+		const head = html.slice(0, html.indexOf("</head>"));
 		expect(head).toContain('localStorage.getItem("look")');
 	},
 );
+
+it("shows a play button when a phone refuses to start the video", async () => {
+	const html = await read("/");
+	// Safari does that in Low Power Mode until someone taps the page.
+	expect(html).toMatch(/<button type="button" class="play" [^>]*hidden><svg/);
+	expect(html).toContain('refused = name === "NotAllowedError"');
+});

@@ -55,7 +55,7 @@ Everything with the name in it waits for the first line: the address, the store 
 - [ ] After the next upload, read Apple's emails for a "missing API declaration". If they name one, add it to `privacyManifests` in `app/app.json`.
 - [ ] Send the build for review, with a way for Apple to sign in and try sharing.
 - [x] The web page that explains the app: `tastediary.app`.
-- [ ] On the website, make the App Store badge a link and drop "Coming soon", in `server/src/site-page.ts` and `server/src/site-words.ts`. "Where should I eat?" and "Surprise dinner" must work in the app by then, because the website describes both.
+- [ ] On the website, make the App Store badge a link and drop the words "coming soon", in `server/src/site-page.ts` and `server/src/site-words.ts`. "Where should I eat?" and "Surprise dinner" must work in the app by then, because the website describes both.
 - [ ] On the website, replace the pictures of those two with the app's real screens. Today's come from the approved designs.
 - [x] Send `www.tastediary.app` to `tastediary.app`, in Cloudflare. It is a redirect rule, and a `www` record that only the rule uses.
 - [x] Add `tastediary.app` to Google Search Console, and give it `https://tastediary.app/sitemap.xml`. Keep the `google-site-verification` record in Cloudflare, or Google forgets that the site is ours.

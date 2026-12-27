@@ -53,13 +53,13 @@ export const phone = (name: Picture, alt: string, isFirst = false) =>
 
 /** Its picture stays under the video until that plays, and is all there is without the script. */
 export const film = (alt: string) =>
-	`<figure class="phone film">${image("film-still", alt, false)}<video data-src="${siteFiles["film/voice.mp4"]}" width="590" height="1282" preload="none" muted loop playsinline></video><button type="button" aria-label="Play the video" hidden></button></figure>`;
+	`<figure class="phone film">${image("film-still", alt, false)}<video data-src="${siteFiles["film/voice.mp4"]}" width="590" height="1282" preload="none" muted loop playsinline></video><button type="button" class="play" aria-label="Play the video" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button></figure>`;
 
 /**
- * Apple's own badge, which nobody may redraw. It leads nowhere until the app is out, so it says so.
+ * Apple's own badge, which nobody may redraw. It leads nowhere until the app is out.
  * https://developer.apple.com/app-store/marketing/guidelines/
  */
-export const soon = `<p class="store"><img src="${siteFiles["app-store.svg"]}" width="197" height="66" alt="Download on the App Store"><small>Coming soon</small></p>`;
+export const soon = `<p class="store"><img src="${siteFiles["app-store.svg"]}" width="197" height="66" alt="Download on the App Store"></p>`;
 /** The curve of a saucer's rim, where one colour meets the page. */
 export const rim =
 	'<svg class="under" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 200 100 0V100H0Z"/></svg>';
@@ -77,7 +77,7 @@ const features = [
 export const topOf = (path?: string) => `<div class="in top">
 <a class="brand" href="/"><img src="${siteFiles["icon.svg"]}" width="40" height="40" alt="">TasteDiary</a>
 <nav aria-label="Main">${features.map(([to, name]) => `<a href="${to}"${to === path ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav>
-<button type="button" class="look" aria-label="Use light colours" hidden>${sun}${moon}</button>
+<button type="button" class="look" aria-label="Change the colours" hidden>${sun}${moon}</button>
 </div>`;
 
 const about = JSON.stringify({
@@ -114,7 +114,7 @@ ${
 <link rel="icon" href="${siteFiles["icon.svg"]}" type="image/svg+xml">
 <link rel="icon" href="${siteFiles["icon-512.png"]}" type="image/png" sizes="512x512">
 <link rel="apple-touch-icon" href="${siteFiles["icon-180.png"]}">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="light dark">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TasteDiary">
 <meta property="og:locale" content="en_GB">
