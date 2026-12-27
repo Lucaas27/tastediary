@@ -83,10 +83,10 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <li><strong>Your diary.</strong> Places, dates, scores, dishes and how you rated them, prices, notes, photos, who you were with, and places you want to try, with the link to where you saw them.</li>
 <li><strong>Your lists.</strong> Who is in them, invitations, comments, reactions, and the places to try you say you’re interested in. An unused invitation link is kept as a scrambled code, works for one person once, and expires after 14 days. A list can have up to 20 unused links.</li>
 <li><strong>Notifications.</strong> If you switch them on, a code from Apple that lets us reach your phone. We delete it when you switch them all off or sign out. We keep counts for the current UTC day so one person can send you up to 20 notifications, and everyone together up to 60. Counts from earlier days are deleted.</li>
-<li><strong>Safety.</strong> Who you’ve blocked, what you report, and that we stopped you from sharing and when, if we did. A report keeps a copy of the words you reported. If it’s about a visit or a person, it also keeps a copy of what others could see of the visit or profile, with its photos. The result of the check on each photo, and whether you asked us to look again.</li>
+<li><strong>Safety.</strong> Who you’ve blocked, what you report, and that we stopped you from sharing and when, if we did. A report keeps a copy of the words you reported. If it’s about a visit or a person, it also keeps a copy of what others could see of the visit or profile, with its photos. The result of the check on each photo, whether you asked us to look again, and what we decided and when.</li>
 </ul>
 <p>We use these to save your diary, show it on your phones, share what you choose to share, and keep people safe. We don’t use them for anything else. A computer decides two things about you by itself. One is the photo check below. The other is whether your photos wait before everyone can see them in public lists. They wait for the first three days of a new account. A visit’s photos also wait once two people have reported that visit, and your own photo once two people have reported you, until a person has looked. The people in your lists still see them once they’ve been checked.</p>
-<p>When you share a photo, or add one to your profile, a computer checks it for nudity and sexual content before other people can see it. Google does the check, and it may take place outside the UK. If a photo is flagged, the app hides it from everyone, including you. We keep it in your account, and you can ask us to look again. The check can make mistakes. We also check photos you shared before this began. People can still see those until they are checked.</p>
+<p>When you share a photo, or add one to your profile, a computer checks it for nudity and sexual content before other people can see it. Google does the check, and it may take place outside the UK. If a photo is flagged, the app hides it from everyone, including you. We keep it in your account, and you can ask us once to look again. The check can make mistakes. We also check photos you shared before this began. People can still see those until they are checked.</p>
 <p>Think before you write private things about other people, such as their health. You don’t need to give full names.</p>
 
 <h2>When you write to us</h2>
@@ -106,6 +106,8 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <li><strong>Photos and camera.</strong> The app gets only the photos you choose or take. When you add photos to a visit, your phone reads when and where they were taken, to fill in the day and list places nearby. For that list, it asks our server for an area about 3 km across, never the exact spot. It removes hidden details, such as where a photo was taken, before saving it. Photos of menus are read on your phone and never sent.</li>
 <li><strong>Microphone.</strong> Your iPhone listens only after you tap the microphone, and turns speech into words itself. We never get a recording.</li>
 <li><strong>Logging by voice.</strong> If you turn it on, we get the words you say, and the names of places near you or the place you chose. Nearby names show roughly where you are. AI on Cloudflare, which may be outside the UK, reads them to fill in the form. We don’t keep them, and they aren’t used to train AI. Names from your diary aren’t sent unless you say them. We count your uses each day to stop misuse, and delete the count within two days.</li>
+<li><strong>What should I order?</strong> If you use it, we get the words on the menu and a short summary of your taste: what you like, how you rated dishes and kinds of food, and what you fancy today. AI on Cloudflare, which may be outside the UK, reads them to suggest dishes. We don’t keep them, and they aren’t used to train AI. The photo stays on your iPhone. We count your uses each day to stop misuse, and delete the count within two days.</li>
+<li><strong>What you never eat</strong> is sent too, if you tell us. It can hint at your health or religion, so it’s optional, and you can change or delete it at any time.</li>
 </ul>
 <p>You can change these at any time in your iPhone’s settings.</p>
 
@@ -143,7 +145,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <h2>Why the law lets us</h2>
 <ul>
 <li><strong>To give you what you signed up for:</strong> your account, diary and lists. Without this information, we can’t offer an account.</li>
-<li><strong>Because you said yes:</strong> your location, camera, microphone and photos, and logging by voice. You can change your mind at any time.</li>
+<li><strong>Because you said yes:</strong> your location, camera, microphone and photos, logging by voice, and What should I order? You can change your mind at any time.</li>
 <li><strong>Because we have a fair reason to:</strong> dealing with reports, stopping misuse, fixing errors, showing the map and answering messages.</li>
 <li><strong>Because the law tells us to:</strong> reporting the sexual abuse of children, and answering the authorities.</li>
 </ul>

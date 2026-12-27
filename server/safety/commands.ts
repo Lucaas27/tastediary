@@ -48,7 +48,8 @@ const usage = `Say which server, then what to do: npm run safety live reports
   lift PERSON               undoes either
   photos                    shows the photos someone asked us to look at again
   show-photo PHOTO          lets others see one of those
-  keep-hidden PHOTO         leaves it hidden
+  keep-hidden PHOTO         leaves it hidden, and its author can’t ask again
+  hide-photo PHOTO          hides one again that you let others see
   check-photos on           starts checking shared photos, and off stops it
   banned                    shows the sign-ins of banned people who deleted their account
   let-back SIGN-IN          lets one of those make an account again`;

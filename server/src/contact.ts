@@ -23,6 +23,9 @@ contact.post("/contact", noStore, bodyLimit({ maxSize: 32 * 1024 }), async (c) =
 		return c.json({ error: "too_many_tries" }, 429);
 	}
 	const { message, email, version, system } = sent;
+	if (await isAboutDecided(c.env.DB, message)) {
+		return c.json({ error: "photo_decided" }, 409);
+	}
 	try {
 		await mailUs(c.env, {
 			subject: "A message from the app",
@@ -35,6 +38,21 @@ contact.post("/contact", noStore, bodyLimit({ maxSize: 32 * 1024 }), async (c) =
 	}
 	return c.body(null, 204);
 });
+
+/**
+ * We look at a hidden photo again once. The app names it in the message, and offers that no more
+ * once we have decided. This is for a phone that hasn't heard yet. Any other message still comes.
+ */
+async function isAboutDecided(db: D1Database, message: string) {
+	const id = /^Photo: ([\da-f]{16})\s*$/m.exec(message)?.[1];
+	return (
+		id !== undefined &&
+		(await db
+			.prepare("SELECT 1 FROM photo_checks WHERE id = ? AND decided_at IS NOT NULL")
+			.bind(id)
+			.first()) !== null
+	);
+}
 
 const isWithin = async (limit: RateLimit, key: string) => (await limit.limit({ key })).success;
 

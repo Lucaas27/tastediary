@@ -90,7 +90,7 @@ npx cf d1 query b1394878-f347-4886-b7c2-0fd716cec4f5 --sql "SELECT period, used 
 
 ## What should I order?
 
-**It is off everywhere, and has never been on.** The app shows its button only while the server says that it is on (`app/src/order.ts`).
+The owner agreed its words and limits on 27 December 2026, and it has been on since that day. The app shows its button only while the server says that it is on (`app/src/order.ts`).
 
 1. The app asks `GET /what-to-order` whether it is on. Anyone may ask, and it reads only the settings.
 2. The phone reads the menu itself, and sends its lines with their prices and a short summary of the person's taste to `POST /what-to-order`. That needs an account. Nothing else may be in it (`server/src/order-picks.ts`).
@@ -110,8 +110,6 @@ What someone says about their taste is sorted by rules on the phone (`app/src/ta
 | 503 `failed` or `off` | The AI didn't answer well, or it is switched off |
 
 Nothing of it is saved or logged. `order_counts` holds the same as `voice_counts` does for voice, for as long, and `server/src/ai-limits.ts` counts for both. The limits are `ORDER_A_DAY_EACH`, `ORDER_A_DAY_IN_ALL` and `ORDER_DOLLARS_A_MONTH` in `server/cloudflare.config.ts`. 0 in any of them is off for everyone.
-
-**Before switching it on,** the words about it must be on the privacy page, and the owner must agree the numbers.
 
 `npm run try-order` in `server/` asks the real AI about made-up menus, about 2 cents for all of them. It keeps each answer in a file on your Mac that git ignores, so the same question is never paid for twice. `TRY_DOLLARS` is the most that all the kept answers together may cost, and `TRY_DOLLARS=0` only marks them again. See [the decision](adr/2026-12-27-the-ai-answers-a-menu-in-numbers.md).
 
@@ -300,7 +298,7 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Photos in an account | 5,000, of 3 MB each |
 | Photos that Google looks at | 5,000 in a calendar month for everyone together, and 200 on the test server, on the same bill. Then new ones wait until the next month |
 | Visits logged by voice | 20 a day and about 3 a minute for each person, 1,000 a day for everyone together, and $10 in a calendar month. On the test server 20, 100 and $0.50. In UTC |
-| Menus in What should I order? | 0, so it is off. About 3 a minute for each person once it is on. A menu has at most 200 lines and 12,000 letters |
+| Menus in What should I order? | 10 a day and about 3 a minute for each person, 500 a day for everyone together, and $5 in a calendar month. On the test server 10, 100 and $0.50. In UTC. A menu has at most 200 lines and 12,000 letters |
 | Changes of someone's own photo | About 60 a minute, of 1 MB each |
 | Visits and places to try of one person in a list | 500 |
 | Saving to the account | About 60 batches of changes and 300 photos a minute, and 25,000 database rows a day |

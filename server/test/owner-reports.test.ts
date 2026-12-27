@@ -402,7 +402,7 @@ it("lists what waits, urgent first, and never says who sent it", async () => {
 	expect(page).toContain("Unkind or bullying");
 	expect(page).toContain("Delete comment");
 	expect(page).not.toContain("Take out of lists");
-	expect(page).not.toContain(sam.id);
+	expect(page).toContain(`href="/person/${sam.id}"`);
 });
 
 it("shows a reported photo only after a tap, and only on its own page", async () => {
@@ -563,6 +563,8 @@ it("says how many photos a check hid from others, and never offers one", async (
 	await env.DB.prepare("DELETE FROM photo_checking").run();
 });
 
+const state = () =>
+	env.DB.prepare("SELECT state FROM photo_checks WHERE id = 'check'").first("state");
 it("looks again at a hidden photo, after a tap, and only one that someone asked about", async () => {
 	const { alex, sam, visit } = await shared();
 	const version = (await env.PHOTOS.head(`people/${sam.id}/visits/v/p.jpg`))?.version ?? "";
@@ -598,11 +600,157 @@ it("looks again at a hidden photo, after a tap, and only one that someone asked 
 	await press(`/report/${urgent}/do/release`);
 	await press(`/report/${urgent}/do/close`);
 
-	expect((await press("/photo/check/do/show-photo")).to).toBe("/");
-	expect(
-		await env.DB.prepare("SELECT state FROM photo_checks WHERE id = 'check'").first("state"),
-	).toBe("clear");
-	expect((await ask("/photo/check")).status).toBe(404);
+	expect((await press("/photo/check/do/keep-hidden")).to).toBe("/");
+	expect(await state()).toBe("flagged");
+
+	// The decision is a link, and can be changed as often as we like.
+	const home = await read("/");
+	expect(home).toContain('<a href="/photo/check">Photo kept hidden</a>');
+	expect(home).not.toContain("Hidden photos to look at again");
+	const decided = await read("/photo/check");
+	expect(decided).toContain("Decided");
+	expect(decided).toContain("/do/show-photo");
+	expect(decided).not.toContain("/do/keep-hidden");
+	expect(await read("/photo/check/view")).toContain('<img src="/photo/check/file"');
+	await press("/photo/check/do/show-photo");
+	expect(await state()).toBe("clear");
+	expect(await read("/photo/check")).not.toContain("/do/show-photo");
+	await press("/photo/check/do/hide-photo");
+	expect(await state()).toBe("flagged");
+	expect(await sam.status("PUT", "/photo-checks/check/asked")).toBe(404);
+});
+
+it("suspends, bans and lets back the author of a hidden photo from its own page", async () => {
+	const { sam } = await shared();
+	await env.DB.prepare(
+		`INSERT INTO photo_checks (id, person_id, visit_id, photo, state, asked_at)
+		VALUES ('author', ?1, 'v', 'p.jpg', 'flagged', 1) ON CONFLICT (person_id, visit_id, photo)
+			DO UPDATE SET id = 'author', state = 'flagged', asked_at = 1`,
+	)
+		.bind(sam.id)
+		.run();
+	const suspended = await press("/photo/author/do/suspend");
+	expect(suspended.question).toContain("Suspends");
+	expect(suspended.to).toBe("/photo/author");
+	expect(await count(`suspensions WHERE person_id = '${sam.id}' AND for_good = 0`)).toBe(1);
+	const page = await read("/photo/author");
+	expect(page).toContain("/do/ban");
+	expect(page).toContain("/do/lift");
+	expect(page).not.toContain("/do/suspend");
+	await press("/photo/author/do/ban");
+	expect(await count(`suspensions WHERE person_id = '${sam.id}' AND for_good = 1`)).toBe(1);
+	const home = await read("/");
+	expect(home).toContain(`<a href="/person/${sam.id}"`);
+	expect(home).toContain('<a href="/photo/author">Banned</a>');
+	expect(home).not.toContain("/report/author");
+	await press("/photo/author/do/lift");
+	expect(await count("suspensions")).toBe(0);
+	expect((await read("/photo/author")).replaceAll(/\s+/g, " ")).toContain(
+		"Suspension or ban lifted",
+	);
+	expect(await count(`safety_log WHERE about = '${sam.id}'`)).toBe(0);
+	expect((await ask("/photo/author/do/close")).status).toBe(404);
+});
+
+it("suspends, bans and lets back anyone, whether they were reported or not", async () => {
+	const { sam } = await shared();
+	const mia = await person("Mia Unlikely");
+	// The newest come first, and the other tests left a crowd.
+	await env.DB.prepare("UPDATE people SET created_at = created_at + 60 WHERE id IN (?, ?)")
+		.bind(mia.id, sam.id)
+		.run();
+	expect(await read("/")).toContain('href="/people"');
+	const all = await read("/people");
+	expect(all).toContain(`href="/person/${mia.id}"`);
+	expect(all).toContain(`href="/person/${sam.id}"`);
+	const look = (name: string) => ask("/people", { form: { name }, headers: ours });
+	const found = await (await look(" unlikely ")).text();
+	expect(found).toContain(`href="/person/${mia.id}"`);
+	expect(found).not.toContain(sam.id);
+	expect(await (await look("%")).text()).toContain("Nobody here has that in their name.");
+	const odd = await (await look(nasty)).text();
+	expect(odd).toContain(`href="/person/${sam.id}"`);
+	expect(odd).not.toContain("<script");
+	// A name in an address would stay in Cloudflare's records.
+	expect(await read("/people?name=unlikely")).toContain(sam.id);
+	expect((await ask("/people", { form: { name: "x" } })).status).toBe(403);
+
+	const path = `/person/${mia.id}`;
+	expect(await read(path)).not.toContain("/do/lift");
+	expect((await press(`${path}/do/suspend`)).to).toBe(path);
+	expect(await count(`suspensions WHERE person_id = '${mia.id}' AND for_good = 0`)).toBe(1);
+	expect(await read("/")).toContain(`<a href="${path}"`);
+	expect(await read(path)).toContain("Unsuspend<");
+	await press(`${path}/do/ban`);
+	expect(await count(`suspensions WHERE person_id = '${mia.id}' AND for_good = 1`)).toBe(1);
+	expect(await read(path)).toContain("Unban<");
+	expect((await press(`${path}/do/lift`)).question).toContain("<h1>Unban?</h1>");
+	expect(await count("suspensions")).toBe(0);
+	// What we did, and never to whom.
+	const { results } = await env.DB.prepare(
+		"SELECT action, about FROM safety_log ORDER BY id",
+	).all();
+	expect(results).toEqual(["suspend", "ban", "lift"].map((action) => ({ action, about: null })));
+	for (const wrong of [`${path}/do/close`, `${path}/do/show-photo`, "/person/none"]) {
+		expect((await ask(wrong)).status).toBe(404);
+	}
+	expect((await ask("/person/none/do/ban")).status).toBe(409);
+	await isHidden(await ask("/people", { note: null }));
+	await isHidden(await ask(path, { note: null }));
+});
+
+const inCrowd = async (go: string) =>
+	(await ask("/people", { form: { name: "crowd", go }, headers: ours })).text();
+const idsIn = (page: string) => [...page.matchAll(/href="\/person\/([^"]+)"/g)].map(([, id]) => id);
+const crowd = (from: number, to: number) =>
+	Array.from({ length: from - to + 1 }, (_, i) => `crowd-${from - i}`);
+const plain = (page: string) => page.replaceAll(/<[^>]*>/g, " ").replaceAll(/\s+/g, " ");
+it("shows 25 people at a time, also of those who were reported, suspended or banned", async () => {
+	await env.DB.prepare(
+		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
+		INSERT INTO people (id, name, created_at) SELECT 'crowd-' || i, 'Crowd ' || i, 9000000000 + i FROM n`,
+	).run();
+	await env.DB.prepare(
+		`INSERT INTO suspensions (person_id, for_good)
+		SELECT id, id = 'crowd-60' FROM people WHERE id IN ('crowd-60', 'crowd-59', 'crowd-1')`,
+	).run();
+	const first = await read("/people");
+	expect(idsIn(first)).toEqual(crowd(60, 36));
+	expect(plain(first)).toContain("1 to 25 of");
+	expect(first).toContain('href="/people?show=everyone&page=2"');
+	expect(first).not.toContain("Previous");
+	expect(idsIn(await read("/people?show=everyone&page=2"))).toEqual(crowd(35, 11));
+
+	expect(idsIn(await read("/people?show=suspended"))).toEqual(["crowd-59", "crowd-1"]);
+	expect(idsIn(await read("/people?show=banned"))).toEqual(["crowd-60"]);
+	expect(plain(await read("/people?show=banned"))).toMatch(/Suspended 2 Banned 1/);
+	const { alex, visit } = await shared();
+	await report(alex, visit);
+	expect(idsIn(await read("/people?show=reported"))).toEqual([visit.personId]);
+
+	// A name goes along to the next page and to each filter, and never into the address.
+	const last = await inCrowd("everyone 3");
+	expect(idsIn(last)).toEqual(crowd(10, 1));
+	expect(plain(last)).toContain("51 to 60 of 60");
+	expect(last).not.toContain("?show=");
+	expect(last).toContain('value="everyone 2"');
+	expect(last).not.toContain(">Next<");
+	expect(idsIn(await inCrowd("suspended 1"))).toEqual(["crowd-59", "crowd-1"]);
+
+	for (const odd of ["-4", "0", "x", "1e99", "1.5"]) {
+		expect((await ask(`/people?show=nothing&page=${odd}`)).status).toBe(200);
+	}
+	expect(idsIn(await inCrowd("everyone 99"))).toEqual(crowd(10, 1));
+	await env.DB.prepare("DELETE FROM people WHERE id LIKE 'crowd-%'").run();
+});
+
+it("leads from a report to the person, and from the person to their reports", async () => {
+	const { alex, sam, visit } = await shared();
+	const id = await report(alex, visit);
+	expect(await read(`/report/${id}`)).toContain(`href="/person/${sam.id}"`);
+	const page = await read(`/person/${sam.id}`);
+	expect(page).toContain(`href="/report/${id}"`);
+	expect(page).not.toContain(alex.id);
 });
 
 it("puts a link in our emails only once the page is set up", async () => {

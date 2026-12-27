@@ -20,8 +20,8 @@ Read all of it before launch, and whenever a new company, a paid plan or a new k
 | Shared photos and profile photos are checked for nudity and sexual content before others see them, and a flagged one stays hidden. Older ones show until their turn | Only true while `check-photos` is on: see "Switching it on" in `docs/safety.md`. The triggers in migration `0024_photo_checks.sql` and the rule in `server/src/photo-checks.ts`. A private photo gets no row, so it is never sent |
 | Google does the check, gets only the photo, doesn't store it or train on it, and may do it outside the UK | `server/src/photo-judge-google.ts` sends the file and nothing else, by the request that Google says stays in memory. Its [use of data](https://docs.cloud.google.com/vision/docs/data-usage) says the rest. It promises a place only for reading text |
 | A flagged photo is hidden in the app from everyone, its author too, and kept in the account | `flaggedPhotos` in `server/src/photo-checks.ts` tells its author's phone. `app/src/flagged.ts` keeps it off every screen, and `changeVisit` in `app/src/places.ts` never drops the file. Versions up to 1.33 still show it to its author. Download my diary has it |
-| Someone can ask us to look again at a flagged photo | `app/src/ui/hidden-photo.tsx`, the contact form, and `show-photo` in `server/src/safety-actions.ts` |
-| We keep the result of the check on each photo, and whether they asked us to look again | `state`, `said` and `asked_at` in `photo_checks`. The row goes with the photo, or with the account |
+| Someone can ask us once to look again at a flagged photo | `app/src/ui/hidden-photo.tsx`, the contact form, `decided_at` in `photo_checks`, which stops a second time, and `show-photo` in `server/src/safety-actions.ts` |
+| We keep the result of the check on each photo, whether they asked us to look again, and what we decided and when | `state`, `said`, `asked_at` and `decided_at` in `photo_checks`. The row goes with the photo, or with the account |
 | No ads and no tracking, and nothing is sold | Habit: no advertising, measuring or crash-reporting service in `app/package.json` or on the server. Look at what a new library sends before adding it |
 
 ## Writing to us
@@ -60,15 +60,10 @@ Read all of it before launch, and whenever a new company, a paid plan or a new k
 | AI on Cloudflare reads them, and may be outside the UK | `server/src/ai.ts`, the only code that asks an AI. The model runs at Cloudflare, not at the company that made it. Another model there keeps the sentence true. Another company doesn't |
 | We don't keep the words or the places, and they aren't used to train AI | Nothing about them is written to a table, a log, an error or an email: `server/test/voice.test.ts` looks. `collectLog: false` and `skipCache: true` in `server/src/ai.ts`, and logs are off on the gateway `tastediary` too. Never turn them on. Cloudflare's [use of data](https://developers.cloudflare.com/workers-ai/platform/data-usage/) says that it keeps neither what is asked nor the answer once it is given, unless the law makes it, and trains nothing on them. Read it again before changing the model |
 | We count uses each day, and delete the count within two days | `voice_counts`, and `forgetUses` in `server/src/ai-limits.ts`. It keeps who, the day and a number. Days that are over go with the next use by anyone, or with the check that the live server runs three times a day. Copies of the database hold it for longer, as "Safety copies" on the page says. The months hold only what everyone cost |
-
-### What should I order? is off, and not on the page yet
-
-The page needs its words before anyone can use it, with Lucas's yes. What the server does already:
-
-- `orderFrom` in `server/src/order-picks.ts` turns down anything but the lines of a menu, their prices, and a short summary of taste. No names of people, notes, places, days or pictures.
-- The AI gets all of the summary, with **what someone never eats, which can hint at health or religion**. That needs a line of its own on the page.
-- The same AI on Cloudflare reads it, with the same settings as for voice, and nothing is kept or logged: `server/test/what-to-order.test.ts` looks.
-- `order_counts` keeps who, the day and a number, as `voice_counts` does. `forgetUses` in `server/src/ai-limits.ts` deletes it within two days.
+| With What should I order? we get the words on the menu and a short summary of taste, with what someone never eats if they said so. No names of people, notes, places, days or pictures | `orderFrom` in `server/src/order-picks.ts` turns down anything else. In the app `whatIsSent` in `app/src/order.ts` picks it, and `app/test/order-screens.test.tsx` looks at the whole request. The place and the photo stay on the phone. A menu line with the place's name is left out too, unless it has a price |
+| People can change or delete what they never eat at any time | Someone's taste stays on their phone, in `app/src/my-taste.ts`, outside the diary's copy in the account. Settings changes and deletes it, and signing out clears it. What they say about it is sorted on the phone, and the words aren't kept |
+| The same AI reads them, we don't keep them, and they aren't used to train AI | The same code and settings as for voice, and `server/test/what-to-order.test.ts` looks that nothing is written down |
+| We count those uses each day too, and delete the count within two days | `order_counts`, and `forgetUses` in `server/src/ai-limits.ts`, as for voice |
 
 ## Other companies
 
