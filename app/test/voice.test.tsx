@@ -1,5 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
+import { File, Paths } from "expo-file-system";
+import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { renderRouter } from "expo-router/testing-library";
 import { openBrowserAsync } from "expo-web-browser";
@@ -680,6 +682,115 @@ describe("a place in another town", () => {
     expect(await screen.findByText("Places near Manchester")).toBeOnTheScreen();
     expect(screen.getByText("Choose the place to carry on.")).toBeOnTheScreen();
     expect(sent()).toEqual([]);
+  });
+
+  describe("with photos", () => {
+    const whitby = { latitude: 54.486, longitude: -0.613 };
+    /** Chooses one photo, taken in Whitby. It is ready when what it returns is called. */
+    const choosePhoto = async (label: string) => {
+      const file = new File(Paths.cache, "ImagePicker", `town-${label.length}.heic`);
+      file.create({ intermediates: true, overwrite: true });
+      let give = () => {};
+      jest.mocked(ImagePicker.launchImageLibraryAsync).mockReturnValueOnce(
+        new Promise((resolve) => {
+          give = () =>
+            resolve({
+              canceled: false,
+              assets: [
+                {
+                  uri: file.uri,
+                  width: 4000,
+                  height: 3000,
+                  exif: {
+                    GPSLatitude: whitby.latitude,
+                    GPSLatitudeRef: "N",
+                    GPSLongitude: -whitby.longitude,
+                    GPSLongitudeRef: "W",
+                  },
+                },
+              ],
+            });
+        }),
+      );
+      await press(label);
+      return () => act(async () => give());
+    };
+    beforeEach(() => {
+      near = [...near, rowIn(bristol, "Harbour Lights", 100), rowIn(whitby, "Whale Bone", 100)];
+      read = () => Response.json({ ...answer, score: 8 });
+    });
+
+    it("looks where the photos were taken when they are chosen after a town was said", async () => {
+      await openLog();
+      await screen.findByText("Kiln House");
+      await speak("I went to this place in Bristol, an eight", "Say it instead");
+      await screen.findByText("Places near Bristol");
+      const ready = await choosePhoto("From photos");
+      await ready();
+      expect(await screen.findByText("Places near your photos")).toBeOnTheScreen();
+      expect(sent()).toEqual([]);
+      // The words are kept for the place they choose there.
+      await fireEvent.press(await screen.findByText("Whale Bone"));
+      expect(await button("Save visit")).toBeOnTheScreen();
+      expect(bodies()).toEqual([["Whale Bone"]]);
+    });
+
+    it("goes back to the town when those photos are removed", async () => {
+      await openLog();
+      await screen.findByText("Kiln House");
+      await speak("I went to this place in Bristol, an eight", "Say it instead");
+      await screen.findByText("Places near Bristol");
+      const ready = await choosePhoto("From photos");
+      await ready();
+      await screen.findByText("Places near your photos");
+      await press("Remove the photos");
+      expect(await screen.findByText("Places near Bristol")).toBeOnTheScreen();
+    });
+
+    it("looks in the town when it is said after the photos were chosen", async () => {
+      await openLog();
+      await screen.findByText("Kiln House");
+      const ready = await choosePhoto("From photos");
+      await press("Say it instead");
+      await say("I went to this place in Bristol, an eight");
+      await ready();
+      // The panel hides the list from a screen reader.
+      await screen.findByText("Places near your photos", { includeHiddenElements: true });
+      await press("Done");
+      expect(await screen.findByText("Places near Bristol")).toBeOnTheScreen();
+      expect(sent()).toEqual([]);
+      await fireEvent.press(await screen.findByText("Harbour Lights"));
+      expect(await button("Save visit")).toBeOnTheScreen();
+      expect(bodies()).toEqual([["Harbour Lights"]]);
+    });
+
+    it("never sends the names around photos", async () => {
+      await openLog();
+      await screen.findByText("Kiln House");
+      const ready = await choosePhoto("From photos");
+      await press("Say it instead");
+      await say("Lovely dinner last night");
+      await ready();
+      await screen.findByText("Whale Bone", { includeHiddenElements: true });
+      await press("Done");
+      expect(await screen.findByText("Choose the place to carry on.")).toBeOnTheScreen();
+      expect(sent()).toEqual([]);
+    });
+  });
+
+  it("moves back when the same town is said again after another area was looked at", async () => {
+    jest
+      .mocked(Location.requestForegroundPermissionsAsync)
+      .mockResolvedValue({ granted: true, canAskAgain: true } as never);
+    near = [...near, rowIn(bristol, "Harbour Lights", 100)];
+    await openLog();
+    await screen.findByText("Kiln House");
+    await speak("I went to this place in Bristol, an eight", "Say it instead");
+    await screen.findByText("Places near Bristol");
+    await press("Near me");
+    await screen.findByText("Places near you");
+    await speak("I went to this place in Bristol, an eight", "Say it instead");
+    expect(await screen.findByText("Places near Bristol")).toBeOnTheScreen();
   });
 
   it("knows your own places there", async () => {

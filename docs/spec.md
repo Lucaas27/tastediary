@@ -46,16 +46,23 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - If the signal drops, the visit is kept on the phone and tried again later. Nothing shows for the first three days, because it nearly always mends itself. After that, a card on the profile says that it isn't backed up yet.
 - An account holds up to 10,000 visits and places to try, and 5,000 photos. When it is full, the diary still works on the phone, and a card on the profile says what isn't backed up. One person can put up to 500 of them in a list.
 
+#### From photos
+
+- **From photos,** at the foot of the place screen, opens the photo library. Pick up to six, and they are on the visit. The day is filled in from the first photo that says it, marked "From your photos", and the list shows places near the first one that says where. You still pick the place, and can change the day.
+- When no photo says where, the list stays near you. When none says a day, the visit is today.
+- When you add a photo to a visit you have already begun, or one you are changing, and it is from another day, the form offers that day. It never changes it by itself.
+- The phone reads this from the photo by itself. Where a photo was taken is never saved with the visit.
+
 #### By voice
 
 - **Say it instead,** at the foot of the place screen, and a microphone beside Save visit. Your iPhone turns your speech into words by itself, and shows them while you speak. **Done** has an AI on our server turn the words into fields, and the form fills in. Nothing is saved until Save visit.
 - It needs iOS 26 or later, an account and a yes, which is asked for on first use. A switch in Settings turns it off again, and signing out does too. Without an account the button says so and offers signing in. When the iPhone or the server can't do it, no microphone shows at all.
 - The phone finds the place itself, by sound, among those near you and your own. If it isn't sure, it asks, with up to five to pick from. It also asks when two people in your diary fit a name.
-- **Another town:** "Kiln House in Leeds" looks for it in Leeds, among all the places within a few kilometres of its middle and your own there. It understands towns, smaller areas and postcodes. One clear place opens the form. A chain asks which one. Without a name, or when none fits, the place screen opens with the search in that town, and the form fills in after you choose. A town in the name of a place or a dish, or a person called Chester, moves nothing. The next visit starts near you again.
+- **Another town:** "Kiln House in Leeds" looks for it in Leeds, among all the places within a few kilometres of its middle and your own there. It understands towns, smaller areas and postcodes. One clear place opens the form. A chain asks which one. Without a name, or when none fits, the place screen opens with the search in that town, and the form fills in after you choose. A town in the name of a place or a dish, or a person called Chester, moves nothing. When photos also say where they were taken, whichever came last decides where the search looks. The next visit starts near you again.
 - Speaking again only adds, or changes what you mention. It never clears anything, and what you type while an answer is on its way stays. A spoken note goes below a typed one. A dish without a spoken rating stays unrated, and a score that wasn't said stays empty.
 - Whatever the AI or the phone is unsure of is marked "Check", until you look at it.
 - It stops on Done, on a tap elsewhere, when you leave, on a phone call, when the app goes to the background, and after a minute. Music carries on afterwards. No sound is ever kept or sent.
-- Only the words, the day and names of places are sent: the chosen or found place alone, or else up to 40 near you. From another town that you said, only the one that was found or chosen, never a list. The people and dishes in your diary, what is on the form and where you are never are.
+- Only the words, the day and names of places are sent: the chosen or found place alone, or else up to 40 near you. From another town that you said, only the one that was found or chosen, never a list. The same goes for places near your photos. The people and dishes in your diary, what is on the form and where you are never are.
 - Without signal, at a limit, on any error or after 10 seconds, the ordinary form opens with your words in the note and one line that says why.
 
 ### 3. Place page

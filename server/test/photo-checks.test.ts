@@ -268,6 +268,14 @@ it("checks another picture under the same name again", async () => {
 	look.mockResolvedValue(flags);
 	await send(ada, jpeg(2));
 	expect((await seen(those)).others).toEqual(none);
+	// Their own phone hides it from them too, in the diary as well.
+	const flaggedOf = async (who: typeof ada) =>
+		(await (await who.call("GET", "/me")).json<{ flaggedPhotos: Array<unknown> }>()).flaggedPhotos;
+	expect(await flaggedOf(ada)).toEqual([{ id: expect.any(String), photo: "p.jpg", asked: false }]);
+	expect(await flaggedOf(those.ben)).toEqual([]);
+	look.mockResolvedValue(clears);
+	await send(ada, jpeg(3));
+	expect(await flaggedOf(ada)).toEqual([]);
 });
 
 it("keeps the answer when a phone sends the same file again", async () => {

@@ -73,6 +73,7 @@ export function PlacePicker({
   onChoice,
   savedNote,
   shared,
+  photosTakenAt,
   said,
   onArea,
 }: {
@@ -83,8 +84,10 @@ export function PlacePicker({
   savedNote?: string;
   /** What a maps app said about the place, for the search and for adding it by hand. */
   shared?: MapPlace;
-  /** The town that someone said, to look there first. */
-  said?: SaidArea;
+  /** Where the visit's photos were taken, to look there first. */
+  photosTakenAt?: Position;
+  /** The town that someone said after that, to look there instead. `turn` is new each time. */
+  said?: SaidArea & { turn: number };
   /** Hears where the search is looking. */
   onArea?: (position: Position | undefined) => void;
 }) {
@@ -93,12 +96,13 @@ export function PlacePicker({
 
   if (choice.step === "search" || (choice.step === "saved" && !saved)) {
     const text = choice.step === "search" ? choice.text : "";
+    const at = shared?.position ?? photosTakenAt;
     const first: Area | undefined = said
       ? { around: "said", name: said.name, position: said.position }
-      : shared?.position && { around: "shared", position: shared.position };
+      : at && { around: shared?.position ? "shared" : "photos", position: at };
     return (
       <PlaceSearch
-        key={said && JSON.stringify(said.position)}
+        key={JSON.stringify(said ? said.turn : photosTakenAt)}
         label={label}
         text={text}
         lookFirst={first}
@@ -126,6 +130,7 @@ export function PlacePicker({
         onChoice={onChoice}
         saved={saved}
         savedNote={savedNote}
+        mapStartsAt={said?.position ?? photosTakenAt}
         onSearch={() => search(choice.name)}
       />
     );
@@ -192,12 +197,15 @@ function ByHand({
   onChoice,
   saved,
   savedNote,
+  mapStartsAt,
   onSearch,
 }: {
   choice: Extract<PlaceChoice, { step: "hand" }>;
   onChoice: (choice: PlaceChoice) => void;
   saved?: Place | Want;
   savedNote?: string;
+  /** Only where the map opens. The pin is wherever someone then puts it. */
+  mapStartsAt?: Position;
   onSearch: () => void;
 }) {
   const [placingPin, setPlacingPin] = useState(false);
@@ -253,8 +261,8 @@ function ByHand({
           hint="Move the map until the pin is on the place."
           action="Put the pin here"
           moveFirst={position ? undefined : "Move the map to the place"}
-          start={position ?? mapStart()}
-          zoom={position ? 16 : 13}
+          start={position ?? mapStartsAt ?? mapStart()}
+          zoom={position || mapStartsAt ? 16 : 13}
           onPick={(next) => {
             setPlacingPin(false);
             onChoice({ ...choice, position: next });

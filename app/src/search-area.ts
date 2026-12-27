@@ -19,7 +19,7 @@ export const manchester: Position = { longitude: -2.2426, latitude: 53.4808 };
 type Whereabouts = Position & { rough: boolean };
 
 export type Area = {
-  around: "you" | "chosen" | "shared" | "said" | "Manchester";
+  around: "you" | "chosen" | "shared" | "photos" | "said" | "Manchester";
   position: Position;
   /** Distances from here would be wrong. */
   rough?: boolean;
@@ -88,8 +88,8 @@ async function findArea(ask: boolean): Promise<Found> {
 
 /**
  * Near you when that's allowed. Otherwise the area you chose, or central Manchester. `first` is where
- * a maps app or someone's own words said the place is. It comes before those, and then nothing needs
- * to know where you are. It isn't remembered for the next visit.
+ * a maps app or someone's own words said the place is, or where photos were taken. It comes before
+ * those, and then nothing needs to know where you are. It isn't remembered for the next visit.
  */
 export function useSearchArea(first?: Area) {
   const [found, setFound] = useState<Partial<Found>>(first ? { location: "on", area: first } : {});

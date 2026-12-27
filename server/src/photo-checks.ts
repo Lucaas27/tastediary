@@ -57,6 +57,11 @@ export const hiddenFace = `(SELECT ${toItsAuthor} FROM photo_checks AS hidden
 	WHERE hidden.person_id = people.id AND hidden.visit_id = '' AND hidden.photo = people.photo
 		AND ${isWorthTelling})`;
 
+/** Every photo of the visits of the person in `people` that was flagged, so that their phone hides it too. */
+export const flaggedPhotos = `(SELECT json_group_array(json_object('id', hidden.id, 'photo', hidden.photo,
+	'asked', json(iif(hidden.asked_at IS NULL, 'false', 'true')))) FROM photo_checks AS hidden
+	WHERE hidden.person_id = people.id AND hidden.visit_id <> '' AND hidden.state = 'flagged')`;
+
 type Photo = { personId: string; visitId: string; photo: string };
 /** Where it is in the bucket. Someone's own photo has its whole name in the database. */
 const keyOf = ({ personId, visitId, photo }: Photo) =>

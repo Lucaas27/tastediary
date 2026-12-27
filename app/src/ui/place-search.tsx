@@ -101,7 +101,10 @@ export function PlaceSearch({
 }: {
   label: string;
   text: string;
-  /** Where a maps app or someone's words said the place is. Give it a `key` that changes with it. */
+  /**
+   * Where a maps app or someone's words said the place is, or photos were taken. Give it a `key`
+   * that changes with it.
+   */
   lookFirst?: Area;
   /** Hears where it is looking, once it is. */
   onArea?: (position: Position | undefined) => void;
@@ -132,6 +135,7 @@ export function PlaceSearch({
       you: "near you",
       chosen: "in the area you chose",
       shared: "near there",
+      photos: "near your photos",
       said: placeWords.near(area.name ?? ""),
       Manchester: "near central Manchester",
     }[area.around];
@@ -193,7 +197,7 @@ export function PlaceSearch({
             <OptionRow
               key={option.saved?.id ?? option.place.overtureId}
               option={option}
-              showDistance={area?.around === "you" && !area.rough}
+              showDistance={(area?.around === "you" && !area.rough) || area?.around === "photos"}
               onPress={() => onPick(option.place, option.saved)}
             />
           ))}

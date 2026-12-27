@@ -36,6 +36,9 @@ appId: com.tastediary.app
 - extendedWaitUntil:
     visible: Photo 1
     timeout: 300000
+# Apple's photos are years old, so this shows that the app can read when a photo was taken.
+- assertVisible: "This photo is from .*"
+- tapOn: Keep the day as it is
 - tapOn: "8"
 - swipe:
     start: 50%, 80%

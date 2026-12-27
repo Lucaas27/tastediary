@@ -18,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { readDraft } from "../draft";
+import { detailsOf, type PhotoDetails } from "../photo-details";
 import {
   clearOriginals,
   deletePhoto,
@@ -40,6 +41,8 @@ type Problem = "camera-off" | "failed";
 export function useDraftPhotos(saved: string[] = [], kept: string[] = []) {
   const [again] = useState(() => draftPhotoUris(kept));
   const [photos, setPhotos] = useState([...saved, ...again]);
+  /** What those from the library say about themselves. It stays here, and is never saved. */
+  const [details, setDetails] = useState<Record<string, PhotoDetails>>({});
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const files = useRef(new Set(again));
@@ -79,9 +82,11 @@ export function useDraftPhotos(saved: string[] = [], kept: string[] = []) {
               allowsMultipleSelection: true,
               orderedSelection: true,
               selectionLimit: room,
+              // When and where each was taken, to suggest the day and the place.
+              exif: true,
             });
       // Every original goes through here, even after the screen closes, so that each one is deleted.
-      for (const [index, { uri }] of (assets ?? []).entries()) {
+      for (const [index, { uri, exif }] of (assets ?? []).entries()) {
         if (!open.current || index >= room) {
           deletePhoto(uri);
           continue;
@@ -90,6 +95,9 @@ export function useDraftPhotos(saved: string[] = [], kept: string[] = []) {
           const prepared = await preparePhoto(uri);
           if (open.current) {
             files.current.add(prepared);
+            if (from === "library") {
+              setDetails((current) => ({ ...current, [prepared]: detailsOf(exif) }));
+            }
             setPhotos((current) => [...current, prepared]);
           } else {
             deletePhoto(prepared);
@@ -113,10 +121,10 @@ export function useDraftPhotos(saved: string[] = [], kept: string[] = []) {
     setPhotos((current) => current.filter((photo) => photo !== uri));
   };
 
-  return { photos, adding, problem, add, remove };
+  return { photos, details, adding, problem, add, remove };
 }
 
-type Draft = ReturnType<typeof useDraftPhotos>;
+export type DraftPhotos = ReturnType<typeof useDraftPhotos>;
 
 /** The photos as small tiles, with a button to add more. It sits on top of a picture. */
 export function PhotoStrip({
@@ -125,7 +133,7 @@ export function PhotoStrip({
   add,
   shown,
   onShow,
-}: Draft & { shown: number; onShow: (index: number) => void }) {
+}: DraftPhotos & { shown: number; onShow: (index: number) => void }) {
   const { isDark } = useTheme();
   const choose = () =>
     Alert.alert(
@@ -188,7 +196,7 @@ export function PhotoStrip({
   );
 }
 
-export function PhotoProblem({ problem }: Draft) {
+export function PhotoProblem({ problem }: DraftPhotos) {
   if (!problem) return null;
   return (
     <View style={{ gap: 12 }}>

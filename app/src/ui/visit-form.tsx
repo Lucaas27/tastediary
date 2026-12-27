@@ -26,6 +26,7 @@ import {
   type OnForm,
   swapPerson,
 } from "../fill-in";
+import { firstDetails } from "../photo-details";
 import { draftPhotoName, photoUri } from "../photos";
 import { sameName } from "../names";
 import {
@@ -54,6 +55,7 @@ import { ListTicks, useListTicks } from "./list-ticks";
 import { Initial, PeopleSheet } from "./people-sheet";
 import { PhotoProblem, PhotoStrip, useDraftPhotos } from "./photo-picker";
 import { PictureButton } from "./rim";
+import { TextButton } from "./place-search";
 import { ScoreHero } from "./score-hero";
 import { Text } from "./text";
 import { VoiceButton, VoicePanel, VoiceProblem, VoiceSheets } from "./voice-parts";
@@ -78,13 +80,24 @@ export function useVisitDraft(
   const paid = visit?.pricePence === undefined ? "" : toPounds(visit.pricePence);
   const [price, setPrice] = useState(kept?.price ?? paid);
   // Left undefined for today, so a visit saved after midnight gets the right day.
-  const [visitedOn, setVisitedOn] = useState(kept?.visitedOn ?? visit?.visitedOn);
+  const [chosenDay, setChosenDay] = useState(kept?.visitedOn ?? visit?.visitedOn);
+  /** Whether the visit was started from its photos, so that they say the day until someone does. */
+  const [isFromPhotos, setIsFromPhotos] = useState(false);
+  /** Whether someone has answered about the day of the photos that are there now. */
+  const [isDaySettled, setIsDaySettled] = useState(false);
   const [people, setPeople] = useState(kept?.people ?? visit?.people ?? []);
   const [note, setNote] = useState(kept?.note ?? visit?.note ?? "");
   /** Undefined until the switch is touched, so that a change made on another phone stays. */
   const [shareNote, setShareNote] = useState(kept?.shareNote);
   const savedPhotos = visit?.photos.map(photoUri) ?? [];
   const photos = useDraftPhotos(savedPhotos, kept?.photos);
+  const photoDays = photos.photos.flatMap((uri) => photos.details[uri]?.day ?? []);
+  const dayFromPhotos = isFromPhotos && !chosenDay ? photoDays[0] : undefined;
+  const visitedOn = chosenDay ?? dayFromPhotos;
+  const setVisitedOn = (day: string | undefined) => {
+    setChosenDay(day);
+    setIsDaySettled(true);
+  };
   const lists = useListTicks(visit?.lists, fromList, kept?.ticked);
 
   const [checks, setChecks] = useState(noChecks);
@@ -142,6 +155,20 @@ export function useVisitDraft(
       setNote(next);
       looked("note");
     },
+    /** The day, while it is only what the photos say. */
+    dayFromPhotos,
+    /** Another day that the photos say, to offer and never to use by itself. */
+    otherDay: !isDaySettled && !photoDays.includes(visitedOn ?? today()) ? photoDays[0] : undefined,
+    allPhotosFrom: (day: string) => photos.photos.every((uri) => photos.details[uri]?.day === day),
+    keepDay: () => setIsDaySettled(true),
+    /** Where the photos were taken. Only for looking around there: it must never be saved. */
+    photosTakenAt: firstDetails(photos.photos.map((uri) => photos.details[uri])).position,
+    /** Starts the visit from photos, which then say the day. */
+    addFirstPhotos: () => {
+      setIsFromPhotos(true);
+      setIsDaySettled(false);
+      return photos.add("library");
+    },
     /** What someone said that needs another look. */
     checks,
     looked,
@@ -155,7 +182,8 @@ export function useVisitDraft(
       setHeld("");
       setScore(form.score);
       setPrice(form.price);
-      setVisitedOn(form.visitedOn);
+      // Setting the same one would turn what the photos say into what someone said.
+      if (form.visitedOn !== latest.current.visitedOn) setVisitedOn(form.visitedOn);
       setPeople(form.people);
       setNote(form.note);
       dishes.replace(form.dishes, form.dishRatings);
@@ -176,7 +204,15 @@ export function useVisitDraft(
     },
     noteShared: shareNote ?? visit?.noteShared ?? false,
     setShareNote,
-    photos,
+    photos: {
+      ...photos,
+      add: (from: "camera" | "library") => {
+        setIsDaySettled(false);
+        // Someone may have closed the library without choosing any, and then the visit wasn't.
+        if (photoDays.length === 0) setIsFromPhotos(false);
+        return photos.add(from);
+      },
+    },
     lists,
     /** Whether closing now would lose anything. */
     hasWork:
@@ -516,10 +552,20 @@ export function VisitForm({
               </Text>
             ) : null}
 
+            {draft.otherDay ? (
+              <OtherDay
+                day={draft.otherDay}
+                photos={photos.photos.length}
+                isAll={draft.allPhotosFrom(draft.otherDay)}
+                onUse={draft.setVisitedOn}
+                onKeep={draft.keepDay}
+              />
+            ) : null}
             <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
               <Tile
                 label="When"
                 value={dayName(day, "short")}
+                note={draft.dayFromPhotos ? "From your photos" : undefined}
                 toCheck={mustLook("day")}
                 onPress={() => openSheet("day")}
               >
@@ -667,6 +713,45 @@ export function VisitForm({
   );
 }
 
+/** Offers the day the photos say, when the visit says another. */
+function OtherDay({
+  day,
+  photos,
+  isAll,
+  onUse,
+  onKeep,
+}: {
+  day: string;
+  photos: number;
+  isAll: boolean;
+  onUse: (day: string) => void;
+  onKeep: () => void;
+}) {
+  const { colours } = useTheme();
+  // On one line, because a date in two halves is hard to read.
+  const name = dayName(day, "short").replaceAll(" ", "\u00a0");
+  const which =
+    photos === 1 ? "This photo is" : isAll ? "These photos are" : "One of your photos is";
+  return (
+    <View style={[styles.otherDay, { borderColor: colours.accent }]}>
+      <View style={styles.offer}>
+        <Text size={15} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 130 }}>
+          {`${which} from ${name === "Today" ? "today" : name}.`}
+        </Text>
+        <TextButton label="Use that day" onPress={() => onUse(day)} />
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Keep the day as it is"
+        onPress={onKeep}
+        style={styles.keep}
+      >
+        <X size={18} color={colours.muted} />
+      </Pressable>
+    </View>
+  );
+}
+
 const Question = ({ children }: { children: string }) => (
   <Text accessibilityRole="header" weight={600} size={17} style={{ flexShrink: 1 }}>
     {children}
@@ -677,6 +762,7 @@ function Tile({
   label,
   value,
   spoken = value,
+  note,
   quiet = false,
   toCheck = false,
   onPress,
@@ -685,6 +771,8 @@ function Tile({
   label: string;
   value: string;
   spoken?: string;
+  /** Where the value came from. */
+  note?: string;
   quiet?: boolean;
   toCheck?: boolean;
   onPress: () => void;
@@ -694,7 +782,7 @@ function Tile({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[label, spoken, toCheck && spokenCheck].filter(Boolean).join(", ")}
+      accessibilityLabel={[label, spoken, note, toCheck && spokenCheck].filter(Boolean).join(", ")}
       onPress={onPress}
       style={({ pressed }) => [
         styles.tile,
@@ -713,6 +801,11 @@ function Tile({
         <Text weight={600} numberOfLines={2} colour={quiet ? colours.accent : colours.ink}>
           {value}
         </Text>
+        {note ? (
+          <Text size={13} colour={colours.accent}>
+            {note}
+          </Text>
+        ) : null}
       </View>
       {children}
     </Pressable>
@@ -754,6 +847,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
+  otherDay: {
+    marginTop: 10,
+    borderWidth: 1.5,
+    borderRadius: 18,
+    paddingLeft: 16,
+    paddingVertical: 4,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  offer: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10 },
+  keep: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   note: { borderRadius: 18, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 2 },
   writing: {
     minHeight: 78,
