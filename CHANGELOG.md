@@ -1,5 +1,15 @@
 # What's new in TasteDiary
 
+## 1.42.0 (2026-12-27)
+
+### New
+
+- Learn the dishes you correct when you log a visit by voice
+
+### Fixed
+
+- Never swap an ordinary dish for one that you corrected before
+
 ## 1.41.0 (2026-12-27)
 
 ### New
