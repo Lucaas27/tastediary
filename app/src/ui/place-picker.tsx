@@ -11,7 +11,8 @@ import {
   type Want,
 } from "../places";
 import type { MapPlace } from "../maps-link";
-import { mapStart } from "../search-area";
+import { type Area, mapStart, type OnArea } from "../search-area";
+import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
 import { recentUkPlace } from "../uk-places";
@@ -73,6 +74,7 @@ export function PlacePicker({
   savedNote,
   shared,
   photosTakenAt,
+  said,
   onArea,
 }: {
   label: string;
@@ -84,8 +86,10 @@ export function PlacePicker({
   shared?: MapPlace;
   /** Where the visit's photos were taken, to look there first. */
   photosTakenAt?: Position;
+  /** The town that someone said after that, to look there instead. `turn` is new each time. */
+  said?: SaidArea & { turn: number };
   /** Hears where the search is looking. */
-  onArea?: (position: Position | undefined) => void;
+  onArea?: OnArea;
 }) {
   const { saved } = useChosenPlace(choice);
   const search = (text = "") => onChoice({ step: "search", text });
@@ -93,12 +97,15 @@ export function PlacePicker({
   if (choice.step === "search" || (choice.step === "saved" && !saved)) {
     const text = choice.step === "search" ? choice.text : "";
     const at = shared?.position ?? photosTakenAt;
+    const first: Area | undefined = said
+      ? { around: "said", name: said.name, position: said.position }
+      : at && { around: shared?.position ? "shared" : "photos", position: at };
     return (
       <PlaceSearch
-        key={photosTakenAt && JSON.stringify(photosTakenAt)}
+        key={JSON.stringify(said ? said.turn : photosTakenAt)}
         label={label}
         text={text}
-        lookFirst={at && { around: shared?.position ? "shared" : "photos", position: at }}
+        lookFirst={first}
         onArea={onArea}
         onText={search}
         onPick={(place, known) =>
@@ -123,7 +130,7 @@ export function PlacePicker({
         onChoice={onChoice}
         saved={saved}
         savedNote={savedNote}
-        mapStartsAt={photosTakenAt}
+        mapStartsAt={said?.position ?? photosTakenAt}
         onSearch={() => search(choice.name)}
       />
     );

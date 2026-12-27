@@ -204,6 +204,31 @@ function openSquares(names: string[]) {
   return [...next.values()].flat();
 }
 
+/**
+ * Every place in the squares around a position, for matching what someone said. It downloads what is
+ * missing first, but waits no longer than `patience`. `isAll` is false when a square is still missing.
+ */
+export async function allPlacesAround(position: Position, patience: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    savePlacesAround(position),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, patience);
+    }),
+  ]);
+  clearTimeout(timer);
+  const names = squaresAround(position);
+  // Not `openSquares`: tidying thousands of names for a search is slow, and nobody searches here yet.
+  const saved = db.getAllSync<{ places: string }>(
+    `SELECT places FROM squares WHERE name IN (${marks(names)})`,
+    names,
+  );
+  return {
+    rows: saved.flatMap(({ places }) => JSON.parse(places) as PlaceRow[]),
+    isAll: saved.length === names.length,
+  };
+}
+
 const open = (row: PlaceRow): Opened => ({ row, ...searchable(row[1], row[3]) });
 
 /** Made once for each name in a long list, because tidying the words is the slow part. */
@@ -356,7 +381,7 @@ export function recentUkPlace(id: string): UkPlace | undefined {
   return place && placeOf(place.row, { longitude: place.row[4], latitude: place.row[5] });
 }
 
-function placeOf(row: PlaceRow, near: Position): UkPlace {
+export function placeOf(row: PlaceRow, near: Position): UkPlace {
   const [overtureId, name, kind, address, longitude, latitude] = row;
   const position = { longitude, latitude };
   return {

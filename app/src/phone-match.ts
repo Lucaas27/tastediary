@@ -17,6 +17,30 @@ export const plainWords = (text: string) =>
     .trim();
 const wordsOf = (text: string) => plainWords(text).split(" ").filter(Boolean);
 
+/** One word of what was heard, with what `plainWords` loses: capitals and pauses. */
+export type Token = { word: string; text: string; isCapital: boolean; stop: "" | "," | "." };
+
+export function tokensOf(version: string) {
+  const tokens: Token[] = [];
+  for (const text of version.split(/\s+/)) {
+    const words = plainWords(text).split(" ").filter(Boolean);
+    const isShort = /^st\.$/i.test(text);
+    const stop = isShort ? "" : /[.!?;]["”’)]*$/.test(text) ? "." : /[,:]$/.test(text) ? "," : "";
+    const last = tokens.at(-1);
+    // A dash on its own is a pause too.
+    if (words.length === 0 && last && !last.stop) last.stop = ",";
+    for (const [index, word] of words.entries()) {
+      tokens.push({
+        word,
+        text: index === 0 ? text : "",
+        isCapital: /^[^\p{L}]*\p{Lu}/u.test(text),
+        stop: index === words.length - 1 ? stop : "",
+      });
+    }
+  }
+  return tokens;
+}
+
 /** Names that aren't said the way they are written. Add to it freely. */
 const said = new Map(
   Object.entries({
@@ -159,8 +183,8 @@ export function similar(a: string, b: string, atLeast = 0) {
 }
 
 /** Every run of up to `longest` words, with how it sounds. */
-type Run = { from: number; count: number; words: string; sound: string };
-const runsOf = new Map<string, Run[]>();
+type Heard = { from: number; count: number; words: string; sound: string };
+const runsOf = new Map<string, Heard[]>();
 function runsIn(text: string, longest: number) {
   const key = `${longest} ${text}`;
   let runs = runsOf.get(key);
@@ -252,6 +276,259 @@ export function findPlace(versions: string[], names: string[]) {
     names.every((name) => name === first.name || !isSaid(name, version)),
   );
   return isAlone ? first.name : null;
+}
+
+/** Whether the last words are this name, as in "we went to Kiln House". */
+export function endsWith(text: string, name: string) {
+  const own = soundOf(name);
+  const words = wordsOf(text);
+  const longest = Math.min(words.length, wordsOf(name).length + 2);
+  for (let count = 1; count <= longest; count += 1) {
+    if (similar(own, soundOfWords(words.slice(-count))) >= limits.place) return true;
+  }
+  return false;
+}
+
+// Another town can have twenty thousand places, against forty nearby. So a cheap look at the
+// consonants comes first, and only what could be the name is compared by sound. So many names also fit
+// ordinary words by chance, so more is asked of one before it counts as said.
+
+/** Words that say what a place is, not which. A place is found without them, and never by them. */
+const plainThings = new Set(
+  (
+    "restaurant restaurants bar bars pub pubs cafe cafes coffee shop kitchen grill bistro brasserie " +
+    "diner deli bakery takeaway tearoom tearooms tea room rooms house pizza pizzas pizzeria pizzaria " +
+    "napoletana burger burgers kebab kebabs sushi ramen noodle noodles curry tapas thai indian " +
+    "italian chinese japanese korean vietnamese greek turkish spanish mexican lebanese persian " +
+    "french british american cuisine food foods street eatery lounge and the of ltd limited uk " +
+    "place spot somewhere restaurante ristorante trattoria city centre new nice little lovely best " +
+    "amazing brilliant fantastic great good big small old local cute tiny quick lunch dinner " +
+    "breakfast brunch tea drinks drink meal roast pie pies chips fish chicken steak pasta tacos " +
+    "wine beer beers cocktail cocktails cake cakes sandwich sandwiches birthday anniversary date " +
+    "weekend family friends mates work trip market festival called tried visited for with but had " +
+    "really very just then there here where which who what when this my our try went"
+  ).split(" "),
+);
+const isPlain = (word: string) => plainThings.has(word) || small.has(word);
+/** After a name, these are part of it: "Kiln House" isn't "Kiln". */
+const goesOn = new Set(
+  (
+    "house bar kitchen grill bistro brasserie deli diner bakery lounge room rooms tap inn arms corner " +
+    "garden gardens street road lane yard club social shack station tavern market"
+  ).split(" "),
+);
+/** The name of a place can start after one of these. */
+const leadsTo = ["at", "to", "in", "called", "tried", "visited", "from"];
+/** What someone ate can't be where they were. */
+const leadsToFood = ["had", "ate", "for", "got", "having", "ordered", "shared", "loved", "love"];
+
+/** Which group of consonants each letter is in, from "a". 0 is one that is easily missed. */
+const groups = [..."01230120022455012023010202"].map(Number);
+const nameStart = (name: string) => (name.startsWith("The ") ? 4 : 0);
+/**
+ * The consonants of a name in a few numbers: one bit for each two that follow each other. Works
+ * straight from the letters, because tidying a name first would take most of the time.
+ */
+function outline(name: string) {
+  let bits = 0;
+  let before = 0;
+  let found = 0;
+  for (let at = nameStart(name); at < name.length && found < 7; at += 1) {
+    const letter = (name.charCodeAt(at) | 32) - 97;
+    const group = letter >= 0 && letter < 26 ? groups[letter]! : 0;
+    if (group === 0 || group === before) continue;
+    bits |= 1 << (before * 5 + group - 1);
+    before = group;
+    found += 1;
+  }
+  return bits;
+}
+function countBits(bits: number) {
+  let count = 0;
+  for (let left = bits; left !== 0; left &= left - 1) count += 1;
+  return count;
+}
+
+/** A name as people say it: "Rudy's Pizza Napoletana - Peter Street, Leeds" is "rudys". */
+export function shortName(name: string, town = "", isWhole = false) {
+  const words = wordsOf(name.split(/ [-–|@] |[(,|]/)[0]!);
+  const inTown = wordsOf(town);
+  if (words.length > 1 && words[0] === "the") words.shift();
+  const all = words.join(" ");
+  if (isWhole) return all;
+  while (words.length > 1 && (isPlain(words.at(-1)!) || inTown.includes(words.at(-1)!)))
+    words.pop();
+  return words.every(isPlain) ? all : words.join(" ");
+}
+
+const limitsElsewhere = {
+  /** Spelled as it was heard counts as 1. */
+  sure: 0.84,
+  gap: 0.12,
+  /** Close enough to offer. */
+  offer: 0.72,
+  /** For each sound that a name has less than `shortest`. */
+  short: 0.05,
+  /** For a name that goes on after what was said, as "Bill's Spinningfields" after "Bill's". */
+  longer: 0.1,
+};
+/** So many at most are compared by sound. */
+const mostCompared = 200;
+const longestSaid = 5;
+
+type Run = {
+  words: string;
+  sound: string;
+  count: number;
+  /** What `outline` gives. */
+  bits: number;
+  bitCount: number;
+  /** False for "Kiln" in "Kiln House", and for "Salt" in "Smoke & Salt". */
+  isAll: boolean;
+};
+
+/** Every few words that could be the name of a place, by where they stand. */
+function namesIn(versions: string[], atEnd: boolean) {
+  const runs = new Map<string, Run>();
+  for (const version of versions) {
+    const tokens = tokensOf(version);
+    for (let from = 0; from < tokens.length; from += 1) {
+      const before = tokens[from - 1];
+      const isFood = before !== undefined && leadsToFood.includes(before.word);
+      const canStart = from <= 2 ? !isFood : leadsTo.includes(before!.word);
+      if (atEnd ? isFood : !canStart) continue;
+      const joins = before && !before.stop && before.word === "and" ? tokens[from - 2] : before;
+      const isInside =
+        joins !== undefined && !before!.stop && joins.isCapital && !isPlain(joins.word);
+      for (let count = 1; count <= longestSaid && from + count <= tokens.length; count += 1) {
+        const run = tokens.slice(from, from + count);
+        const last = run.at(-1)!;
+        const next = last.stop ? undefined : tokens[from + count];
+        const words = run
+          .map(({ word }) => word)
+          .join(" ")
+          .replace(/^the (?=.)/, "");
+        const isName = !small.has(last.word) && !words.split(" ").every(isPlain);
+        if (isName && (!atEnd || from + count === tokens.length)) {
+          const goesFurther =
+            next !== undefined &&
+            (goesOn.has(next.word) || (next.isCapital && !small.has(next.word)));
+          const isAll = !isInside && !goesFurther;
+          const bits = outline(words);
+          if (!runs.get(words)?.isAll) {
+            const sound = soundOf(words);
+            const length = words.split(" ").length;
+            runs.set(words, {
+              words,
+              sound,
+              count: length,
+              bits,
+              bitCount: countBits(bits),
+              isAll,
+            });
+          }
+        }
+        // A name doesn't go on after a pause.
+        if (last.stop) break;
+      }
+    }
+  }
+  return [...runs.values()];
+}
+
+/** How much of a run's consonants a name has, from 0 to 1. */
+function sharedWith(name: string, own: number, { bits, bitCount, words }: Run) {
+  const both = own & bits;
+  if (bitCount > 2) return both === 0 ? 0 : countBits(both) / bitCount;
+  // Too little to go by, so it has to be spelled the same from the start.
+  if (both !== bits) return 0;
+  const from = nameStart(name);
+  return name.slice(from, from + 3).toLowerCase() === words.slice(0, 3) ? 1 : 0;
+}
+
+/** How many letters are the same at the start, up to 6. */
+function sameStart(name: string, words: string) {
+  const from = nameStart(name);
+  let count = 0;
+  while (count < 6 && count < words.length) {
+    if ((name.charCodeAt(from + count) | 32) !== (words.charCodeAt(count) | 32)) break;
+    count += 1;
+  }
+  return count;
+}
+
+type Said = { name: string; index: number; fit: number; words: number; isWhole: boolean };
+
+/**
+ * The places in another town that someone could have named, the closest first, as indexes in `names`.
+ * They are `sure` when nothing else fits: then one is the place, and more are its branches.
+ * With `atEnd` a name counts only as the last words.
+ */
+export function placesSaid(
+  versions: string[],
+  names: string[],
+  { town, atEnd = false }: { town?: string; atEnd?: boolean } = {},
+): { sure: boolean; places: number[] } {
+  const runs = namesIn(versions, atEnd);
+  const likely: { index: number; share: number; close: Run[] }[] = [];
+  for (let index = 0; runs.length > 0 && index < names.length; index += 1) {
+    const name = names[index]!;
+    const own = outline(name);
+    let share = 0;
+    let close: Run[] | undefined;
+    for (const run of runs) {
+      const part = sharedWith(name, own, run);
+      if (part < 0.5) continue;
+      // Of all that fit, the ones that start with the same letters come first, and then the longer runs.
+      share = Math.max(share, part + sameStart(name, run.words) / 4 + run.bitCount / 100);
+      if (close) close.push(run);
+      else close = [run];
+    }
+    if (close) likely.push({ index, share, close });
+  }
+  likely.sort((a, b) => b.share - a.share);
+
+  const found: Said[] = [];
+  for (const { index, close } of likely.slice(0, mostCompared)) {
+    const name = shortName(names[index]!, town);
+    const words = name.split(" ");
+    const whole = shortName(names[index]!, town, true);
+    let best: Said | undefined;
+    const consider = (own: string, run: Run, cost: number) => {
+      const sound = soundOf(own);
+      const isShort = Math.max(0, shortest - sound.length) * limitsElsewhere.short;
+      const isSame = own === run.words;
+      const fit = (isSame ? 1 : similar(sound, run.sound, limitsElsewhere.offer) - isShort) - cost;
+      const isBetter = !best || fit > best.fit || (fit === best.fit && run.count > best.words);
+      if (fit >= limitsElsewhere.offer && isBetter) {
+        best = { name, index, fit, words: run.count, isWhole: cost === 0 };
+      }
+    };
+    for (const run of close) {
+      const cost = run.isAll ? 0 : limitsElsewhere.longer;
+      consider(name, run, cost);
+      if (whole !== name) consider(whole, run, cost);
+      if (words.length > run.count && run.isAll) {
+        const start = words.slice(0, run.count).join(" ");
+        if (!start.split(" ").every(isPlain)) consider(start, run, limitsElsewhere.longer);
+      }
+    }
+    if (best) found.push(best);
+  }
+  found.sort((a, b) => b.fit - a.fit || b.words - a.words || a.index - b.index);
+  const [first] = found;
+  if (!first) return { sure: false, places: [] };
+  const branches = found.filter(({ name }) => name === first.name);
+  const other = found.find(({ name }) => name !== first.name);
+  // Two names said in full, as in "Green Fig, sorry, I mean Pier Nine", are for a person to choose
+  // from. One inside the other, as "Dairy" in "Old Dairy", isn't.
+  const isClear =
+    first.isWhole &&
+    first.fit >= limitsElsewhere.sure &&
+    (!other ||
+      first.fit - other.fit >= limitsElsewhere.gap ||
+      (first.fit === 1 && ` ${first.name} `.includes(` ${other.name} `)));
+  return { sure: isClear, places: (isClear ? branches : found).map(({ index }) => index) };
 }
 
 /** Takes the AI's place only if it sounds like something that was said. None: ask the person. */

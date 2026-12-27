@@ -2,9 +2,20 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Alert, Keyboard, Linking } from "react-native";
 import { useProfile } from "../account";
+import { loadSmallAreas } from "../areas";
 import { expectedWords, listener, stopListening, type WhyStopped } from "../listening";
-import { checkPlace, closestPlaces, findPlace, plainWords, type WhoWasThere } from "../phone-match";
-import { type Place, type PlaceInfo, today, usePeople, type Want } from "../places";
+import { type Candidate, lookElsewhere, otherTown } from "../other-town";
+import {
+  checkPlace,
+  closestPlaces,
+  findPlace,
+  plainWords,
+  shortName,
+  type WhoWasThere,
+} from "../phone-match";
+import { type Place, today, usePeople, type Want } from "../places";
+import { readyTowns, type SaidArea } from "../spoken-town";
+import type { Position } from "../squares";
 import { useTheme } from "../theme";
 import { askAboutVisit, type NoAnswer, understand, useCanSpeak } from "../voice";
 import { isVoiceOn, turnVoice } from "../voice-choice";
@@ -18,14 +29,7 @@ import {
 } from "../voice-words";
 import type { VisitDraft } from "./visit-form";
 
-/** A place that someone could mean. */
-export type Candidate = {
-  place: PlaceInfo;
-  saved?: Place | Want;
-  metresAway?: number;
-  /** Added by hand, so its name goes nowhere unless it is the one they mean. */
-  isPrivate: boolean;
-};
+export type { Candidate };
 
 type Step =
   | { at: "closed" }
@@ -50,12 +54,21 @@ export function useVoice({
   draft,
   place,
   candidates,
+  saved,
+  area,
   onPlace,
+  onTown,
 }: {
   draft: VisitDraft;
   place?: string;
   candidates: () => Candidate[];
+  /** Your own places, wherever they are. */
+  saved: (Place | Want)[];
+  /** Where the search is looking, unless someone only said it. */
+  area: () => Position | undefined;
   onPlace: (candidate: Candidate) => void;
+  /** Hears which other town was said, when the place in it has to be chosen. */
+  onTown: (area: SaidArea) => void;
 }) {
   const canSpeak = useCanSpeak();
   const isSignedIn = useProfile() !== undefined;
@@ -70,9 +83,9 @@ export function useVoice({
   const [waiting, setWaiting] = useState<string[]>();
 
   // What happens later must see the form and the place as they are by then.
-  const now = useRef({ draft, place, candidates, onPlace, step, words });
+  const now = useRef({ draft, place, candidates, saved, area, onPlace, onTown, step, words });
   useEffect(() => {
-    now.current = { draft, place, candidates, onPlace, step, words };
+    now.current = { draft, place, candidates, saved, area, onPlace, onTown, step, words };
   });
   /** Goes up when someone cancels, starts again or leaves, so that a late answer is dropped. */
   const turn = useRef(0);
@@ -118,6 +131,8 @@ export function useVoice({
     last.current = undefined;
     setProblem(undefined);
     setStep({ at: "starting" });
+    // Ready by the time they have said where it was.
+    if (!place) void loadSmallAreas().then(readyTowns, (error) => console.error(error));
     const near = place ? [place] : names(candidates());
     let answer;
     try {
@@ -177,13 +192,52 @@ export function useVoice({
     await fill(heard);
   };
 
+  const think = () => {
+    if (now.current.step.at === "thinking") return;
+    setStep({ at: "thinking" });
+    AccessibilityInfo.announceForAccessibility(panelWords.thinking);
+  };
+
+  /** The place in the town that they said, when that is somewhere else than the search. */
+  const lookInTown = async (heard: string[], mine: number) => {
+    try {
+      const near = now.current.candidates();
+      const at = now.current.area();
+      const diary = people.map(({ name }) => name);
+      const town = await otherTown(heard, names(near), diary, at);
+      if (!town || mine !== turn.current) return undefined;
+      think();
+      return await lookElsewhere(town, near, now.current.saved);
+    } catch (error) {
+      // The places nearby are still there.
+      console.error(error);
+      return undefined;
+    }
+  };
+
   const fill = async (heard: string[]) => {
     const mine = ++turn.current;
-    const { draft: asked, place: chosen } = now.current;
+    const { draft: asked } = now.current;
     const before = asked.onForm;
     asked.hold(heard[0]!);
-    const could = chosen ? [] : now.current.candidates();
-    const found = findPlace(heard, names(could));
+    const elsewhere = now.current.place ? undefined : await lookInTown(heard, mine);
+    if (mine !== turn.current) return;
+    // They may have picked the place themselves meanwhile.
+    const chosen = now.current.place;
+    const there = chosen ? undefined : elsewhere;
+    if (there && !there.found) {
+      // No name from another town is sent until one is chosen.
+      setWaiting(heard);
+      now.current.onTown(there.area);
+      if (there.could) {
+        return setStep({ at: "which-place", could: there.could.slice(0, fewPlaces) });
+      }
+      setProblem(placeWords.choose);
+      AccessibilityInfo.announceForAccessibility(placeWords.choose);
+      return setStep(closed);
+    }
+    const could = there ? [there.found] : chosen ? [] : now.current.candidates();
+    const found = there ? there.found.place.name : findPlace(heard, names(could));
     const known = chosen ?? found;
     const sent = known ? [known] : names(could.filter(({ isPrivate }) => !isPrivate));
     if (sent.length === 0) {
@@ -194,8 +248,7 @@ export function useVoice({
     }
 
     setWaiting(undefined);
-    setStep({ at: "thinking" });
-    AccessibilityInfo.announceForAccessibility(panelWords.thinking);
+    think();
     const answer = await askAboutVisit(heard, sent, today());
     if (mine !== turn.current) return;
 
@@ -228,9 +281,8 @@ export function useVoice({
     const name = (isAnswer && checkPlace(answer.place, heard, names(could))) || found;
     const fits = could.filter((one) => one.place.name === name);
     if (name && fits.length === 1) {
-      const isHeard = heard.some((version) =>
-        ` ${plainWords(version)} `.includes(` ${plainWords(name)} `),
-      );
+      const spelled = there ? shortName(name, there.town) : plainWords(name);
+      const isHeard = heard.some((version) => ` ${plainWords(version)} `.includes(` ${spelled} `));
       if (isPlaceUnsure || !isHeard) now.current.draft.checkPlace();
       now.current.onPlace(fits[0]!);
       return;

@@ -76,6 +76,8 @@ export const placeWords = {
   other: "Another place",
   /** While what was said waits for a place. */
   choose: "Choose the place to carry on.",
+  /** After "Places", when the search has moved to a town that was said. */
+  near: (town: string) => `near ${town}`,
 };
 
 export const personWords = {

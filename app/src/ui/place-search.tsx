@@ -3,9 +3,10 @@ import { ChevronDown, ChevronRight, MapPin, PencilLine } from "lucide-react-nati
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from "react-native";
 import { type Place, type PlaceInfo, samePlace, usePlaces, useWants, type Want } from "../places";
-import { type Area, distance, mapStart, useSearchArea } from "../search-area";
+import { type Area, distance, mapStart, type OnArea, useSearchArea } from "../search-area";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
+import { placeWords } from "../voice-words";
 import { finds, savePlacesAround, searchUkPlaces } from "../uk-places";
 import { Button } from "./button";
 import { Field } from "./field";
@@ -100,10 +101,13 @@ export function PlaceSearch({
 }: {
   label: string;
   text: string;
-  /** Where a maps app said the place is, or photos were taken. Give it a `key` that changes with it. */
+  /**
+   * Where a maps app or someone's words said the place is, or photos were taken. Give it a `key`
+   * that changes with it.
+   */
   lookFirst?: Area;
   /** Hears where it is looking, once it is. */
-  onArea?: (position: Position | undefined) => void;
+  onArea?: OnArea;
   onText: (text: string) => void;
   onPick: (place: PlaceInfo, saved?: Place | Want) => void;
   onHand: () => void;
@@ -119,7 +123,8 @@ export function PlaceSearch({
   const searched = waiting ? undefined : area;
   const { download, retry } = useDownload(searched);
   const looking = searched?.position;
-  useEffect(() => onArea?.(looking), [onArea, looking]);
+  const around = searched?.around;
+  useEffect(() => onArea?.(looking, around), [onArea, looking, around]);
   // Another search starts from the first few again.
   const search = JSON.stringify([typed, searched?.position]);
   const [asked, setAsked] = useState({ of: search, limit: firstFew });
@@ -132,6 +137,7 @@ export function PlaceSearch({
       chosen: "in the area you chose",
       shared: "near there",
       photos: "near your photos",
+      said: placeWords.near(area.name ?? ""),
       Manchester: "near central Manchester",
     }[area.around];
 
