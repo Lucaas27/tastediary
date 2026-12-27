@@ -7,7 +7,7 @@ import { mild } from "./mild-words.ts";
 import { noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
-const kinds = ["invitations", "comments", "reactions"] as const;
+const kinds = ["invitations", "comments", "reactions", "meals"] as const;
 type Kind = (typeof kinds)[number];
 
 /** In a day, from one person to another. After this many they know to look in the app. */
@@ -34,13 +34,19 @@ notices.put("/me/device", noStore, signedIn, bodyLimit({ maxSize: 1024 }), async
 		token,
 	);
 	const keep = c.env.DB.prepare(
-		"INSERT INTO devices (key_hash, token, invitations, comments, reactions) VALUES (?, ?, ?, ?, ?)",
+		`INSERT INTO devices (key_hash, token, ${kinds.join(", ")}) VALUES (?, ?, ?, ?, ?, ?)`,
 	).bind(c.get("keyHash"), token, ...wanted);
 	await c.env.DB.batch(wanted.includes(1) ? [forget, keep] : [forget]);
 	return c.body(null, 204);
 });
 
-type Device = { token?: unknown; invitations?: unknown; comments?: unknown; reactions?: unknown };
+type Device = {
+	token?: unknown;
+	invitations?: unknown;
+	comments?: unknown;
+	reactions?: unknown;
+	meals?: unknown;
+};
 
 function deviceFrom(sent: unknown) {
 	if (typeof sent !== "object" || sent === null) {
@@ -57,9 +63,8 @@ export const wants = (kind: Kind, who: string) => `EXISTS (SELECT 1 FROM devices
 	JOIN sessions ON sessions.key_hash = devices.key_hash
 	WHERE sessions.person_id = ${who} AND devices.${kind} = 1)`;
 
-type Told = {
-	kind: Kind;
-	list: string;
+/** It is about a list, or else about a meal. */
+type Told = ({ kind: Exclude<Kind, "meals">; list: string } | { kind: "meals"; meal: string }) & {
 	/** Who did it. */
 	from: string;
 	to: string;
@@ -73,8 +78,12 @@ type Told = {
 export const forgetCounts = (db: D1Database) =>
 	db.prepare(`DELETE FROM notice_counts WHERE day < ${today}`);
 
-/** Whether one more may go today, counting it if so. An invitation to the same list goes only once. */
-async function isWithinDay(db: D1Database, { kind, list, from, to }: Told) {
+/** Whether one more may go today, counting it if so. An invitation to the same list goes only
+ * once, and so does the news of a meal. */
+async function isWithinDay(db: D1Database, told: Told) {
+	const { kind, from, to } = told;
+	const once =
+		kind === "meals" ? `meal ${from} ${told.meal}` : kind === "invitations" ? told.list : "";
 	const [, counted] = await db.batch([
 		forgetCounts(db),
 		db
@@ -86,17 +95,54 @@ async function isWithinDay(db: D1Database, { kind, list, from, to }: Told) {
 						WHERE to_id = ?1 AND day = ${today}) < ${mostToOne}
 				ON CONFLICT DO UPDATE SET sent = sent + 1 WHERE invited_to = ''`,
 			)
-			.bind(to, from, kind === "invitations" ? list : ""),
+			.bind(to, from, once),
 	]);
 	return (counted?.meta.changes ?? 0) > 0;
 }
 
+/** Null once the list or the person is gone. */
+async function noticeOf(db: D1Database, told: Told): Promise<Notice | null> {
+	const { kind, from, did, replaces, opens } = told;
+	if (kind === "meals") {
+		const name = await db.prepare("SELECT name FROM people WHERE id = ?").bind(from).first("name");
+		return {
+			// Never where they ate, or how it was. The privacy page promises that.
+			title: "TasteDiary",
+			body: `${typeof name === "string" ? name : "Someone"} ${did}`,
+			thread: "meals",
+			opens: { kind, ...opens },
+		};
+	}
+	const about = await db
+		.prepare(
+			`SELECT lists.name AS list, lists.audience, people.name AS person
+			FROM lists JOIN people ON people.id = ?2 WHERE lists.id = ?1`,
+		)
+		.bind(told.list, from)
+		.first<{ list: string; audience: string; person: string | null }>();
+	if (!about) {
+		return null;
+	}
+	// Whoever is invited hasn't agreed to anything from this list yet.
+	const isSoft = about.audience === "public" || kind === "invitations";
+	const shown = isSoft ? mild : (text: string) => text;
+	return {
+		title: shown(about.list),
+		body: `${shown(about.person ?? "Someone")} ${did}`,
+		thread: told.list,
+		replaces,
+		isQuiet: kind === "reactions",
+		opens: { kind, list: told.list, ...opens },
+	};
+}
+
 /**
- * Tells someone, on every phone of theirs that wants it, what another person did in a list. Whoever
+ * Tells someone, on every phone of theirs that wants it, what another person did in a list,
+ * or that they were tagged in a meal. Whoever
  * calls this checks first that they may see it. A problem here must never spoil what was done.
  */
 export async function tell(env: Cloudflare.Env, told: Told) {
-	const { kind, list, from, to, did, ...more } = told;
+	const { kind, from, to } = told;
 	try {
 		const { results: phones } = await env.DB.prepare(
 			`SELECT devices.token FROM devices JOIN sessions ON sessions.key_hash = devices.key_hash
@@ -112,26 +158,10 @@ export async function tell(env: Cloudflare.Env, told: Told) {
 		) {
 			return;
 		}
-		const about = await env.DB.prepare(
-			`SELECT lists.name AS list, lists.audience, people.name AS person
-			FROM lists JOIN people ON people.id = ?2 WHERE lists.id = ?1`,
-		)
-			.bind(list, from)
-			.first<{ list: string; audience: string; person: string | null }>();
-		if (!about) {
+		const notice = await noticeOf(env.DB, told);
+		if (!notice) {
 			return;
 		}
-		// Whoever is invited hasn't agreed to anything from this list yet.
-		const isSoft = about.audience === "public" || kind === "invitations";
-		const shown = isSoft ? mild : (text: string) => text;
-		const notice: Notice = {
-			title: shown(about.list),
-			body: `${shown(about.person ?? "Someone")} ${did}`,
-			thread: list,
-			replaces: more.replaces,
-			isQuiet: kind === "reactions",
-			opens: { kind, list, ...more.opens },
-		};
 		await Promise.all(
 			phones.map(async ({ token }) => {
 				try {

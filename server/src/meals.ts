@@ -5,8 +5,9 @@
 import { Hono } from "hono";
 import { hashOf } from "./keys.ts";
 import { fieldsOf, forOthers, readRows } from "./list-entries.ts";
+import { tell } from "./notices.ts";
 import { faceFor, openPhoto, photosFor } from "./photo-checks.ts";
-import { isAtMeal, maySeeMeal } from "./safety.ts";
+import { isAtMeal, maySeeMeal, sharesMeals } from "./safety.ts";
 import { noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
@@ -32,7 +33,7 @@ const tagged = `SELECT diary.id AS visit_id, sharing.other_id
 
 /**
  * Notes who these visits are shared with now. It reads the diary as it was kept, so a change that came too
- * late does nothing. Whoever said that they weren't there stays out for as long as the visit is there.
+ * late does nothing. The last step gives whoever wasn't there before. Whoever said that they weren't there stays out for as long as the visit is there.
  */
 export const fileMeals = (db: D1Database, personId: string, ids: Array<string>) =>
 	[
@@ -41,8 +42,36 @@ export const fileMeals = (db: D1Database, personId: string, ids: Array<string>) 
 				OR EXISTS (SELECT 1 FROM diary WHERE diary.person_id = ?1
 					AND diary.id = meal_people.visit_id AND diary.body IS NULL))`,
 		`INSERT INTO meal_people (person_id, visit_id, other_id)
-			SELECT DISTINCT ?1, visit_id, other_id FROM (${tagged}) WHERE true ON CONFLICT DO NOTHING`,
+			SELECT DISTINCT ?1, visit_id, other_id FROM (${tagged}) WHERE true ON CONFLICT DO NOTHING
+			RETURNING visit_id, other_id`,
 	].map((sql) => db.prepare(sql).bind(personId, JSON.stringify(ids)));
+
+/**
+ * Tells those who were just tagged. Only of a meal of the last few days, so that sharing earlier ones
+ * together, or writing up an old one, makes no phone buzz.
+ */
+export async function tellGuests(env: Cloudflare.Env, personId: string, added: Array<unknown>) {
+	const { results } = await env.DB.prepare(
+		`SELECT visit_id AS visit, other_id AS guest FROM meal_people
+		JOIN diary ON diary.person_id = meal_people.person_id AND diary.id = visit_id
+		WHERE meal_people.person_id = ?1 AND not_there = 0 AND ${sharesMeals("?1", "other_id")}
+			AND (visit_id, other_id) IN (SELECT value ->> '$.visit_id', value ->> '$.other_id'
+				FROM json_each(?2))
+			AND date(diary.body ->> '$.visitedOn') BETWEEN date('now', '-2 days') AND date('now', '+1 day')`,
+	)
+		.bind(personId, JSON.stringify(added))
+		.all<{ visit: string; guest: string }>();
+	for (const { visit, guest } of results) {
+		await tell(env, {
+			kind: "meals",
+			meal: visit,
+			from: personId,
+			to: guest,
+			did: "added a meal with you",
+			opens: { person: personId, visit },
+		});
+	}
+}
 
 /** Whether anyone sees the visit in `diary` because they were there. */
 export const isAMeal = `EXISTS (SELECT 1 FROM meal_people WHERE meal_people.person_id = diary.person_id
