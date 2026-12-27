@@ -56,7 +56,7 @@ function tidyScores(scores = readScores()) {
   const ids = new Set(readSharing().people.map(({ id }) => id));
   const next = Object.fromEntries(
     Object.entries(scores)
-      .filter(([, { at }]) => Math.abs(Date.now() - at) < scoresLast)
+      .filter(([, one]) => isFresh(one))
       .sort(([, a], [, b]) => b.at - a.at)
       .slice(0, mostTowns)
       .map(([town, { at, people }]) => [
@@ -67,8 +67,14 @@ function tidyScores(scores = readScores()) {
   if (JSON.stringify(next) !== JSON.stringify(readScores())) keep(scoresPath, next);
 }
 
-/** Asks for the averages around a town. The server isn't told who is eating. */
+const isFresh = ({ at }: { at: number }) => Math.abs(Date.now() - at) < scoresLast;
+
+/**
+ * Asks who still shares, and then for their averages around a town. The server isn't told who is eating.
+ * Someone may have agreed or stopped since this phone last heard.
+ */
 export async function refreshAverages({ latitude, longitude, km }: Around) {
+  await refreshSharing();
   if (readSharing().people.length === 0) return;
   const { people } = (await ask("POST", scoresPath, { latitude, longitude, km })) as Pick<
     Kept[string],
@@ -85,7 +91,8 @@ export function useAverages(town: Around | undefined): Average[] {
   const key = town && townKey(town);
   return useMemo(() => {
     const ids = new Set(people.map(({ id }) => id));
-    return (key ? (scores[key]?.people ?? []) : [])
+    const kept = key ? scores[key] : undefined;
+    return (kept && isFresh(kept) ? kept.people : [])
       .filter(({ id }) => ids.has(id))
       .flatMap(({ id, places }) => places.map((place) => ({ ...place, personId: id })));
   }, [scores, people, key]);

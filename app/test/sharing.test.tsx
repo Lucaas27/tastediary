@@ -1,6 +1,7 @@
-import { act } from "@testing-library/react-native";
+import { act, renderHook } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
 import { signIn } from "../src/account";
+import { db } from "../src/db";
 import { block, leaveBehind } from "../src/safety";
 import {
   answerRequest,
@@ -11,10 +12,12 @@ import {
   makeInvite,
   nameOnPhone,
   readSharing,
+  refreshAverages,
   refreshSharing,
   setNames,
   stopInvites,
   stopSharing,
+  useAverages,
 } from "../src/sharing";
 import { signOutAndClear } from "../src/sync";
 
@@ -169,4 +172,45 @@ it("keeps the same answer when nothing changed, so that nothing is worked out ag
   const before = readSharing();
   await act(refreshSharing);
   expect(readSharing()).toBe(before);
+});
+
+describe("averages around a town", () => {
+  const leeds = { latitude: 53.8, longitude: -1.55, km: 5 };
+  const day = 24 * 60 * 60 * 1000;
+  const kept = () =>
+    JSON.stringify(db.getAllSync("SELECT body FROM answers WHERE path = '/sharing/scores'"));
+  beforeEach(async () => {
+    answers["GET /sharing"] = () => Response.json({ ...nobody, people: [ana] });
+    answers["POST /sharing/scores"] = () =>
+      Response.json({ people: [{ id: "ana", places: [{ overtureId: "olive", score: 9 }] }] });
+    await act(refreshSharing);
+    await act(async () => refreshAverages(leeds));
+  });
+
+  it("stay on the phone, for when there is no signal", () => {
+    expect(kept()).toContain("olive");
+  });
+
+  it("go after a week, although asking again fails", async () => {
+    answers = {};
+    jest.spyOn(Date, "now").mockReturnValue(new Date().getTime() + 8 * day);
+    await act(async () => refreshAverages(leeds).catch(() => undefined));
+    expect(kept()).not.toContain("olive");
+  });
+
+  it("aren't used once they are too old, even before anything is asked", async () => {
+    const { result, rerender } = await renderHook(() => useAverages(leeds));
+    expect(result.current).toHaveLength(1);
+    jest.spyOn(Date, "now").mockReturnValue(new Date().getTime() + 8 * day);
+    await rerender({});
+    const later = await renderHook(() => useAverages(leeds));
+    expect(later.result.current).toEqual([]);
+  });
+
+  it("find out first who still shares, in every town", async () => {
+    answers["GET /sharing"] = () => Response.json(nobody);
+    await act(async () => refreshAverages({ ...leeds, latitude: 51 }));
+    expect(readSharing().people).toEqual([]);
+    expect(kept()).not.toContain("olive");
+  });
 });

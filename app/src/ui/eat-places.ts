@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useProfile } from "../account";
 import { findPublicScores } from "../lists";
-import { refreshAverages } from "../sharing";
+import { refreshAverages, useSharing } from "../sharing";
 import type { PlaceRow } from "../squares";
 import { allPlacesAround, savePlacesAround } from "../uk-places";
 import type { PublicScores } from "../where-to-eat";
@@ -19,6 +19,11 @@ type Heard = { of: EatArea; rows?: PlaceRow[]; scores?: PublicScores; isDone?: b
  */
 export function useEatPlaces(area: EatArea | undefined) {
   const me = useProfile()?.id;
+  // Someone who agrees while the screen is open is asked about too.
+  const sharers = useSharing()
+    .people.map(({ id }) => id)
+    .sort()
+    .join(" ");
   const [heard, setHeard] = useState<Heard>();
   // Each town is asked about once while the screen is open: an answer costs the server a lot of reading.
   const asked = useRef(new Map<string, Promise<PublicScores>>());
@@ -53,7 +58,8 @@ export function useEatPlaces(area: EatArea | undefined) {
     };
     const findAverages = async () => {
       if (!me) return;
-      const key = [me, area.town.latitude, area.town.longitude, area.town.km].join(" ");
+      const { latitude, longitude, km } = area.town;
+      const key = [me, sharers, latitude, longitude, km].join(" ");
       const answer = askedSharers.current.get(key) ?? refreshAverages(area.town);
       askedSharers.current.set(key, answer);
       try {
@@ -73,7 +79,7 @@ export function useEatPlaces(area: EatArea | undefined) {
       open = false;
       clearTimeout(timer);
     };
-  }, [area, me]);
+  }, [area, me, sharers]);
   const now = heard?.of === area ? heard : undefined;
   return {
     rows: now?.rows ?? none,

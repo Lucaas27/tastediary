@@ -77,6 +77,8 @@ let entries: ReturnType<typeof entry>[];
 let isOnline: boolean;
 /** Whoever shares scores, and the averages that they gave. */
 let sharers: { id: string; name: string; photo: null; code: null; names: string[] }[];
+/** For a slow answer about who shares. */
+let sharingComes: Promise<void> | undefined;
 let averages: { id: string; places: { overtureId: string; score: number }[] }[];
 
 beforeEach(() => {
@@ -88,6 +90,7 @@ beforeEach(() => {
   entries = [];
   sharers = [];
   averages = [];
+  sharingComes = undefined;
   asked = [];
   isOnline = true;
   scores = () => Response.json({ places: [], more: false });
@@ -115,6 +118,7 @@ beforeEach(() => {
     if (path === "/sign-in/code") return Response.json({ code: "one-time" });
     if (path === "/sign-in") return Response.json({ key: "secret-key", profile });
     if (path === "/sharing") {
+      await sharingComes;
       return Response.json({ people: sharers, requests: [], asked: [], links: 0, hidden: [] });
     }
     if (path === "/sharing/scores") return Response.json({ people: averages });
@@ -391,6 +395,43 @@ describe("someone who shares scores", () => {
     expect(await button(hers)).toBeOnTheScreen();
     jest.spyOn(Date, "now").mockReturnValue(new Date().getTime() + 7 * 24 * 60 * 60 * 1000 + 1);
     await act(async () => void (await refreshSharing().catch(() => undefined)));
+    const kept = db.getAllSync<{ body: string }>("SELECT body FROM answers");
+    expect(JSON.stringify(kept)).not.toContain("Noodle Yard");
+  });
+
+  it("is asked about although the phone hadn't heard of them before it opened", async () => {
+    sharers = [];
+    await act(refreshSharing);
+    sharers = [pri];
+    let come = () => {};
+    sharingComes = new Promise((resolve) => (come = resolve));
+    await renderRouter("./src/app", { initialUrl: "/where-to-eat" });
+    await act(async () => come());
+    await pick();
+    expect(await button(hers)).toBeOnTheScreen();
+  });
+
+  it("goes, with every score, when this screen hears that it stopped", async () => {
+    await open();
+    await button(/^Noodle Yard/);
+    sharers = [];
+    averages = [];
+    await renderRouter("./src/app", { initialUrl: "/where-to-eat" });
+    await press(/^Just me/);
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: /^Priya/ })).toBeNull());
+    const kept = db.getAllSync<{ body: string }>("SELECT body FROM answers");
+    expect(JSON.stringify(kept)).not.toContain("Noodle Yard");
+  });
+
+  it("doesn't count with scores from over a week ago, when there is no signal", async () => {
+    await open();
+    await button(/^Noodle Yard/);
+    isOnline = false;
+    jest.spyOn(Date, "now").mockReturnValue(new Date().getTime() + 8 * 24 * 60 * 60 * 1000);
+    await renderRouter("./src/app", { initialUrl: "/where-to-eat" });
+    await pick();
+    await button(/^2 of you/);
+    expect(screen.queryByRole("button", { name: /Priya gave/ })).toBeNull();
     const kept = db.getAllSync<{ body: string }>("SELECT body FROM answers");
     expect(JSON.stringify(kept)).not.toContain("Noodle Yard");
   });
