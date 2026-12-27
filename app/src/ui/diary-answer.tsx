@@ -4,7 +4,7 @@ import { Pressable, SectionList, StyleSheet, View } from "react-native";
 import { answerWords, askLabel, askWords, closeLine, notesLine } from "../ask-words";
 import { answerTo, type Close } from "../diary-answer";
 import { type Question, without } from "../diary-question";
-import { sameName } from "../names";
+import { eachName, sameName } from "../names";
 import { type Entry, toPounds, usePeople } from "../places";
 import { useTheme } from "../theme";
 import { Button } from "./button";
@@ -57,7 +57,7 @@ export function DiaryAnswer({
   const asked = filters.filter(({ type }) => type === "person");
   const [who] = asked;
   const person =
-    asked.length === 1 && who?.type === "person" && who.names.length === 1
+    asked.length === 1 && who?.type === "person" && eachName(who.names).length === 1
       ? known.find(({ name }) => sameName(name, who.names[0]!))
       : undefined;
   const change = (next: Question) =>

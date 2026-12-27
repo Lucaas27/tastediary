@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable } from "react-native";
 import { eachName, sameName } from "../names";
+import { pageOf } from "../people";
 import { listed, usePeople } from "../places";
 import { useTheme } from "../theme";
 import { PersonRow } from "./person-row";
@@ -12,7 +13,6 @@ import { Text } from "./text";
 export function WhoWith({ people }: { people: string[] }) {
   const { colours } = useTheme();
   const router = useRouter();
-  const known = usePeople();
   const [isAsking, setIsAsking] = useState(false);
   const names = eachName(people);
   const close = () => setIsAsking(false);
@@ -20,13 +20,11 @@ export function WhoWith({ people }: { people: string[] }) {
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityHint="Shows your visits together"
-        accessibilityLabel={`With ${listed(names)}`}
-        onPress={() =>
-          names.length === 1
-            ? router.push({ pathname: "/with", params: { name: names[0]! } })
-            : setIsAsking(true)
+        accessibilityHint={
+          names.length === 1 ? "Shows your visits together" : "Asks whose visits to show"
         }
+        accessibilityLabel={`With ${listed(names)}`}
+        onPress={() => (names.length === 1 ? router.push(pageOf(names[0]!)) : setIsAsking(true))}
         style={({ pressed }) => ({
           minHeight: 44,
           justifyContent: "center",
@@ -42,15 +40,21 @@ export function WhoWith({ people }: { people: string[] }) {
       </Pressable>
       {isAsking ? (
         <Sheet title="Who was there" onClose={close}>
-          {names.map((name) => (
-            <PersonRow
-              key={name}
-              person={known.find((one) => sameName(one.name, name)) ?? { name, visits: 1 }}
-              onPress={close}
-            />
-          ))}
+          <Everyone names={names} onPress={close} />
         </Sheet>
       ) : null}
     </>
   );
+}
+
+/** Only once asked for, because counting everyone's visits takes a moment, and a place has many of these. */
+function Everyone({ names, onPress }: { names: string[]; onPress: () => void }) {
+  const known = usePeople();
+  return names.map((name) => (
+    <PersonRow
+      key={name}
+      person={known.find((one) => sameName(one.name, name)) ?? { name, visits: 1 }}
+      onPress={onPress}
+    />
+  ));
 }

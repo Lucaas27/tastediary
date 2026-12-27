@@ -105,6 +105,17 @@ describe("opening it from a name", () => {
     expect(screen.getByText("1 visit together")).toBeOnTheScreen();
   });
 
+  it.each(["Sam %41", "Kit 50%20", "100%"])(
+    "isn't misled by a code in the name %j",
+    async (name) => {
+      visited("Corner Cup", "2026-03-02", [name]);
+      await openPlace();
+      await press(`With ${name}`);
+      expect(await screen.findByRole("header", { name })).toBeOnTheScreen();
+      expect(screen.getByText("1 visit together")).toBeOnTheScreen();
+    },
+  );
+
   it("goes there from the person you go out with most", async () => {
     for (const day of [1, 2, 3, 4, 5]) visited("Corner Cup", `2026-03-0${day}`, ["Sam"]);
     await open("/taste");
@@ -136,5 +147,15 @@ describe("opening it from a name", () => {
     });
     await press("Sam, 2 visits together");
     expect(screen).toHavePathname("/with");
+  });
+
+  it("offers it when their name is written in two ways", async () => {
+    visited("Corner Cup", "2026-03-02", ["Sam"]);
+    visited("Noodle Arch", "2026-03-01", ["sam"]);
+    await search("When did I go out with Sam?");
+    await fireEvent(screen.getByLabelText("Search your diary"), "submitEditing", {
+      nativeEvent: { text: "When did I go out with Sam?" },
+    });
+    expect(await screen.findByLabelText("Sam, 2 visits together")).toBeOnTheScreen();
   });
 });
