@@ -131,31 +131,44 @@ export function useAverages(town: Around | undefined): Average[] {
 
 export const mealsPath = "/meals";
 /** What `meals.ts` keeps, with when the server last answered. */
-export type KeptMeals<Meal extends { personId: string } = { personId: string }> = {
+type OfAuthor = {
+  personId: string;
+  /** The key that you both had when the server gave it. */
+  agreement?: string | null;
+};
+export type KeptMeals<Meal extends OfAuthor = OfAuthor> = {
   meals: Meal[];
   asOf?: number;
 };
 
+/** Whether its author still shares it. Agreeing again after a stop doesn't bring old meals back. */
+export const isStillShared = ({ personId, agreement }: OfAuthor, people: Sharer[]) =>
+  people.some((one) => one.id === personId && sharesMeals(one) && one.agreement === agreement);
+
 /** Lets go of meals whose author no longer shares them. */
-function tidyMeals() {
+export function tidyMeals() {
   const kept = recall<KeptMeals>(mealsPath);
   if (!kept) return;
-  const ids = new Set(
-    readSharing()
-      .people.filter(sharesMeals)
-      .map(({ id }) => id),
-  );
-  const meals = kept.meals.filter(({ personId }) => ids.has(personId));
+  const { people } = readSharing();
+  const meals = kept.meals.filter((meal) => isStillShared(meal, people));
   if (meals.length < kept.meals.length) keep(mealsPath, { ...kept, meals });
 }
 
+// Counts every question and every change, in order. An answer to an older question than the last thing that
+// counted comes too late: it would bring back someone who stopped or was blocked.
+let asked = 0;
+let settled = 0;
+
 export async function refreshSharing() {
+  const mine = ++asked;
   tidyScores();
   const answer = (await ask("GET", path)) as Omit<Sharing, "people" | "requests" | "asked"> & {
     people: Raw<Sharer>[];
     requests: Raw<Request>[];
     asked: Raw<{ id: string; name: string }>[];
   };
+  if (mine < settled) return;
+  settled = mine;
   const before = readSharing();
   const next: Sharing = {
     people: eachNameOnce(
@@ -197,6 +210,7 @@ function eachNameOnce(people: Sharer[], before: Sharer[]): Sharer[] {
 
 async function change(method: string, to: string, body?: object) {
   const answer = await ask(method, `${path}${to}`, body);
+  settled = ++asked;
   // It worked by now, so nothing may look as if it hadn't. The next page to open asks again.
   await refreshSharing().catch(() => undefined);
   return answer;
@@ -267,14 +281,19 @@ export const agreeToMeals = (id: string) => change("PUT", `/people/${id}/meals`)
 export const setNames = (id: string, names: string[]) => change("PUT", `/people/${id}`, { names });
 
 /** Ends it for both. */
-export const stopSharing = (id: string) => change("DELETE", `/people/${id}`);
+export async function stopSharing(id: string) {
+  await change("DELETE", `/people/${id}`);
+  // Also when the server couldn't be asked again.
+  forgetSharer(id);
+}
 
 /** Keeps the score of a real place to yourself, or shares it again. */
 export const hideScore = (place: string, hidden: boolean) =>
   change("PUT", "/hidden", { place, hidden });
 
-/** Takes someone who was blocked out of what this phone keeps, as the server did with its own. */
+/** Takes someone who was blocked, or stopped, out of what this phone keeps, as the server did with its own. */
 export function forgetSharer(personId: string) {
+  settled = ++asked;
   const sharing = readSharing();
   const others = <T extends { id: string }>(all: T[]) => all.filter(({ id }) => id !== personId);
   keep(path, {

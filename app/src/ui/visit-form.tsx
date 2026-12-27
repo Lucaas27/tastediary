@@ -68,6 +68,8 @@ import type { Voice } from "./use-voice";
 /** How many ideas show before opening the sheet with all of them. */
 const fewIdeas = 4;
 
+const checkPeople = "Check who was there to save";
+
 /**
  * Everything typed and picked so far, for a new visit or one being changed. A list is ticked for
  * someone only when they started from that list. `kept` is one that is picked up again.
@@ -105,7 +107,11 @@ export function useVisitDraft(
   const lists = useListTicks(visit?.lists, fromList, kept?.ticked);
   const seenBy = whoSees(people, useSharing().people, visit);
 
-  const [checks, setChecks] = useState(noChecks);
+  const [checks, setChecks] = useState<Checks>({ ...noChecks, people: kept?.guessed ?? [] });
+  /** Whether saving would show the visit to someone whose name was only guessed. */
+  const mustCheckPeople = seenBy.tagged.some(({ name }) =>
+    checks.people.some((one) => sameName(one, name)),
+  );
   /** The dishes that voice put on the form, to learn from once the visit is saved. */
   const [filled, setFilled] = useState<Filled[]>(kept?.filled ?? []);
   /** Words that aren't on the form yet. They go in the note if the app ends before they are. */
@@ -256,6 +262,7 @@ export function useVisitDraft(
       // It may be picked up again on another day.
       visitedOn: visitedOn ?? today(),
       people,
+      ...(checks.people.length > 0 && { guessed: checks.people }),
       note: addToNote(note, held),
       shareNote,
       ticked: lists.ticked,
@@ -271,7 +278,9 @@ export function useVisitDraft(
             ? noteTooLong
             : photos.adding
               ? "Adding photos…"
-              : undefined,
+              : mustCheckPeople
+                ? checkPeople
+                : undefined,
     details: {
       dishes: dishes.names,
       dishRatings: dishes.ratings,
@@ -350,6 +359,8 @@ export function VisitForm({
         .filter((name) => !dishes.names.some((dish) => sameName(dish, name)))
         .slice(0, fewIdeas);
   const { checks } = draft;
+  /** Everything else is ready, so the button opens the names. */
+  const isCheckNext = draft.missing === checkPeople;
   const mustLook = (field: CheckedField) => checks.fields.includes(field);
   const openSheet = (sheet: "day" | "people" | "kind" | "dishes") => {
     Keyboard.dismiss();
@@ -692,8 +703,14 @@ export function VisitForm({
             <Button
               label={draft.missing ?? action}
               tone={draft.missing ? "card" : "accent"}
-              disabled={draft.missing !== undefined && draft.score !== undefined}
-              onPress={draft.score === undefined ? showScore : onSave}
+              disabled={draft.missing !== undefined && draft.score !== undefined && !isCheckNext}
+              onPress={
+                draft.score === undefined
+                  ? showScore
+                  : isCheckNext
+                    ? () => setOpen("people")
+                    : onSave
+              }
               style={{ flex: 1, borderRadius: 18 }}
             />
             {voice ? <VoiceButton voice={voice} isSmall /> : null}

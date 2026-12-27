@@ -9,7 +9,7 @@ import { recall, refreshLists } from "../src/lists";
 import { refreshMeals } from "../src/meals";
 import { reloadPlaces, saveVisit } from "../src/places";
 import { leaveBehind } from "../src/safety";
-import { refreshSharing } from "../src/sharing";
+import { readSharing, refreshSharing, stopSharing } from "../src/sharing";
 import { signOutAndClear } from "../src/sync";
 import { upToThree } from "../src/tagging";
 
@@ -242,6 +242,68 @@ describe("a meal", () => {
     await act(refreshMeals);
     expect(keptMeals()).toEqual(["good"]);
   });
+});
+
+describe("an answer that comes too late", () => {
+  /** Holds back the next answer to this, and gives the one from now when it is let go. */
+  const heldBack = async (what: string, ask: () => Promise<void>) => {
+    let release!: (response: Response) => void;
+    const usual = answers[what]!;
+    const old = await usual();
+    answers[what] = () => new Promise((resolve) => (release = resolve));
+    const running = ask();
+    await waitFor(() => expect(release).toBeDefined());
+    answers[what] = usual;
+    return () =>
+      act(async () => {
+        release(old);
+        await running;
+      });
+  };
+  beforeEach(() => {
+    meals = [meal("one")];
+    answers["DELETE /sharing/people/ana"] = () => {
+      sharing.people = [];
+      return done();
+    };
+  });
+
+  it("doesn't bring back meals after sharing stopped", async () => {
+    const letGo = await heldBack("GET /meals", refreshMeals);
+    await act(async () => void (await stopSharing("ana")));
+    await letGo();
+    expect(keptMeals() ?? []).toEqual([]);
+  });
+
+  it("doesn't bring back the person after sharing stopped", async () => {
+    const letGo = await heldBack("GET /sharing", refreshSharing);
+    await act(async () => void (await stopSharing("ana")));
+    await letGo();
+    expect(readSharing().people).toEqual([]);
+  });
+
+  it("doesn't bring back someone who was blocked", async () => {
+    const letGo = await heldBack("GET /sharing", refreshSharing);
+    sharing.people = [];
+    await act(() => leaveBehind("ana"));
+    await letGo();
+    expect(readSharing().people).toEqual([]);
+  });
+
+  it("isn't needed for sharing to stop on this phone", async () => {
+    delete answers["GET /sharing"];
+    await act(async () => void (await stopSharing("ana")));
+    expect(readSharing().people).toEqual([]);
+  });
+});
+
+it("hides meals from before two people stopped and agreed again", async () => {
+  meals = [meal("one")];
+  await act(refreshMeals);
+  sharing.people = [{ ...ana, agreement: "another key" }];
+  delete answers["GET /meals"];
+  await act(async () => void (await refreshMeals().catch(() => undefined)));
+  expect(keptMeals()).toEqual([]);
 });
 
 describe("someone who wasn't there", () => {

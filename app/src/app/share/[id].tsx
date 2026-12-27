@@ -292,7 +292,8 @@ function OwnList({ list: given, onLeaving }: { list?: SharedList } & Leaving) {
         />
       )}
       <Text size={15} colour={colours.muted} style={{ lineHeight: 22 }}>
-        Nobody sees your prices or who you were with. They see a visit’s note only if you share it.
+        People in this list never see your prices or who you were with. They see a visit’s note only
+        if you share it.
         {audience === "public" ? " On a public list, anyone can read a note you share." : ""}
       </Text>
       {list ? <Danger label="Delete list" busy={busy} onPress={() => askToDelete(list)} /> : null}

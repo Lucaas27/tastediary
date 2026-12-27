@@ -5,6 +5,7 @@ import type { Group } from "./list-places";
 import { ask, keep, type Member, recall, subscribe } from "./lists";
 import { isRecord, isVisit, isPlace, type SavedPlace, type SavedVisit } from "./records";
 import {
+  isStillShared,
   type KeptMeals,
   mealsPath,
   nameOnPhone,
@@ -12,6 +13,7 @@ import {
   refreshSharing,
   type Sharer,
   sharesMeals,
+  tidyMeals,
   useSharing,
 } from "./sharing";
 
@@ -22,6 +24,8 @@ import {
 export type Meal = {
   /** Whose visit it is. */
   personId: string;
+  /** The key that you both had when it came. See `isStillShared`. */
+  agreement?: string | null;
   id: string;
   place: Omit<SavedPlace, "id" | "createdAt">;
   visit: Pick<SavedVisit, "visitedOn" | "score" | "dishes" | "photos" | "note"> & {
@@ -84,8 +88,9 @@ let settled = 0;
 export async function refreshMeals() {
   const mine = ++asked;
   await refreshSharing();
+  const { people } = readSharing();
   const meals: Meal[] = [];
-  for (let after = ""; readSharing().people.some(sharesMeals);) {
+  for (let after = ""; people.some(sharesMeals);) {
     const page = (await ask("GET", `${mealsPath}${after}`)) as { meals: RawMeal[]; more: boolean };
     meals.push(...page.meals.flatMap(mealFrom));
     const last = page.meals.at(-1);
@@ -94,7 +99,13 @@ export async function refreshMeals() {
   }
   if (mine < settled) return;
   settled = mine;
-  keep(mealsPath, { meals, asOf: Math.floor(Date.now() / 1000) } satisfies Kept);
+  const withKey = meals.map((meal) => ({
+    ...meal,
+    agreement: people.find(({ id }) => id === meal.personId)?.agreement,
+  }));
+  keep(mealsPath, { meals: withKey, asOf: Math.floor(Date.now() / 1000) } satisfies Kept);
+  // Someone may have stopped while this was on its way.
+  tidyMeals();
 }
 
 function change(next: (meals: Meal[]) => Meal[]) {
@@ -138,10 +149,10 @@ export async function sayNotThere(meal: Pick<Meal, "personId" | "id">) {
 export function useMeals() {
   const { meals, asOf } = useSyncExternalStore(subscribe, readMeals);
   const { people } = useSharing();
-  return useMemo(() => {
-    const ids = new Set(people.filter(sharesMeals).map(({ id }) => id));
-    return { meals: meals.filter(({ personId }) => ids.has(personId)), asOf };
-  }, [meals, asOf, people]);
+  return useMemo(
+    () => ({ meals: meals.filter((meal) => isStillShared(meal, people)), asOf }),
+    [meals, asOf, people],
+  );
 }
 
 /** Who was there, whose visit it is first, for the parts of a screen that name people. */

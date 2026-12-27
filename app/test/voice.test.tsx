@@ -10,6 +10,7 @@ import { readAccount, signIn } from "../src/account";
 import { loadSmallAreas } from "../src/areas";
 import { db } from "../src/db";
 import { learnedNames, readLearned } from "../src/learned-dishes";
+import { keep } from "../src/lists";
 import { reloadPlaces, saveVisit } from "../src/places";
 import { readRecords } from "../src/records";
 import { forgetChosenArea, mapStart } from "../src/search-area";
@@ -1059,6 +1060,48 @@ describe("a place in another town", () => {
     await waitFor(() =>
       expect(JSON.stringify(readSetting("draft"))).toContain("Crooked Lantern in Exeter"),
     );
+  });
+});
+
+describe("someone you share meals with, whose name was only guessed", () => {
+  const ana = {
+    id: "ana",
+    name: "Ana Reed",
+    code: null,
+    photo: null,
+    names: ["Ana"],
+    meals: { mine: true, theirs: true },
+    agreement: "key",
+  };
+  const share = () =>
+    act(() => keep("/sharing", { people: [ana], requests: [], asked: [], links: 0, hidden: [] }));
+  beforeEach(() => {
+    // It has their name from an earlier visit, and heard something close to it.
+    saveVisit({ place: { name: "Old Cup", kind: "Coffee" }, score: 7, people: ["Ana"] });
+    read = () => Response.json({ ...answer, score: 8, people: ["Anna"] });
+  });
+  const visitWithNew = () => readRecords().visits.at(-1)!;
+
+  it("sees the meal only after someone looked at the name", async () => {
+    await openForm();
+    await share();
+    await speak("An eight, with Anna");
+    const before = readRecords().visits.length;
+    await press("Check who was there to save");
+    expect(readRecords().visits).toHaveLength(before);
+    expect(screen.getByRole("header", { name: "Who was there?" })).toBeOnTheScreen();
+    await press("Done");
+    await press("Save visit");
+    await waitFor(() => expect(readRecords().visits).toHaveLength(before + 1));
+    expect(visitWithNew().sharedWith).toMatchObject([{ id: "ana" }]);
+  });
+
+  it("must still be looked at in a visit that is picked up again", async () => {
+    await openForm();
+    await share();
+    await speak("An eight, with Anna");
+    await button("Check who was there to save");
+    await waitFor(() => expect(readSetting("draft")).toContain('"guessed":["Ana"]'));
   });
 });
 

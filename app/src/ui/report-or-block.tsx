@@ -1,7 +1,7 @@
 import { Ellipsis } from "lucide-react-native";
 import { useState } from "react";
 import { block, leaveBehind } from "../safety";
-import { useSharing } from "../sharing";
+import { sharesMeals, useSharing } from "../sharing";
 import { onPicture } from "../theme";
 import { useConfirm } from "./confirm";
 import { type Choice, useChoices } from "./dots";
@@ -17,7 +17,7 @@ export function useReportOrBlock(
   /** What else the button offers, first. The button is then called "More about". */
   others: Choice[] = [],
 ) {
-  const isSharing = useSharing().people.some((one) => one.id === id);
+  const sharer = useSharing().people.find((one) => one.id === id);
   const choose = useChoices();
   const confirm = useConfirm();
   const { busy, problem, run } = useWork();
@@ -29,7 +29,7 @@ export function useReportOrBlock(
   const askToBlock = () =>
     confirm(
       `Block ${name}?`,
-      `You won’t see each other’s lists, visits, scores or comments anywhere in TasteDiary.\n\n${name} leaves your lists, and you leave ${name}’s.${isSharing ? " You stop sharing scores." : ""} Unblocking doesn’t undo that.`,
+      `You won’t see each other’s lists, visits, meals, scores or comments anywhere in TasteDiary.\n\n${name} leaves your lists, and you leave ${name}’s.${sharer ? ` You stop sharing ${sharesMeals(sharer) ? "meals and scores" : "scores"}.` : ""} Unblocking doesn’t undo that.`,
       "Block",
       () =>
         run(async () => {

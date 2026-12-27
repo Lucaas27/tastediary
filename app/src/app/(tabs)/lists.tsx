@@ -158,8 +158,8 @@ export default function ListsScreen() {
               <ListsNeedAccount />
             ) : !isEmpty ? (
               <Text size={15} colour={colours.muted} style={{ lineHeight: 22 }}>
-                Everything you log goes in your diary, which only you see. You choose what goes in
-                the other lists.
+                Everything you log goes in your diary, which only you see, apart from meals you tag
+                someone in. You choose what goes in the other lists.
               </Text>
             ) : asking ? (
               <Text accessibilityLiveRegion="polite" colour={colours.muted}>

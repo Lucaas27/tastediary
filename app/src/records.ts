@@ -26,7 +26,7 @@ export type SavedVisit = {
   noteShared?: boolean;
   dishes: string[];
   /**
-   * How the dishes were, for their owner only. One for a dish that isn't on the visit any more means
+   * How the dishes were, for their owner and those tagged in the meal. One for a dish that isn't on the visit any more means
    * nothing: an older app took the dish off. Missing from what an older app saved. This one always
    * says so, even when there are none, because the server keeps what isn't mentioned.
    */

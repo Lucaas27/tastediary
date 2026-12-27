@@ -1,8 +1,8 @@
 import { plainName, sameName } from "./names";
 import type { Place, Visit } from "./places";
 
-// How someone found each dish they had. Only they ever see it: the server gives nobody else a visit's
-// `dishRatings`, and `server/test/dish-ratings.test.ts` proves it.
+// How someone found each dish they had. Only they see it, and those they tagged in that meal. Lists never
+// have it, and `server/test/dish-ratings.test.ts` proves it.
 //
 // The diary is read with this while the app starts, so it must not import `places.ts`, except for types.
 
