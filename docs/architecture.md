@@ -207,6 +207,17 @@ Blocking, reporting and the softer words are in `server/src/safety.ts`, `server/
 
 Anything that gives one person a photo of another's, or its name, must also use the rule in `server/src/photo-checks.ts`. When checks are on, others get only photos that Google has cleared, and a photo's author gets `hiddenPhotos` or `photoHidden`, which say why others don't see it. Triggers note each photo that others could see in `photo_checks`, and it is checked after the answer to the phone, or by the job that runs every minute on the live server. The test server has no such job, so there a photo that couldn't be checked waits until someone saves something. Checks are off until `check-photos` switches them on: see [Reports](safety.md) and [the decision](adr/2026-12-26-a-computer-checks-shared-photos.md).
 
+## Surprise dinners
+
+Someone plans a dinner in the app and sends a link. The guest opens it in a browser, without the app or an account. It is off on the live server until `SURPRISES` in `server/cloudflare.config.ts` is "on". While it is off, the routes answer as if they didn't exist, and `/surprise` says that the link doesn't work.
+
+1. `server/src/surprises.ts` keeps the plan and gives the phone a code, once. The database holds only its hash. The code comes after the `#` in `/surprise#CODE`, as in an invitation to a list.
+2. The page (`server/src/surprise-page.ts`) is the same for everyone and reads nothing from the database. Its script sends the code in a body to `/surprises/look`, and asks again when a clue opens and at dinner time.
+3. **The place, its address and its kind don't leave the server for the guest before dinner time.** `invitationFrom` names each thing that a guest gets. The page always holds the drawings for every kind of place, so it gives nothing away. `server/test/surprises.test.ts` looks through every answer for them, up to a second before dinner and over both changes of the clocks. Keep it that way when you add a field.
+4. Times are UK times (`server/src/surprise-times.ts`). The second clue opens at 9:00 two days before, and the third at 9:00 the day before.
+5. A guess goes with the latest open clue that has none. Nobody can change it.
+6. The link stops 7 days after dinner. `forgetSurprises` then deletes the row at the next of three checks a day. Links of someone suspended or banned stop at once, and work again if that is lifted.
+
 ## The Terms and Conditions
 
 The code calls the Terms and Conditions the rules. They are a page on the server, `/terms` (`server/src/rules-page.ts`). `/me` says which version someone still has to accept, and the app's `/rules` screen sends their yes to `/me/rules`. `server/src/rules.ts` refuses what they can't do in public before that, and the app then opens the screen. See [the decision](adr/2026-12-25-rules-come-before-public.md), and [old versions](old-versions.md) for those that can't ask.
@@ -344,6 +355,8 @@ They are far above what anyone does by hand, and stop one person or script from 
 | People in a list | 10, with those who were asked |
 | Unused links for a list | 20, for 14 days each |
 | Comments on a visit in a list | 200, of which the last 50 are for people in the list, and 20 from anyone else |
+| Surprise dinners | 20 to come for each person, and 100 with those of the last week. Up to 60 days ahead |
+| Opening a surprise dinner, or guessing | 30 a minute from one internet address, together with looking at an invitation |
 | Reading public lists, the people in them and the scores of places | 120 a minute for each person, without the photos |
 | Lists of one person in a search around a town | 3, those that come first |
 | Reports | 10 a day for each person, and 10 more that a child may be in danger. The same thing reported again by the same person counts as one. |
@@ -353,6 +366,6 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Messages from Contact us | 3 a minute from one internet address, and 20 in all. What the first turns down doesn't count for the second. |
 | Codes for signing in | 10 a minute from one internet address |
 | Files of UK places | 300 a minute from one internet address. A move of the map asks for up to nine |
-| `/health`, `/join`, `/privacy`, `/help`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
+| `/health`, `/join`, `/surprise`, `/privacy`, `/help`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
 
 A whole IPv6 network, a /64, counts as one internet address. The server reads the address to count and never logs or saves it. Cloudflare counts in each of its locations separately, and only roughly. We tried it on the test server: a steady stream over one connection was held back, but hundreds of requests over new connections all got through. So these slow a careless script down, and don't stop a determined one.

@@ -28,6 +28,7 @@ A simulated one can't prove these.
 - [ ] Every screen added since version 1.23, in dark and light.
 - [ ] Saving a place by sharing it from another app, and the line about places near you.
 - [ ] An invitation link opens the app by itself. See "Trying a link" in [Our own address](our-own-address.md).
+- [ ] The page of a surprise dinner in Safari on an iPhone, with VoiceOver and with the largest text, before and after dinner time.
 - [ ] Logging a visit by voice: the question about the microphone, Apple's download, live words, a phone call, headphones, and music that carries on afterwards. A simulated iPhone can't listen.
 - [ ] Every main screen with VoiceOver.
 - [ ] A photo sent to the account has lost its location. The rest of the checklist is in [Privacy promises](privacy-promises.md).
@@ -45,6 +46,7 @@ Everything with the name in it waits for the first line: the address, the store 
 
 - [ ] Open Google sign-in to everyone. First check what Google asks for today, such as a home page and a privacy policy at our own address.
 - [ ] Change the invitation page, which says that only invited testers can get the app (`server/src/join-page.ts`).
+- [ ] Change the page of a surprise dinner, which says that TasteDiary is coming soon: `aboutTheApp` in `server/src/surprise-page.ts`.
 - [ ] Make the Update button open the App Store. See "At launch" in [Old versions](old-versions.md).
 - [ ] Read every sentence of the privacy policy again. Each must still be true.
 

@@ -151,6 +151,17 @@ Hidden until it is switched on. A button at the top of Discover.
 - "Suggest something else" leaves out the dishes it already showed.
 - "I'm having these" opens the diary with that meal at the top. Tap it to log it, with the place and the dishes filled in. It stays until you log it or dismiss it, and from the next day on it asks how it was.
 
+### Surprise dinner
+
+Hidden until it is switched on.
+
+- You choose the place, the day, the time and where to meet, and write up to three clues and an extra one. You get a link to send. Planning needs an account.
+- Your guest opens the link in a browser, without the app. They see who it is from, when and where to meet, how long is left, and a clue a day. The first is open from the start.
+- They can guess once for each clue. You see their guesses, and so does anyone with the link.
+- At dinner time the lid comes off: the place, its address and "Open in Maps". Before that, the page can't show it, because our server doesn't send it.
+- The extra clue shows only in the app.
+- The link works for anyone who has it, until a week after the dinner. Then we delete everything about it.
+
 ### 5. Taste
 
 What your diary says about you. The phone works it out from your own visits, and only you see it.

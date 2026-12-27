@@ -31,6 +31,8 @@ import { endSuspensions, forgetLog } from "./safety-actions.ts";
 import { notTooOld } from "./too-old.ts";
 import { isBrowsing, missing, site } from "./site.ts";
 import { siteFilm } from "./site-film.ts";
+import { surprisePage } from "./surprise-page.ts";
+import { forgetSurprises, surprises } from "./surprises.ts";
 import { voice } from "./voice.ts";
 import { byVoice } from "./voice-limits.ts";
 
@@ -43,6 +45,7 @@ const webPages = new Set([
 	"/where-should-i-eat",
 	"/surprise-dinner",
 	"/join",
+	"/surprise",
 	"/privacy",
 	"/terms",
 	"/rules",
@@ -82,6 +85,7 @@ app.get("/health", notTooManyPages, async (c) => {
 app.route("/places", places);
 app.route("/diary", diary);
 app.route("/", joinPage);
+app.route("/", surprisePage);
 app.route("/", appLinks);
 app.use("/privacy", notTooManyPages);
 app.route("/", privacyPage);
@@ -105,6 +109,7 @@ app.route("/", contact);
 app.route("/", notices);
 app.route("/", voice);
 app.route("/", order);
+app.route("/", surprises);
 
 app.notFound((c) => (isBrowsing(c) ? missing(c) : c.json({ error: "not_found" }, 404)));
 
@@ -138,6 +143,8 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 	}
 	const problems: Array<unknown> = [];
 	for (const job of [
+		// First, because the privacy policy says within a day.
+		() => forgetSurprises(env.DB),
 		remindUs,
 		// Early, because the privacy policy says how long that stays at most.
 		clearHeld,

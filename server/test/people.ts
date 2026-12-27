@@ -34,7 +34,7 @@ service.judge = async (_env, photo) => look(photo);
 /** Stands in for the AI, so that no test ever asks or pays the real one. */
 export const think = vi.fn<(...asked: Array<unknown>) => Promise<object>>();
 const AI = Object.assign(env.AI, { run: think });
-export const testEnv = { ...env, EMAIL: { send: mail }, AI };
+export const testEnv = { ...env, EMAIL: { send: mail }, AI, SURPRISES: "on" as const };
 
 let calls = 0;
 export async function request(
