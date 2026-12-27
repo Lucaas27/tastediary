@@ -1,4 +1,5 @@
 import { ask, hidePerson, refreshLists } from "./lists";
+import { forgetSharer, refreshSharing } from "./sharing";
 
 // Reporting and blocking. The server decides what someone sees afterwards, in every list. See
 // `docs/adr/2026-12-24-blocking-is-checked-on-the-server.md`.
@@ -42,8 +43,11 @@ export async function block(personId: string) {
 /** Takes someone who was blocked off this phone. */
 export async function leaveBehind(personId: string) {
   hidePerson(personId);
+  forgetSharer(personId);
   // They are blocked by now, so this mustn't look as if it had failed.
-  await refreshLists().catch((error: unknown) => console.error(error));
+  await Promise.all([refreshLists(), refreshSharing()]).catch((error: unknown) =>
+    console.error(error),
+  );
 }
 
 export async function unblock(personId: string) {

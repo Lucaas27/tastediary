@@ -1,0 +1,178 @@
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import * as Apple from "expo-apple-authentication";
+import { renderRouter } from "expo-router/testing-library";
+import { signIn } from "../src/account";
+import { db } from "../src/db";
+import { reloadPlaces, saveVisit } from "../src/places";
+import { readSharing, refreshSharing } from "../src/sharing";
+import { signOutAndClear } from "../src/sync";
+
+/** A stand-in for our server. Each answer is worked out when it is asked for. */
+let answers: Record<string, () => Response | Promise<Response>>;
+let asked: { method: string; path: string; body: unknown }[];
+const done = () => new Response(null, { status: 204 });
+const refused = (error: string) => Response.json({ error }, { status: 409 });
+const nobody = { people: [], requests: [], asked: [], links: 0, hidden: [] };
+const sam = { id: "sam", name: "Sam", code: "ABCD-EFGH", photo: null };
+const code = "a-code";
+
+const open = (initialUrl: string) => renderRouter("./src/app", { initialUrl });
+const press = async (name: string | RegExp) =>
+  fireEvent.press(await screen.findByRole("button", { name }));
+const header = (name: string | RegExp) => screen.findByRole("header", { name });
+const sent = (method: string, path: string) =>
+  asked.filter((one) => one.method === method && one.path === path).map(({ body }) => body);
+const eaten = (...people: string[]) =>
+  saveVisit({
+    place: { name: "Corner Cup", kind: "Coffee" },
+    score: 7,
+    visitedOn: "2026-03-02",
+    people,
+  });
+const signedIn = () => act(async () => void (await signIn("apple")));
+
+beforeEach(() => {
+  db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
+  reloadPlaces();
+  asked = [];
+  answers = {
+    "POST /sign-in/code": () => Response.json({ code: "one-time" }),
+    "POST /sign-in": () =>
+      Response.json({
+        key: "secret-key",
+        profile: { id: "alex", name: "Alex", photo: null, signIns: ["apple"] },
+      }),
+    "POST /sign-out": done,
+    "GET /lists": () => Response.json({ lists: [], invitations: [] }),
+    "GET /sharing": () => Response.json(nobody),
+    "POST /sharing/look": () => Response.json({ from: "Sam" }),
+    "POST /sharing/join": () => {
+      answers["GET /sharing"] = () => Response.json({ ...nobody, people: [{ ...sam, names: [] }] });
+      return Response.json({ id: "sam" });
+    },
+  };
+  jest.spyOn(globalThis, "fetch").mockImplementation(async (address, options) => {
+    const path = String(address).replace(/^https:\/\/[^/]+/, "");
+    const method = options?.method ?? "GET";
+    asked.push({ method, path, body: options?.body && JSON.parse(String(options.body)) });
+    const answer = answers[`${method} ${path}`];
+    if (!answer) throw new Error("no signal");
+    return answer();
+  });
+  jest.mocked(Apple.signInAsync).mockResolvedValue({ identityToken: "token" } as never);
+});
+afterEach(async () => {
+  await act(signOutAndClear);
+  jest.restoreAllMocks();
+});
+
+it("says what both will see and never see, and shares only after a yes", async () => {
+  await signedIn();
+  await open(`https://tastediary.app/together#${code}`);
+  await header("Sam wants to share scores with you");
+  expect(
+    screen.getByText("Each other’s average score for every place, and new ones as you go"),
+  ).toBeOnTheScreen();
+  expect(screen.getByText("Visits, photos, notes or prices")).toBeOnTheScreen();
+  expect(sent("POST", "/sharing/join")).toEqual([]);
+  // Nobody in the diary has a name like it, so nothing is asked.
+  await press("Share scores with Sam");
+  await waitFor(() => expect(screen).toHavePathname("/with"));
+  expect(sent("POST", "/sharing/join")).toEqual([{ code, names: ["Sam"] }]);
+  expect(readSharing().people).toHaveLength(1);
+});
+
+it("asks which names they are only when some are alike, and takes more than one", async () => {
+  await signedIn();
+  eaten("Sam", "Priya");
+  eaten("Sammy");
+  eaten("Samantha");
+  await open(`/together?code=${code}`);
+  await press("Share scores with Sam");
+  await header("Which of these are Sam?");
+  expect(sent("POST", "/sharing/join")).toEqual([]);
+  expect(screen.queryByText("Priya")).toBeNull();
+  const box = (name: RegExp) => screen.getByRole("checkbox", { name });
+  expect(box(/^Sam,/)).toBeChecked();
+  expect(box(/^Sammy,/)).not.toBeChecked();
+  await fireEvent.press(box(/^Sammy,/));
+  await press("Done");
+  await waitFor(() => expect(sent("POST", "/sharing/join")).toHaveLength(1));
+  expect(sent("POST", "/sharing/join")).toEqual([{ code, names: ["Sam", "Sammy"] }]);
+});
+
+it("doesn't join them to the same name in the diary when it is somebody else", async () => {
+  await signedIn();
+  eaten("Sam");
+  await open(`/together?code=${code}`);
+  await press("Share scores with Sam");
+  await press("None of these");
+  await waitFor(() => expect(sent("POST", "/sharing/join")).toEqual([{ code, names: [] }]));
+});
+
+it("can't be done without a name picked, unless it is none of them", async () => {
+  await signedIn();
+  eaten("Sam");
+  await open(`/together?code=${code}`);
+  await press("Share scores with Sam");
+  await fireEvent.press(await screen.findByRole("checkbox", { name: /^Sam,/ }));
+  expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
+});
+
+it("comes back after signing in", async () => {
+  await open(`/together?code=${code}`);
+  await header("Sam wants to share scores with you");
+  await press("Sign in to share");
+  await press("Sign in with Apple");
+  expect(await screen.findByRole("button", { name: "Share scores with Sam" })).toBeOnTheScreen();
+  expect(screen).toHavePathname("/together");
+});
+
+it("says no without telling the server anything", async () => {
+  await signedIn();
+  await open(`/together?code=${code}`);
+  await header("Sam wants to share scores with you");
+  await press("Not now");
+  expect(screen).toHavePathname("/");
+  expect(sent("POST", "/sharing/join")).toEqual([]);
+});
+
+it("explains an invite that is over, that has no code, or that is their own", async () => {
+  await signedIn();
+  await open("/together");
+  expect(await header("This invite doesn’t work any more")).toBeOnTheScreen();
+  await open(`/together?code=${code}`);
+  answers["POST /sharing/join"] = () => refused("own_invitation");
+  await press("Share scores with Sam");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/your own invite/);
+  answers["POST /sharing/join"] = () => refused("no_invitation");
+  await press("Share scores with Sam");
+  expect(await header("This invite doesn’t work any more")).toBeOnTheScreen();
+});
+
+it("tries again without signal", async () => {
+  delete answers["POST /sharing/look"];
+  await open(`/together?code=${code}`);
+  await header("Your invite didn’t open");
+  answers["POST /sharing/look"] = () => Response.json({ from: "Sam" });
+  await press("Try again");
+  expect(await header("Sam wants to share scores with you")).toBeOnTheScreen();
+});
+
+it("answers a request from someone in a list, without a code", async () => {
+  await signedIn();
+  answers["GET /sharing"] = () => Response.json({ ...nobody, requests: [sam] });
+  await act(refreshSharing);
+  answers["POST /sharing/requests/sam/yes"] = done;
+  await open("/together?from=sam");
+  await press("Share scores with Sam");
+  await waitFor(() => expect(screen).toHavePathname("/with"));
+  expect(sent("POST", "/sharing/requests/sam/yes")).toEqual([{ names: ["Sam"] }]);
+  expect(sent("POST", "/sharing/look")).toEqual([]);
+});
+
+it("explains a request that was taken back", async () => {
+  await signedIn();
+  await open("/together?from=sam");
+  expect(await header("This request isn’t there any more")).toBeOnTheScreen();
+});

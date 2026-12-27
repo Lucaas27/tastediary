@@ -92,7 +92,8 @@ const nothing: Lists = { lists: [], invitations: [] };
 let known = new Map<string, unknown>();
 let owner = readAccount()?.profile.id;
 const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => {
+/** `sharing.ts` keeps its answers here too, so that they go with the account in the same way. */
+export const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
@@ -108,7 +109,7 @@ whenAccountChanges(() => {
 });
 
 /** The last answer from this address. The same object until there is a new one. */
-function recall<T>(path: string): T | undefined {
+export function recall<T>(path: string): T | undefined {
   if (!known.has(path)) {
     const [row] = db.getAllSync<{ body: string }>("SELECT body FROM answers WHERE path = ?", [
       path,
@@ -118,7 +119,7 @@ function recall<T>(path: string): T | undefined {
   return known.get(path) as T | undefined;
 }
 
-function keep(path: string, answer: unknown) {
+export function keep(path: string, answer: unknown) {
   known.set(path, answer);
   db.runSync("INSERT OR REPLACE INTO answers (path, body) VALUES (?, ?)", [
     path,

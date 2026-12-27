@@ -359,6 +359,13 @@ const words: Record<string, string> = {
   list_private: "Only you can see this list. Let people in before you invite them.",
   no_list: "You can’t open this list. It was deleted or made private, or you’re no longer in it.",
   no_invitation: "This invitation doesn’t work any more. Ask for a new one.",
+  own_invitation: "This is your own invite. Send it to the person you want to share scores with.",
+  too_many_people:
+    "One of you already shares scores with 20 people, which is the most there’s room for.",
+  too_many_invites:
+    "You have 20 invites and requests that nobody has answered yet. Stop those first, or wait for an answer.",
+  asked_already: "You’ve asked them already. You can’t ask again for now.",
+  too_many_places: "You’ve hidden your score for 1,000 places, which is the most there’s room for.",
   no_entry: "This isn’t in the list any more.",
   rules_first: "Accept the Terms and Conditions to do this in public, then try again.",
   rules_changed: "The Terms and Conditions have just changed. Read them again, then accept them.",

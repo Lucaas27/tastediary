@@ -1,0 +1,141 @@
+import { act } from "@testing-library/react-native";
+import * as Apple from "expo-apple-authentication";
+import { signIn } from "../src/account";
+import { block, leaveBehind } from "../src/safety";
+import {
+  answerRequest,
+  askToShare,
+  hideScore,
+  joinSharing,
+  lookAtInvite,
+  makeInvite,
+  nameOnPhone,
+  readSharing,
+  refreshSharing,
+  setNames,
+  stopInvites,
+  stopSharing,
+} from "../src/sharing";
+import { signOutAndClear } from "../src/sync";
+
+/** A stand-in for our server. Each answer is worked out when it is asked for. */
+let answers: Record<string, () => Response | Promise<Response>>;
+let asked: { method: string; path: string; body: unknown }[];
+const done = () => new Response(null, { status: 204 });
+const ana = { id: "ana", name: "Ana Reed", code: "ABCD-EFGH", photo: null, names: ["Ana"] };
+const nobody = { people: [], requests: [], asked: [], links: 0, hidden: [] };
+
+beforeEach(async () => {
+  asked = [];
+  answers = {
+    "POST /sign-in/code": () => Response.json({ code: "one-time" }),
+    "POST /sign-in": () =>
+      Response.json({
+        key: "secret-key",
+        profile: { id: "alex", name: "Alex", photo: null, signIns: ["apple"] },
+      }),
+    "POST /sign-out": done,
+    "GET /lists": () => Response.json({ lists: [], invitations: [] }),
+    "GET /sharing": () => Response.json({ ...nobody, people: [ana], links: 2, hidden: ["p"] }),
+  };
+  jest.spyOn(globalThis, "fetch").mockImplementation(async (address, options) => {
+    const path = String(address).replace(/^https:\/\/[^/]+/, "");
+    const method = options?.method ?? "GET";
+    asked.push({ method, path, body: options?.body && JSON.parse(String(options.body)) });
+    const answer = answers[`${method} ${path}`];
+    if (!answer) throw new Error("no signal");
+    return answer();
+  });
+  jest.mocked(Apple.signInAsync).mockResolvedValue({ identityToken: "token" } as never);
+  await act(async () => void (await signIn("apple")));
+  asked = [];
+});
+afterEach(async () => {
+  await act(signOutAndClear);
+  jest.restoreAllMocks();
+});
+const sent = () => asked.filter(({ method }) => method !== "GET");
+
+it("keeps the last answer without signal, and leaves nothing for the next person", async () => {
+  await act(refreshSharing);
+  delete answers["GET /sharing"];
+  await expect(refreshSharing()).rejects.toThrow(/no connection/);
+  expect(readSharing()).toMatchObject({ people: [ana], links: 2, hidden: ["p"] });
+  await act(signOutAndClear);
+  expect(readSharing()).toEqual(nobody);
+});
+
+it("shows someone without a name as Someone", async () => {
+  answers["GET /sharing"] = () =>
+    Response.json({
+      ...nobody,
+      people: [{ ...ana, name: null, names: [] }],
+      requests: [{ id: "kim", name: null, code: null, photo: null }],
+    });
+  await act(refreshSharing);
+  const { people, requests } = readSharing();
+  expect([people[0]?.name, requests[0]?.name]).toEqual(["Someone", "Someone"]);
+  expect(nameOnPhone(people[0]!)).toBe("Someone");
+  expect(nameOnPhone(ana)).toBe("Ana");
+});
+
+it("puts the code of an invite after a #, and sends it back in a body", async () => {
+  answers["POST /sharing/links"] = () => Response.json({ code: "abc" });
+  let link = "";
+  await act(async () => void (link = await makeInvite(["Ana"])));
+  expect(new URL(link)).toMatchObject({ pathname: "/together", hash: "#abc", search: "" });
+  answers["POST /sharing/look"] = () => Response.json({ from: null });
+  expect(await lookAtInvite("abc")).toBe("Someone");
+  answers["POST /sharing/join"] = () => Response.json({ id: "ana" });
+  await act(async () => expect(await joinSharing("abc", ["Ana"])).toBe("ana"));
+  expect(sent()).toEqual([
+    { method: "POST", path: "/sharing/links", body: { names: ["Ana"] } },
+    { method: "POST", path: "/sharing/look", body: { code: "abc" } },
+    { method: "POST", path: "/sharing/join", body: { code: "abc", names: ["Ana"] } },
+  ]);
+  expect(readSharing().people).toHaveLength(1);
+});
+
+it("asks, answers, changes names, hides a score and stops", async () => {
+  for (const route of [
+    "PUT /sharing/requests/ana",
+    "POST /sharing/requests/ana/yes",
+    "DELETE /sharing/requests/ana",
+    "PUT /sharing/people/ana",
+    "PUT /sharing/hidden",
+    "DELETE /sharing/links",
+    "DELETE /sharing/people/ana",
+  ])
+    answers[route] = done;
+  await act(async () => {
+    await askToShare("ana", ["Ana"]);
+    await answerRequest("ana", ["Ana"]);
+    await answerRequest("ana", undefined);
+    await setNames("ana", ["Ana", "Mum"]);
+    await hideScore("place", true);
+    await stopInvites();
+    await stopSharing("ana");
+  });
+  expect(sent()).toEqual([
+    { method: "PUT", path: "/sharing/requests/ana", body: { names: ["Ana"] } },
+    { method: "POST", path: "/sharing/requests/ana/yes", body: { names: ["Ana"] } },
+    { method: "DELETE", path: "/sharing/requests/ana", body: undefined },
+    { method: "PUT", path: "/sharing/people/ana", body: { names: ["Ana", "Mum"] } },
+    { method: "PUT", path: "/sharing/hidden", body: { place: "place", hidden: true } },
+    { method: "DELETE", path: "/sharing/links", body: undefined },
+    { method: "DELETE", path: "/sharing/people/ana", body: undefined },
+  ]);
+});
+
+it("takes someone who was blocked away at once, even if the server can't be asked again", async () => {
+  await act(refreshSharing);
+  answers["PUT /blocks/ana"] = done;
+  delete answers["GET /sharing"];
+  delete answers["GET /lists"];
+  jest.spyOn(console, "error").mockImplementation(() => undefined);
+  await act(async () => {
+    await block("ana");
+    await leaveBehind("ana");
+  });
+  expect(readSharing().people).toEqual([]);
+});
