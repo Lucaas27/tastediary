@@ -4,11 +4,11 @@ import type { Entry, Kind, Place, Visit } from "../../src/places";
 // A made-up diary to ask about. The keys of visits are what the tests expect back.
 
 export const today = "2026-12-27";
-const leeds = { latitude: 53.7974, longitude: -1.5438 };
-const york = { latitude: 53.959, longitude: -1.0815 };
+export const leeds = { latitude: 53.7974, longitude: -1.5438 };
+export const york = { latitude: 53.959, longitude: -1.0815 };
 
-type Where = [name: string, kind: Kind, position?: typeof leeds, address?: string];
-const places: Record<string, Where> = {
+export type Where = [name: string, kind: Kind, position?: typeof leeds, address?: string];
+const allPlaces: Record<string, Where> = {
   yard: ["Noodle Yard", "Restaurant", leeds, "4 Mill Street, Leeds"],
   corner: ["Ramen Corner", "Restaurant", york, "1 High Street, York"],
   spice: ["Spice House", "Restaurant", leeds],
@@ -20,7 +20,7 @@ const places: Record<string, Where> = {
   lamp: ["The Old Lamp", "Pub or bar", leeds],
   spring: ["Spring", "Coffee", leeds],
 };
-type Told = {
+export type Told = {
   place: string;
   on: string;
   score: number;
@@ -29,7 +29,7 @@ type Told = {
   pence?: number;
   note?: string;
 };
-const visits: Record<string, Told> = {
+const allVisits: Record<string, Told> = {
   toast: {
     place: "bean",
     on: "2026-12-24",
@@ -140,7 +140,7 @@ const visits: Record<string, Told> = {
   },
 };
 /** Changes when the diary does, as the real one does. */
-export function askedDiary() {
+export function askedDiary(places = allPlaces, visits = allVisits) {
   const made = new Map<string, Place>();
   const keys = new Map<Entry, string>();
   const entries = Object.entries(visits).map(([key, told]) => {

@@ -95,6 +95,35 @@ it("keeps the ordinary search for names alone, and for what it doesn't understan
   expect(screen.queryByText(/tap Search/)).toBeNull();
 });
 
+it.each(["restaurant", "ramen ana", new Date().toLocaleString("en-GB", { month: "long" })])(
+  "keeps the ordinary results for %s, which isn't put as a question",
+  async (text) => {
+    await act(async () => {
+      saveVisit({
+        place: { name: "Oak Grill", kind: "Restaurant" },
+        score: 6,
+        dishes: [],
+        people: [],
+        note: `A restaurant for ramen with Ana in ${text}`,
+      });
+    });
+    await fireEvent.changeText(box(), text);
+    const before = rows();
+    expect(before).toBeGreaterThan(0);
+    await fireEvent(box(), "submitEditing");
+    await act(async () => undefined);
+    expect(rows()).toBe(before);
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+  },
+);
+
+it("always answers what is said, even a single word", async () => {
+  mockListener.stopAsync.mockResolvedValue(["ramen"]);
+  await fireEvent.press(await screen.findByRole("button", { name: "Say it instead" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Done" }));
+  expect(await screen.findByRole("button", { name: "Remove Ramen" })).toBeOnTheScreen();
+});
+
 it("shows the closest visits when nothing fits", async () => {
   await ask("where did i have sushi with ana");
   expect(await screen.findByText("No visit has both sushi and Ana.")).toBeOnTheScreen();

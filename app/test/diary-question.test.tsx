@@ -2,14 +2,13 @@ import { loadSmallAreas } from "../src/areas";
 import { askLabel } from "../src/ask-words";
 import { answerTo } from "../src/diary-answer";
 import { askedOf } from "../src/diary-question";
-import { askedDiary, today } from "./fixtures/asked-diary";
+import { askedDiary, leeds, today, york } from "./fixtures/asked-diary";
 
-const { entries, keyOf } = askedDiary();
-const leeds = { latitude: 53.7974, longitude: -1.5438 };
+const everyone = askedDiary();
 beforeAll(loadSmallAreas);
 
 /** "Ramen, 8 or more | tonkotsu miso", with "? wine" for what wasn't understood. */
-async function ask(text: string) {
+async function ask(text: string, { entries, keyOf } = everyone) {
   const { question } = await askedOf([text], entries, today, leeds);
   if (!question) return "nothing";
   const { asks, filters, missed } = question;
@@ -196,4 +195,110 @@ it.each(tuned)("%s", async (text, answer) => expect(await ask(text)).toBe(answer
 describe("not tuned on", () => {
   it.each(later)("%s", async (text, answer) => expect(await ask(text)).toBe(answer));
   it.each(kept)("%s", async (text, answer) => expect(await ask(text)).toBe(answer));
+});
+
+describe("leaves out what it was told to leave out", () => {
+  const all =
+    "toast pie ribs biryani karahi latte toastie roast sushi pizza miso tonkotsu cake naan cold";
+  it.each([
+    ["What did I spend other than at Oak Grill?", "other than at Oak Grill"],
+    ["what did i spend on food but not coffee", "but not coffee"],
+    ["what did i spend not including takeaways", "not including takeaways"],
+    ["what did i spend not counting oak grill", "not counting oak grill"],
+    ["what did i spend except ana and tom", "except ana and tom"],
+    ["what did i spend except with ana, tom and sam", "except with ana, tom and sam"],
+    ["what did i spend apart from sushi and ramen", "apart from sushi and ramen"],
+    ["what did i spend excluding leeds", "excluding leeds"],
+    ["what did i spend outside leeds", "outside leeds"],
+    ["what did i spend besides november", "besides november"],
+    ["what did i spend without the ramen with ana", "without the ramen with ana"],
+    ["what did i spend that isn't coffee", "isn't coffee"],
+    ["what did i spend minus coffee", "minus coffee"],
+    ["what did i spend on everything bar coffee", "bar coffee"],
+    ["what did i spend exept at oak grill", "exept at oak grill"],
+    ["what did i spend with coffee excluded", "coffee excluded"],
+    [
+      "what did i spend not counting what i had at oak grill",
+      "not counting what i had at oak grill",
+    ],
+    ["apart from oak grill, what did i spend", "apart from oak grill"],
+  ])("%s", async (text, missed) => expect(await ask(text)).toBe(`Price ? ${missed} | ${all}`));
+  it.each([
+    [
+      "Apart from coffee, what did I spend in November?",
+      "Price, November 2026 ? Apart from coffee | ribs biryani karahi latte toastie",
+    ],
+    ["ramen in 2026 but not with ana", "Ramen, 2026 ? but not with ana | miso tonkotsu"],
+    ["what did i spend in 2025, minus december", "Price, 2025 ? minus december | cold"],
+    ["what other ramen have i had", "Ramen ? other | miso tonkotsu cold"],
+    ["what have i never had with ana", "nothing"],
+  ])("%s", async (text, answer) => expect(await ask(text)).toBe(answer));
+});
+
+describe("a town and a place with its name", () => {
+  const diary = askedDiary(
+    {
+      cafe: ["York Cafe", "Coffee", york],
+      grill: ["Oak Grill", "Restaurant", york],
+      noodles: ["Noodle Yard", "Restaurant", leeds],
+      soho: ["Headingley Kitchen", "Restaurant", leeds],
+    },
+    {
+      cafe: { place: "cafe", on: "2026-12-01", score: 7, pence: 500 },
+      grill: { place: "grill", on: "2026-11-01", score: 7, pence: 2000 },
+      noodles: { place: "noodles", on: "2026-10-01", score: 7, pence: 1000 },
+      kitchen: { place: "soho", on: "2026-09-01", score: 7, pence: 1000 },
+    },
+  );
+  it.each([
+    ["What did I spend in York?", "Price, York | cafe grill"],
+    ["what did i spend near york", "Price, York ? near | cafe grill"],
+    ["what did i spend around york", "Price, York ? around | cafe grill"],
+    ["how many times have i been to york", "count, York | cafe grill"],
+    ["what did i spend in york cafe", "Price, York Cafe | cafe"],
+    ["what did i spend at york cafe in york", "Price, York Cafe, York | cafe"],
+    ["what did i spend at york", "Price, York Cafe | cafe"],
+    ["what did i spend in headingley", "Price, Headingley | "],
+  ])("%s", async (text, answer) => expect(await ask(text, diary)).toBe(answer));
+});
+
+describe("foods that sound alike", () => {
+  const diary = askedDiary(
+    { oak: ["Oak Grill", "Restaurant", york] },
+    {
+      peas: { place: "oak", on: "2026-12-01", score: 7, dishes: { "Mushy peas": undefined } },
+      pear: { place: "oak", on: "2026-11-01", score: 7, dishes: { "Pear tart": undefined } },
+      chilli: {
+        place: "oak",
+        on: "2026-10-01",
+        score: 7,
+        dishes: { "Chilli con carne": undefined },
+      },
+      daal: { place: "oak", on: "2026-09-01", score: 7, dishes: { "Tarka daal": undefined } },
+    },
+  );
+  it.each([
+    ["where did i have pear", "Pear | pear"],
+    ["where did i have peas", "Peas | peas"],
+    ["where did i have dal", "Dal | daal"],
+    ["where did i have corn", "nothing"],
+  ])("%s", async (text, answer) => expect(await ask(text, diary)).toBe(answer));
+});
+
+describe("words in another script", () => {
+  const diary = askedDiary(
+    { oak: ["Oak Grill", "Restaurant", york], ryu: ["龍麺", "Restaurant", leeds] },
+    {
+      misaki: { place: "oak", on: "2026-12-01", score: 7, people: ["美咲"], pence: 1000 },
+      ivan: { place: "ryu", on: "2026-11-01", score: 7, people: ["Иван", "Ana"], pence: 1000 },
+    },
+  );
+  it.each([
+    ["What did I spend with 美咲?", "Price, 美咲 | misaki"],
+    ["What did I spend with 健太?", "Price ? 健太 | misaki ivan"],
+    ["what did i spend with иван", "Price, Иван | ivan"],
+    ["what did i spend at 龍麺", "Price, 龍麺 | ivan"],
+    ["what did i spend with Ana美咲", "Price ? Ana美咲 | misaki ivan"],
+    ["what did i spend on 🍜", "Price ? 🍜 | misaki ivan"],
+  ])("%s", async (text, answer) => expect(await ask(text, diary)).toBe(answer));
 });

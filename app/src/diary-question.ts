@@ -14,8 +14,11 @@ import { metresBetween } from "./uk-places";
 // understood or given back in `missed`, so that an answer never quietly leaves something out.
 
 export type Filter =
-  /** `words` are all in the name of one dish. A dish or a place of the kind `food` counts too. */
-  | { type: "food"; label: string; words: string[]; food?: Food }
+  /**
+   * `words` are all in the name of one dish, each in one of its spellings. A dish or a place of the kind
+   * `food` counts too.
+   */
+  | { type: "food"; label: string; words: string[][]; food?: Food }
   | { type: "kind"; label: string; kind: Kind }
   | { type: "place"; label: string; ids: string[] }
   /** More than one name when both could be meant: "Sam Low or Sam Okoro". */
@@ -42,8 +45,8 @@ export type Question = {
   filters: Filter[];
   /** The parts that weren't understood, as they were written. */
   missed: string[];
-  /** Whether it is only names, as in "ramen Ana", for which the ordinary search may do. */
-  isOnlyNames: boolean;
+  /** Whether it is put as a question, and not as words to search for, such as "ramen Ana" or "April". */
+  isPut: boolean;
 };
 
 const listOf = (words: string) => new Set(words.split(/\s+/));
@@ -59,14 +62,26 @@ const fillers = listOf(
    altogether much money sort kind type called named went like anything anywhere something
    everything everywhere    hav wat wen whre dod`,
 );
-/** What follows one of these is the opposite, or something this can't work out. */
+/** Everything after one of these is left out: "except Ana and Tom", "food but not coffee". */
+const exclusions = listOf(
+  `without except excepting exclude excludes excluding excl not never no non neither but besides apart instead
+   minus barring ignore ignoring omit omitting skip skipping sans unless
+   didnt dont doesnt havent hasnt hadnt wasnt werent arent aint isnt`,
+);
+/** The one thing after one of these is the opposite, or something this can't work out. */
 const turns = listOf(
-  `without except excluding not never no nor or but besides before after until till over under above below
-   between than instead apart didnt dont doesnt havent hasnt wasnt arent isnt other unless least most more less`,
+  `nor or before after until till over under above below between than other least most more less`,
+);
+const questionWords = listOf(
+  "what whats where wheres when whens which who whos whose whom why how hows wat whre",
+);
+/** These put a question when they come first. */
+const firstWords = listOf(
+  "did do does have has was were is are am can could show find list tell give search",
 );
 /** Real words that the diary can't answer. They are here so that none is taken for a spelling mistake. */
 const beyond = listOf(
-  `lunch lunches lunchtime dinner dinners supper evening evenings morning mornings afternoon night nights midday
+  `around lunch lunches lunchtime dinner dinners supper evening evenings morning mornings afternoon night nights midday
    cheap cheaper cheapest expensive dear dearest first second third only just every each per who whom why how many
    people friends friend family someone everyone anyone alone myself wine beer drink drinks new old open near
    nearby recently often usually sometimes always again quick quickly fancy plate plates course starter starters
@@ -82,7 +97,11 @@ const kindsNamed: [RegExp, Kind][] = [
   [/\b(?:coffee shops?|coffee places?|coffees?|cafes?)\b/, "Coffee"],
   [/\b(?:bakery|bakeries)\b/, "Bakery"],
   [/\b(?:takeaways?|take away|take out|takeouts?)\b/, "Takeaway"],
-  [/\b(?:pubs? (?:or|and) bars?|bars? (?:or|and) pubs?|pubs?|bars?)\b/, "Pub or bar"],
+  // "Everything bar coffee" leaves coffee out.
+  [
+    /\b(?:pubs? (?:or|and) bars?|bars? (?:or|and) pubs?|pubs?|(?<!\b(?:everything|everywhere|anything|anywhere|all) )bars?)\b/,
+    "Pub or bar",
+  ],
   [/\b(?:restaurants?)\b/, "Restaurant"],
 ];
 const kindWords =
@@ -158,7 +177,41 @@ type Names = {
   positions: Position[];
   /** Everything that a spelling mistake could be meant for. */
   spelled: string[];
+  /** The words of dishes by how they sound. */
+  dishSounds?: Map<string, string[]>;
 };
+const letter = /\p{L}/u;
+/** Letters that `plainWords` drops, because they are in another script. */
+const isOtherScript = (text: string) =>
+  [...text.normalize("NFKD")].some(
+    (one) => one > "\u024f" && letter.test(one) && !/[ḀỀ-ỿ]/.test(one),
+  );
+/** Like `plainWords`, but a name in another script stays as it is. */
+const plainly = (text: string) =>
+  isOtherScript(text)
+    ? text
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+        .trim()
+    : plainWords(text);
+/** As `tokensOf`, with the words that it drops. */
+function wordsAsked(text: string) {
+  const tokens: Token[] = [];
+  for (const part of text.split(/\s+/).filter(Boolean)) {
+    const isOther = isOtherScript(part);
+    const own = isOther ? [] : tokensOf(part);
+    const last = tokens.at(-1);
+    if (own.length > 0) tokens.push(...own);
+    // An emoji stands for a word too.
+    else if (isOther || /\p{So}/u.test(part)) {
+      const stop = /[.!?;。！？]$/.test(part) ? "." : /[,:、，]$/.test(part) ? "," : "";
+      tokens.push({ word: plainly(part) || "?", text: part, isCapital: false, stop });
+    } else if (last && !last.stop) last.stop = ",";
+  }
+  return tokens;
+}
+
 const longestName = 6;
 // The diary is a new list whenever it changes.
 const ready = new WeakMap<Entry[], Names>();
@@ -183,13 +236,13 @@ function namesOf(entries: Entry[]): Names {
       one.names.add(name);
       if (called) to.set(called, one);
     };
-    const whole = plainWords(name).replace(/^the (?=.)/, "");
+    const whole = plainly(name).replace(/^the (?=.)/, "");
     add(names.places, whole);
     const short = shortName(name);
     if (short !== whole) add(names.shortPlaces, short);
   }
   for (const name of new Set(entries.flatMap(({ visit }) => visit.people))) {
-    const plain = plainWords(name);
+    const plain = plainly(name);
     for (const called of new Set([plain, plain.split(" ")[0]!])) {
       if (called)
         names.people.set(called, (names.people.get(called) ?? new Set()).add(name.trim()));
@@ -207,6 +260,7 @@ function namesOf(entries: Entry[]): Names {
   names.spelled = [
     ...new Set([
       ...askWords,
+      ..."without except excluding apart instead besides minus".split(" "),
       ...dateWords,
       ...fillers,
       ...kindWords.split(" "),
@@ -226,12 +280,36 @@ const townNames = () => (towns ??= new Set(listedTowns().map(({ plain }) => plai
 const isFoodWord = (word: string) =>
   foodsIn(word).length > 0 || foodCalled(word) !== undefined || foodsKnown(word) !== undefined;
 
+/** A word as the dishes of the diary have it. Only one that they don't have may sound like it. */
+function spellingsOf(names: Names, word: string) {
+  if (names.dishWords.has(word)) return [word];
+  if (!names.dishSounds) {
+    names.dishSounds = new Map();
+    for (const other of names.dishWords) {
+      const sound = soundOf(other);
+      names.dishSounds.set(sound, [...(names.dishSounds.get(sound) ?? []), other]);
+    }
+  }
+  // "Corn" and "con" sound the same because an "r" is hardly heard, but it is always written.
+  const rs = (text: string) => text.replace(/[^r]|r(?=r)/g, "").length;
+  const alike = (names.dishSounds.get(soundOf(word)) ?? []).filter(
+    (other) =>
+      rs(other) === rs(word) && !(isFoodWord(word) && isFoodWord(other) && !isSame(word, other)),
+  );
+  return [word, ...alike];
+}
+/** Whether two words that are both foods are one food, spelled in two ways. */
+const isSame = (a: string, b: string) =>
+  foodsIn(a).some(({ food }) => foodsIn(b).some((other) => other.food === food));
+
 type Part = {
   from: number;
   to: number;
   filter?: Filter;
   /** "Ana's favourite" and "what did Ana pay" ask about Ana, which nobody but her knows. */
   isTheirs?: boolean;
+  /** "York" for "York Cafe", unless it turns out to be the town. */
+  mayBeTown?: boolean;
 };
 
 /** What a question says, except for its town. `free` are the words that nothing has taken yet. */
@@ -241,18 +319,19 @@ class Reading {
   parts: Part[] = [];
   asks: Asks = "visits";
   first: Question["first"] = "latest";
-  /** Whether it says more than names. */
-  isAsked = false;
 
   constructor(
-    text: string,
+    readonly asked: string,
     readonly names: Names,
   ) {
-    this.tokens = tokensOf(text);
+    this.tokens = wordsAsked(asked);
     this.words = this.tokens.map(({ word }) => word);
   }
   isFree = (at: number) =>
     at < this.words.length && !this.parts.some(({ from, to }) => at >= from && at < to);
+  /** Whether it belongs to a name, as in "Where The Pancakes Are". */
+  isName = (at: number) =>
+    this.parts.some(({ from, to, filter }) => filter !== undefined && at >= from && at < to);
   areFree(from: number, count: number) {
     return Array.from({ length: count }, (_, index) => from + index).every(this.isFree);
   }
@@ -276,12 +355,12 @@ class Reading {
       found[0] = found[0].trim();
       const filter = make(found, at);
       if (filter === false) continue;
-      this.isAsked = true;
       this.take(at, found[0].split(" ").length, typeof filter === "object" ? filter : undefined);
     }
   }
 }
 
+const isTurn = (word: string) => turns.has(word) || exclusions.has(word);
 const isDateWord = (word: string) => dateWords.includes(word);
 
 /** Finds the places and people of the diary, as they are written or nearly. */
@@ -289,7 +368,7 @@ function takeNames(one: Reading, how: "whole" | "nearly" | "short") {
   const isExact = how !== "nearly";
   const { names, words, tokens } = one;
   // Only a word that means nothing else can be a name with a mistake in it.
-  const isOdd = words.map((word) => !isExact && !isKnown(names, word));
+  const isOdd = words.map((word) => !isExact && !isKnown(names, word) && !isOtherScript(word));
   for (let from = 0; from < words.length; from += 1) {
     for (let count = Math.min(longestName, words.length - from); count > 0; count -= 1) {
       if (!one.areFree(from, count)) continue;
@@ -308,6 +387,7 @@ function takeNames(one: Reading, how: "whole" | "nearly" | "short") {
       const isWord =
         fillers.has(own) ||
         turns.has(own) ||
+        exclusions.has(own) ||
         beyond.has(own) ||
         askWords.has(own) ||
         isDateWord(own);
@@ -329,12 +409,15 @@ function takeNames(one: Reading, how: "whole" | "nearly" | "short") {
         const all = [...place.names];
         const label = place.ids.size > 1 ? `${all[0]} (${place.ids.size} places)` : all[0]!;
         one.take(from, count, { type: "place", label, ids: [...place.ids] });
+        // "At York" is the cafe, but "in York" and "been to York" are the town.
+        one.parts.at(-1)!.mayBeTown =
+          how === "short" && !names.places.has(own) && !/^(?:at|called)$/.test(before);
       } else if (isPerson) {
         const all = [...person];
-        const exact = all.filter((name) => plainWords(name) === own);
+        const exact = all.filter((name) => plainly(name) === own);
         const could = exact.length > 0 ? exact : all;
         // "Sam" and "sam" are one person, written two ways.
-        const label = [...new Map(could.map((name) => [plainWords(name), name])).values()];
+        const label = [...new Map(could.map((name) => [plainly(name), name])).values()];
         const isAlone = before === "did" && !/^and$/.test(words[from + count] ?? "");
         one.take(
           from,
@@ -386,7 +469,7 @@ function personLike({ people }: Names, run: string) {
 }
 
 const isKnown = (names: Names, word: string) =>
-  [fillers, turns, beyond, askWords].some((list) => list.has(word)) ||
+  [fillers, turns, exclusions, beyond, askWords, questionWords].some((list) => list.has(word)) ||
   isDateWord(word) ||
   ` ${kindWords} `.includes(` ${word} `) ||
   names.dishWords.has(singles(word)[0] ?? word) ||
@@ -501,7 +584,6 @@ function takeAsks(one: Reading) {
       // The kind itself is still to be read.
       if (/places$/.test(found[0])) return true;
       one.take(at, 2);
-      one.isAsked = true;
       return false;
     },
   );
@@ -549,10 +631,13 @@ function takeLatest(one: Reading) {
 }
 
 function takeDates(one: Reading, today: string) {
-  const found = findDates(one.text(), today);
+  // Of "in 2026, minus December" only the year is asked for.
+  const out = leftOut(one);
+  const isOut = (at: number) => out.some(({ from, to }) => at >= from && at < to);
+  const text = one.words.map((word, at) => (one.isFree(at) && !isOut(at) ? word : "_"));
+  const found = findDates(text.join(" "), today);
   if (!found || !one.areFree(found.at, found.count)) return;
   const { at, count, from, to, label } = found;
-  one.isAsked = true;
   one.take(at, count, { type: "dates", from, to, label });
 }
 
@@ -568,14 +653,14 @@ function takeFood(one: Reading) {
       const isDish =
         names.dishRuns.has(plain.join(" ")) ||
         foodsIn(run.join(" ")).some((named) => named.count === count);
-      const isNamed = plain.some((word) => !fillers.has(word) && !turns.has(word));
+      const isNamed = plain.some((word) => !fillers.has(word) && !isTurn(word));
       const edges = [run[0]!, run.at(-1)!];
       if (!isNamed || edges.some((word) => fillers.has(word)) || !(food || isDish)) continue;
       const also = alsoCalled.get(plain.join(" "));
       one.take(from, count, {
         type: "food",
         label: also?.label ?? capitalised(run.join(" ")),
-        words: also?.words ?? plain,
+        words: (also?.words ?? plain).map((word) => spellingsOf(names, word)),
         food,
       });
       break;
@@ -586,7 +671,7 @@ function takeFood(one: Reading) {
 
   const isDishWord = (at: number) => {
     const word = words[at]!;
-    if (!one.isFree(at) || fillers.has(word) || turns.has(word) || beyondHere(word)) return false;
+    if (!one.isFree(at) || fillers.has(word) || isTurn(word) || beyondHere(word)) return false;
     // "On a Sunday" isn't the Sunday roast, and "at breakfast" is a time.
     if (isDateWord(word)) return false;
     if (/^(?:breakfast|brunch)$/.test(word) && /^(?:at|for)$/.test(words[at - 1] ?? ""))
@@ -614,7 +699,7 @@ function takeFood(one: Reading) {
     one.take(from, to - from, {
       type: "food",
       label: also?.label ?? capitalised(said),
-      words: plain,
+      words: plain.map((word) => spellingsOf(names, word)),
       food: also?.food ?? food,
     });
     from = to - 1;
@@ -651,6 +736,47 @@ function read(text: string, entries: Entry[], today: string) {
   return one;
 }
 
+/**
+ * The words from "except" to the end, or to the question when that comes after. What is left out never
+ * becomes something to look for, even if that drops more than was meant: it is all named as missed.
+ */
+function leftOut(one: Reading) {
+  const { words, tokens } = one;
+  const text = (at: number) => words.slice(at).join(" ");
+  const found: { from: number; to: number }[] = [];
+  const putAt = words.map((word, at) => questionWords.has(word) && !one.isName(at));
+  for (let at = 0; at < words.length; at += 1) {
+    if (!one.isFree(at)) continue;
+    const isBehind =
+      /^(?:excluded|omitted|ignored|left out|not (?:included|counted)|aside(?! from))\b/.test(
+        text(at),
+      );
+    const isAhead =
+      exclusions.has(words[at]!) ||
+      /^(?:other than|rather than|opposed to|aside from|save for|bar|(?:leave|leaving) out)\b/.test(
+        text(at),
+      ) ||
+      (/^outside (?:of )?\w/.test(text(at)) && !fillers.has(words[at + 1]!)) ||
+      /^outside of\b/.test(text(at)) ||
+      (words[at] === "less" && words[at - 1] !== "or" && !/^less (?:than|\d)/.test(text(at)));
+    if (!isBehind && !isAhead) continue;
+    let from = at;
+    if (isBehind) {
+      const isAsk = (before: number) =>
+        one.parts.some(
+          ({ filter, from: start, to }) => !filter && start <= before && to > before,
+        ) || tokens[before]!.stop !== "";
+      while (from > 0 && !isAsk(from - 1)) from -= 1;
+      while (from < at && one.isFree(from) && fillers.has(words[from]!)) from += 1;
+    }
+    // "Apart from Dishoom, what did I spend?" But not "without what I had at Dishoom".
+    const to = putAt.slice(0, at).includes(true) ? -1 : putAt.lastIndexOf(true);
+    found.push({ from, to: to > at ? to : words.length });
+    at = found.at(-1)!.to - 1;
+  }
+  return found;
+}
+
 /** Drops what comes after "without" or "or", and collects every word that nothing took. */
 function finish(one: Reading): Question {
   const { words, tokens } = one;
@@ -660,9 +786,12 @@ function finish(one: Reading): Question {
       .slice(from, to)
       .map(({ text }) => text)
       .join(" ")
-      .replace(/^[^\p{L}\p{N}£$€]+|[^\p{L}\p{N}]+$/gu, "");
+      .replace(/^[^\p{L}\p{N}\p{So}£$€]+|[^\p{L}\p{N}\p{So}\p{M}]+$/gu, "");
   const isPlain = (at: number) => one.isFree(at) && fillers.has(words[at]!);
-  const parts = [...one.parts].sort((a, b) => a.from - b.from);
+  const out = leftOut(one);
+  const parts = one.parts
+    .filter((part) => !out.some(({ from, to }) => part.from < to && part.to > from))
+    .sort((a, b) => a.from - b.from);
   const isTotal = one.asks !== "visits";
   const turnsAt = new Set<number>();
   // Two foods joined by "and" are two sums to add up, and not the visits that had both.
@@ -676,17 +805,24 @@ function finish(one: Reading): Question {
   const dropped = new Set(parts.filter(({ isTheirs }) => isTheirs && isAboutThem));
   for (const part of dropped) missed.push(say(part.from, part.to));
   for (let at = 0; at < words.length; at += 1) {
+    const gone = out.find(({ from }) => from === at);
+    if (gone) {
+      missed.push(say(gone.from, gone.to));
+      at = gone.to - 1;
+      continue;
+    }
     if (!one.isFree(at) || (isPlain(at) && !turnsAt.has(at))) continue;
     let to = at + 1;
-    if (turns.has(words[at]!) || turnsAt.has(at)) {
+    const end = out.find(({ from }) => from > at)?.from ?? words.length;
+    // "What other ramen" is any ramen, and more than was asked for.
+    if ((turns.has(words[at]!) && words[at] !== "other") || turnsAt.has(at)) {
       while (isPlain(to)) to += 1;
       const next = parts.find(({ from, filter }) => from === to && filter);
       if (next) {
         dropped.add(next);
         to = next.to;
-      } else while (to < words.length && one.isFree(to) && !isPlain(to)) to += 1;
-    } else
-      while (to < words.length && one.isFree(to) && !isPlain(to) && !turns.has(words[to]!)) to += 1;
+      } else while (to < end && one.isFree(to) && !isPlain(to)) to += 1;
+    } else while (to < end && one.isFree(to) && !isPlain(to) && !turns.has(words[to]!)) to += 1;
     const text = say(at, to);
     if (text) missed.push(text);
     at = to - 1;
@@ -699,9 +835,10 @@ function finish(one: Reading): Question {
     first: one.first,
     filters: joined(kept),
     missed: [...new Set(missed)],
-    isOnlyNames:
-      !one.isAsked &&
-      words.every((word, at) => !one.isFree(at) || /^(?:and|with|in|at|the|a)$/.test(word)),
+    isPut:
+      /[?？]/.test(one.asked) ||
+      firstWords.has(words[0]!) ||
+      words.some((word, at) => questionWords.has(word) && !one.isName(at)),
   };
 }
 
@@ -726,7 +863,9 @@ function joined(filters: Filter[]) {
 async function takeTown(one: Reading, entries: Entry[], around: Position) {
   const { words, tokens, names } = one;
   const isLeft = (at: number) =>
-    one.isFree(at) && !fillers.has(words[at]!) && !turns.has(words[at]!) && !beyond.has(words[at]!);
+    one.isFree(at) && !fillers.has(words[at]!) && !isTurn(words[at]!) && !beyond.has(words[at]!);
+  const short = one.parts.filter(({ mayBeTown }) => mayBeTown);
+  one.parts = one.parts.filter((part) => !short.includes(part));
   for (let from = 0; from < words.length; from += 1) {
     if (!isLeft(from)) continue;
     let to = from;
@@ -747,12 +886,15 @@ async function takeTown(one: Reading, entries: Entry[], around: Position) {
     const count = run.length - left;
     const isExact = area && plainWords(area.name).startsWith(run.slice(0, count).join(" "));
     // Without "in" it has to be a bigger town, as it is written, with something of the diary in it.
-    const isSure = isIn || (isExact && area.reach >= 5000 && isHere(area));
+    const isBig = isExact && area.reach >= 5000 && isHere(area);
+    const isPlace = short.some((part) => part.from < from + count && part.to > from);
+    const isSure = isPlace ? isExact && (isIn || isBig) : isIn || isBig;
     if (area && could.length === 1 && count > 0 && isSure) {
       one.take(from, count, { type: "town", label: area.name, areas: [area] });
     }
     from = to;
   }
+  one.parts.push(...short.filter(({ from, to }) => one.areFree(from, to - from)));
   return one;
 }
 

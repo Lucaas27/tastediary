@@ -57,7 +57,7 @@ export default function SearchScreen() {
     setWasAsked(false);
     setTyped(text);
   };
-  const ask = async (versions: string[]) => {
+  const ask = async (versions: string[], isTyped = false) => {
     const mine = ++turn.current;
     // Without the small areas it still knows the towns.
     await loadSmallAreas().catch(() => undefined);
@@ -66,9 +66,11 @@ export default function SearchScreen() {
     setTyped(asked.text);
     setWasAsked(true);
     if (!asked.question) return;
-    // Names alone are a search, which looks in notes too, unless it finds nothing.
-    const search = searchDiary(asked.text, entries, wants);
-    if (asked.question.isOnlyNames && search.entries.length + search.wants.length > 0) return;
+    // Words such as "coffee" or "April" are a search, which looks in notes too, unless it finds nothing.
+    if (isTyped && !asked.question.isPut) {
+      const search = searchDiary(asked.text, entries, wants);
+      if (search.entries.length + search.wants.length > 0) return;
+    }
     Keyboard.dismiss();
     setQuestion(asked.question);
     const { title, more } = answerWords(asked.question, answerTo(asked.question, entries));
@@ -103,7 +105,7 @@ export default function SearchScreen() {
           placeholder={askWords.placeholder}
           value={typed}
           onChange={change}
-          onSubmit={() => void ask([typed])}
+          onSubmit={() => void ask([typed], true)}
           onCancel={() => (router.canGoBack() ? router.back() : router.replace("/"))}
         />
         {question ? (

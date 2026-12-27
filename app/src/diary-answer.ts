@@ -2,7 +2,7 @@ import { without, type Filter, type Question } from "./diary-question";
 import { latestRating } from "./dish-ratings";
 import { foodsOf, isDishKind, isIn, singles } from "./food-kinds";
 import { sameName } from "./names";
-import { plainWords, soundOf } from "./phone-match";
+import { plainWords } from "./phone-match";
 import type { Entry } from "./places";
 import { metresBetween } from "./uk-places";
 
@@ -11,23 +11,10 @@ import { metresBetween } from "./uk-places";
 type Of<Type extends Filter["type"]> = Extract<Filter, { type: Type }>;
 type Food = Of<"food">;
 
-// The same dishes come back for every visit of a big diary.
-const sounds = new Map<string, string[]>();
-/** How each word sounds, so that "dal" is also "daal". */
-function soundsIn(dish: string) {
-  let found = sounds.get(dish);
-  if (!found) {
-    found = singles(dish).map(soundOf);
-    if (sounds.size > 20_000) sounds.clear();
-    sounds.set(dish, found);
-  }
-  return found;
-}
-
 const dishFits = ({ words, food }: Food, dish: string) => {
-  const own = soundsIn(dish);
+  const own = singles(dish);
   return (
-    words.every((word) => own.includes(soundOf(word))) ||
+    words.every((spellings) => spellings.some((word) => own.includes(word))) ||
     (food !== undefined && foodsOf(dish).some((one) => isIn(one, food)))
   );
 };
@@ -158,7 +145,9 @@ export function answerTo({ filters, first, asks }: Question, entries: Entry[]): 
             entries,
           ).filter(({ visit }) =>
             foods.every(({ words }) =>
-              words.every((word) => singles(visit.note ?? "").includes(word)),
+              words.every((spellings) =>
+                spellings.some((word) => singles(visit.note ?? "").includes(word)),
+              ),
             ),
           )
         : [],
