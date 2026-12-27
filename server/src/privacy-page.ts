@@ -106,6 +106,8 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <li><strong>Photos and camera.</strong> The app gets only the photos you choose or take. When you add photos to a visit, your phone reads when and where they were taken, to fill in the day and list places nearby. For that list, it asks our server for an area about 3 km across, never the exact spot. It removes hidden details, such as where a photo was taken, before saving it. Photos of menus are read on your phone and never sent.</li>
 <li><strong>Microphone.</strong> Your iPhone listens only after you tap the microphone, and turns speech into words itself. We never get a recording.</li>
 <li><strong>Logging by voice.</strong> If you turn it on, we get the words you say, and the names of places near you or the place you chose. Nearby names show roughly where you are. AI on Cloudflare, which may be outside the UK, reads them to fill in the form. We don’t keep them, and they aren’t used to train AI. Names from your diary aren’t sent unless you say them. We count your uses each day to stop misuse, and delete the count within two days.</li>
+<li><strong>What should I order?</strong> If you use it, we get the words on the menu and a short summary of your taste: what you like, how you rated dishes and kinds of food, and what you fancy today. AI on Cloudflare, which may be outside the UK, reads them to suggest dishes. We don’t keep them, and they aren’t used to train AI. The photo stays on your iPhone. We count your uses each day to stop misuse, and delete the count within two days.</li>
+<li><strong>What you never eat</strong> is sent too, if you tell us. It can hint at your health or religion, so it’s optional, and you can change or delete it at any time.</li>
 </ul>
 <p>You can change these at any time in your iPhone’s settings.</p>
 
@@ -143,7 +145,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <h2>Why the law lets us</h2>
 <ul>
 <li><strong>To give you what you signed up for:</strong> your account, diary and lists. Without this information, we can’t offer an account.</li>
-<li><strong>Because you said yes:</strong> your location, camera, microphone and photos, and logging by voice. You can change your mind at any time.</li>
+<li><strong>Because you said yes:</strong> your location, camera, microphone and photos, logging by voice, and What should I order? You can change your mind at any time.</li>
 <li><strong>Because we have a fair reason to:</strong> dealing with reports, stopping misuse, fixing errors, showing the map and answering messages.</li>
 <li><strong>Because the law tells us to:</strong> reporting the sexual abuse of children, and answering the authorities.</li>
 </ul>

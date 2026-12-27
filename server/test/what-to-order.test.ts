@@ -505,15 +505,14 @@ it("lets nothing out but numbers and what was sent, whatever a menu makes the AI
 	expect(words).toContain(JSON.stringify(JSON.stringify(tricky[2]?.name)).slice(1, -1));
 });
 
-it("ships switched off, on both servers", async () => {
-	for (const name of ["ORDER_A_DAY_EACH", "ORDER_A_DAY_IN_ALL", "ORDER_DOLLARS_A_MONTH"]) {
-		expect(settings).toContain(`${name}: bindings.text("0")`);
+it("has the limits that were agreed", () => {
+	for (const limit of [
+		'ORDER_A_DAY_EACH: bindings.text("10")',
+		'ORDER_A_DAY_IN_ALL: bindings.text(isTest ? "100" : "500")',
+		'ORDER_DOLLARS_A_MONTH: bindings.text(isTest ? "0.50" : "5")',
+	]) {
+		expect(settings).toContain(limit);
 	}
-	expect([env.ORDER_A_DAY_EACH, env.ORDER_A_DAY_IN_ALL, env.ORDER_DOLLARS_A_MONTH]).toEqual([
-		"0",
-		"0",
-		"0",
-	]);
 });
 
 it("is off for everyone when any of the limits is 0 or isn't a number, and voice stays on", async () => {
