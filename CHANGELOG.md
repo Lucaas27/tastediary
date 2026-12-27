@@ -1,5 +1,16 @@
 # What's new in TasteDiary
 
+## 1.40.0 (2026-12-27)
+
+### New
+
+- Ask your diary a question, such as where you had that great ramen
+
+### Fixed
+
+- Never count what a question leaves out, and name every missed word
+- Take "last winter" as one that is over
+
 ## 1.39.0 (2026-12-27)
 
 ### New
