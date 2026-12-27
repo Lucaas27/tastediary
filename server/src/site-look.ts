@@ -10,10 +10,16 @@ const marks = Array.from({ length: 10 }, (_, index) => {
 	return `.dial b:nth-of-type(${index + 1}) { left: ${(place * 100).toFixed(2)}%; top: calc(var(--dip) * ${deep.toFixed(3)} + 22px); }`;
 }).join("\n");
 
+const light =
+	"color-scheme: light; --page: #fff; --hero: #3b4cc0; --navy: #171b27; --ink: #171c2b; --muted: #59627a; --mist: #f2f4f9; --line: #f2f4f9; --cup: #3b4cc0; --ring: #fff; --edge: #0f121c; --number: #3b4cc0; --sun: none; --moon: block;";
+const dark =
+	"color-scheme: dark; --page: #10131b; --hero: #1b2030; --navy: #1f2536; --ink: #f3f5fb; --muted: #a9b1c6; --mist: #1b2030; --line: #262c3e; --cup: #5b6ce0; --ring: #8b98f0; --edge: #343d54; --number: #f3f5fb; --sun: block; --moon: none;";
+
 export const siteLook = `@font-face { font-family: Onest; font-weight: 100 900; font-display: swap; src: url(${siteFiles["onest.woff2"]}) format("woff2"); }
 @font-face { font-family: "Onest until it loads"; src: local("Arial"); size-adjust: 105%; ascent-override: 92%; descent-override: 29%; line-gap-override: 0%; }
-:root { color-scheme: dark; --page: #10131b; --hero: #1b2030; --navy: #1f2536; --ink: #f3f5fb; --muted: #a9b1c6; --mist: #1b2030; --line: #262c3e; --cup: #5b6ce0; --ring: #8b98f0; --edge: #343d54; --number: #f3f5fb; }
-:root[data-look="light"] { color-scheme: light; --page: #fff; --hero: #3b4cc0; --navy: #171b27; --ink: #171c2b; --muted: #59627a; --mist: #f2f4f9; --line: #f2f4f9; --cup: #3b4cc0; --ring: #fff; --edge: #0f121c; --number: #3b4cc0; }
+:root { ${light} }
+@media (prefers-color-scheme: dark) { :root:not([data-look="light"]) { ${dark} } }
+:root[data-look="dark"] { ${dark} }
 :root { --blue: #3b4cc0; --amber: #f0b45f; --brown: #2a1a05; --dip: clamp(36px, 8vw, 120px); --side: clamp(20px, 5vw, 72px); --size: clamp(56px, 9vw, 116px); }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -29,9 +35,8 @@ a { color: inherit; text-underline-offset: .2em; }
 .in { max-width: 1240px; margin: 0 auto; padding: 0 var(--side); }
 .lead { font-size: clamp(1.125rem, 1.6vw, 1.375rem); line-height: 1.5; max-width: 34em; }
 .soon { display: inline-block; padding: .8em 1.2em; border-radius: 18px; font-weight: 600; background: #fff; color: var(--blue); }
-.store { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.store { display: flex; }
 .store img { display: block; width: 197px; height: 66px; }
-.store small { margin: 0; font-weight: 600; }
 .more { display: inline-block; margin-top: 28px; padding: 6px 0; font-weight: 600; }
 .phone { position: relative; width: min(320px, 78vw); overflow: hidden; border: 9px solid var(--edge); border-radius: 44px; background: var(--edge); }
 .phone img { display: block; width: 100%; height: auto; border-radius: 35px; }
@@ -45,15 +50,14 @@ a { color: inherit; text-underline-offset: .2em; }
 .look:not([hidden]) { display: block; }
 .look svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .amber .look { background: rgb(42 26 5 / .12); }
-.look .moon, [data-look="light"] .look .sun { display: none; }
-[data-look="light"] .look .moon { display: block; }
+.look .sun { display: var(--sun); }
+.look .moon { display: var(--moon); }
 .top nav { margin-left: auto; display: flex; gap: 28px; font-weight: 600; font-size: 1rem; }
 .top nav a { padding: 10px 0; text-decoration: none; }
 .top nav a[aria-current] { text-decoration: underline; }
 .pitch { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: clamp(24px, 5vw, 80px); align-items: start; padding-top: clamp(36px, 6vw, 84px); }
 .pitch .words { padding-bottom: calc(var(--dip) + clamp(56px, 7vw, 110px)); }
 .pitch .lead { margin: 26px 0 30px; }
-small { display: block; margin-top: 12px; font-size: 1rem; }
 .pitch .phone { justify-self: center; width: min(376px, 78vw); height: 0; min-height: 100%; border-bottom: 0; border-radius: 44px 44px 0 0; }
 .pitch .phone img { min-height: 100%; object-fit: cover; object-position: top; border-radius: 35px 35px 0 0; }
 .under, .lip { fill: var(--page); }
@@ -77,6 +81,8 @@ ${marks}
 .why dt { font-weight: 600; font-size: clamp(1.375rem, 2.5vw, 2.125rem); line-height: 1.2; letter-spacing: -.015em; }
 .why dd { max-width: 34em; color: var(--muted); }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(36px, 7vw, 110px); align-items: center; padding-top: clamp(64px, 8vw, 110px); padding-bottom: clamp(64px, 8vw, 110px); }
+.why:has(+ .row) { padding-bottom: clamp(28px, 5vw, 70px); }
+.why + .row { padding-top: 0; }
 .row .lead { margin-top: 22px; }
 .row .store { margin-top: 30px; }
 .row .phone, .film { justify-self: center; }
@@ -105,6 +111,8 @@ a.soon { text-decoration: none; }
 .taste .phone:last-child { margin-top: 90px; }
 .film video { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 35px; }
 .film button { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 35px; background: none; cursor: pointer; }
+.play svg { display: none; position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; padding: 18px; border-radius: 50%; background: rgb(16 19 27 / .78); fill: #fff; translate: -50% -50%; }
+.play.waits svg { display: block; }
 .film button:focus-visible { outline: 4px solid var(--number); outline-offset: -8px; border-radius: 35px; }
 .mist { background: var(--mist); }
 .mist .in { padding-top: clamp(64px, 8vw, 110px); padding-bottom: clamp(64px, 8vw, 110px); }
@@ -154,26 +162,33 @@ export const verdicts: Array<[string, string]> = [
 ];
 
 /**
- * Before anything is drawn. Someone's choice of light stays in their own browser, and nobody else
- * hears of it. A browser that keeps nothing gives an error here, and shows dark.
+ * Before anything is drawn. The page looks as the phone does until someone chooses. Their choice stays
+ * in their own browser, and nobody else hears of it. One that keeps nothing gives an error here.
  */
-export const lookScript = `try { if (localStorage.getItem("look") === "light") document.documentElement.dataset.look = "light"; } catch {}`;
+export const lookScript = `try { const look = localStorage.getItem("look"); if (look === "light" || look === "dark") document.documentElement.dataset.look = look; } catch {}`;
 
 /**
  * The score cup slides to 9 when the home page opens, and follows a finger after that. The video is
- * fetched once someone is near it, plays while it can be seen, and stops when they tap it. For those
- * who ask for less motion, nothing moves until they do it themselves.
+ * fetched once someone is near it, plays while it can be seen, and stops when they tap it. Safari
+ * refuses to start it in Low Power Mode until someone taps the page, so it then waits for a tap
+ * anywhere, and shows a play button. For those who ask for less motion, nothing moves until they do
+ * it themselves.
  */
 export const siteScript = `const look = document.querySelector(".look"), page = document.documentElement;
-const say = () => look.setAttribute("aria-label", page.dataset.look ? "Use dark colours" : "Use light colours");
+const system = matchMedia("(prefers-color-scheme: dark)");
+const isDark = () => page.dataset.look ? page.dataset.look === "dark" : system.matches;
+const say = () => look.setAttribute("aria-label", isDark() ? "Use light colours" : "Use dark colours");
 say();
+system.addEventListener("change", say);
 look.hidden = false;
 look.addEventListener("click", () => {
-	if (page.dataset.look) delete page.dataset.look;
-	else page.dataset.look = "light";
+	const next = isDark() ? "light" : "dark";
+	// The same as the phone again, so it follows the phone from here on.
+	if ((next === "dark") === system.matches) delete page.dataset.look;
+	else page.dataset.look = next;
 	say();
 	try {
-		if (page.dataset.look) localStorage.setItem("look", "light");
+		if (page.dataset.look) localStorage.setItem("look", next);
 		else localStorage.removeItem("look");
 	} catch {}
 });
@@ -231,11 +246,16 @@ const film = document.querySelector("video");
 if (film) {
 	const button = film.nextElementSibling;
 	button.hidden = false;
-	let stopped = still;
+	let stopped = still, refused = false, isNear = false;
+	const show = () => button.classList.toggle("waits", film.paused && (stopped || refused));
+	show();
 	const play = () => {
 		film.src ||= film.dataset.src;
-		film.play().catch(() => {});
+		film.play().then(() => { refused = false; }).catch(({ name }) => { refused = name === "NotAllowedError"; }).then(show);
 	};
+	addEventListener("touchend", ({ target }) => {
+		if (refused && isNear && !stopped && !button.contains(target)) play();
+	});
 	const name = () => button.setAttribute("aria-label", film.paused ? "Play the video" : "Pause the video");
 	film.addEventListener("play", name);
 	film.addEventListener("pause", name);
@@ -243,9 +263,11 @@ if (film) {
 		stopped = !film.paused;
 		if (stopped) film.pause();
 		else play();
+		show();
 	});
 	new IntersectionObserver(([one]) => {
-		if (!one.isIntersecting) film.pause();
+		isNear = one.isIntersecting;
+		if (!isNear) film.pause();
 		else if (!stopped) play();
 	}, { rootMargin: "200px" }).observe(film);
 }`;
