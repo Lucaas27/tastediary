@@ -183,7 +183,14 @@ export function similar(a: string, b: string, atLeast = 0) {
 }
 
 /** Every run of up to `longest` words, with how it sounds. */
-type Heard = { from: number; count: number; words: string; sound: string };
+type Heard = {
+  from: number;
+  count: number;
+  words: string;
+  sound: string;
+  /** Worked out once it is asked for. */
+  isAside?: boolean;
+};
 const runsOf = new Map<string, Heard[]>();
 function runsIn(text: string, longest: number) {
   const key = `${longest} ${text}`;
@@ -198,7 +205,7 @@ function runsIn(text: string, longest: number) {
     }
   }
   // Only what one person is saying now is worth keeping.
-  if (runsOf.size > 20) runsOf.clear();
+  if (runsOf.size > 60) runsOf.clear();
   runsOf.set(key, runs);
   return runs;
 }
@@ -242,23 +249,47 @@ const limits = {
 /** Names with fewer sounds than this fit almost anything. */
 const shortest = 7;
 
+const hadFood = /\b(?:had|ate|ordered|having)(?: (?:the|a|an|some))?$/;
+
+const withoutSmall = (words: string) =>
+  words
+    .split(" ")
+    .filter((word) => !small.has(word))
+    .join(" ");
+
 /** Only where a place is said: at the start, or after "at", "to" or "in". */
-function placeFit(name: string, version: string) {
+function placeFit(name: string, version: string, isTown: IsTown) {
   const own = soundOf(name);
   const spoken = wordsOf(version);
   let best = 0;
-  for (const { from, count, words, sound } of runsIn(version, wordsOf(name).length + 2)) {
+  for (const run of runsIn(version, wordsOf(name).length + 2)) {
+    const { from, count, words, sound } = run;
     if (from > 2 && !["at", "to", "in"].includes(spoken[from - 1]!)) continue;
+    // "Went to Bristol" isn't the Bristol Bar, and "I had the lamb" isn't The Lamb.
+    if (words !== plainWords(name) && isTown(withoutSmall(words))) continue;
+    if (hadFood.test(spoken.slice(Math.max(0, from - 2), from).join(" "))) continue;
+    if (isAside(spoken, run)) continue;
     if (count > 1 || !small.has(words)) best = Math.max(best, similar(own, sound, best));
   }
   return own.length >= shortest ? best : best - 0.04 * (shortest - own.length);
 }
 
+/** Whether these words name a town. The phone knows them all; see `isTownName` in `spoken-town.ts`. */
+type IsTown = (words: string) => boolean;
+const noTown: IsTown = () => false;
+
 /** The places that sound most like something that was said, the closest first. */
-export const closestPlaces = (versions: string[], names: string[]) =>
-  names
-    .map((name) => ({ name, fit: bestOf(versions, (version) => placeFit(name, version)) }))
-    .sort((a, b) => b.fit - a.fit);
+export function closestPlaces(versions: string[], names: string[], isTown = noTown) {
+  const named = versions.flatMap((version) => placesNamed(version, names, isTown));
+  const fitOf = (name: string) =>
+    Math.max(
+      bestOf(versions, (version) => placeFit(name, version, isTown)),
+      ...named
+        .filter((one) => one.name === name)
+        .map(({ fit, isAside: only, isStray }) => (only || isStray ? fit - 0.3 : fit)),
+    );
+  return names.map((name) => ({ name, fit: fitOf(name) })).sort((a, b) => b.fit - a.fit);
+}
 
 /** Whether a name was said, wherever it is. A short one has to be said as it is written. */
 const isSaid = (name: string, version: string) =>
@@ -267,16 +298,38 @@ const isSaid = (name: string, version: string) =>
     : heardAs(name, version) >= limits.placeSaid;
 
 /** The place that was clearly said, if there is one. Then no other name needs to be sent. */
-export function findPlace(versions: string[], names: string[]) {
-  const [first, second] = closestPlaces(versions, names);
-  if (!first || first.fit < limits.place) return null;
-  if (first.fit - (second?.fit ?? 0) < limits.placeGap) return null;
-  // "Green Fig, sorry, I mean Pier Nine" takes someone who understands it.
+export function findPlace(versions: string[], names: string[], isTown = noTown) {
+  const named = versions.flatMap((version) => placesNamed(version, names, isTown));
+  // "Green Fig, sorry, I mean Pier Nine" takes someone who understands it. So does "Rosa's" with two of
+  // them nearby, and "we were going to go to Rosa's but the queue was massive".
+  if (new Set(named.filter((one) => !one.isStray).map(({ name }) => name)).size > 1) return null;
+  let found = named.find((one) => one.isSure)?.name;
+  if (!found) {
+    // "At Tom's" can be his home, and "out of the oven" no place at all.
+    if (named.length > 0) return null;
+    const [first, second] = closestPlaces(versions, names, isTown);
+    if (!first || first.fit < limits.place) return null;
+    if (first.fit - (second?.fit ?? 0) < limits.placeGap) return null;
+    found = first.name;
+  }
+  // "Kiln" is said in "Kiln House" too, and is no other place then.
   const isAlone = versions.every((version) =>
-    names.every((name) => name === first.name || !isSaid(name, version)),
+    names.every(
+      (name) =>
+        name === found ||
+        !isSaid(name, version) ||
+        (named.length > 0 && ` ${plainWords(found)} `.includes(` ${plainWords(name)} `)),
+    ),
   );
-  return isAlone ? first.name : null;
+  return isAlone ? found : null;
 }
+
+/** The places that someone says they went to, and not only talks about, with the words before each. */
+export const placesVisited = (version: string, names: string[], isTown = noTown) =>
+  placesNamed(version, names, isTown)
+    .filter((one) => !one.isAside && !one.isStray)
+    .sort((a, b) => a.from - b.from)
+    .map(({ name, from }) => ({ name, before: wordsOf(version).slice(0, from).join(" ") }));
 
 /** Whether the last words are this name, as in "we went to Kiln House". */
 export function endsWith(text: string, name: string) {
@@ -372,6 +425,213 @@ const limitsElsewhere = {
   /** For a name that goes on after what was said, as "Bill's Spinningfields" after "Bill's". */
   longer: 0.1,
 };
+// Long, chatty speech names a place by its short name, anywhere in it, and others that it only talks
+// about. All the ways to say each name are compared with what was said, and where they stand tells which.
+
+/** Said without meaning anything, so a name can come after them. */
+const fillers = new Set("um uh er erm hmm like just this the a place spot called".split(" "));
+/** What can come before the first name, as in "so yeah last night Rosa's with Ana". */
+const openers = new Set(
+  "so yeah yep right ok well um uh er erm hmm like just last this morning afternoon evening".split(
+    " ",
+  ),
+);
+const leadsToPlace = new Set(
+  "at to in into called tried visited did hit booked chose picked mean sorry actually no".split(
+    " ",
+  ),
+);
+/** It is only compared with, or near where they went, or somewhere that they go at other times. */
+const compared =
+  /\b(?:than|as good as|instead of|rather than|remind(?:s|ed) (?:me|us) of|similar to|(?:bit|lot|just|much|kind of) like|next (?:door )?to|near|opposite|behind|past|(?:corner|road|street|door|up|down|across|over) from|(?:usually|normally|nearly|almost)(?: \w+){0,3}|used to(?: \w+){0,2}|next time(?: \w+){0,6}|(?:couldnt|didnt|cant) (?:get|go|make)(?: \w+){0,4})(?: (?:at|to|in|the))*$/;
+/** They meant to go there. Whether they did is in what comes next. */
+const meantTo =
+  /\b(?:going to|gonna|meant to|supposed to|want(?:ed)? to|planning|planned|hoping|thinking (?:of|about)|thought about|fancied|tried to|trying to)(?: \w+){0,6}$/;
+const butDidnt = /\b(?:but|instead|ended up|queue|full|rammed|packed|shut|closed|booked)\b/;
+const wasShut =
+  /^(?:\w+ ){0,3}(?:but|was|were|had) (?:\w+ ){0,5}(?:full|rammed|packed|shut|closed|queue|booked|no tables?|no space)\b.*\b(?:went|ended up|walked|headed|tried|instead|popped|settled)\b/;
+function isAside(words: string[], run: Heard) {
+  if (run.isAside === undefined) {
+    const { from, count } = run;
+    const before = words.slice(Math.max(0, from - 9), from).join(" ");
+    const after = words.slice(from + count, from + count + 22);
+    run.isAside =
+      compared.test(before) ||
+      (meantTo.test(before) && butDidnt.test(after.slice(0, 10).join(" "))) ||
+      wasShut.test(after.join(" "));
+  }
+  return run.isAside;
+}
+
+/** What a place is, when its name begins with it. */
+const kindFirst = /^(?:cafe|caffe|bar|restaurant|restaurante|ristorante|trattoria|pizzeria) /;
+
+/** One way to say a name. `cost` is for less than all of it. */
+type Way = {
+  words: string;
+  cost: number;
+  sound: string;
+  count: number;
+  isWhole: boolean;
+  /** Long enough to be a name wherever it is said. */
+  isLong: boolean;
+};
+
+/** The ways people say a name: all of it, "Rosa's" for "Rosa's Pizza Napoletana", and its beginning. */
+function waysToSay(name: string, isTown: IsTown): Way[] {
+  const whole = shortName(name, "", true);
+  const short = shortName(name);
+  const all = new Map([[whole, 0]]);
+  const add = (words: string, cost: number) => {
+    // "In Bristol" isn't the Bristol Bar.
+    if (!all.has(words) && !words.split(" ").every(isPlain) && !isTown(words)) all.set(words, cost);
+  };
+  // "Rosa's Thai" for "Rosa's Thai Cafe", down to "Rosa's"
+  const every = whole.split(" ");
+  for (let count = every.length - 1; count > short.split(" ").length; count -= 1) {
+    add(every.slice(0, count).join(" "), 0);
+  }
+  add(short, 0);
+  // "Marguerite" for "Café Marguerite"
+  add(short.replace(kindFirst, ""), 0);
+  const words = short.split(" ");
+  for (let count = words.length - 1; count > 0; count -= 1) {
+    const isEnough = count > 1 || words[0]!.length > 3;
+    if (isEnough && !isPlain(words[count - 1]!)) {
+      add(words.slice(0, count).join(" "), limitsElsewhere.longer);
+    }
+  }
+  return [...all].map(([way, cost]) => {
+    const sound = soundOf(way);
+    const count = way.split(" ").length;
+    const isWhole = way === plainWords(name);
+    return {
+      words: way,
+      cost,
+      sound,
+      count,
+      isWhole,
+      isLong: count > 1 && sound.length >= shortest,
+    };
+  });
+}
+
+type Named = {
+  name: string;
+  from: number;
+  to: number;
+  fit: number;
+  /** Only talked about. */
+  isAside: boolean;
+  /** Nothing says that it is a place, as in "Tom's birthday". */
+  isStray: boolean;
+  /** Clear enough to need nobody else. */
+  isSure: boolean;
+};
+
+// Asked about the same words several times for one visit, and slow on a phone.
+const lastNamed = new Map<string, Named[]>();
+/** Every place that was named, with where. More than one for the same words: either could be meant. */
+function placesNamed(version: string, names: string[], isTown: IsTown): Named[] {
+  const key = [isTown === noTown, version, ...names].join("\n");
+  let named = lastNamed.get(key);
+  if (!named) {
+    named = findNamed(version, names, isTown);
+    // Only what one person is saying now is worth keeping.
+    if (lastNamed.size > 20) lastNamed.clear();
+    lastNamed.set(key, named);
+  }
+  return named;
+}
+
+/** What comes before a word says whether it can begin the name of a place. */
+function startsIn(tokens: Token[]) {
+  let isFirst = true;
+  /** The word that leads to the next one, leaving out what means nothing. */
+  let lead = "";
+  return tokens.map(({ word, text }, at) => {
+    const before = tokens[at - 1]?.word ?? "";
+    const isFood = leadsToFood.includes(before) || leadsToFood.includes(lead);
+    const start = {
+      before,
+      isFood,
+      isLed: !isFood && (isFirst || leadsToPlace.has(lead)),
+      isAfterTo: !isFood && leadsToPlace.has(lead),
+      isOwner: /['’]s\b/.test(text),
+    };
+    isFirst &&= openers.has(word) || small.has(word);
+    if (leadsToPlace.has(word) || !fillers.has(word)) lead = word;
+    return start;
+  });
+}
+
+function findNamed(version: string, names: string[], isTown: IsTown): Named[] {
+  const tokens = tokensOf(version);
+  const spoken = tokens.map(({ word }) => word);
+  const starts = startsIn(tokens);
+  const found: Named[] = [];
+  const consider = (name: string, way: Way, run: Heard) => {
+    const { from, count, sound } = run;
+    const { before, isFood, isLed, isAfterTo, isOwner } = starts[from]!;
+    const to = from + count;
+    const words = run.words.replace(/^the (?=.)/, "");
+    const isSame = words === way.words;
+    // The beginning of a name has to be said just as it is written.
+    if (!isSame && way.cost > 0) return;
+    // "In" and "to" come before towns, which the beginning of a name often is.
+    const isVague = !way.isWhole && way.count === 1 && !isOwner;
+    if (isVague && before === "the" && !/^the /i.test(name)) return;
+    if (isVague && way.cost > 0 && ["in", "to", "from"].includes(before)) return;
+    /** "The oven" and "the old mill" are things, unless they are written as names. */
+    const isThing =
+      (before === "the" || run.words.startsWith("the ")) &&
+      !(way.isWhole && way.count > 1) &&
+      !tokens[to - 1]!.isCapital;
+    const isClear = way.isLong && !isFood && !isThing;
+    const only = isAside(spoken, run);
+    if (!isLed && !isClear && !only && !isOwner && !isThing) return;
+    if (!isSame && words.split(" ").every(isPlain)) return;
+    // A name doesn't go on after a pause.
+    if (tokens.slice(from, to - 1).some(({ stop }) => stop)) return;
+    const few = Math.max(0, shortest - way.sound.length) * limitsElsewhere.short;
+    const fit = (isSame ? 1 : similar(way.sound, sound, limitsElsewhere.sure) - few) - way.cost;
+    if (fit < limitsElsewhere.sure) return;
+    // "Kiln House" isn't "Kiln".
+    const next = tokens[to - 1]!.stop ? undefined : spoken[to];
+    if (next && goesOn.has(next) && !wordsOf(name).includes(next)) return;
+    // "Tom's" alone is as often someone's home, birthday or idea. Only a place with no other name
+    // counts, and only when nothing that could be his comes next.
+    const isLone = way.count === 1 && (isOwner || /^(?:the )?[^ ]+['’]s\b/i.test(name));
+    const mayBeHis = isLone && !(way.isWhole && (!next || small.has(next)));
+    found.push({
+      name,
+      from,
+      to,
+      fit,
+      isAside: only,
+      isStray: !only && !isClear && !(mayBeHis ? isAfterTo : isLed),
+      isSure: (isLed || isClear) && !only && !mayBeHis && !isThing,
+    });
+  };
+  for (const name of names) {
+    for (const way of waysToSay(name, isTown)) {
+      for (const run of runsIn(version, way.count + 1)) {
+        if (run.count >= way.count - 1) consider(name, way, run);
+      }
+    }
+  }
+  // "Wilson's Bakery" is that one, and not also "Wilson's Oyster Bar".
+  const worth = ({ fit, from, to }: Named) => fit + (to - from) * 0.02;
+  return found.filter(
+    (one) =>
+      !found.some((other) => {
+        if (other.name === one.name || other.from >= one.to || one.from >= other.to) return false;
+        const isAsLong = other.to - other.from === one.to - one.from;
+        return worth(other) - worth(one) > (isAsLong ? limits.placeGap : 0);
+      }),
+  );
+}
+
 /** So many at most are compared by sound. */
 const mostCompared = 200;
 const longestSaid = 5;
@@ -531,15 +791,26 @@ export function placesSaid(
   return { sure: isClear, places: (isClear ? branches : found).map(({ index }) => index) };
 }
 
+/** Whether a name was said, or the short one that people use for it. */
+const isNamed = (name: string, version: string, isTown: IsTown) =>
+  waysToSay(name, isTown).some(({ words }) => ` ${plainWords(version)} `.includes(` ${words} `)) ||
+  placesNamed(version, [name], isTown).length > 0;
+
 /** Takes the AI's place only if it sounds like something that was said. None: ask the person. */
-export function checkPlace(ai: string | null, versions: string[], names: string[]) {
+export function checkPlace(
+  ai: string | null,
+  versions: string[],
+  names: string[],
+  isTown = noTown,
+) {
   const name = ai ? names.find((one) => plainWords(one) === plainWords(ai)) : undefined;
   if (name) {
     const isShort = soundOf(name).length < shortest;
     const enough = isShort ? limits.placeFromAIShort : limits.placeFromAI;
     if (bestOf(versions, (version) => heardAs(name, version)) >= enough) return name;
+    if (versions.some((version) => isNamed(name, version, isTown))) return name;
   }
-  return findPlace(versions, names);
+  return findPlace(versions, names, isTown);
 }
 
 /**

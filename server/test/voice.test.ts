@@ -79,7 +79,7 @@ it("fills in a visit, and sends the AI only the words, the places and the day", 
 				].join("\n"),
 			},
 		],
-		max_tokens: 800,
+		max_tokens: 1400,
 	});
 	expect(JSON.stringify(think.mock.calls)).not.toMatch(new RegExp(`Alexandrina|${alex.id}`));
 });

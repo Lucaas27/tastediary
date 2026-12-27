@@ -516,7 +516,30 @@ describe("what is sent", () => {
       expect(text).not.toContain(secret);
     }
     // They do help the phone to listen.
-    expect(mockListener.startAsync.mock.lastCall?.[0]).toContain("Persephone");
+    expect(mockListener.startAsync.mock.lastCall?.[0]).toEqual(
+      expect.arrayContaining(["Persephone", "Octopus"]),
+    );
+  });
+
+  it("is only the one name when a place is called what people call it", async () => {
+    near = [row("Sapori Pasta Kitchen", 40), row("Momo Shack", 80)];
+    await openLog();
+    await screen.findByText("Momo Shack");
+    await speak("Um so we went to Sapori and it was honestly like an eight", "Say it instead");
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect((sent()[0]!.body as { places: string[] }).places).toEqual(["Sapori Pasta Kitchen"]);
+  });
+
+  it("is all the names nearby when one could be a person's", async () => {
+    near = [row("Tom's Kitchen", 40), row("Momo Shack", 80)];
+    await openLog();
+    await screen.findByText("Momo Shack");
+    await speak("It was Tom's birthday so we went for a curry", "Say it instead");
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect((sent()[0]!.body as { places: string[] }).places).toEqual([
+      "Tom's Kitchen",
+      "Momo Shack",
+    ]);
   });
 
   it("stays inside the server's limits", () => {
@@ -561,7 +584,7 @@ describe("when it doesn't work", () => {
     expect(await button(/^(Save visit|Pick a score to save)$/)).toBeOnTheScreen();
   });
 
-  it("gives up after ten seconds, and ignores a later answer", async () => {
+  it("gives up after eighteen seconds, and ignores a later answer", async () => {
     let arrive: ((response: Response) => void) | undefined;
     read = () =>
       new Promise<Response>((resolve) => {
@@ -572,7 +595,7 @@ describe("when it doesn't work", () => {
     await say("The gyoza was okay");
     jest.useFakeTimers();
     await press("Done");
-    await act(async () => jest.advanceTimersByTimeAsync(9_900));
+    await act(async () => jest.advanceTimersByTimeAsync(17_900));
     expect(screen.getByText("Filling in the form…")).toBeOnTheScreen();
     await act(async () => jest.advanceTimersByTimeAsync(200));
     expect(screen.getByText(problemWords.failed)).toBeOnTheScreen();

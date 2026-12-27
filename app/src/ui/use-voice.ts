@@ -3,7 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Alert, Keyboard, Linking } from "react-native";
 import { useProfile } from "../account";
 import { loadSmallAreas } from "../areas";
-import { expectedWords, listener, stopListening, type WhyStopped } from "../listening";
+import {
+  expectedWords,
+  likelyDishes,
+  listener,
+  stopListening,
+  type WhyStopped,
+} from "../listening";
 import { type Candidate, lookElsewhere, otherTown } from "../other-town";
 import {
   checkPlace,
@@ -14,7 +20,7 @@ import {
   type WhoWasThere,
 } from "../phone-match";
 import { type Place, today, usePeople, type Want } from "../places";
-import { readyTowns, type SaidArea } from "../spoken-town";
+import { isTownName, readyTowns, type SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
 import { askAboutVisit, type NoAnswer, understand, useCanSpeak } from "../voice";
@@ -165,6 +171,7 @@ export function useVoice({
         expectedWords(
           near,
           people.map(({ name }) => name),
+          likelyDishes(saved, place, today()),
         ),
       );
     } catch (error) {
@@ -254,7 +261,7 @@ export function useVoice({
       return setStep(closed);
     }
     const could = there ? [there.found] : chosen ? [] : now.current.candidates();
-    const found = there ? there.found.place.name : findPlace(heard, names(could));
+    const found = there ? there.found.place.name : findPlace(heard, names(could), isTownName);
     const known = chosen ?? found;
     const sent = known ? [known] : names(could.filter(({ isPrivate }) => !isPrivate));
     if (sent.length === 0) {
@@ -295,16 +302,21 @@ export function useVoice({
 
     // They may have picked the place themselves meanwhile.
     if (now.current.place) return;
-    const name = (isAnswer && checkPlace(answer.place, heard, names(could))) || found;
+    const name = (isAnswer && checkPlace(answer.place, heard, names(could), isTownName)) || found;
     const fits = could.filter((one) => one.place.name === name);
     if (name && fits.length === 1) {
-      const spelled = there ? shortName(name, there.town) : plainWords(name);
-      const isHeard = heard.some((version) => ` ${plainWords(version)} `.includes(` ${spelled} `));
+      const short = shortName(name, there?.town);
+      // "Rosa's" says which one only when there is no other.
+      const isClear = names(could).every((one) => one === name || shortName(one) !== short);
+      const spelled = there ? [short] : [plainWords(name), ...(isClear ? [short] : [])];
+      const isHeard = heard.some((version) =>
+        spelled.some((one) => ` ${plainWords(version)} `.includes(` ${one} `)),
+      );
       if (isPlaceUnsure || !isHeard) now.current.draft.checkPlace();
       now.current.onPlace(fits[0]!);
       return;
     }
-    const closest = closestPlaces(heard, names(could)).slice(0, fewPlaces);
+    const closest = closestPlaces(heard, names(could), isTownName).slice(0, fewPlaces);
     // Two branches of a chain share a name.
     const few = name ? fits : closest.flatMap((one) => could.filter(isNamed(one.name)));
     if (!isAnswer || few.length === 0) setProblem((one) => one ?? placeWords.choose);

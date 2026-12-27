@@ -5,6 +5,7 @@ import { askAI, mostItCosts, reader } from "../src/ai.ts";
 import { questionAbout, saidFrom, visitFrom } from "../src/voice-visit.ts";
 import { grade } from "./grade.ts";
 import type { Form } from "./grade.ts";
+import natural from "./natural.json";
 import spoken from "./spoken.json";
 import written from "./written.json";
 
@@ -33,8 +34,22 @@ type Example = {
 	wanted: Form;
 };
 
-const examples: Array<Example> =
-	env.TRY_SET === "spoken"
+/** Long ones, as people talk. Whatever else changes, no more than this many are asked about. */
+const mostNatural = 6;
+const isNatural = env.TRY_SET === "natural";
+
+const examples: Array<Example> = isNatural
+	? natural.examples.slice(0, mostNatural).map(({ id, words, expect: wanted }) => ({
+			id,
+			heard: [words],
+			nearby: natural.nearbyPlaces,
+			diary: natural.diaryPeople,
+			today: natural.today,
+			chosen: null,
+			onForm: [],
+			wanted,
+		}))
+	: env.TRY_SET === "spoken"
 		? spoken.examples
 				.filter(({ set }) => set === env.TRY_PART)
 				.map(({ id, region, heard, expect: wanted }) => {
@@ -104,6 +119,12 @@ it("fills in the made-up visits", async () => {
 				// Nothing new was said about one that is there already.
 				dishes: visit.dishes.filter(({ name, rating }) => rating || !onForm.includes(name)),
 			};
+			if (isNatural) {
+				lines.push(
+					`${id} in ${took} ms, $${(outcome.spent / 1e6).toFixed(6)}: ${JSON.stringify(got)}`,
+					`   unsure of ${JSON.stringify(visit.unsure)}`,
+				);
+			}
 			const { fixes, invented, passed } = grade(got, wanted, today);
 			tally.passed += Number(passed);
 			tally.perfect += Number(fixes.length === 0);

@@ -18,8 +18,9 @@ export type SaidTown = {
   isSure: boolean;
   /** What was heard, without the location, for finding the place's name in it. */
   rest: string[];
-  /** What was heard before the location. */
+  /** What was heard before the location, and after it. */
   before: string[];
+  after: string[];
 };
 
 /** The words, with "Saint" as towns have it here. */
@@ -147,6 +148,28 @@ function townSounds() {
       .map(({ town, plain }) => ({ town, sound: townSound(plain) }));
   }
   return all.sounds;
+}
+
+/** Whether someone who says only this means a town, as "Bristol" for the Bristol Bar. */
+export const isTownName = (words: string) =>
+  townIndex().byName.has(words) || smallAreasNamed(words).length > 0;
+
+/** They were there before or after the meal, as in "we met in Stockport first". */
+export const onTheWay =
+  /\b(?:(?:met|meet|meeting)(?: \w+)?|parked|stopped(?: off)?|been|shopping|started(?: off)?|changed|picked \w+)(?: up)?(?: (?:for|a|all|day|drinks?|off|over|round|around|with|\w+ing)){0,4}$/;
+
+/**
+ * Going from one town to another. A taxi or a walk can stay inside one, and a time word alone says
+ * nothing: "before the gig in Leeds" is in Leeds.
+ */
+export const movedOn =
+  /\b(?:(?:got|took|caught|on) (?:the|a) (?:train|coach)|drove|headed (?:back|over|home)|came (?:back|home)|back (?:to|into)|way home)\b/;
+/** Straight on to somewhere else, as in "first and then got the train to Kiln House". */
+function wentStraightOn(between: string) {
+  const [, before, after] = new RegExp(`^(.*?)${movedOn.source}(.*)$`).exec(between) ?? [];
+  if (before === undefined || after === undefined) return false;
+  const isVisit = /\b(?:went to|ate|had|lunch|dinner|at)\b/.test(before);
+  return !isVisit && /(?:^| )to(?: \w+){1,5}$/.test(after);
 }
 
 /** Makes the lists ready while someone is still speaking. */
@@ -365,7 +388,17 @@ export async function townSaid(
       const isInside =
         inner.reach < outer.reach && metresBetween(inner.position, outer.position) < outer.reach;
       // "In London, in Soho", and "in Leeds, sorry, in York".
-      if (isInside || takesBack.test(between.join(" "))) best = next;
+      // "We met in Stockport first, then went to Kiln House in Leeds"
+      const isPast = onTheWay.test(
+        plainWords(
+          tokens
+            .slice(0, best!.from)
+            .map(({ word }) => word)
+            .join(" "),
+        ),
+      );
+      const isLeft = isPast && wentStraightOn(between.join(" "));
+      if (isInside || isLeft || takesBack.test(between.join(" "))) best = next;
     }
     return best ? [best] : [];
   });
@@ -398,5 +431,6 @@ export async function townSaid(
     before: cut.map(({ tokens, mention }) =>
       mention ? textOf(tokens.slice(0, mention.from)) : "",
     ),
+    after: cut.map(({ tokens, mention }) => (mention ? textOf(tokens.slice(mention.to)) : "")),
   };
 }

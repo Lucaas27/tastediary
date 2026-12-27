@@ -1,8 +1,22 @@
 import { loadSmallAreas } from "./areas";
-import { endsWith, findPlace, placesSaid, shortName } from "./phone-match";
+import {
+  endsWith,
+  findPlace,
+  placesSaid,
+  placesVisited,
+  plainWords,
+  shortName,
+} from "./phone-match";
 import { type Place, type PlaceInfo, samePlace, type Want } from "./places";
 import { mapStart } from "./search-area";
-import { type SaidArea, type SaidTown, townSaid } from "./spoken-town";
+import {
+  isTownName,
+  movedOn,
+  onTheWay,
+  type SaidArea,
+  type SaidTown,
+  townSaid,
+} from "./spoken-town";
 import type { PlaceRow, Position } from "./squares";
 import { allPlacesAround, metresBetween, placeOf } from "./uk-places";
 
@@ -32,6 +46,24 @@ const patience = 4000;
 /** Two entries for the same name this close are one place, listed twice. */
 const sameSpot = 75;
 
+/** They ate first, and went to the town later: "and then we went to Leeds". */
+const wentLater =
+  /\b(?:then|before|after that|afterwards|later)(?: \w+){0,2} (?:went|going|drove|driving|headed|heading|travelled|got the train)(?: (?:back|over|up|down|on))?$/;
+
+/**
+ * Whether the town was only on the way to a place nearby: "we met in Stockport first and then got the
+ * train to Pier Nine". Only when they say that they moved on. Anything unclear is looked for there.
+ */
+function isPassed({ isSure, before, after }: SaidTown, nearby: string[]) {
+  if (!isSure) return false;
+  return before.some((text, index) => {
+    const [earlier] = placesVisited(text, nearby, isTownName);
+    if (earlier) return !endsWith(text, earlier.name) && wentLater.test(plainWords(text));
+    const [next] = placesVisited(after[index]!, nearby, isTownName);
+    return next !== undefined && onTheWay.test(plainWords(text)) && movedOn.test(next.before);
+  });
+}
+
 /** The town to look in, or undefined when the places nearby are the ones to look among. */
 export async function otherTown(
   heard: string[],
@@ -43,9 +75,10 @@ export async function otherTown(
   await loadSmallAreas();
   const said = await townSaid(heard, area ?? mapStart(), people);
   if (!said) return undefined;
-  const found = findPlace(heard, nearby) ?? undefined;
+  const found = findPlace(heard, nearby, isTownName) ?? undefined;
   // "Bristol Fish Bar" is here, and Bristol is only in its name.
-  if (found && !findPlace(said.rest, nearby)) return undefined;
+  if (found && !findPlace(said.rest, nearby, isTownName)) return undefined;
+  if (isPassed(said, nearby)) return undefined;
   const away = (one: SaidArea) => (area ? metresBetween(area, one.position) : Infinity);
   if (said.areas.some((one) => away(one) <= alreadyThere)) return undefined;
   // At the edge of a city, what is around you is in that city too.

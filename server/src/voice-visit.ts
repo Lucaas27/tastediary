@@ -78,6 +78,14 @@ const schema = objectOf({
 	unsure: listOf(text),
 });
 
+/**
+ * Enough for someone who talks for the whole minute, about 200 words. The answer says them again in
+ * `heard`, at up to 500 tokens, and much of them once more in the note. Only what is used is paid for.
+ */
+const mostTokens = 1400;
+/** Such an answer takes a while. The phone waits three seconds more, and an older app gives up at ten. */
+const patience = 15_000;
+
 export function questionAbout({ heard, places, today }: Said): Question {
 	const before = Array.from({ length: 7 }, (_, index) => named(dayBefore(today, index + 1)));
 	const quoted = heard.map((words) => JSON.stringify(words));
@@ -94,7 +102,8 @@ export function questionAbout({ heard, places, today }: Said): Question {
 					]),
 		].join("\n"),
 		shape: { name: "visit", schema },
-		mostTokens: 800,
+		mostTokens,
+		patience,
 	};
 }
 

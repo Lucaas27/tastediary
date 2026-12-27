@@ -88,3 +88,18 @@ it("gives up after eight seconds, without trying again", async () => {
 	expect(done.mock.lastCall?.[0]).toMatchObject({ problem: "too_slow" });
 	expect(run).toHaveBeenCalledTimes(1);
 });
+
+it("waits longer for a question that asks for it", async () => {
+	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+	run.mockReturnValueOnce(new Promise<never>(() => {}));
+	const done = vi.fn<(outcome: unknown) => void>();
+	const asked = askAI({ AI: Object.assign(env.AI, { run }) }, reader, {
+		...question,
+		patience: 15_000,
+	}).then(done);
+	await vi.advanceTimersByTimeAsync(14_999);
+	expect(done).not.toHaveBeenCalled();
+	await vi.advanceTimersByTimeAsync(1);
+	await asked;
+	expect(done.mock.lastCall?.[0]).toMatchObject({ problem: "too_slow" });
+});

@@ -93,7 +93,8 @@ export type NoAnswer = "offline" | "you" | "everyone" | "too-fast" | "failed";
 const longestHeard = 1500;
 const longestName = 100;
 const mostPlaces = 40;
-const patience = 10_000;
+/** The server waits 15 seconds for the AI, because a full minute of talking takes it a while. */
+const patience = 18_000;
 
 /**
  * Everything that is sent. Never the people in the diary, what is on the form, or where the phone is:
