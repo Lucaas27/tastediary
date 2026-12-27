@@ -48,10 +48,16 @@ const itsPlaces = `(person_id, entry_id) = (SELECT person_id, entry_id FROM repo
 	AND taken_out = 0 AND list_id IN (SELECT list_id FROM reports WHERE id = ?1
 		UNION SELECT id FROM lists WHERE audience = 'public')`;
 
+/** Who else sees the visit in report ?1 because they were there, when that is where it was reported. */
+const itsGuests = `(person_id, visit_id) = (SELECT person_id, entry_id FROM reports WHERE id = ?1
+		AND comment_id IS NULL AND list_id IS NULL)
+	AND not_there = 0`;
+
 const reported = `SELECT reports.*, people.name, people.photo,
 	(SELECT count(*) FROM list_comments WHERE id = reports.comment_id
 		AND author_id = reports.person_id) AS comments,
 	(SELECT count(*) FROM list_entries WHERE ${itsPlaces}) AS lists,
+	(SELECT count(*) FROM meal_people WHERE ${itsGuests}) AS guests,
 	(SELECT name FROM lists WHERE ${itsList}) AS list_name,
 	(SELECT audience FROM lists WHERE ${itsList}) AS audience,
 	${howHeld}
@@ -167,15 +173,23 @@ export const commands: Record<string, Command> = {
 	"take-out": {
 		about: "report",
 		look: reported,
-		says: ({ entry_id, comment_id, lists, name, ...rest }) =>
+		says: ({ entry_id, comment_id, list_id, lists, guests, name, ...rest }) =>
 			entry_id === null || comment_id !== null
 				? { cannot: "That report isn’t about a visit or a place to try." }
-				: lists === 0
-					? { cannot: "That isn’t in the list any more. Close the report instead." }
-					: {
-							will: `Takes this of ${tidy(name)}’s out of ${lists === 1 ? "1 list" : `${lists} lists`}, for good, with what was said about it. That is the list it was reported in, and any other that is public. It stays in their diary. The report is closed.${holdFirst(rest)}`,
-						},
-		steps: [`UPDATE list_entries SET taken_out = 1 WHERE ${itsPlaces}`, handle],
+				: list_id === null && guests !== 0
+					? {
+							will: `Takes this of ${tidy(name)}’s from the app of everyone they tagged in it, for good${lists === 0 ? "" : ", and out of any list that is public"}. It stays in their diary. The report is closed.${holdFirst(rest)}`,
+						}
+					: lists === 0
+						? { cannot: "Nobody else sees that any more. Close the report instead." }
+						: {
+								will: `Takes this of ${tidy(name)}’s out of ${lists === 1 ? "1 list" : `${lists} lists`}, for good, with what was said about it. That is the list it was reported in, and any other that is public. It stays in their diary. The report is closed.${holdFirst(rest)}`,
+							},
+		steps: [
+			`UPDATE list_entries SET taken_out = 1 WHERE ${itsPlaces}`,
+			`UPDATE meal_people SET not_there = 1 WHERE ${itsGuests}`,
+			handle,
+		],
 	},
 	close: {
 		about: "report",

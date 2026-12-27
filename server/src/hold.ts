@@ -30,6 +30,13 @@ const theirEntries = (more = "") => `FROM held_reports AS held
 		AND diary.body IS NOT NULL ${more}
 	WHERE held.id = ?1 AND (${inTime("entry.added_at")} OR ${inTime("diary.changed_at / 1000")})`;
 
+/** Their visits that others saw because they were there, shared or changed in that time. */
+const theirMeals = (more = "") => `FROM held_reports AS held
+	JOIN diary ON diary.person_id = held.person_id AND diary.body IS NOT NULL ${more}
+	WHERE held.id = ?1 AND EXISTS (SELECT 1 FROM meal_people AS guest
+		WHERE guest.person_id = diary.person_id AND guest.visit_id = diary.id
+			AND (${inTime("guest.added_at")} OR ${inTime("diary.changed_at / 1000")}))`;
+
 /** What is there already stays as it is, because the first copy is the closest to what was reported. */
 const hold = (what: string, body: string, from: string) =>
 	`INSERT INTO held_things (report_id, what, body) SELECT ?1, '${what}', ${body} ${from}
@@ -45,6 +52,12 @@ const seenByOthers = `'place', json_object('name', diary.body -> '$.place.name',
 	'visitedOn', diary.body -> '$.visitedOn', 'score', diary.body -> '$.score',
 	'dishes', diary.body -> '$.dishes', 'photos', diary.body -> '$.photos',
 	'note', iif(json_type(diary.body, '$.noteShared') = 'true', diary.body ->> '$.note', NULL)`;
+
+/** The same as `forGuests` in `server/src/meals.ts`: how they rated each dish that is still there. */
+const itsRatings = `(SELECT json_group_array(json_object('dish', rating.value ->> '$.dish',
+		'rating', rating.value ->> '$.rating'))
+	FROM json_each(diary.body, '$.dishRatings') AS rating WHERE rating.type = 'object'
+		AND rating.value ->> '$.dish' IN (SELECT value FROM json_each(diary.body, '$.dishes')))`;
 
 /** What a computer said of its photos. Others never saw one that is "waiting" or "flagged". */
 const itsChecks = `(SELECT json_group_object(photo, concat_ws(', ', state, said)) FROM photo_checks
@@ -115,6 +128,10 @@ export const holdByItself = [
 				JOIN diary ON diary.person_id = entry.person_id AND diary.id = entry.entry_id
 				WHERE entry.list_id = reports.list_id AND entry.person_id = reports.person_id
 					AND entry.entry_id = reports.entry_id AND reports.comment_id IS NULL),
+			(SELECT max(max(guest.added_at), diary.changed_at / 1000) FROM meal_people AS guest
+				JOIN diary ON diary.person_id = guest.person_id AND diary.id = guest.visit_id
+				WHERE reports.list_id IS NULL AND guest.person_id = reports.person_id
+					AND guest.visit_id = reports.entry_id GROUP BY diary.id),
 			reports.created_at)), reports.created_at + ${daysByItself} * 86400
 	FROM reports WHERE id = ?1 ON CONFLICT DO NOTHING`,
 	hold(
@@ -181,6 +198,13 @@ export const holdSteps = [
 		theirEntries(),
 	),
 	hold(
+		"meal",
+		`json_object('id', diary.id, 'people', (SELECT json_group_array(other_id) FROM meal_people
+				WHERE person_id = diary.person_id AND visit_id = diary.id), ${seenByOthers},
+			'dishRatings', json(${itsRatings}), 'checks', ${itsChecks})`,
+		theirMeals(),
+	),
+	hold(
 		"comment",
 		`json_object('id', talk.id, 'listId', talk.list_id, 'about', talk.person_id || ' ' || talk.entry_id,
 			'said', ${time("talk.created_at")}, 'words', talk.words)`,
@@ -200,12 +224,14 @@ export const holdSteps = [
 	WHERE held.id = ?1 AND ${isByItself} AND (SELECT body ->> '$.seen' FROM held_things
 		WHERE report_id = ?1 AND what = 'report') IS NULL ON CONFLICT DO NOTHING`,
 	// Not those that a step above took already, so that there is only one copy of them.
-	`INSERT INTO held_files (report_id, name, source)
+	...[theirEntries, theirMeals].map(
+		(from) => `INSERT INTO held_files (report_id, name, source)
 	SELECT held.id, 'shared-' || diary.id || '-' || photo.value, ${visitPhoto}
-	${theirEntries("JOIN json_each(diary.body, '$.photos') AS photo")}
+	${from("JOIN json_each(diary.body, '$.photos') AS photo")}
 		AND NOT (diary.id IS (SELECT entry_id FROM reports WHERE id = ?1) AND EXISTS (SELECT 1
 			FROM held_files WHERE report_id = ?1 AND name = 'reported-' || photo.value)) AND ${isByItself}
 	ON CONFLICT DO NOTHING`,
+	),
 	// Last, because every step above only adds to what is held by itself.
 	`UPDATE held_reports AS held SET until = unixepoch('now', '+1 year')
 	WHERE id = ?1 AND ${isByItself}`,

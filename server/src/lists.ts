@@ -7,7 +7,7 @@ import { hashOf, newKey } from "./keys.ts";
 import { tell } from "./notices.ts";
 import { checkPhotos, faceFor, openPhoto } from "./photo-checks.ts";
 import { mustAcceptRules, rulesFirst } from "./rules.ts";
-import { areApart, isSuspended, sharesWith } from "./safety.ts";
+import { areApart, isSuspended, sharesWith, wereTogether } from "./safety.ts";
 import { noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
@@ -466,13 +466,14 @@ export async function shareAList(db: D1Database, personId: string, other: string
 	return shared !== null;
 }
 
-/** Whether both are in a list, as above, or share scores. */
+/** Whether both are in a list, as above, share scores, or were at one meal. */
 const know = async (db: D1Database, personId: string, other: string) =>
 	(await shareAList(db, personId, other)) ||
 	(await db
 		.prepare(`SELECT 1 WHERE ${sharesWith("?1", "?2")}`)
 		.bind(personId, other)
-		.first()) !== null;
+		.first()) !== null ||
+	wereTogether(db, personId, other);
 
 const isIn = (db: D1Database, listId: string, personId: string) =>
 	db
