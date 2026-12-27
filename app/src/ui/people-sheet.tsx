@@ -1,6 +1,7 @@
 import { Plus, X } from "lucide-react-native";
 import { useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -42,11 +43,12 @@ export function PeopleSheet({
   const has = (names: string[], name: string) => names.some((other) => sameName(other, name));
 
   const typed = text.trim();
-  const found = searchPeople(
-    typed,
-    known.filter(({ name }) => !has(people, name)),
-    mostFound,
-  );
+  const left = known.filter(({ name }) => !has(people, name));
+  // The very name comes first, or "Al" could be lost behind six people such as Alex.
+  const found = [
+    ...left.filter(({ name }) => sameName(name, typed)),
+    ...searchPeople(typed, left, mostFound).filter(({ name }) => !sameName(name, typed)),
+  ].slice(0, mostFound);
   const isNew =
     typed !== "" && !has(people, typed) && !known.some(({ name }) => sameName(name, typed));
   const often = oftenWith(known, people);
@@ -56,7 +58,10 @@ export function PeopleSheet({
     const name = given.trim();
     setText("");
     if (!name || has(people, name)) return;
-    onPeople([...people, known.find((person) => sameName(person.name, name))?.name ?? name]);
+    const added = known.find((person) => sameName(person.name, name))?.name ?? name;
+    onPeople([...people, added]);
+    // What was tapped goes away, so nothing else tells a screen reader.
+    AccessibilityInfo.announceForAccessibility(`Added ${added}`);
   };
   const finish = () => {
     add(text);
@@ -125,7 +130,7 @@ export function PeopleSheet({
             <Pressable
               key={name}
               accessibilityRole="button"
-              accessibilityLabel={name}
+              accessibilityLabel={`${name}, ${togetherWords(visits)}`}
               onPress={() => add(name)}
               style={({ pressed }) => [styles.row, { opacity: pressed ? 0.8 : 1 }]}
             >

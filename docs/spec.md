@@ -44,7 +44,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - **Optional, on the same screen:** photos (up to 6), what you had (tap a dish that you, people in your lists, or at least two people in public lists had there before, tap it on a photo of the menu, or type it), how each dish was, price, the date, who you were with (find anyone by typing, or tap one of the ten people most often with you), and a note for future you.
 - **Rating a dish:** tapping a dish asks "How was it?": Loved it, OK or Not again. You can also add it without a rating, and tapping outside adds nothing. A small symbol on the dish shows its rating. Its name opens the question again, and its × takes the dish off. "Tap a dish to rate it" shows only while one has no rating. Dishes added several at once from a menu aren't asked about one by one.
 - The date starts as today. It can be any earlier day, never one still to come.
-- People are only names. You type a name once, and it's offered again, most recent first. The app never reads your contacts.
+- People are only names. You type a name once, and it's offered again. The ten people most often with you come first, and typing finds anyone else. The app never reads your contacts.
 - "Good for" tags (a date, a group, a quick bite, working, a special occasion) come later, with the filters.
 - The app suggests places near you. You can also search by name, or add one by hand with a name and a pin.
 - If the signal drops, the visit is kept on the phone and tried again later. Nothing shows for the first three days, because it nearly always mends itself. After that, a card on the profile says that it isn't backed up yet.

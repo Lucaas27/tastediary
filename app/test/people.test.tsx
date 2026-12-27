@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { renderRouter } from "expo-router/testing-library";
 import { useState } from "react";
+import { AccessibilityInfo } from "react-native";
 import { db } from "../src/db";
 import { oftenWith, visitsWith } from "../src/people";
 import { deleteVisit, peopleIn, type Place, reloadPlaces, saveVisit } from "../src/places";
@@ -200,9 +201,35 @@ describe("saying who was there", () => {
     expect(screen.getByRole("button", { name: "Person 12" })).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Person 1" })).toBeNull();
     await type("person 1");
-    await press("Person 1");
+    await press("Person 1, 1 visit together");
     expect(screen.getByRole("button", { name: "Remove Person 1" })).toBeOnTheScreen();
     expect(field().props.value).toBe("");
+  });
+
+  it("offers the most recent first among people you see as often", () => {
+    const people = ["Kit", "Alex", "Sam"].map((name) => ({ name, visits: name === "Sam" ? 2 : 1 }));
+    expect(oftenWith(people, []).map(({ name }) => name)).toEqual(["Sam", "Kit", "Alex"]);
+  });
+
+  it("shows the exact name first, however many others have those letters", async () => {
+    visited("Corner Cup", "2026-01-01", ["Al"]);
+    for (const day of [2, 3]) {
+      const others = ["Alex", "Alice", "Alan", "Alba", "Albert", "Alfie"];
+      visited("Corner Cup", `2026-01-0${day}`, others);
+    }
+    await openSheet();
+    await type("al");
+    const found = screen.getAllByRole("button", { name: /^Al/ });
+    expect(found[0]!.props.accessibilityLabel).toBe("Al, 1 visit together");
+    expect(found).toHaveLength(6);
+  });
+
+  it("says aloud who was added", async () => {
+    const say = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    visited("Corner Cup", "2026-03-02", ["Sam"]);
+    await openSheet();
+    await press("Sam");
+    expect(say).toHaveBeenCalledWith("Added Sam");
   });
 
   it("adds a new name, and takes one away", async () => {
