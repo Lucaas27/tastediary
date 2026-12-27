@@ -20,11 +20,15 @@ const places = "https://tastediary.lucasggomees.workers.dev";
 
 it("uses our own address for people, except for the map, which is recorded nowhere", () => {
   expect(addresses(false)).toEqual({
-    serverAddress: "https://tastediary.lucasgomes.dev",
+    serverAddress: "https://tastediary.app",
     placesAddress: places,
   });
   // The phone opens the app for exactly the address that invitations are made with.
-  expect(app.expo.ios.associatedDomains).toEqual(["applinks:tastediary.lucasgomes.dev"]);
+  expect(app.expo.ios.associatedDomains).toEqual([
+    "applinks:tastediary.app",
+    // For invitations that earlier versions sent.
+    "applinks:tastediary.lucasgomes.dev",
+  ]);
 });
 
 it("uses the test server for everything in development, or the one it is told", () => {

@@ -4,7 +4,7 @@ The app promises that we look at every report within 3 to 5 business days. We lo
 
 ## On the page
 
-Open the link in the email, or `https://reports.tastediary.lucasgomes.dev`, and sign in. It works on a phone. It lists what waits, the urgent ones first, and each report has the buttons that fit it. Each button says what it will do and asks before doing it. **Until the page is [set up](#setting-up-the-page), the emails have no link and only the commands work.**
+Open the link in the email, or `https://reports.tastediary.app`, and sign in. It works on a phone. It lists what waits, the urgent ones first, and each report has the buttons that fit it. Each button says what it will do and asks before doing it. **Until the page is [set up](#setting-up-the-page), the emails have no link and only the commands work.**
 
 - A photo shows only after you tap **View photo**. Photos can't be opened there at all when a child may be in danger, or when something of that person's is held.
 - For a child who may be in danger, the page shows the steps of [Child sexual abuse](#child-sexual-abuse) in order. On any other report, **This may be the sexual abuse of a child** does the same.
@@ -128,7 +128,7 @@ Only on the live server, never on `tastediary-staging`, and in this order, so th
    | Setting | Value |
    |---|---|
    | Name | TasteDiary reports |
-   | Public hostname | `reports.tastediary.lucasgomes.dev`, with no path |
+   | Public hostname | `reports.tastediary.app`, with no path |
    | Session | 6 hours. The server never accepts more than 24 |
    | Policy | One: Allow, Include, Emails, the owner's address. No Bypass and no Service Auth |
    | Sign-in methods | One that only the owner can pass, such as a one-time PIN sent to that address |
@@ -136,13 +136,13 @@ Only on the live server, never on `tastediary-staging`, and in this order, so th
    | CORS, and "Bypass options requests" | Off |
 
    Copy its **Application Audience (AUD) Tag**.
-2. **The name.** Look that nothing is on it: `dig +short reports.tastediary.lucasgomes.dev` prints nothing. Then attach it as a **Custom Domain** to `tastediary`, as in step 4 of [Our own address](our-own-address.md#attaching-it). Cloudflare makes the DNS record and the certificate. Don't put it in `domains` in `server/cloudflare.config.ts`.
-3. **Check the sign-in** before going on. `curl -sI https://reports.tastediary.lucasgomes.dev/` must be a 302 to `…cloudflareaccess.com`.
+2. **The name.** Look that nothing is on it: `dig +short reports.tastediary.app` prints nothing. Then attach it as a **Custom Domain** to `tastediary`, as in step 4 of [Our own address](our-own-address.md#attaching-it). Cloudflare makes the DNS record and the certificate. Don't put it in `domains` in `server/cloudflare.config.ts`.
+3. **Check the sign-in** before going on. `curl -sI https://reports.tastediary.app/` must be a 302 to `…cloudflareaccess.com`.
 4. **Four secrets** on `tastediary`, as in "Secrets" in [the architecture](architecture.md#secrets): `REPORTS_ADDRESS`, `ACCESS_TEAM`, `ACCESS_APP` and `OWNER_EMAIL`. The page is there from then on, and the emails have links.
 5. **Try it.** Open it on a phone and sign in. Then these must print 302, 404 and 404:
 
    ```bash
-   for host in reports.tastediary.lucasgomes.dev tastediary.lucasgomes.dev tastediary.lucasggomees.workers.dev; do
+   for host in reports.tastediary.app tastediary.app tastediary.lucasggomees.workers.dev; do
      curl -s -o /dev/null -w '%{http_code}\n' https://$host/report/x
    done
    ```

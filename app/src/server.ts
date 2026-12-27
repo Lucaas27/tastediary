@@ -1,4 +1,4 @@
-const live = "https://tastediary.lucasgomes.dev";
+const live = "https://tastediary.app";
 const test = "https://tastediary-staging.lucasggomees.workers.dev";
 
 /**

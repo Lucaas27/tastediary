@@ -1,6 +1,8 @@
 # Our own address
 
-`https://tastediary.lucasgomes.dev` is the live server's main address. `https://tastediary.lucasggomees.workers.dev` is the same server, for the map and for versions of the app up to 1.24. [The decision](adr/2026-12-26-our-own-address-and-what-stays-off-it.md) says why there are two.
+`https://tastediary.app` is the live server's main address. `https://tastediary.lucasggomees.workers.dev` is the same server, for the map and for versions of the app up to 1.24. [The decision](adr/2026-12-26-our-own-address-and-what-stays-off-it.md) says why there are two.
+
+`https://tastediary.lucasgomes.dev` was the main address until 27 December 2026. It answers too, for versions of the app from 1.25 until [the move](adr/2026-12-27-tastediary-app-is-our-own-address.md). See "Taking the earlier address away".
 
 ## What may be in an address
 
@@ -18,7 +20,7 @@ Cloudflare keeps the address of each request on our own domain for up to 31 days
 | `/me/devices/ID` | The hash of a device's key, which can't be used to sign in | Allowed |
 | `/diary/changes?since=…`, `/lists/ID/entries?…`, `?v=…` on photos | A counter, random IDs, or the hash of a photo's name | Allowed |
 
-The private page for reports has a name of its own, `reports.tastediary.lucasgomes.dev`, and nothing of the app answers there. Its addresses hold the random ID of a report or a photo check, and the name of an action. See [Reports](safety.md#setting-up-the-page).
+The private page for reports has a name of its own, `reports.tastediary.app`, and nothing of the app answers there. Its addresses hold the random ID of a report or a photo check, and the name of an action. See [Reports](safety.md#setting-up-the-page).
 
 The list of what is refused is in `server/src/own-address.ts`. Session keys travel in a header, and what people write travels in a body.
 
@@ -28,26 +30,26 @@ Do this once, in this order. The main thing: the new server first, then the doma
 
 1. Pause the ten-minute check, which would report an address that isn't there yet: `gh workflow disable live-server.yml`
 2. Merge, and wait until **Check** on `main` is green. That puts the server that refuses `/places/*` live. Nothing uses the new address yet.
-3. Look for anything already on the name. This must print nothing: `dig +short tastediary.lucasgomes.dev`
-4. Attach it. `cf` 1.3 has no command for this, so either use the dashboard (Workers & Pages, `tastediary`, Settings, Domains & Routes, Add, **Custom Domain**, `tastediary.lucasgomes.dev`), or send this with someone's own sign-in, never the key that deploys:
+3. Look for anything already on the name. This must print nothing: `dig +short tastediary.app`
+4. Attach it. `cf` 1.3 has no command for this, so either use the dashboard (Workers & Pages, `tastediary`, Settings, Domains & Routes, Add, **Custom Domain**, `tastediary.app`), or send this with someone's own sign-in, never the key that deploys:
 
    ```
    PUT /accounts/ACCOUNT/workers/domains
-   { "hostname": "tastediary.lucasgomes.dev", "service": "tastediary", "zone_name": "lucasgomes.dev" }
+   { "hostname": "tastediary.app", "service": "tastediary", "zone_name": "tastediary.app" }
    ```
 
    Never `tastediary-staging`. Cloudflare makes the DNS record and the certificate, usually within minutes. The name then appears in public lists of certificates.
 5. Check it, and that the old one didn't change:
 
    ```bash
-   own=https://tastediary.lucasgomes.dev; old=https://tastediary.lucasggomees.workers.dev
+   own=https://tastediary.app; old=https://tastediary.lucasggomees.workers.dev
    curl -s $own/health; curl -s $old/health                                  # both ok, same version
    curl -s -o /dev/null -w '%{http_code}\n' $own/places/current              # 404
    curl -s -o /dev/null -w '%{http_code}\n' $old/places/current              # 200
    curl -si $own/.well-known/apple-app-site-association                      # 200, application/json, no redirect
-   curl -s https://app-site-association.cdn-apple.com/a/v1/tastediary.lucasgomes.dev   # the same, from Apple
+   curl -s https://app-site-association.cdn-apple.com/a/v1/tastediary.app   # the same, from Apple
    curl -sI $own/privacy | grep -i strict-transport                          # max-age=31536000
-   curl -s $own/privacy | grep -c 'mailto:tastediary@lucasgomes.dev'         # 1, not hidden by Cloudflare
+   curl -s $own/privacy | grep -c 'mailto:hello@tastediary.app'         # 1, not hidden by Cloudflare
    ```
 
 6. Check that Cloudflare still says the server was last deployed by `cf_cli`: `last_deployed_from`, in the answer to `GET /accounts/ACCOUNT/workers/services/tastediary`. With `api` there, the next deploy would stop before changing anything. If so, run the deploy once by hand with `--force`.
@@ -90,10 +92,22 @@ Typing the address into Safari, or a link inside another web page on our domain,
 
 - **Before the new app is out:** in the dashboard, remove the custom domain from `tastediary`, or `GET /accounts/ACCOUNT/workers/domains` for its ID and `DELETE /accounts/ACCOUNT/workers/domains/ID`. Take our address out of `live-server.yml`. The old address never stopped.
 - **After the new app is out:** don't detach it. That version uses it for everything but the map. Fix the server, or go back to an earlier version of it, which both addresses then use. It must be a version that has the new routes. If the domain itself is the problem, send out a build with `live` in `app/src/server.ts` back on `workers.dev`. Diaries wait safely on the phones meanwhile.
-- **Browsers** remember to use encryption for a year. That does no harm, because `.dev` names need it anyway.
+- **Browsers** remember to use encryption for a year. That does no harm, because `.app` names need it anyway.
 
 ## Later
 
 - Never put the domain in `domains` in `server/cloudflare.config.ts`. A deploy would then try to set it each time, with a key that may not.
-- `lucasgomes.dev` runs out yearly. If it isn't renewed, the app stops reaching the account.
-- For a new name, attach it beside this one, and keep this one for older versions.
+- `tastediary.app` runs out yearly. If it isn't renewed, the app stops reaching the account.
+- For a new name, add it to `isOurOwn` in `server/src/own-address.ts` and put that live first. Then attach it beside this one, and keep this one for older versions.
+
+## Taking the earlier address away
+
+`tastediary.lucasgomes.dev` goes once nobody has a version of the app that uses it. Those versions would no longer reach the account, though visits wait safely on the phone until the update. Invitation links made with it stop working too, and those last 14 days.
+
+1. See that every tester's phone has a version with `tastediary.app`: App Store Connect, TestFlight, shows the version each has.
+2. Take the address out of `live-server.yml`, `associatedDomains` in `app/app.json` and the tests, and merge.
+3. Remove the custom domains `tastediary.lucasgomes.dev` and `reports.tastediary.lucasgomes.dev` from `tastediary`, as in "Undoing it". Their DNS records go with them.
+4. Take `reports.tastediary.lucasgomes.dev` out of the "TasteDiary reports" application in Cloudflare Access.
+5. Delete the rule that forwards `tastediary@lucasgomes.dev`. Leave the rest of that domain alone: other projects use it.
+
+Keep `lucasgomes.dev` in `isOurOwn`, in case a name there ever leads to the server again.

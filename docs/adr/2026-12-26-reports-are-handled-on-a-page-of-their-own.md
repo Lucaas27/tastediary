@@ -2,7 +2,7 @@
 
 ## Decision
 
-- The owner handles reports on a private page at `https://reports.tastediary.lucasgomes.dev`, opened from the link in the email. The commands in `server/safety/` stay, for when the page or its sign-in is down.
+- The owner handles reports on a private page at `https://reports.tastediary.app` (until 27 December 2026 `https://reports.tastediary.lucasgomes.dev`), opened from the link in the email. The commands in `server/safety/` stay, for when the page or its sign-in is down.
 - The page is part of the live server, not a server of its own. It answers only at that one name, and nothing of the app answers there. On `workers.dev`, on the app's own address and on the test server, there is no such page.
 - Cloudflare Access asks who it is before anything reaches the server. The server then checks Access's signed note again on each request: the signature against the team's keys, the team, the app it was made for, the times, and the one email address that may come in. A note older than 24 hours doesn't count, whatever Access allows.
 - The name, the team, the app and the email address are four secrets, set by hand on the live server only. If one is missing or looks wrong, the server answers 404, as for any address it doesn't know. So it does for anyone who isn't the owner. There is no way round this for tests or for the test server.
