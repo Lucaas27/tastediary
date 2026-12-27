@@ -47,14 +47,14 @@ small { display: block; margin-top: 12px; font-size: 1rem; }
 .pitch .phone img { min-height: 100%; object-fit: cover; object-position: top; border-radius: 35px 35px 0 0; }
 .under { position: absolute; left: 0; bottom: -1px; display: block; width: 100%; height: var(--dip); }
 
-.dial { position: relative; z-index: 2; container-type: inline-size; height: calc(var(--dip) + 118px); margin-top: calc(var(--dip) * -1); touch-action: pan-y; --at: ${at(9).toFixed(4)}; }
+.dial { position: relative; z-index: 2; container-type: inline-size; height: calc(var(--dip) + 118px); margin-top: calc(var(--dip) * -1); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; --at: ${at(9).toFixed(4)}; }
 .dial b { position: absolute; translate: -50% 0; font-weight: 600; font-size: clamp(1rem, 1.7vw, 1.375rem); color: var(--muted); }
 .dial b:nth-of-type(9) { opacity: 0; }
 ${marks}
-.cup { position: absolute; left: calc(var(--cup) / -2); top: calc(var(--cup) / -2); display: grid; place-items: center; width: var(--cup); height: var(--cup); border-radius: 50%; background: #fff; pointer-events: none; transform: translate(calc(var(--at) * 100cqw), calc(var(--dip) * 4 * var(--at) * (1 - var(--at)))); }
+.cup { position: absolute; left: calc(var(--cup) / -2); top: calc(var(--cup) / -2); display: grid; place-items: center; width: var(--cup); height: var(--cup); border-radius: 50%; background: #fff; transform: translate(calc(var(--at) * 100cqw), calc(var(--dip) * 4 * var(--at) * (1 - var(--at)))); }
 .cup i { position: relative; display: grid; place-items: center; width: 78%; height: 78%; border-radius: 50%; background: var(--blue); color: #fff; font: 800 clamp(1.5rem, 3vw, 2.375rem)/1 Onest, "Onest until it loads", sans-serif; letter-spacing: -.03em; }
 .cup i::after { content: ""; position: absolute; right: -9%; top: 39%; width: 22%; height: 22%; border-radius: 50%; background: var(--blue); }
-.dial input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: grab; }
+.dial input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .dial:has(:focus-visible) .cup { outline: 3px solid var(--blue); }
 .verdict { text-wrap: balance; min-height: 5em; padding: 0 var(--side); text-align: center; font-weight: 600; font-size: clamp(1.25rem, 2.2vw, 1.75rem); line-height: 1.3; }
 .verdict span { display: block; font-weight: 400; font-size: 1.0625rem; color: var(--muted); }
@@ -161,7 +161,27 @@ if (dial) {
 		move(+input.value);
 		[verdict.textContent, more.textContent] = verdicts[input.value - 1];
 	};
+	// The slider is for the keyboard and for screen readers. In Safari a finger moves it only by its
+	// own small handle, which nobody can see, so the whole rim follows the finger instead.
 	input.addEventListener("input", choose);
+	let held = false;
+	const follow = (event) => {
+		const { left, width } = dial.getBoundingClientRect();
+		const score = 1 + ((event.clientX - left) / width - .07) / .86 * 9;
+		input.value = score;
+		choose();
+		if (held) move(Math.min(10, Math.max(1, score)));
+	};
+	dial.addEventListener("pointerdown", (event) => {
+		held = true;
+		dial.setPointerCapture(event.pointerId);
+		follow(event);
+	});
+	dial.addEventListener("pointermove", (event) => { if (held) follow(event); });
+	for (const end of ["pointerup", "pointercancel"]) dial.addEventListener(end, () => {
+		held = false;
+		choose();
+	});
 	if (still || input.value !== "9") choose();
 	else {
 		const start = performance.now();
