@@ -29,6 +29,7 @@ import { rulesPage } from "./rules-page.ts";
 import { safety } from "./safety.ts";
 import { endSuspensions, forgetLog } from "./safety-actions.ts";
 import { notTooOld } from "./too-old.ts";
+import { siteFilm } from "./site-film.ts";
 import { voice } from "./voice.ts";
 import { byVoice } from "./voice-limits.ts";
 
@@ -79,6 +80,7 @@ app.use("/rules", notTooManyPages);
 app.route("/", rulesPage);
 app.use("/help", notTooManyPages);
 app.route("/", helpPage);
+app.route("/", siteFilm);
 app.route("/", accounts);
 app.route("/", lists);
 app.route("/", listEntries);

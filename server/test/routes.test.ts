@@ -19,6 +19,7 @@ const open = [
 	"GET /places/current",
 	"GET /privacy",
 	"GET /rules",
+	"GET /site/film/:name",
 	"GET /terms",
 	"GET /voice",
 	"GET /what-to-order",
