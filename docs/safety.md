@@ -13,8 +13,6 @@ Open the link in the email, or `https://reports.tastediary.app`, and sign in. It
 
 - **Health** shows how many accounts there are, how much of each limit is used, and the switches for photo checks, voice and "What should I order?". A feature without limits in `server/cloudflare.config.ts` can't be switched on there. "What we rely on" links to the status page of each service.
 
-`banned` and `let-back` are only commands.
-
 ## With commands
 
 They do the same as the page, for when it or its sign-in is down. Nobody types SQL into the live database. Run them inside `server/`, after `export CLOUDFLARE_ACCOUNT_ID=…`. Each names the server, `test` or `live`, says what it will do, and waits for you to type `yes`. What they do is in `server/src/safety-actions.ts`, which the page shares.
@@ -77,6 +75,10 @@ Don't tell the person why, unless the Agency says that you may.
 ## Stop someone
 
 On the page, open **People** to find anyone by name, whether they were reported or not, and suspend, unsuspend, ban or unban there. A report and a hidden photo have the same buttons, and lead to the person. It shows the newest accounts first, 25 at a time, and can show only those who were reported, suspended or banned. For each it shows a name, when they joined, how they sign in, how many lists others can open, and the reports about them, and nothing from their diary. Two people can have the same name, so check the rest before you ban.
+
+Suspending or banning asks why, and has room for a note that only you see. Keep what they wrote out of it. A suspension can end by itself after a week, 30 or 90 days, and then they can share again within a minute. A ban lasts until you undo it. The commands ask none of this.
+
+Under **Banned** is a link to people who were banned and then deleted their account. **Unban** there lets that sign-in make a new account.
 
 For the commands, the list of reports names the person each is about, and how many there have been. They take that person's ID, and leave the reports waiting, so close those too.
 

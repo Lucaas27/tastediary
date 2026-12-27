@@ -10,10 +10,14 @@ import { deleteRemoved, saveHeld, saveHeldOf } from "./held.ts";
 import { newKey } from "./keys.ts";
 import { callerOf } from "./not-too-often.ts";
 import {
+	bannedPage,
 	confirmPage,
 	heldPage,
 	hiddenPhotoPage,
 	homePage,
+	isReason,
+	lengths,
+	longestNote,
 	messagePage,
 	peoplePage,
 	personPage,
@@ -26,18 +30,19 @@ import { commands, didNotWork, hasWorked, stepsOf } from "./safety-actions.ts";
 import type { Command, Query } from "./safety-actions.ts";
 import {
 	askedAgain,
+	bannedSignIns,
+	countPeople,
 	heldOf,
 	holds,
-	countPeople,
 	inDanger,
 	peopleNamed,
 	peopleOnAPage,
 	personWith,
 	photoToDecide,
 	reportsAbout,
-	whichPeople,
 	reportsThat,
 	waiting,
+	whichPeople,
 	withoutAccount,
 } from "./safety-lists.ts";
 import type { Row } from "./safety-lists.ts";
@@ -427,6 +432,10 @@ desk.get("/health", async (c) => {
 		}),
 	);
 });
+desk.get("/banned", async (c) => {
+	const [found = []] = await queryOf(c.env.DB)([{ sql: bannedSignIns }]);
+	return c.html(bannedPage(c.get("nonce"), found));
+});
 desk.get("/services", (c) => c.html(servicesPage(c.get("nonce"))));
 
 /** What the address asks for, if this page offers it for that report, photo, person or setting. */
@@ -436,6 +445,9 @@ async function targetOf(c: Context<Private>) {
 	if (c.req.path.startsWith("/photo/")) {
 		const row = await findPhoto(c);
 		return row && targetsAt(row).find(({ name }) => name === action);
+	}
+	if (c.req.path.startsWith("/banned/")) {
+		return targetsOf(["let-back"], id).find(({ name }) => name === action);
 	}
 	if (c.req.path.startsWith("/switch/")) {
 		return targetsOf(forSettings, id).find(({ name }) => name === action);
@@ -463,6 +475,7 @@ async function confirm(c: Context<Private>, { name, command, id }: Target, probl
 			seal: sealed,
 			problem,
 			wants: command.more?.wants,
+			why: command.why,
 			isBanned: Boolean(found?.for_good),
 			turn: command.about === "setting" ? id : undefined,
 		}),
@@ -473,24 +486,39 @@ async function confirm(c: Context<Private>, { name, command, id }: Target, probl
 const whatIsAsked = (name: string, id: string, found: Row | undefined) =>
 	JSON.stringify([name, id, found]);
 
-/** Where someone goes back to from `/…/do/…`. A switch has no page of its own. */
+/** Where someone goes back to from `/…/do/…`. A switch and a banned sign-in have no page of their own. */
 const backFrom = (path: string) =>
-	path.startsWith("/switch/") ? "/health" : path.replace(/\/do\/[^/]+$/, "");
+	path.startsWith("/switch/")
+		? "/health"
+		: path.startsWith("/banned/")
+			? "/banned"
+			: path.replace(/\/do\/[^/]+$/, "");
 
-for (const what of ["report", "photo", "person", "switch"]) {
+/** The answer to `why`, for `stepsOf`, or nothing if it isn't one of those we offer. */
+function whyFrom({ reason, days = "", note = "" }: Record<string, string | File>, canEnd: boolean) {
+	if (!isReason(reason) || typeof days !== "string" || !Object.hasOwn(lengths, days)) {
+		return undefined;
+	}
+	const words = typeof note === "string" ? note.trim().slice(0, longestNote) : "";
+	return JSON.stringify({ reason, days: canEnd ? days : "", note: words });
+}
+
+for (const what of ["report", "photo", "person", "switch", "banned"]) {
 	const path = `/${what}/:id/do/:action`;
 	// Signing in again halfway comes back here without the yes, and so asks once more.
 	desk.get(path, async (c) => {
 		const target = await targetOf(c);
 		return target ? confirm(c, target) : c.notFound();
 	});
-	desk.post(path, isFromHere, bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+	// Room for a note of 500 letters, each of which a browser can send as twelve.
+	desk.post(path, isFromHere, bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
 		const target = await targetOf(c);
 		if (!target) {
 			return c.notFound();
 		}
 		const { name, command, id } = target;
-		const { seal: given, more } = await c.req.parseBody();
+		const form = await c.req.parseBody();
+		const { seal: given, more } = form;
 		const query = queryOf(c.env.DB);
 		const [[found] = []] = await query([{ sql: command.look, params: [id] }]);
 		if (!(await isSealed(c.get("note"), whatIsAsked(name, id, found), given))) {
@@ -499,7 +527,14 @@ for (const what of ["report", "photo", "person", "switch"]) {
 		if (!found || "cannot" in command.says(found)) {
 			return confirm(c, target);
 		}
-		const extra = typeof more === "string" ? more.trim() : "";
+		const extra = command.why
+			? whyFrom(form, command.why.canEnd)
+			: typeof more === "string"
+				? more.trim()
+				: "";
+		if (extra === undefined) {
+			return confirm(c, target, "Choose why.");
+		}
 		if (command.more && !command.more.isGood.test(extra)) {
 			return confirm(c, target, `Add ${command.more.wants}, without spaces.`);
 		}
@@ -508,8 +543,8 @@ for (const what of ["report", "photo", "person", "switch"]) {
 			id,
 			more: extra,
 			via: "page",
-			// The log never says whose it was, so nothing about a person alone.
-			doneOn: c.req.path.startsWith("/person/") ? undefined : c.req.param("id"),
+			// The log never says whose it was, so nothing about a person or a sign-in alone.
+			doneOn: /^\/(person|banned)\//.test(c.req.path) ? undefined : c.req.param("id"),
 		});
 		if (!hasWorked(command, await query(steps))) {
 			return c.html(messagePage(c.get("nonce"), "Nothing was changed", didNotWork, back), 409);
