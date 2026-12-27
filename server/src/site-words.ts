@@ -1,5 +1,5 @@
 import { verdicts } from "./site-look.ts";
-import { film, phone, rim, soon, topOf } from "./site-page.ts";
+import { badge, film, phone, rim, topOf } from "./site-page.ts";
 import type { SitePage } from "./site-page.ts";
 
 // What the website says. It must stay true: docs/spec.md says what the app does, and
@@ -29,12 +29,12 @@ const homePage: SitePage & { path: string } = {
 	path: "/",
 	title: "TasteDiary: a diary of everywhere you eat and drink",
 	description:
-		"Remember every restaurant, café and pub worth going back to: what you had, what you thought, and where to eat next. Coming soon to iPhone.",
+		"Remember every restaurant, café and pub worth going back to: what you had, what you thought, and where to eat next. For iPhone.",
 	body: `<header class="hero">
 <svg class="rings" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" fill="none" stroke-opacity=".13" stroke-width="1.5" aria-hidden="true"><circle cx="500" cy="-900" r="1360"/><circle cx="500" cy="-900" r="1230"/><circle cx="500" cy="-900" r="1100"/></svg>
 ${topOf("/")}
 <div class="in pitch">
-<div class="words"><h1>Remember everywhere worth going back to</h1><p class="lead">TasteDiary is a diary for the places you eat and drink: what you had, what you thought, and where to go next.</p>${soon}</div>
+<div class="words"><h1>Remember everywhere worth going back to</h1><p class="lead">TasteDiary is a diary for the places you eat and drink: what you had, what you thought, and where to go next.</p>${badge}</div>
 ${phone("two", "A shared list in TasteDiary, with both people’s scores for Golden Ramen", true)}
 </div>
 ${rim}
@@ -110,10 +110,7 @@ ${facts("It’s your diary, so it stays yours", [
 ])}
 
 ${questions([
-	[
-		"When can I get TasteDiary?",
-		"It’s coming soon to iPhone, on the App Store. Android comes later.",
-	],
+	["How do I get TasteDiary?", "It’s an iPhone app. Get it on the App Store."],
 	["Does it count calories?", "No. It’s about places and dishes you enjoyed, not nutrition."],
 	[
 		"Which places does it know?",
@@ -135,7 +132,7 @@ const wherePage: SitePage & { path: string } = {
 	body: `<header class="navy">
 ${topOf("/where-should-i-eat")}
 <div class="row in">
-<div><h1>Where should I eat?</h1><p class="lead">Ask TasteDiary. It picks from places you’ve loved, places you want to try, and places your friends rate.</p>${soon}</div>
+<div><h1>Where should I eat?</h1><p class="lead">Ask TasteDiary. It picks from places you’ve loved, places you want to try, and places your friends rate.</p>${badge}</div>
 ${phone("where", wherePicture, true)}
 </div>${rim}
 </header>
@@ -179,10 +176,7 @@ ${questions([
 		"Near you, or in any town in the UK that you choose. TasteDiary knows about 390,000 places to eat and drink.",
 	],
 	["Does it know if a place is open?", "No. Check in Maps before you go."],
-	[
-		"When can I get it?",
-		"TasteDiary is coming soon to iPhone, on the App Store. Android comes later.",
-	],
+	["How do I get it?", "TasteDiary is an iPhone app. Get it on the App Store."],
 ])}
 </main>`,
 };
@@ -195,7 +189,7 @@ const surprisePage: SitePage & { path: string } = {
 	body: `<header class="amber">
 ${topOf("/surprise-dinner")}
 <div class="row in">
-<div><h1>Plan a surprise dinner</h1><p class="lead">Take someone out without telling them where. They get a sealed invitation, a clue a day, and the answer on the night.</p>${soon}</div>
+<div><h1>Plan a surprise dinner</h1><p class="lead">Take someone out without telling them where. They get a sealed invitation, a clue a day, and the answer on the night.</p>${badge}</div>
 ${phone("surprise", surprisePicture, true)}
 </div>
 </header>
@@ -222,10 +216,7 @@ ${questions([
 		"No. The invitation is a link that opens in any browser. With the app, there can be an extra clue.",
 	],
 	["How long does the link work?", "Until a week after the dinner."],
-	[
-		"Who can plan one?",
-		"Anyone with TasteDiary. It’s coming soon to iPhone, on the App Store. Android comes later.",
-	],
+	["Who can plan one?", "Anyone with TasteDiary, on an iPhone."],
 ])}
 </main>`,
 };
@@ -237,7 +228,7 @@ export const missingPage: SitePage = {
 	description: "There is nothing at this address of TasteDiary.",
 	body: `<header class="navy">
 ${topOf()}
-<div class="missing in"><h1>This page isn’t here</h1><p class="lead">The address may have a typing mistake, or the page has gone.</p><a class="soon" href="/">Go to the home page</a></div>
+<div class="missing in"><h1>This page isn’t here</h1><p class="lead">The address may have a typing mistake, or the page has gone.</p><a class="button" href="/">Go to the home page</a></div>
 </header>
 <main></main>`,
 };
