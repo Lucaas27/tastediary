@@ -1,14 +1,14 @@
 import type { Context, MiddlewareHandler } from "hono";
 
-// The server answers at two addresses: our own, tastediary.lucasgomes.dev, and the workers.dev one
-// that versions of the app up to 1.24 use for everything. On our own, Cloudflare keeps the address of
-// each request for up to 31 days, with the internet address it came from. So nothing that says where
-// someone is, or that lets someone in, may be part of an address there. See
-// docs/adr/2026-12-26-our-own-address-and-what-stays-off-it.md.
+// The server answers at our own addresses, tastediary.app and the earlier tastediary.lucasgomes.dev,
+// and at the workers.dev one that versions of the app up to 1.24 use for everything. On our own,
+// Cloudflare keeps the address of each request for up to 31 days, with the internet address it came
+// from. So nothing that says where someone is, or that lets someone in, may be part of an address
+// there. See docs/adr/2026-12-26-our-own-address-and-what-stays-off-it.md.
 
-/** Any other name on our domain counts too, in case it ever leads here. */
+/** Any other name on our domains counts too, in case it ever leads here. */
 export const isOurOwn = (c: Context) =>
-	/(?:^|\.)lucasgomes\.dev\.?$/i.test(new URL(c.req.url).hostname);
+	/(?:^|\.)(?:tastediary\.app|lucasgomes\.dev)\.?$/i.test(new URL(c.req.url).hostname);
 
 /** Whether the request's address would name a map square, a town, a real place or an invitation. */
 function saysTooMuch({ method, path }: { method: string; path: string }) {

@@ -2,6 +2,7 @@ import { modelName } from "expo-device";
 import { Directory, File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
+import { type Flagged, setFlagged } from "./flagged";
 import { deletePhoto, preparePhoto } from "./photos";
 import { isListOf, isRecord } from "./records";
 import { serverAddress } from "./server";
@@ -23,6 +24,8 @@ export type Profile = {
   photoWaits?: PhotosWait | null;
   /** Set while a check keeps the photo from others. Missing from an answer kept by an older app. */
   photoHidden?: HiddenPhoto | null;
+  /** Photos of their visits that were flagged. Missing from an answer kept by an older app. */
+  flaggedPhotos?: Flagged[];
   /**
    * The rules this person still has to accept, and whether they are making their account now. Null
    * once they have, and missing from an answer kept by an older app.
@@ -56,6 +59,7 @@ const slot = "account";
 const keychain = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 
 let account = load();
+setFlagged(account?.profile.flaggedPhotos);
 const listeners = new Set<() => void>();
 
 function load(): Account | undefined {
@@ -90,6 +94,7 @@ function isAccount(value: unknown): value is Account {
 async function keep(next: Account | undefined) {
   const switchOver = () => {
     account = next;
+    setFlagged(next?.profile.flaggedPhotos);
     for (const listener of listeners) listener();
   };
   if (next) {
@@ -267,8 +272,12 @@ const folder = () => new Directory(Paths.document, "profile");
 const photoFile = () =>
   account?.profile.photo ? new File(folder(), `${account.profile.photo}.jpg`) : undefined;
 
-/** Where the photo of the person is on this phone, if it's here. */
+/** Whether this person has a photo that nobody may see, not even they. */
+export const isFaceFlagged = () => account?.profile.photoHidden?.why === "flagged";
+
+/** Where the photo of the person is on this phone, if it's here and wasn't flagged. */
 export function profilePhotoUri() {
+  if (isFaceFlagged()) return undefined;
   const file = photoFile();
   return file?.exists ? file.uri : undefined;
 }

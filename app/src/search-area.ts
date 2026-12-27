@@ -75,6 +75,18 @@ export type LocationState = "finding" | "ask" | "on" | "off" | "failed";
 
 type Found = { location: LocationState; area: Area };
 
+/** Where the phone is, if that is allowed. Asks only when told to. */
+export async function whereAllowed(ask = false): Promise<Position | undefined> {
+  try {
+    const { granted } = await (ask
+      ? requestForegroundPermissionsAsync()
+      : getForegroundPermissionsAsync());
+    return granted ? await whereYouAre() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function findArea(ask: boolean): Promise<Found> {
   try {
     const { granted, canAskAgain } = await (ask

@@ -157,7 +157,7 @@ ${choices}
 <p>Tell us if we removed something of yours or closed your account, or if you reported something and we left it. Say what happened and why you disagree. We’ll look again and tell you what we decide.</p>
 
 <h2>How to complain or ask for help</h2>
-<p>Open Settings, then Contact us. Or write to <a href="mailto:tastediary@lucasgomes.dev">tastediary@lucasgomes.dev</a>. You don’t need an account, and an adult can write for you.</p>
+<p>Open Settings, then Contact us. Or write to <a href="mailto:hello@tastediary.app">hello@tastediary.app</a>. You don’t need an account, and an adult can write for you.</p>
 <p>You can complain about anything: how we handled a report, how we keep people safe, or your privacy. The <a href="/terms">Terms and Conditions</a> say what isn’t allowed, and the <a href="/privacy">privacy policy</a> says who sees what.</p>
 
 <h2>For parents and other adults</h2>

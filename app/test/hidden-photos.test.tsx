@@ -1,30 +1,41 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
 import { renderRouter } from "expo-router/testing-library";
-import { type HiddenPhoto, signIn } from "../src/account";
+import { type HiddenPhoto, refreshAccount, signIn } from "../src/account";
+import { changeVisit, reloadPlaces, saveVisit } from "../src/places";
+import { db } from "../src/db";
+import { type Flagged, setFlagged } from "../src/flagged";
 import { signOutAndClear } from "../src/sync";
 
-const words =
-  "This photo can’t be shared because it may contain nudity. If we got this wrong, you can ask us to look again.";
+const said = (what: string) =>
+  `We’ve hidden ${what} because it may contain nudity. If we got this wrong, you can ask us to look again.`;
+const words = said("a photo from this visit");
 let face: HiddenPhoto | null | undefined;
 let hidden: (HiddenPhoto & { photo: string })[] | undefined;
+let only = false;
+let flagged: Flagged[] | undefined;
 let sent: { method?: string; path: string; body?: string }[];
 
 beforeEach(() => {
   face = undefined;
   hidden = undefined;
+  db.execSync("DELETE FROM visits; DELETE FROM places; DELETE FROM photos;");
+  reloadPlaces();
+  only = false;
+  flagged = undefined;
   sent = [];
   const place = { name: "Tile Street", kind: "Restaurant", overtureId: "t" };
   const photos = ["p.jpg", "q.jpg"];
   const body = { place, visitedOn: "2026-12-01", score: 8, dishes: [], photos };
   const people = ["alex", "sam"].map((id) => ({ id, name: id, photo: null, joined: true }));
   const list = { id: "us", name: "Us", audience: "people", ownerId: "alex", news: 0, people };
-  const said = { addedAt: 5, kind: "visit", body, comments: [], reactions: [] };
+  const shared = { addedAt: 5, kind: "visit", body, comments: [], reactions: [] };
   const profile = () => ({
     id: "alex",
     name: "Alex",
     photo: "abc",
     photoHidden: face,
+    flaggedPhotos: flagged,
     signIns: ["apple"],
   });
   const answers: Record<string, () => unknown> = {
@@ -34,8 +45,14 @@ beforeEach(() => {
     "/lists": () => ({ lists: [list], invitations: [] }),
     "/lists/us/entries": () => ({
       entries: [
-        { id: "a", personId: "alex", hiddenPhotos: hidden, ...said },
-        { id: "s", personId: "sam", ...said },
+        {
+          id: "a",
+          personId: "alex",
+          hiddenPhotos: hidden,
+          ...shared,
+          ...(only ? { body: { ...body, photos: ["p.jpg"] } } : {}),
+        },
+        ...(only ? [] : [{ id: "s", personId: "sam", ...shared }]),
       ],
       more: false,
       asOf: 900,
@@ -91,8 +108,90 @@ it("tells someone beside their photo that it was hidden, and lets them ask us to
   hidden = [{ id: "f00d", photo: "q.jpg", why: "flagged", asked: false }];
   await open(place);
   expect(await screen.findAllByText(words)).toHaveLength(1);
-  expect(screen.getByLabelText("Photo 2")).toBeOnTheScreen();
+  // Not even its author sees it.
+  expect(screen.getByLabelText("Photo 1 from your visit")).toBeOnTheScreen();
+  expect(screen.queryByLabelText("Photo 2 from your visit")).toBeNull();
   await askAboutIt();
+});
+
+it("shows the drawing in the list once the only photo was flagged, and still says why", async () => {
+  only = true;
+  hidden = [{ id: "f00d", photo: "p.jpg", why: "flagged", asked: false }];
+  await open(place);
+  expect(await screen.findByText(words)).toBeOnTheScreen();
+  expect(
+    screen.getByTestId("drawing of Restaurant", { includeHiddenElements: true }),
+  ).toBeOnTheScreen();
+  expect(screen.queryByLabelText("Photo 1 from your visit")).toBeNull();
+});
+
+describe("in their own diary", () => {
+  const inDiary = () => {
+    saveVisit({
+      place: { name: "Tile Street", kind: "Restaurant", overtureId: "t" },
+      visitedOn: "2026-12-01",
+      score: 8,
+    } as never);
+    const [row] = db.getAllSync<{ id: string; place_id: string }>(
+      "SELECT id, place_id FROM visits",
+    );
+    for (const [position, file] of ["p.jpg", "q.jpg"].entries()) {
+      db.runSync("INSERT INTO photos (visit_id, position, file) VALUES (?, ?, ?)", [
+        row!.id,
+        position,
+        file,
+      ]);
+    }
+    reloadPlaces();
+    return row!;
+  };
+  const files = () =>
+    db
+      .getAllSync<{ file: string }>("SELECT file FROM photos ORDER BY position")
+      .map((one) => one.file);
+
+  it("hides it, says so on the visit, and shows it again once it was cleared", async () => {
+    const { place_id } = inDiary();
+    flagged = [{ id: "f00d", photo: "p.jpg", asked: false }];
+    await open(`/place/${place_id}`);
+    expect(await screen.findByText(words)).toBeOnTheScreen();
+    expect(screen.getByLabelText("Photo 1 from this visit")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Photo 2 from this visit")).toBeNull();
+
+    flagged = [];
+    await act(async () => void (await refreshAccount()));
+    expect(screen.queryByText(words)).toBeNull();
+    expect(screen.getByLabelText("Photo 2 from this visit")).toBeOnTheScreen();
+  });
+
+  it("shows the drawing when it was the only photo", async () => {
+    const { place_id } = inDiary();
+    flagged = ["p.jpg", "q.jpg"].map((photo) => ({ id: photo, photo, asked: false }));
+    await open(`/place/${place_id}`);
+    expect(await screen.findAllByText(words)).toHaveLength(2);
+    // On the diary behind it as well.
+    expect(
+      screen.getAllByTestId("drawing of Restaurant", { includeHiddenElements: true }),
+    ).toHaveLength(2);
+  });
+
+  it("never loses it when the visit is changed", async () => {
+    const { id } = inDiary();
+    // Signed out, because nothing here takes what a changed visit would send.
+    await act(async () => setFlagged([{ id: "f00d", photo: "p.jpg", asked: false }]));
+    await act(async () =>
+      changeVisit(id, {
+        visitedOn: "2026-12-02",
+        score: 7,
+        dishes: [],
+        people: [],
+        newPhotos: [],
+        removedPhotos: ["q.jpg"],
+      } as never),
+    );
+    expect(files()).toEqual(["p.jpg"]);
+    await act(async () => setFlagged());
+  });
 });
 
 it("says the same beside their own photo", async () => {
@@ -100,17 +199,17 @@ it("says the same beside their own photo", async () => {
   // Checked after they signed in.
   face = { id: "f00d", why: "flagged", asked: false };
   await renderRouter("./src/app", { initialUrl: "/name" });
-  expect(await screen.findByText(words)).toBeOnTheScreen();
+  expect(await screen.findByText(said("your photo"))).toBeOnTheScreen();
   await askAboutIt();
 });
 
 it.each([
   ["waiting", "This photo is being checked. Other people can’t see it yet."],
   ["failed", "We couldn’t check this photo, so other people can’t see it. Try adding it again."],
-] as const)("says that a photo is %s, with nothing to ask us", async (why, said) => {
+] as const)("says that a photo is %s, with nothing to ask us", async (why, line) => {
   hidden = [{ id: "f00d", photo: "q.jpg", why, asked: false }];
   await open(place);
-  expect(await screen.findAllByText(said)).toHaveLength(1);
+  expect(await screen.findAllByText(line)).toHaveLength(1);
   expect(screen.queryByText(words)).toBeNull();
   expect(screen.queryByRole("button", { name: "Ask us to look again" })).toBeNull();
 });

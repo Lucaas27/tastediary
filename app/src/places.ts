@@ -9,6 +9,7 @@ import {
   takeOffWants,
   wantKey,
 } from "./outbox";
+import { type Flagged, readFlagged, whenFlaggedChange } from "./flagged";
 import { plainName, sameName } from "./names";
 import { maxPhotos, deletePhoto, keepPhotos, photoUri } from "./photos";
 import type { Position } from "./squares";
@@ -44,6 +45,8 @@ export type Visit = {
   noteShared: boolean;
   /** File names, in the order they were added. */
   photos: string[];
+  /** Its photos that a check flagged. No screen shows them, and `photos` leaves them out. */
+  flaggedPhotos?: Flagged[];
   /** The IDs of the lists it is in, even any that this person can no longer open. */
   lists: string[];
 };
@@ -150,7 +153,7 @@ type Row = PlaceColumns & {
   lists: string;
 };
 
-type Extras = Pick<Visit, "dishes" | "dishRatings" | "people" | "photos">;
+type Extras = Pick<Visit, "dishes" | "dishRatings" | "people" | "photos" | "flaggedPhotos">;
 
 const toVisit = (row: Row, extras: Extras): Visit => ({
   id: row.id,
@@ -208,11 +211,14 @@ function readPlaces(): { places: Place[]; entries: Entry[] } {
   const entries: Entry[] = [];
   for (const row of rows) {
     let place = found.get(row.place_id);
+    const files = photos(row.id);
+    const flaggedPhotos = readFlagged().filter(({ photo }) => files.includes(photo));
     const visit = toVisit(row, {
       dishes: dishes(row.id),
       dishRatings: dishRatings(row.id),
       people: people(row.id),
-      photos: photos(row.id),
+      photos: files.filter((file) => !flaggedPhotos.some(({ photo }) => photo === file)),
+      ...(flaggedPhotos.length > 0 && { flaggedPhotos }),
     });
     if (place) {
       place.visits.push(visit);
@@ -247,6 +253,7 @@ let entries: Entry[] = [];
 let wants: Want[] = [];
 const listeners = new Set<() => void>();
 whenOpen(reloadPlaces);
+whenFlaggedChange(reloadPlaces);
 
 export function reloadPlaces() {
   ({ places, entries } = readPlaces());
@@ -425,6 +432,8 @@ export function saveVisit(visit: NewVisit) {
   reloadPlaces();
 }
 
+const flaggedIn = ({ flaggedPhotos = [] }: Visit) => flaggedPhotos.map(({ photo }) => photo);
+
 /** Deletes a visit and its photos for good. A place with no visits left comes off the list. */
 export function deleteVisit(id: string) {
   const place = places.find(({ visits }) => visits.some((visit) => visit.id === id));
@@ -438,7 +447,7 @@ export function deleteVisit(id: string) {
     ]);
   });
   // Only once the visit is gone, so that a visit that stays never loses its photos.
-  for (const name of visit.photos) deletePhoto(photoUri(name));
+  for (const name of [...visit.photos, ...flaggedIn(visit)]) deletePhoto(photoUri(name));
   reloadPlaces();
 }
 
@@ -446,7 +455,10 @@ export function deleteVisit(id: string) {
 export function changeVisit(id: string, visit: ChangedVisit) {
   const before = places.flatMap(({ visits }) => visits).find((candidate) => candidate.id === id);
   if (!before) throw new Error("No longer saved");
-  const kept = before.photos.filter((name) => !visit.removedPhotos.includes(name));
+  // Nobody saw a flagged one to take it off, so it stays.
+  const kept = before.photos
+    .filter((name) => !visit.removedPhotos.includes(name))
+    .concat(flaggedIn(before));
   // Another phone may have added some too, and the account takes no visit with more than this.
   const newPhotos = visit.newPhotos.slice(0, maxPhotos - kept.length);
   const lists = before.lists

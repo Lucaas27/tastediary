@@ -165,7 +165,7 @@ export function SharedReview({
         {(isMine && visit ? (entry.hiddenPhotos ?? []) : []).map((hidden) => (
           <HiddenPhoto key={hidden.id} hidden={hidden}>
             {/* With several, which one it is about. */}
-            {visit && visit.photos.length > 1 ? (
+            {visit && visit.photos.length > 1 && hidden.why !== "flagged" ? (
               <SharedPhoto
                 group={group}
                 shots={[{ personId, id: entry.id, photo: hidden.photo }]}
