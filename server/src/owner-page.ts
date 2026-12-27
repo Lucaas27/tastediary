@@ -42,6 +42,21 @@ blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--line); 
 label { display: block; margin-bottom: 14px; font-weight: 600; }
 input { display: block; width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--background); color: var(--ink); font: inherit; }
 img { display: block; max-width: 100%; height: auto; border-radius: 12px; }
+.sections { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-bottom: 20px; padding: 4px; border-radius: 12px; background: var(--card); }
+nav.sections a { justify-content: center; width: auto; border-radius: 9px; color: var(--muted); font-size: .88em; font-weight: 600; text-decoration: none; }
+nav.sections a[aria-current] { background: var(--ink); color: var(--background); }
+.totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.totals div { padding: 12px 14px; border-radius: 14px; background: var(--card); }
+.totals dd { margin: 0; font-size: 1.55em; font-weight: 600; }
+.usage { padding: 11px 14px; }
+.usage p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin: 0; font-size: .92em; }
+.usage span { color: var(--muted); }
+progress { display: block; width: 100%; height: 7px; margin: 7px 0 3px; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { border-radius: 4px; background: var(--accent); }
+progress::-moz-progress-bar { border-radius: 4px; background: var(--accent); }
+progress.near::-webkit-progress-value { background: var(--warn); }
+progress.near::-moz-progress-bar { background: var(--warn); }
 .search { position: relative; }
 .search input { margin: 0; padding-right: 92px; }
 .search .button { position: absolute; right: 5px; bottom: 5px; min-height: 38px; padding: 4px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--background); }
@@ -74,17 +89,21 @@ img { display: block; max-width: 100%; height: auto; border-radius: 12px; }
 pre { margin: 0; font: .88em/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }`;
 
 const home = { to: "/", name: "All reports" };
+/** The parts of this site, for the top of each. */
+const tabs = { "/": "Reports", "/people": "People", "/health": "Health" };
 type Around = {
+	/** Which of those this is. */
+	tab?: keyof typeof tabs;
 	/** Where the link at the top goes, if anywhere. */
 	back?: { to: string; name: string };
 	/** In place of the title as the heading. */
 	heading?: Html;
 };
-const shell = (
+export const shell = (
 	nonce: string,
 	title: string,
 	inside: Html,
-	{ back, heading }: Around = { back: home },
+	{ tab, back, heading }: Around = { back: home },
 ) =>
 	html`<!DOCTYPE html>
 		<html lang="en-GB">
@@ -99,6 +118,18 @@ const shell = (
 			</head>
 			<body>
 				<main>
+					${
+						tab
+							? html`<nav class="sections">
+									${Object.entries(tabs).map(
+										([to, name]) =>
+											html`<a href="${to}" ${to === tab ? raw(' aria-current="page"') : ""}
+												>${name}</a
+											>`,
+									)}
+								</nav>`
+							: ""
+					}
 					${back ? html`<nav><a href="${back.to}">${back.name}</a></nav>` : ""}
 					${heading ?? html`<h1>${title}</h1>`} ${inside}
 				</main>
@@ -151,6 +182,9 @@ const labels: Record<string, { button: string; done: string; isStrong?: boolean 
 	"show-photo": { button: "Show", done: "Hidden photo shown" },
 	"keep-hidden": { button: "Keep hidden", done: "Photo kept hidden" },
 	"hide-photo": { button: "Hide again", done: "Photo hidden again" },
+	"check-photos": { button: "photo checks", done: "Photo checks" },
+	voice: { button: "voice", done: "Voice" },
+	order: { button: "What should I order?", done: "What should I order?" },
 };
 /** `isBanned` is about the person now: undoing a ban and undoing a suspension have names of their own. */
 export const labelOf = (name: string, isBanned = false) =>
@@ -198,7 +232,6 @@ export function homePage(
 		nonce,
 		"Reports",
 		html`<p class="muted">${count === 0 ? "Nothing is waiting." : `${count} waiting`}</p>
-			<div class="actions"><a class="button" href="/people">People</a></div>
 			<ul class="cards">
 				${withoutAccount.map(
 					({ id, goes }) =>
@@ -287,16 +320,17 @@ export function homePage(
 							${history(log, true)}`
 					: ""
 			}`,
-		{},
+		{ tab: "/" },
 	);
 }
 
 const history = (log: Array<Row>, hasLinks = false) =>
 	html`<ul>
 		${log.map(({ action, about, done_at, via, is_photo }) => {
-			const done = labels[String(action)]?.done ?? tidy(action ?? null);
+			const isSwitch = about === "on" || about === "off";
+			const done = `${labels[String(action)]?.done ?? tidy(action ?? null)}${isSwitch ? ` turned ${about}` : ""}`;
 			return html`<li>
-				${hasLinks && about !== null ? html`<a href="${is_photo ? "/photo" : "/report"}/${about}">${done}</a>` : done}
+				${hasLinks && about !== null && !isSwitch ? html`<a href="${is_photo ? "/photo" : "/report"}/${about}">${done}</a>` : done}
 				<span class="muted">on ${when(done_at)}${via === "command" ? ", by command" : ""}</span>
 			</li>`;
 		})}
@@ -700,6 +734,7 @@ export function peoplePage(
 					: ""
 			}
 		</form>`,
+		{ tab: "/people" },
 	);
 }
 
@@ -796,6 +831,8 @@ export type Question = {
 	seal: string;
 	/** Said first, when it asks again. */
 	problem?: string;
+	/** For a switch, which way. */
+	turn?: string;
 	/** For undoing it, whether it was a ban. */
 	isBanned?: boolean;
 	/** What it needs beside the yes. */
@@ -803,19 +840,19 @@ export type Question = {
 };
 export const confirmPage = (
 	nonce: string,
-	{ name, back, will, seal, problem, wants, isBanned }: Question,
+	{ name, back, will, seal, problem, wants, isBanned, turn }: Question,
 ) =>
 	shell(
 		nonce,
-		`${labelOf(name, isBanned)}?`,
+		`${turn ? `Turn ${turn} ${labelOf(name)}` : labelOf(name, isBanned)}`.replace(/\??$/, "?"),
 		html`${problem ? html`<p class="card urgent" role="alert"><b>${problem}</b></p>` : ""}
 			<p class="card">${will}</p>
-			<form method="post" action="${back}/do/${name}">
+			<form method="post">
 				<input type="hidden" name="seal" value="${seal}" />
 				${wants ? html`<label>Reference on the receipt<input name="more" required maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>` : ""}
 				<div class="actions">
 					<button class="${labels[name]?.isStrong ? "button strong" : "button"}">
-						${labelOf(name, isBanned)}</button
+						${turn ? `Turn ${turn}` : labelOf(name, isBanned)}</button
 					><a class="button" href="${back}">Cancel</a>
 				</div>
 			</form>`,

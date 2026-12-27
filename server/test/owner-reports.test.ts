@@ -101,7 +101,9 @@ const sealIn = (page: string) => /name="seal" value="([a-f\d]{64})"/.exec(page)?
 /** Opens the question and says yes, as the owner would. */
 async function press(path: string, more: Record<string, string> = {}) {
 	const question = await read(path);
-	const response = await ask(path, { form: { seal: sealIn(question), ...more }, headers: ours });
+	// The form goes where it says, or to its own address.
+	const to = /<form method="post" action="([^"]+)"/.exec(question)?.[1] ?? path;
+	const response = await ask(to, { form: { seal: sealIn(question), ...more }, headers: ours });
 	return { question, status: response.status, to: response.headers.get("Location") };
 }
 
@@ -264,11 +266,16 @@ it("isn't at any other address of the server, even for the owner", async () => {
 
 it("answers nothing of the app at its own address", async () => {
 	const { sam } = await shared();
-	for (const path of ["/me", "/lists", "/privacy", "/health", "/places/current"]) {
+	for (const path of ["/me", "/lists", "/privacy", "/places/current"]) {
 		const headers = { Authorization: `Bearer ${sam.key}` };
 		await isHidden(await ask(path, { note: null, headers }));
 		expect((await ask(path, { headers })).status).toBe(404);
 	}
+});
+
+it("has a page of its own at /health, and no answer for the app", async () => {
+	await isHidden(await ask("/health", { note: null }));
+	expect(await read("/health")).toMatch(/^<!DOCTYPE html>/);
 });
 
 it("does nothing that another site asks for", async () => {
@@ -804,4 +811,112 @@ it("forgets what we did after a year", async () => {
 	);
 	const { results } = await env.DB.prepare("SELECT about FROM safety_log").all();
 	expect(results).toEqual([{ about: "new" }]);
+});
+
+it("shows how we are doing, and switches off what costs money", async () => {
+	await env.DB.batch(
+		["voice_counts", "photo_check_counts", "switched_off", "photo_checking"].map((table) =>
+			env.DB.prepare(`DELETE FROM ${table}`),
+		),
+	);
+	const { alex } = await shared();
+	const today = new Date().toISOString().slice(0, 10);
+	await env.DB.batch([
+		env.DB.prepare("INSERT INTO photo_check_counts VALUES (?, 812)").bind(today.slice(0, 7)),
+		// Alex's own number is nobody's business here.
+		env.DB.prepare(
+			"INSERT INTO voice_counts VALUES (NULL, ?1, 43), (NULL, ?2, 8400000), (?3, ?1, 7)",
+		).bind(today, today.slice(0, 7), alex.id),
+	]);
+	const on = {
+		...ready,
+		PHOTO_CHECKS_A_MONTH: "5000",
+		VOICE_A_DAY_EACH: "20",
+		VOICE_A_DAY_IN_ALL: "1000",
+		VOICE_DOLLARS_A_MONTH: "10",
+		ORDER_A_DAY_EACH: "0",
+	};
+	const health = async (more: object = {}) =>
+		plain(await (await ask("/health", { on: { ...on, ...more } })).text());
+	const text = await health();
+	expect(text).toContain("812 of 5,000 this month");
+	expect(text).toContain("43 of 1,000 today");
+	expect(text).toContain("$8.40 of $10.00 this month");
+	expect(text).toContain("The server has no key to read this yet");
+	expect(text).toMatch(/What should I order\?: off It has no limits yet/);
+	expect(await read("/")).toContain('href="/health"');
+
+	const isOn = async () => (await app.request("/voice", {}, on)).json();
+	expect(await isOn()).toEqual({ on: true });
+	const { question, to } = await press("/switch/off/do/voice");
+	expect(question).toContain("<h1>Turn off voice?</h1>");
+	expect(question).toContain("Stops logging by voice for everyone");
+	expect(to).toBe("/health");
+	expect(await isOn()).toEqual({ on: false });
+	expect(await health()).toContain("Voice: off");
+	expect(await read("/")).toContain("Voice turned off");
+	await press("/switch/on/do/voice");
+	expect(await isOn()).toEqual({ on: true });
+	await press("/switch/on/do/check-photos");
+	expect(await count("photo_checking")).toBe(1);
+	await press("/switch/off/do/check-photos");
+	expect(await count("photo_checking")).toBe(0);
+	for (const wrong of ["/switch/maybe/do/voice", "/switch/on/do/ban"]) {
+		expect((await ask(wrong)).status).not.toBe(200);
+	}
+	expect(plain(await read("/services"))).toContain("Google Cloud Vision");
+});
+
+const usedToday = () =>
+	Response.json({
+		data: {
+			viewer: {
+				accounts: [
+					{
+						requests: [{ sum: { requests: 6200 } }],
+						rows: [],
+						files: [
+							{ max: { payloadSize: 2e9, metadataSize: 0 } },
+							{ max: { payloadSize: 1e8, metadataSize: 0 } },
+						],
+					},
+				],
+			},
+		},
+	});
+
+it("shows how much of Cloudflare's free limits is used, and carries on without an answer", async () => {
+	const keyed = { ...ready, USAGE_KEY: "a-secret", USAGE_ACCOUNT: "an-account" };
+	const sent = vi.fn<(init: RequestInit | undefined) => void>();
+	let answer = usedToday;
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+		if (String(input) !== "https://api.cloudflare.com/client/v4/graphql") {
+			return Response.json(keys);
+		}
+		sent(init);
+		return answer();
+	});
+	const health = async () => {
+		const page = await (await ask("/health", { on: keyed })).text();
+		expect(page).not.toContain("a-secret");
+		return plain(page);
+	};
+	const text = await health();
+	expect(text).toContain("6,200 of 100,000 today");
+	expect(text).toContain("0 of 5,000,000 today");
+	expect(text).toContain("2.1 of 10 GB");
+	expect(sent).toHaveBeenCalledWith(
+		expect.objectContaining({
+			headers: expect.objectContaining({ Authorization: "Bearer a-secret" }),
+			redirect: "manual",
+		}),
+	);
+	vi.spyOn(console, "error").mockImplementation(() => undefined);
+	for (const wrong of [
+		() => Response.json({ data: null, errors: [{ message: "no" }] }),
+		() => new Response("busy", { status: 503 }),
+	]) {
+		answer = wrong;
+		expect(await health()).toContain("Cloudflare didn’t answer");
+	}
 });

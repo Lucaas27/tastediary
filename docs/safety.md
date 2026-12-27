@@ -11,7 +11,9 @@ Open the link in the email, or `https://reports.tastediary.app`, and sign in. It
 - To lift a suspension or a ban later, open the person under **Suspended or banned**.
 - At the bottom is what was done lately. That is all that we write down: what, when and on which report. It goes after a year, or with the account.
 
-`check-photos`, `banned` and `let-back` are only commands.
+- **Health** shows how many accounts there are, how much of each limit is used, and the switches for photo checks, voice and "What should I order?". A feature without limits in `server/cloudflare.config.ts` can't be switched on there. "What we rely on" links to the status page of each service.
+
+`banned` and `let-back` are only commands.
 
 ## With commands
 
@@ -98,6 +100,7 @@ When this is on, Google looks at each photo before others can see it. See [the d
 | `npm run safety live show-photo PHOTO` | Lets others see it. Only that very picture: another one in its place is checked again. |
 | `npm run safety live keep-hidden PHOTO` | Leaves it hidden, and takes it off the list. Its author can't ask again. |
 | `npm run safety live hide-photo PHOTO` | Hides one again that you let others see. |
+| `npm run safety live voice off` | Stops logging by voice for everyone. `on` lets people use it again, up to its limits. `order` does the same for "What should I order?". |
 | `npm run safety live check-photos on` | Starts checking. `off` stops it: what waits shows at once, and what was hidden stays hidden. |
 
 You can change either decision. On the page, open it under **Done lately**. The app tells the author what we decided, and no longer offers to ask. The server turns down a message about that photo from a phone that hasn't heard yet. They can still write to us about anything, as the Terms promise.
