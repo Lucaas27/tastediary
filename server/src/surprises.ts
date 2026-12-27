@@ -157,7 +157,10 @@ const noSurprise = (c: Context) => c.json({ error: "no_surprise" }, 404);
 /** Always the same, so that trying a code tells nobody whether there was ever a dinner. */
 const gone = (c: Context) => c.json({ error: "gone" }, 404);
 
-/** What the guest may know now. The code is the proof, so it works without signing in. */
+/**
+ * What the guest may know now. The code is the proof, so it works without signing in. Anyone can send
+ * `inApp`, so it doesn't protect the extra clue. That is a treat for those with the app, and no secret.
+ */
 surprises.post("/surprises/look", notTooOften, tinyBody, async (c) => {
 	const now = Date.now();
 	const { code, inApp } = await bodyOf(c);

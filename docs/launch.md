@@ -46,7 +46,6 @@ Everything with the name in it waits for the first line: the address, the store 
 
 - [ ] Open Google sign-in to everyone. First check what Google asks for today, such as a home page and a privacy policy at our own address.
 - [ ] Change the invitation page, which says that only invited testers can get the app (`server/src/join-page.ts`).
-- [ ] Change the page of a surprise dinner, which says that TasteDiary is coming soon: `aboutTheApp` in `server/src/surprise-page.ts`.
 - [ ] Make the Update button open the App Store. See "At launch" in [Old versions](old-versions.md).
 - [ ] Read every sentence of the privacy policy again. Each must still be true.
 

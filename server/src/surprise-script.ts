@@ -150,8 +150,11 @@ const draw = () => {
 	say("make", guesses.length > 0 ? "Guess again" : "Make a guess");
 	say("send", from ? "Send my guess to " + from : "Send my guess");
 	say("guess-hint", they + " will see it, and so will anyone with this link. You can’t change it later.");
-	show("app", isOpen || guesses.length > 0);
-	say("app-title", isOpen ? "Remember nights like this" : hasExtra ? "There’s one more clue in the app" : "Made with TasteDiary");
+	show("keep", isOpen);
+	show("app", !isOpen && guesses.length > 0);
+	say("app-title", hasExtra ? "There’s one more clue in the app" : more ? "Want the next clue as soon as it opens?" : "Want to know the moment the lid lifts?");
+	say("app-why", hasExtra ? "TasteDiary is free, and your guesses come with you." : "TasteDiary can tell you. It’s free, and your guesses come with you.");
+	say("app-button", hasExtra ? "Get the extra clue" : "Get alerts in the app");
 	if (isOpen) {
 		const kind = (place.kind || "").replaceAll(" ", "-");
 		for (const one of kinds) show("food-" + one, one === (kinds.includes(kind) ? kind : kinds[0]));

@@ -189,6 +189,8 @@ it("asks only our own server, and is found by no search", async () => {
 	expect(response.headers.has("Set-Cookie")).toBe(false);
 	expect(html).not.toMatch(/\ssrc=|<link|\sstyle=|\son\w+=|innerHTML|insertAdjacent|localStorage/);
 	expect(html.match(/https:\/\/[^/"]+/g)).toEqual([
+		"https://apps.apple.com",
+		"https://apps.apple.com",
 		"https://maps.apple.com",
 		"https://www.google.com",
 	]);
@@ -294,6 +296,50 @@ it("sends a guess, and offers another when the next clue opens", async () => {
 	expect(page.part("app").hidden).toBe(false);
 	await page.wait("2027-02-11T09:00:00Z");
 	expect([page.part("make").hidden, page.part("make").words]).toEqual([false, "Guess again"]);
+});
+
+it("offers the app after a guess and after the lid comes off, and says how the guesses get there", async () => {
+	const { html } = await open();
+	const app = "https://apps.apple.com/gb/app/id6851257019";
+	expect(html.match(/<a [^>]*apps\.apple[^>]*>/g)).toEqual([
+		expect.stringContaining(`id="keep" class="quiet-button" href="${app}"`),
+		expect.stringContaining(`id="app-button" class="button" href="${app}"`),
+	]);
+	expect(html).toContain("Keep tonight in TasteDiary</a>");
+	expect(html).toContain("Then open this link again.");
+	expect(html).not.toMatch(/coming soon/i);
+
+	const offer = (page: Awaited<ReturnType<typeof visit>>) => [
+		page.part("app").hidden,
+		...["app-title", "app-why", "app-button"].map((id) => page.part(id).words),
+	];
+	const withExtra = await visit(`#${(await plan({ extra: "The broth takes two days" })).code}`);
+	await withExtra.guess("Pizza");
+	expect(offer(withExtra)).toEqual([
+		false,
+		"There’s one more clue in the app",
+		"TasteDiary is free, and your guesses come with you.",
+		"Get the extra clue",
+	]);
+	const page = await visit(`#${(await plan()).code}`);
+	await page.guess("Pizza");
+	const why = "TasteDiary can tell you. It’s free, and your guesses come with you.";
+	expect(offer(page)).toEqual([
+		false,
+		"Want the next clue as soon as it opens?",
+		why,
+		"Get alerts in the app",
+	]);
+	await page.wait("2027-02-12T09:00:00Z");
+	expect(offer(page)).toEqual([
+		false,
+		"Want to know the moment the lid lifts?",
+		why,
+		"Get alerts in the app",
+	]);
+	expect(page.part("keep").hidden).toBe(true);
+	await page.wait("2027-02-13T19:30:00Z");
+	expect([page.part("app").hidden, page.part("keep").hidden]).toEqual([true, false]);
 });
 
 it("keeps what was typed when a guess can't be sent", async () => {

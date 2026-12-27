@@ -10,12 +10,8 @@ import { hasSurprises } from "./surprises.ts";
 // browsers keep to themselves, so this server can't know which dinner it is for, and this page is the
 // same for everyone. Its script then asks for the invitation: see surprise-script.ts and surprises.ts.
 
-/**
- * What stands where the design offers the app. Once TasteDiary is in the App Store, put its link here.
- * docs/launch.md has that on its list.
- */
-const aboutTheApp =
-	'<p>TasteDiary is a diary for the places you eat and drink. It’s coming soon to iPhone. <a href="/">See what it does</a></p>';
+/** Where the page sends people for the app. */
+const appStore = "https://apps.apple.com/gb/app/id6851257019";
 
 export const surprisePage = new Hono<{ Bindings: Cloudflare.Env }>();
 
@@ -100,6 +96,7 @@ li:last-child { border-bottom: 1px solid var(--line); }
 .sealed { color: var(--muted); }
 .when { font-size: .9em; }
 button, .button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 56px; padding: 10px 18px; border: 0; border-radius: 18px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+.quiet-button { display: flex; align-items: center; justify-content: center; min-height: 44px; font-weight: 600; text-align: center; text-decoration: none; }
 .card { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 24px; background: var(--card); }
 .card p { color: var(--muted); font-size: .9em; }
 label { font-weight: 600; }
@@ -157,7 +154,8 @@ const invitation = `<p id="opening" class="message" hidden>Opening your invitati
 <button id="send"></button>
 </form>
 <a id="maps" class="button" rel="noreferrer" hidden>${pin}Open in Maps</a>
-<div id="app" class="card" hidden><b id="app-title"></b>${aboutTheApp}</div>
+<a id="keep" class="quiet-button" href="${appStore}" rel="noreferrer" hidden>Keep tonight in TasteDiary</a>
+<div id="app" class="card" hidden><b id="app-title"></b><p><span id="app-why"></span> Then open this link again.</p><a id="app-button" class="button" href="${appStore}" rel="noreferrer"></a></div>
 </div>
 <p id="gone" class="message" hidden>${over}</p>
 <p id="broken" class="message" hidden>Open the whole link from the message it came in, or ask whoever sent it for a new one.</p>
