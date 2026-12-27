@@ -15,7 +15,10 @@ const visit = (visitedOn: string, rated: Record<string, "loved" | "ok" | "not-ag
   visitedOn,
   score: 8,
   dishes: Object.keys(rated),
-  dishRatings: Object.entries(rated).map(([dish, rating]) => ({ dish, rating })),
+  dishRatings: Object.entries(rated).map(([dish, rating]) => ({
+    dish,
+    rating,
+  })),
   people: ["Secret Person"],
   note: "Secret note",
   noteShared: false,
@@ -55,7 +58,11 @@ const menu = [
   { name: "Slow-cooked, with smoked ham" },
   { name: "Garlic naan", pence: 350 },
 ];
-const taste = { loves: ["curry", "crispy things"], notKeen: ["mushrooms"], neverEats: ["pork"] };
+const taste = {
+  loves: ["curry", "crispy things"],
+  notKeen: ["mushrooms"],
+  neverEats: ["pork"],
+};
 const prepare = (more: Partial<Parameters<typeof whatIsSent>[0]> = {}) =>
   whatIsSent({ menu, taste, fancies: [], places: diary, here, ...more });
 const ask = (more: Partial<Parameters<typeof whatIsSent>[0]> = {}) => prepare(more).sent;
@@ -90,6 +97,19 @@ describe("what is sent", () => {
     expect(withoutPlace([{ name: "CORNER CURRY" }, ...menu], "Corner Curry")).toEqual(menu);
   });
 
+  it("leaves out the names of places close by too, but no dish that shares one", () => {
+    const near = ["Corner Curry", "Oak Grill", "Fried Chicken", "Pizza", "Mains"];
+    const dishes = [
+      { name: "Fried chicken" },
+      { name: "Pizza" },
+      { name: "Oak Grill", pence: 900 },
+    ];
+    const lines = [{ name: "Welcome to Corner Curry" }, { name: "OAK GRILL" }, ...dishes];
+    expect(withoutPlace(lines, undefined, near)).toEqual(dishes);
+    expect(withoutPlace(lines, "Corner Curry")).toEqual(lines.slice(1));
+    expect(withoutPlace(lines, undefined)).toEqual(lines);
+  });
+
   it("is cut to what the server takes", () => {
     const long = "x".repeat(300);
     const many = (count: number, name = long) =>
@@ -120,6 +140,33 @@ describe("what is sent", () => {
     expect(ratingOf(place("Empty", visit("2026-01-01", {})), bad, good)).toBe("loved");
   });
 
+  it("counts Not again only at the place it was said of", () => {
+    const no = visit("2026-08-01", {
+      "Beef curry": "not-again",
+      "Fish curry": "not-again",
+      Naan: "not-again",
+    });
+    const oak = place("Oak", no, visit("2026-02-01", { Chips: "loved" }));
+    const bay = place("Bay", visit("2026-01-01", { Naan: "loved" }));
+    const dishes = (at?: Place) => ask({ places: [oak, bay], here: at }).taste;
+    expect(dishes(oak).kinds).toEqual([{ name: "curry", rating: "not-again" }]);
+    expect(dishes(oak).dishes).toContainEqual({ name: "Naan", rating: "not-again" });
+    // At another place, a new one and one we don't know. Loved counts from everywhere.
+    const loved = [
+      { name: "Chips", rating: "loved" },
+      { name: "Naan", rating: "loved" },
+    ];
+    for (const at of [bay, undefined]) {
+      expect(dishes(at).kinds).toEqual([]);
+      expect(dishes(at).dishes).toHaveLength(2);
+      expect(dishes(at).dishes).toEqual(expect.arrayContaining(loved));
+      expect(prepare({ places: [oak, bay], here: at }).visits).toBe(2);
+    }
+    // They changed their mind about it there.
+    const mixed = place("Oak", no, visit("2026-02-01", { Naan: "loved" }));
+    expect(ask({ places: [mixed], here: undefined }).taste.dishes).toEqual([]);
+  });
+
   it("counts only visits whose ratings were sent", () => {
     const unrated = place("Quiet Cafe", visit("2026-01-01", {}));
     expect(prepare({ places: [...diary, unrated] }).visits).toBe(4);
@@ -128,14 +175,30 @@ describe("what is sent", () => {
 });
 
 describe("the answer", () => {
-  const because = (from: string, item: number, name: string) => ({ from, item, name });
-  const daal = { dish: 7, name: "Black daal", why: [because("dishes", 0, "Black daal")] };
-  const bhaji = { dish: 1, name: "Onion bhaji", why: [because("loves", 1, "crispy things")] };
+  const because = (from: string, item: number, name: string) => ({
+    from,
+    item,
+    name,
+  });
+  const daal = {
+    dish: 7,
+    name: "Black daal",
+    why: [because("dishes", 0, "Black daal")],
+  };
+  const bhaji = {
+    dish: 1,
+    name: "Onion bhaji",
+    why: [because("loves", 1, "crispy things")],
+  };
   const check = (answer: object, sent = ask({ taste: { ...taste, neverEats: [] } })) =>
     checkAnswer({ picks: [], skip: [], leftOut: [], ...answer }, sent);
 
   it("keeps a dish that is on the menu with a reason that was sent", () => {
-    const naan = { dish: 9, name: "Garlic naan", why: [because("dishes", 1, "Garlic naan")] };
+    const naan = {
+      dish: 9,
+      name: "Garlic naan",
+      why: [because("dishes", 1, "Garlic naan")],
+    };
     expect(check({ picks: [daal, bhaji], skip: [naan] })).toEqual({
       picks: [daal, bhaji],
       skip: [naan],
@@ -159,18 +222,35 @@ describe("the answer", () => {
     expect(check({ picks: [wrong, daal] })?.picks).toEqual([daal]);
   });
 
+  it("suggests what they said Not again to somewhere else", () => {
+    const naan = { dish: 9, name: "Garlic naan", why: [because("loves", 0, "curry")] };
+    const elsewhere = ask({ taste: { ...taste, neverEats: [] }, here: undefined });
+    expect(check({ picks: [naan] }, elsewhere)?.picks).toEqual([naan]);
+  });
+
   it("drops only the reason that is wrong, and a dish that comes twice", () => {
-    const both = { ...bhaji, why: [because("loves", 9, "ramen"), ...bhaji.why] };
+    const both = {
+      ...bhaji,
+      why: [because("loves", 9, "ramen"), ...bhaji.why],
+    };
     expect(check({ picks: [both, bhaji] })?.picks).toEqual([bhaji]);
   });
 
   it("drops what holds something they never eat, also when only the line below says so", () => {
-    const samosa = { dish: 3, name: "Pork samosa", why: [because("loves", 1, "crispy things")] };
+    const samosa = {
+      dish: 3,
+      name: "Pork samosa",
+      why: [because("loves", 1, "crispy things")],
+    };
     expect(check({ picks: [samosa, daal, bhaji] }, ask())).toEqual({
       picks: [bhaji],
       skip: [],
       leftOut: [
-        { dish: 3, name: "Pork samosa", why: [because("neverEats", 0, "pork")] },
+        {
+          dish: 3,
+          name: "Pork samosa",
+          why: [because("neverEats", 0, "pork")],
+        },
         { dish: 7, name: "Black daal", why: [because("neverEats", 0, "pork")] },
       ],
     });
@@ -215,7 +295,11 @@ describe("the reasons", () => {
     name,
     why: why.map(([from, words]) => ({ from, item: 0, name: words })),
   });
-  const facts = { places: diary, here, fancies: ["comfort food", "something new"] };
+  const facts = {
+    places: diary,
+    here,
+    fancies: ["comfort food", "something new"],
+  };
   const why = (name: string, ...reasons: Because[]) => reasonFor(choice(name, reasons), facts);
 
   it("starts with this place, and says loved only when the names match", () => {
@@ -255,10 +339,14 @@ describe("the reasons", () => {
   });
 
   it("says why to skip one", () => {
-    const skip = (name: string, ...one: Because) => skipReason(choice(name, [one]), diary);
-    expect(skip("Garlic naan", "dishes", "Garlic naan")).toBe("You said “Not again” twice.");
+    const skip = (name: string, ...one: Because) => skipReason(choice(name, [one]), here);
+    expect(skip("Garlic naan", "dishes", "Garlic naan")).toBe("You said “Not again” twice here.");
     expect(skip("Plain naan", "dishes", "Garlic naan")).toBe(
-      "You said “Not again” to Garlic naan.",
+      "You said “Not again” to Garlic naan here.",
+    );
+    const once = place("Oak Grill", visit("2026-07-02", { Chips: "not-again" }));
+    expect(skipReason(choice("Chips", [["dishes", "Chips"]]), once)).toBe(
+      "You said “Not again” here.",
     );
     expect(skip("Mushroom masala", "notKeen", "mushrooms")).toBe("You’re not keen on mushrooms.");
   });
@@ -269,7 +357,7 @@ describe("the reasons", () => {
       expect(why("Dosa", ["loves", food], ["loves", "rice"]).text).toBe(
         "New for you. You love rice.",
       );
-      expect(skipReason(choice("Dosa", [["notKeen", `non-${food}`]]), diary)).toBe("");
+      expect(skipReason(choice("Dosa", [["notKeen", `non-${food}`]]), here)).toBe("");
     }
   });
 
@@ -281,6 +369,9 @@ describe("the reasons", () => {
     expect(basisLine("Corner Curry", 4)).toMatch(/still learning/);
     expect(basisLine("Corner Curry", 5)).not.toMatch(/still learning/);
     expect(basisLine("Corner Curry", 0)).toBe("Corner Curry, based on what you told us");
+    expect(basisLine(undefined, 12)).toBe("Based on 12 visits");
+    expect(basisLine(undefined, 1)).toBe("Based on 1 visit. We’re still learning your taste.");
+    expect(basisLine(undefined, 0)).toBe("Based on what you told us");
   });
 
   it("says that a dish may have a food, and never that it does", () => {

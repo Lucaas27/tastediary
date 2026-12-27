@@ -63,30 +63,32 @@ export function reasonFor(one: Suggestion, { places, here, fancies }: Facts) {
   return { isLoved: false, text: text && isNew ? `New for you. ${text}` : text };
 }
 
-/** Empty when there is nothing to say, and then the dish isn't named. */
-export function skipReason(one: Suggestion, places: Place[]) {
+/**
+ * Empty when there is nothing to say, and then the dish isn't named. "Not again" is only ever about this
+ * place: see `dishesRated`.
+ */
+export function skipReason(one: Suggestion, here?: Place) {
   const [dish] = names(one, "dishes");
   if (dish && isSameDish(dish, one.name)) {
-    const times = places
-      .flatMap(({ visits }) => visits)
-      .filter(({ dishRatings }) =>
-        dishRatings.some((rated) => rated.rating === "not-again" && isSameDish(rated.dish, dish)),
-      ).length;
+    const times = (here?.visits ?? []).filter(({ dishRatings }) =>
+      dishRatings.some((rated) => rated.rating === "not-again" && isSameDish(rated.dish, dish)),
+    ).length;
     const often = times < 2 ? "" : times === 2 ? " twice" : ` ${times} times`;
-    return `You said “Not again”${often}.`;
+    return `You said “Not again”${often} here.`;
   }
-  if (dish) return `You said “Not again” to ${dish}.`;
+  if (dish) return `You said “Not again” to ${dish} here.`;
   const [notKeen] = names(one, "notKeen");
   if (notKeen) return `You’re not keen on ${notKeen}.`;
   const [kind] = names(one, "kinds");
-  return kind ? `You said “Not again” to ${kind} before.` : "";
+  return kind ? `You said “Not again” to ${kind} here.` : "";
 }
 
 /** Until then, one visit more can change everything. */
 const enoughVisits = 5;
-export function basisLine(place: string, visits: number) {
-  if (visits === 0) return `${place}, based on what you told us`;
-  const line = `${place}, based on ${countOf(visits, "visit")}`;
+export function basisLine(place: string | undefined, visits: number) {
+  const based = place ? `${place}, based on` : "Based on";
+  if (visits === 0) return `${based} what you told us`;
+  const line = `${based} ${countOf(visits, "visit")}`;
   return visits < enoughVisits ? `${line}. We’re still learning your taste.` : line;
 }
 

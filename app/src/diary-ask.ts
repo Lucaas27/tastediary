@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** What another page asked to see on the diary's map. */
+/** What another page asked to see in the diary: these places on its map, or without any the top of its list. */
 export type DiaryAsk = {
   /** New each time, so that asking for the same twice works twice. */
   turn: number;
@@ -16,7 +16,7 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-export function askDiary(places: string[]) {
+export function askDiary(places?: string[]) {
   ask = { places, turn: ask.turn + 1 };
   for (const listener of listeners) listener();
 }

@@ -310,6 +310,16 @@ export function searchUkPlaces(text: string, near: Position, limit = 20): UkPlac
 }
 
 /**
+ * Every place on the phone within so many metres, the nearest first. `searchUkPlaces` won't do for that:
+ * there, a well-known place further away can come before the one they are at.
+ */
+export const ukPlacesNear = (here: Position, metres: number): UkPlace[] =>
+  openSquares(squaresAround(here))
+    .map(({ row }) => placeOf(row, here))
+    .filter(({ metresAway }) => metresAway <= metres)
+    .sort((a, b) => a.metresAway - b.metresAway);
+
+/**
  * The one place on the phone that a maps app must mean, by its name and where it put the pin. Maps
  * differ by a few metres, and one may say "Dishoom" where another says "Dishoom Covent Garden".
  * Undefined when none fits or more than one does: then a person has to choose.

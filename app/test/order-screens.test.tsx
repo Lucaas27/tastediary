@@ -3,11 +3,12 @@ import * as Apple from "expo-apple-authentication";
 import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
+import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
-import { Alert } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 import { signIn } from "../src/account";
 import { db } from "../src/db";
-import { forgetHaving, readHaving } from "../src/having";
+import { forgetHaving, havingLine, readHaving, saveHaving } from "../src/having";
 import { forgetTaste, type MyTaste, saveTaste } from "../src/my-taste";
 import type { Suggestion } from "../src/order";
 import {
@@ -23,11 +24,12 @@ import {
 import { reloadPlaces, saveVisit, saveWant, today } from "../src/places";
 import { readRecords } from "../src/records";
 import { forgetSetting, readSetting, saveSetting } from "../src/settings";
+import { squareAt } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
 
-const { orderFrom } = jest.requireActual<{ orderFrom: (body: unknown) => unknown }>(
-  "../../server/src/order-picks.ts",
-);
+const { orderFrom } = jest.requireActual<{
+  orderFrom: (body: unknown) => unknown;
+}>("../../server/src/order-picks.ts");
 
 const mockRead = jest.fn();
 const mockListener = {
@@ -84,6 +86,16 @@ const menu = {
 type Sent = { menu: { name: string }[]; taste: Record<string, unknown> };
 let asked: { method: string; path: string; body: unknown; text: string }[];
 let isOn: boolean;
+/** The real places that the made-up server has, by name: how far north they are, in metres. */
+let nearby: Record<string, number>;
+/** How sure we are that each exists. */
+let sureness: Record<string, number>;
+/** Somewhere else in each test, as the phone keeps the places it has. */
+let spot = { longitude: -2.2374, latitude: 53.4809 };
+const north = (metres: number) => ({
+  ...spot,
+  latitude: spot.latitude + metres / 111_195,
+});
 let suggest: (order: Sent) => Response | Promise<Response>;
 const orders = () =>
   asked.filter(({ method, path }) => method === "POST" && path === "/what-to-order");
@@ -99,7 +111,11 @@ const pick = (
   name,
   why: [{ from, item, name: words }],
 });
-const likes: MyTaste = { loves: ["crispy things"], notKeen: ["mushrooms"], neverEats: ["pork"] };
+const likes: MyTaste = {
+  loves: ["crispy things"],
+  notKeen: ["mushrooms"],
+  neverEats: ["pork"],
+};
 
 beforeEach(async () => {
   db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
@@ -111,6 +127,9 @@ beforeEach(async () => {
   forgetHaving();
   asked = [];
   isOn = true;
+  spot = { ...spot, longitude: spot.longitude - 0.2 };
+  nearby = {};
+  sureness = {};
   suggest = (order) =>
     Response.json({
       picks: [
@@ -122,7 +141,10 @@ beforeEach(async () => {
     });
   mockHandlers.clear();
   mockRead.mockReset().mockResolvedValue(menu);
-  mockListener.stateAsync.mockResolvedValue({ canListen: true, needsDownload: false });
+  mockListener.stateAsync.mockResolvedValue({
+    canListen: true,
+    needsDownload: false,
+  });
   mockListener.startAsync.mockReset().mockResolvedValue("listening");
   mockListener.stopAsync.mockReset().mockResolvedValue([]);
   jest
@@ -131,11 +153,17 @@ beforeEach(async () => {
     .mockImplementation(async () => {
       const file = new File(Paths.cache, "ImagePicker", "menu.heic");
       await file.write("menu");
-      return { canceled: false, assets: [{ uri: file.uri, width: 3000, height: 4000 }] } as never;
+      return {
+        canceled: false,
+        assets: [{ uri: file.uri, width: 3000, height: 4000 }],
+      } as never;
     });
   jest
     .mocked(Location.getForegroundPermissionsAsync)
     .mockResolvedValue({ granted: false } as never);
+  jest.mocked(Location.requestForegroundPermissionsAsync).mockReset();
+  jest.mocked(Location.getLastKnownPositionAsync).mockReset().mockResolvedValue(null);
+  jest.mocked(Location.getCurrentPositionAsync).mockReset();
   jest.mocked(Apple.signInAsync).mockResolvedValue({ identityToken: "apple-token" } as never);
   jest.spyOn(globalThis, "fetch").mockImplementation(async (address, options) => {
     const path = String(address).replace(/^https:\/\/[^/]+/, "");
@@ -146,7 +174,30 @@ beforeEach(async () => {
     if (path === "/what-to-order") {
       return method === "GET" ? Response.json({ on: isOn }) : suggest(body as Sent);
     }
-    const profile = { id: "p1", name: "Sam", photo: null, signIns: ["apple"] };
+    if (path === "/places/current") return Response.json({ version: "v1" });
+    if (path.startsWith("/places/")) {
+      const places = Object.entries(nearby).map(([name, metres]) => {
+        const { longitude, latitude } = north(metres);
+        return [
+          `uk-${name}`,
+          name,
+          "Restaurant",
+          "2 Real Street",
+          longitude,
+          latitude,
+          sureness[name] ?? 0.9,
+        ];
+      });
+      return Response.json({
+        places: path.endsWith(`/${squareAt(spot)}`) ? places : [],
+      });
+    }
+    const profile = {
+      id: "p1",
+      name: "Sam",
+      photo: null,
+      signIns: ["apple"],
+    };
     if (path === "/sign-in/code") return Response.json({ code: "one-time" });
     if (path === "/sign-in") return Response.json({ key: "secret-key", profile });
     if (path === "/me") return Response.json(profile);
@@ -166,7 +217,11 @@ const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const press = async (name: string | RegExp) => fireEvent.press(await button(name));
 function logTheDiary() {
   saveVisit({
-    place: { name: "Test Curry House", kind: "Restaurant", address: "1 Secret Street" },
+    place: {
+      name: "Test Curry House",
+      kind: "Restaurant",
+      address: "1 Secret Street",
+    },
     score: 9,
     visitedOn: `${today().slice(0, 4)}-01-02`,
     dishes: ["Black daal"],
@@ -300,7 +355,10 @@ describe("the taste", () => {
   });
 
   it("goes straight to the choices on a phone that can't listen", async () => {
-    mockListener.stateAsync.mockResolvedValue({ canListen: false, needsDownload: false });
+    mockListener.stateAsync.mockResolvedValue({
+      canListen: false,
+      needsDownload: false,
+    });
     await first();
     expect(await button("Curry")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: checkWords.sayMore })).toBeNull();
@@ -409,7 +467,11 @@ describe("asking", () => {
       Response.json({
         picks: [
           pick(order, "Pork vindaloo", "loves", 0, "crispy things"),
-          { dish: 0, name: "Free wine", why: [{ from: "loves", item: 0, name: "crispy things" }] },
+          {
+            dish: 0,
+            name: "Free wine",
+            why: [{ from: "loves", item: 0, name: "crispy things" }],
+          },
         ],
         skip: [],
         leftOut: [],
@@ -474,8 +536,196 @@ describe("asking", () => {
   });
 });
 
+describe("guessing the place", () => {
+  const permission = (answer: object) =>
+    jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(answer as never);
+  const askedFor = jest.mocked(Location.requestForegroundPermissionsAsync);
+  const reading = (accuracy: number) => ({ coords: { ...spot, accuracy } }) as never;
+  const readAt = (accuracy: number) =>
+    jest.mocked(Location.getCurrentPositionAsync).mockResolvedValue(reading(accuracy));
+
+  it("asks for location when the phone never has, and then guesses", async () => {
+    nearby = { "Real Bistro": 20 };
+    permission({ granted: false, canAskAgain: true });
+    askedFor.mockResolvedValue({ granted: true } as never);
+    readAt(10);
+    await open();
+    expect(await screen.findByText("Real Bistro")).toBeOnTheScreen();
+    expect(screen.getByText(eachTimeWords.here)).toBeOnTheScreen();
+    expect(askedFor).toHaveBeenCalledTimes(1);
+  });
+
+  it("never asks again once it was refused", async () => {
+    permission({ granted: false, canAskAgain: false });
+    await open();
+    expect(await screen.findByText(eachTimeWords.choosePlace)).toBeOnTheScreen();
+    expect(askedFor).not.toHaveBeenCalled();
+  });
+
+  it("asks once, and leaves it at that when the answer is no", async () => {
+    permission({ granted: false, canAskAgain: true });
+    askedFor.mockImplementation(async () => {
+      permission({ granted: false, canAskAgain: false });
+      return { granted: false, canAskAgain: false } as never;
+    });
+    await open();
+    expect(await screen.findByText(eachTimeWords.choosePlace)).toBeOnTheScreen();
+    await press("Change taste");
+    await press("Close");
+    expect(await screen.findByText(eachTimeWords.choosePlace)).toBeOnTheScreen();
+    expect(askedFor).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't ask over the first words or the questions about taste", async () => {
+    permission({ granted: false, canAskAgain: true });
+    askedFor.mockResolvedValue({ granted: false, canAskAgain: false } as never);
+    saveSetting("order-server", "on");
+    await renderRouter("./src/app", { initialUrl: "/order" });
+    await screen.findByText(firstWords.menu);
+    await press(firstWords.yes);
+    await screen.findByText(tasteWords.about);
+    expect(askedFor).not.toHaveBeenCalled();
+    await press(tasteWords.skip);
+    await waitFor(() => expect(askedFor).toHaveBeenCalledTimes(1));
+  });
+
+  it("takes the really nearest, also when one further away is better known", async () => {
+    nearby = { "Small Bistro": 20, "Famous Chain": 200 };
+    sureness = { "Small Bistro": 0.5, "Famous Chain": 1 };
+    permission({ granted: true });
+    readAt(10);
+    await open();
+    expect(await screen.findByText("Small Bistro")).toBeOnTheScreen();
+  });
+
+  it("looks further when the reading is poor", async () => {
+    nearby = { "Real Bistro": 100 };
+    permission({ granted: true });
+    readAt(100);
+    await open();
+    expect(await screen.findByText("Real Bistro")).toBeOnTheScreen();
+  });
+
+  it.each([
+    ["100 m away when the reading is good", 10, 100],
+    ["more than 150 m away", 190, 160],
+    ["from a rough reading", 2000, 10],
+  ])("guesses nothing %s", async (_, accuracy, metres) => {
+    nearby = { "Real Bistro": metres };
+    permission({ granted: true });
+    readAt(accuracy);
+    await open();
+    expect(await screen.findByText(eachTimeWords.choosePlace)).toBeOnTheScreen();
+    expect(screen.queryByText(eachTimeWords.here)).toBeNull();
+  });
+
+  it("prefers a place of their own that is about as close", async () => {
+    saveWant({ name: "My Cafe", kind: "Coffee", position: north(50) });
+    nearby = { "Real Bistro": 10 };
+    permission({ granted: true });
+    readAt(20);
+    await open();
+    expect(await screen.findByText("My Cafe")).toBeOnTheScreen();
+  });
+
+  it("never replaces a place they chose, however late it comes", async () => {
+    nearby = { "Real Bistro": 10 };
+    permission({ granted: true });
+    let arrive: (found: never) => void = () => undefined;
+    jest
+      .mocked(Location.getCurrentPositionAsync)
+      .mockReturnValue(new Promise((resolve) => (arrive = resolve as never)));
+    await open();
+    await choosePlace();
+    await act(async () => arrive(reading(10)));
+    expect(screen.getByText("Test Curry House")).toBeOnTheScreen();
+    expect(screen.queryByText("Real Bistro")).toBeNull();
+  });
+
+  it("doesn't change the place of an order that is being asked about", async () => {
+    nearby = { "Real Bistro": 10 };
+    permission({ granted: true });
+    let arrive: (found: never) => void = () => undefined;
+    jest
+      .mocked(Location.getCurrentPositionAsync)
+      .mockReturnValue(new Promise((resolve) => (arrive = resolve as never)));
+    let answer = () => undefined as void;
+    const works = suggest;
+    suggest = (order) =>
+      new Promise((resolve) => (answer = () => void resolve(works(order) as Response)));
+    await open();
+    await press(eachTimeWords.library);
+    await waitFor(() => expect(orders()).toHaveLength(1));
+    await act(async () => arrive(reading(10)));
+    await act(async () => answer());
+    expect(await screen.findByText(/^Based on 1 visit/)).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByRole("checkbox", { name: /^Onion bhaji/ }));
+    await press(answerWords.having);
+    expect(readHaving()?.place).toBeUndefined();
+  });
+
+  it("keeps the names of places close by out of what is sent, as a guess may be wrong", async () => {
+    nearby = { "Real Bistro": 10, "Test Curry House": 120 };
+    permission({ granted: true });
+    readAt(10);
+    await open();
+    await screen.findByText("Real Bistro");
+    await press(eachTimeWords.library);
+    await screen.findByText(answerWords.title);
+    expect(orders()[0]!.text).not.toMatch(/test curry|real bistro/i);
+  });
+});
+
+describe("without a place", () => {
+  it("goes from a photo to the suggestions, and never to the places", async () => {
+    await open();
+    await press(eachTimeWords.library);
+    expect(
+      await screen.findByText("Based on 1 visit. We’re still learning your taste."),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("You loved it at Test Curry House.")).toBeOnTheScreen();
+    expect(orders()).toHaveLength(1);
+  });
+
+  it("remembers the dishes, asks about the meal, and fills them in once a place is chosen", async () => {
+    await open();
+    await press(eachTimeWords.library);
+    await fireEvent.press(await screen.findByRole("checkbox", { name: /^Onion bhaji/ }));
+    await press(answerWords.having);
+    expect(readHaving()).toMatchObject({
+      dishes: ["Onion bhaji"],
+      day: today(),
+    });
+    expect(readHaving()).not.toHaveProperty("place");
+
+    await press("Having Onion bhaji. Tap to log it when you’re done.");
+    expect(await screen.findByText("Where did you go?")).toBeOnTheScreen();
+    await press(/^Test Curry House/);
+    expect(await screen.findByRole("button", { name: /^Onion bhaji/ })).toBeOnTheScreen();
+    await press("8");
+    await press("Save visit");
+    await waitFor(() => expect(readRecords().visits).toHaveLength(2));
+    expect(readSetting("having")).toBeUndefined();
+  });
+
+  it("stops asking once a visit since then must be that meal", async () => {
+    const isAsking = () => screen.queryByText(/^Having Onion bhaji/) !== null;
+    const place = { name: "Another Cafe", kind: "Coffee" } as const;
+    // Logged before they ordered, so it is another meal.
+    saveVisit({ place, score: 7, visitedOn: today(), dishes: ["Toast"] });
+    saveSetting("sign-in-offered", "yes");
+    await renderRouter("./src/app", { initialUrl: "/" });
+    await act(async () => saveHaving({ dishes: ["Onion bhaji"] }));
+    expect(isAsking()).toBe(true);
+    await act(async () => saveVisit({ place, score: 7, visitedOn: "2020-01-01", dishes: [] }));
+    expect(isAsking()).toBe(true);
+    await act(async () => saveVisit({ place, score: 7, visitedOn: today(), dishes: [] }));
+    expect(isAsking()).toBe(false);
+  });
+});
+
 describe("having these", () => {
-  const question = "How was Test Curry House? Tap to log your visit";
+  const question = "Having Onion bhaji at Test Curry House. Tap to log it when you’re done.";
 
   async function have() {
     await open();
@@ -495,6 +745,53 @@ describe("having these", () => {
     expect(asked.map(({ text }) => text).join("")).not.toMatch(/having/);
   });
 
+  it("shows the meal at the top of the diary's list at once, and says so", async () => {
+    const say = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions");
+    saveSetting("sign-in-offered", "yes");
+    await open();
+    await screen.findByText(eachTimeWords.fancy);
+    await act(async () => router.replace("/"));
+    // Not the list, where it would be out of sight.
+    await press("Map");
+    await act(async () => router.navigate("/lists"));
+    await act(async () => router.push("/order"));
+    await scan();
+    await fireEvent.press(await screen.findByRole("checkbox", { name: /^Onion bhaji/ }));
+    await press(answerWords.having);
+    const said = "Having Onion bhaji at Test Curry House. Tap to log it when you’re done.";
+    expect(await screen.findByText(said)).toBeOnTheScreen();
+    expect(screen).toHavePathname("/");
+    expect(screen.queryByText(answerWords.title)).toBeNull();
+    await waitFor(() => expect(say).toHaveBeenCalledWith(said, { queue: true }));
+  });
+
+  it("isn't hidden by a visit that was logged there before, only by one since", async () => {
+    saveSetting("sign-in-offered", "yes");
+    const place = { name: "Test Curry House", kind: "Restaurant" } as const;
+    const log = () => saveVisit({ place, score: 7, visitedOn: today(), dishes: [] });
+    log();
+    saveHaving({ place, dishes: ["Onion bhaji"] });
+    await renderRouter("./src/app", { initialUrl: "/" });
+    expect(await screen.findByText(/^Having Onion bhaji/)).toBeOnTheScreen();
+    await act(async () => log());
+    expect(screen.queryByText(/^Having Onion bhaji/)).toBeNull();
+  });
+
+  it("names two dishes, and asks how it was from the next day on", () => {
+    const place = { name: "Corner Curry", kind: "Restaurant" } as const;
+    const lineOf = (dishes: string[], day = today()) => havingLine({ place, dishes, day });
+    const end = "at Corner Curry. Tap to log it when you’re done.";
+    expect(lineOf(["Daal", "Naan"])).toBe(`Having Daal and Naan ${end}`);
+    expect(lineOf(["Daal", "Naan", "Rice"])).toBe(`Having Daal, Naan and 1 more ${end}`);
+    expect(havingLine({ dishes: ["Daal", "Naan"], day: today() })).toBe(
+      "Having Daal and Naan. Tap to log it when you’re done.",
+    );
+    expect(lineOf(["Daal"], "2020-01-01")).toBe("How was Corner Curry? Tap to log your visit");
+    expect(havingLine({ dishes: ["Daal"], day: "2020-01-01" })).toBe(
+      "How was your meal? Tap to log your visit",
+    );
+  });
+
   const meal = () => ({
     place: { name: "Test Curry House", kind: "Restaurant" },
     dishes: ["Onion bhaji"],
@@ -510,7 +807,7 @@ describe("having these", () => {
     await renderRouter("./src/app", { initialUrl: "/" });
   }
 
-  it("asks how it was the next time, instead of the places nearby", async () => {
+  it("shows it instead of the places nearby", async () => {
     saveWant({
       name: "Near Cafe",
       kind: "Coffee",
@@ -519,9 +816,9 @@ describe("having these", () => {
     jest
       .mocked(Location.getForegroundPermissionsAsync)
       .mockResolvedValue({ granted: true } as never);
-    jest
-      .mocked(Location.getLastKnownPositionAsync)
-      .mockResolvedValue({ coords: { longitude: -2, latitude: 53.5, accuracy: 5 } } as never);
+    jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue({
+      coords: { longitude: -2, latitude: 53.5, accuracy: 5 },
+    } as never);
     await openDiary();
     expect(await screen.findByText(question)).toBeOnTheScreen();
     await act(async () => undefined);
@@ -531,7 +828,7 @@ describe("having these", () => {
     expect(readSetting("having")).toBeUndefined();
   });
 
-  it("opens the form with the place and the dishes, and stops asking once it is saved", async () => {
+  it("opens the form with the place and the dishes, and goes once it is saved", async () => {
     await openDiary();
     await press(question);
     expect(await screen.findByRole("button", { name: /^Onion bhaji/ })).toBeOnTheScreen();
@@ -544,7 +841,10 @@ describe("having these", () => {
     await press("8");
     await press("Save visit");
     await waitFor(() => expect(readRecords().visits).toHaveLength(1));
-    expect(readRecords().visits[0]).toMatchObject({ dishes: ["Onion bhaji"], visitedOn: today() });
+    expect(readRecords().visits[0]).toMatchObject({
+      dishes: ["Onion bhaji"],
+      visitedOn: today(),
+    });
     expect(screen.queryByText(question)).toBeNull();
     expect(readSetting("having")).toBeUndefined();
   });

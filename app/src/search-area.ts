@@ -74,6 +74,35 @@ export async function whereYouAre(): Promise<Whereabouts> {
   };
 }
 
+/** Good enough to tell one place from the next, so there is no need to look again. In metres. */
+const exact = 25;
+
+/**
+ * The best that the phone can tell, for telling which place someone is at. It can take a while, so nothing
+ * should wait for it. Undefined when that is too rough, as it is with Precise Location turned off.
+ */
+export async function whereYouAreClosely(): Promise<(Position & { accuracy: number }) | undefined> {
+  const known = async (maxAge: number, metres: number) => {
+    const found = await getLastKnownPositionAsync({ maxAge, requiredAccuracy: metres });
+    return found && (found.coords.accuracy ?? 0) <= metres ? found : undefined;
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const found =
+    // Older than this, they may have walked in from the street since.
+    (await known(15_000, exact)) ??
+    (await Promise.race([
+      getCurrentPositionAsync({ accuracy: Accuracy.High }).catch(() => undefined),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), 15_000);
+      }),
+    ])) ??
+    (await known(60_000, closeEnough));
+  clearTimeout(timer);
+  if (!found || isRough(found.coords.accuracy)) return undefined;
+  const { longitude, latitude, accuracy } = found.coords;
+  return { longitude, latitude, accuracy: accuracy ?? 0 };
+}
+
 /**
  * - `finding`: not known yet, so there is no area either.
  * - `ask`: the phone hasn't asked. Explain why first, then call `locate`.

@@ -1,5 +1,6 @@
 import type { NoOrder } from "./order";
 import type { TasteList } from "./my-taste";
+import { listed } from "./places";
 
 // Everything that "What should I order?" says on screen, so that a change of words is a change in one place.
 // The reasons beside each dish are in `order-reasons.ts`.
@@ -147,6 +148,11 @@ export const wayWords: Record<Way, string> = {
 export const problemBack = "Back";
 
 export const havingWords = {
-  ask: (place: string) => `How was ${place}? Tap to log your visit`,
+  /** On the day itself. The place is left out when we don't know it. */
+  now: (dishes: string[], place?: string) => {
+    const named = dishes.length > 2 ? [...dishes.slice(0, 2), `${dishes.length - 2} more`] : dishes;
+    return `Having ${listed(named)}${place ? ` at ${place}` : ""}. Tap to log it when you’re done.`;
+  },
+  ask: (place?: string) => `How was ${place ?? "your meal"}? Tap to log your visit`,
   hide: "Don’t ask again",
 };

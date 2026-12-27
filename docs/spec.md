@@ -131,11 +131,11 @@ You can change or delete only your own visits and comments. A list's owner can t
 Hidden until it is switched on. A button at the top of Discover.
 
 - The first time, it explains what the AI reads. Then it asks what you love, aren't keen on and never eat, by voice or by tapping. You check it before it is kept, and can skip it. Change or delete it here or in Settings. It stays on your phone.
-- Each time: choose the place, say what you fancy today if you like, and scan the menu or choose a photo of it.
-- It suggests up to three dishes, says why from your diary, and names those to maybe skip. It says how many visits it is based on.
+- Each time: it guesses the place, which you can change or leave out. Say what you fancy today if you like, and scan the menu or choose a photo of it.
+- It suggests up to three dishes, says why from your diary, and names those to maybe skip. A dish you said "Not again" to counts against it only at that place. It says how many visits it is based on.
 - It leaves out dishes that may have what you never eat. It never says that food is safe, halal or kosher, and always says to ask the staff.
 - "Suggest something else" leaves out the dishes it already showed.
-- "I'm having these" remembers the place and the dishes. The next time you open the app, the diary asks how it was, and opens the form with them filled in.
+- "I'm having these" opens the diary with that meal at the top. Tap it to log it, with the place and the dishes filled in. It stays until you log it or dismiss it, and from the next day on it asks how it was.
 
 ### 5. Taste
 
@@ -172,8 +172,8 @@ What your diary says about you. The phone works it out from your own visits, and
 
 ### Location
 
-- The app explains in one line why it wants your location, then the phone asks.
-- It's used only to suggest and sort places, to show you on the map, to open the diary's map where you are, and to say when a place you want to try is near. We don't store where you are.
+- The app explains in one line why it wants your location, then the phone asks. In "What should I order?" the phone asks straight away, and its own question says why.
+- It's used only to suggest and sort places, to guess which one you're at in "What should I order?", to show you on the map, to open the diary's map where you are, and to say when a place you want to try is near. We don't store where you are.
 - If you refuse, everything still works by searching for a name, and the map opens on central Manchester.
 
 ### Rules
