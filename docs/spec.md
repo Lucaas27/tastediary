@@ -216,7 +216,7 @@ OpenStreetMap is used for the map only. Its place data would bring share-alike r
 
 **Not planned for the first version:** following, searching for people, reviews from strangers, suggestions from an AI, ads, payments, table booking and accounts for businesses.
 
-**Later, if wanted:** Android testing, sign-in by email, home cooking, a yearly summary, importing from Google Maps, and App Store launch.
+**Later, if wanted:** Android testing, sign-in by email, a yearly summary, importing from Google Maps, and App Store launch.
 
 ### Staying safe
 
