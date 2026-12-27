@@ -6,6 +6,8 @@ import { forOutsiders } from "./public-lists.ts";
 import { hasLimits, isOn, limitsOf } from "./ai-limits.ts";
 import { usageToday } from "./cloudflare-usage.ts";
 import { healthPage, servicesPage } from "./health-page.ts";
+import { askTotals, firstDay, metricsFrom, spans } from "./metrics.ts";
+import { isWeekly, metricsPage, weeklyPage } from "./metrics-page.ts";
 import { whatToOrder } from "./order-limits.ts";
 import { byVoice } from "./voice-limits.ts";
 import { Hono } from "hono";
@@ -453,6 +455,25 @@ desk.get("/health", async (c) => {
 		}),
 	);
 });
+/** How far back was asked for, and the numbers. */
+async function metricsOf(c: Context<Private>) {
+	const span = spans.find(({ weeks }) => String(weeks) === c.req.query("weeks")) ?? spans[0];
+	const answers = await queryOf(c.env.DB)(askTotals(firstDay(Date.now())));
+	return { weeks: span.weeks, metrics: metricsFrom(answers, span) };
+}
+desk.get("/metrics", async (c) => {
+	const { weeks, metrics } = await metricsOf(c);
+	return c.html(metricsPage(c.get("nonce"), metrics, weeks));
+});
+desk.get("/metrics/:what", async (c) => {
+	const what = c.req.param("what");
+	if (!isWeekly(what)) {
+		return c.notFound();
+	}
+	const { weeks, metrics } = await metricsOf(c);
+	return c.html(weeklyPage(c.get("nonce"), what, metrics.weekly[what], weeks));
+});
+
 const forLists = ["list-name", "list-private"];
 /** Which page of `all` was asked for, and what comes before it. */
 function pageOf(asked: string | undefined, all: number) {

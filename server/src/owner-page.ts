@@ -53,7 +53,7 @@ textarea { display: block; width: 100%; margin: 6px 0; padding: 10px 12px; borde
 textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 label small { color: var(--muted); font-weight: 400; }
 .sections { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-bottom: 20px; padding: 4px; border-radius: 12px; background: var(--card); }
-nav.sections a { justify-content: center; width: auto; border-radius: 9px; color: var(--muted); font-size: .88em; font-weight: 600; text-decoration: none; }
+nav.sections a { justify-content: center; padding: 0 2px; width: auto; border-radius: 9px; color: var(--muted); font-size: .88em; font-weight: 600; text-decoration: none; }
 nav.sections a[aria-current] { background: var(--ink); color: var(--background); }
 .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .totals div { padding: 12px 14px; border-radius: 14px; background: var(--card); }
@@ -72,6 +72,7 @@ progress.near::-moz-progress-bar { background: var(--warn); }
 .search .button { position: absolute; right: 5px; bottom: 5px; min-height: 38px; padding: 4px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--background); }
 .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.4em, 100%), 1fr)); gap: 6px; margin: 14px 0; }
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; padding: 5px 4px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: .85em; font-weight: 600; line-height: 1.35; text-decoration: none; cursor: pointer; }
+nav .tab { width: auto; min-height: 44px; }
 .tab span { color: var(--muted); font-weight: 400; }
 .tab[aria-current] { border-color: var(--ink); background: var(--ink); color: var(--background); }
 .tab[aria-current] span { color: inherit; }
@@ -96,11 +97,41 @@ progress.near::-moz-progress-bar { background: var(--warn); }
 .person .initial { width: 60px; height: 60px; font-size: 1.5em; }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .facts dd { margin: 0; }
+.chart { --now: #7f8cf0; --then: #4a5480; }
+.rows { --now: #7f8cf0; --then: #4a5480; }
+@media (prefers-color-scheme: light) { .chart, .rows { --now: #3b4cc0; --then: #b4bddf; } }
+.chart svg { display: block; width: 100%; height: auto; margin-top: 10px; }
+.chart text { fill: var(--muted); font-size: 12px; }
+.chart .value { fill: var(--ink); font-size: 15px; font-weight: 600; }
+.now { fill: var(--now); }
+.then { fill: var(--then); }
+.all { fill: var(--then); opacity: .55; }
+.floor { stroke: var(--line); }
+.chart .muted { margin: 0; font-size: .92em; }
+h2.big { margin: 0 0 4px; font-size: 1.1em; font-weight: 400; }
+.big strong { display: block; font-size: 1.7em; font-weight: 600; line-height: 1.25; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; color: var(--muted); font-size: .85em; }
+.key i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; background: var(--now); }
+.key .all { background: var(--then); }
+summary { min-height: 44px; padding-top: 12px; color: var(--muted); font-size: .88em; cursor: pointer; }
+summary:focus-visible { outline: 3px solid var(--accent); }
+table { font-size: .92em; font-variant-numeric: tabular-nums; }
+th { font-weight: 400; text-align: left; }
+th, td { padding: 3px 20px 3px 0; }
+.spark { flex: none; width: 80px; height: 30px; }
+.figure { flex: none; width: 76px; text-align: right; }
+.figure strong { font-weight: 600; font-size: 1.1em; }
 pre { margin: 0; font: .88em/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }`;
 
 const home = { to: "/", name: "All reports" };
 /** The parts of this site, for the top of each. */
-const tabs = { "/": "Reports", "/people": "People", "/lists": "Lists", "/health": "Health" };
+const tabs = {
+	"/": "Reports",
+	"/people": "People",
+	"/lists": "Lists",
+	"/health": "Health",
+	"/metrics": "Metrics",
+};
 type Around = {
 	/** Which of those this is. */
 	tab?: keyof typeof tabs;

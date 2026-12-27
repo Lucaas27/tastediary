@@ -1201,3 +1201,20 @@ it("counts the devices on each version of the app", async () => {
 		.run();
 	expect(await versionsShown()).toMatch(/1\.37\.0 .* 1\.10\.0 .* 1\.9\.0 .* Not known 1 device/);
 });
+
+it("shows Metrics to the owner, and nobody's name", async () => {
+	await person("Quentin");
+	const page = await read("/metrics");
+	expect(page).toContain("came back this week");
+	expect(page).toContain('href="/metrics/voice?weeks=8"');
+	expect(page).not.toContain("Quentin");
+	expect(page).not.toMatch(/<script|\sstyle=|NaN|undefined/);
+	for (const path of ["/metrics?weeks=26", "/metrics?weeks=52", "/metrics?weeks=x"]) {
+		expect(await read(path)).not.toMatch(/NaN|undefined/);
+	}
+	for (const what of ["joined", "logged", "visits", "sharing", "voice", "order", "deleted"]) {
+		expect(await read(`/metrics/${what}?weeks=52`)).not.toMatch(/NaN|undefined/);
+	}
+	expect((await ask("/metrics/names")).status).toBe(404);
+	expect((await ask("/metrics", { note: null })).status).toBe(404);
+});
