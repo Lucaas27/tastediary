@@ -1,5 +1,12 @@
 # What's new in TasteDiary
 
+## 1.43.0 (2026-12-27)
+
+### New
+
+- Make a new list from the page where you log a visit, and find New list first in My lists
+- Tap a photo in your diary to see all the photos of that visit
+
 ## 1.42.0 (2026-12-27)
 
 ### New
