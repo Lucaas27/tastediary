@@ -3,14 +3,14 @@ import { ChevronDown, ChevronRight, MapPin, PencilLine } from "lucide-react-nati
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from "react-native";
 import { type Place, type PlaceInfo, samePlace, usePlaces, useWants, type Want } from "../places";
-import { type Area, distance, mapStart, type OnArea, useSearchArea } from "../search-area";
+import { type Area, areaMapStart, distance, type OnArea, useSearchArea } from "../search-area";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
 import { placeWords } from "../voice-words";
 import { finds, savePlacesAround, searchUkPlaces } from "../uk-places";
+import { AreaPicker } from "./area-picker";
 import { Button } from "./button";
 import { Field } from "./field";
-import { MapPicker } from "./map-picker";
 import { ScoreCup } from "./score-cup";
 import { Text } from "./text";
 import { WantMark } from "./want-mark";
@@ -267,15 +267,15 @@ export function PlaceSearch({
       </Pressable>
 
       {choosingArea ? (
-        <MapPicker
-          title="Choose an area"
-          hint="Move the map to where you want to look."
-          action="Look for places here"
-          start={area && area.around !== "Manchester" ? area.position : mapStart()}
-          zoom={12}
-          onPick={(position) => {
+        <AreaPicker
+          start={areaMapStart(area)}
+          onArea={(position) => {
             setChoosingArea(false);
             choose(position);
+          }}
+          onPlace={(place, known) => {
+            setChoosingArea(false);
+            onPick(place, known);
           }}
           onClose={() => setChoosingArea(false)}
         />

@@ -8,7 +8,7 @@ import {
   Marker,
 } from "@maplibre/maplibre-react-native";
 import { MapPin } from "lucide-react-native";
-import { type RefObject, useState } from "react";
+import { type ComponentProps, type RefObject, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { type Kind, photosOf, type Place, type Want } from "../places";
 import { useTheme } from "../theme";
@@ -98,9 +98,11 @@ export function PlacesMap({
   others,
   chosen,
   onChoose,
+  onMove,
   onSettle,
   onFailed,
   startAtYou,
+  startAt,
   first = [],
   padding,
   found,
@@ -114,9 +116,12 @@ export function PlacesMap({
   /** The place under the map. Its pin is bigger, in colour, and on top. */
   chosen?: Pinned | UkPlace;
   onChoose: (place: Pinned | UkPlace) => void;
+  onMove?: ComponentProps<typeof BaseMap>["onMove"];
   onSettle: (bounds: LngLatBounds) => void;
   onFailed: (failed: boolean) => void;
   startAtYou: boolean;
+  /** Opens close to here, instead of on your places. */
+  startAt?: Position;
   /** The places to open on, instead of all of them. */
   first?: Pinned[];
   /** The postcode you searched for. */
@@ -128,6 +133,7 @@ export function PlacesMap({
   const { colours } = useTheme();
   const [start] = useState<InitialViewState>(
     () =>
+      (startAt && { center: centreOf(startAt), zoom: 15 }) ??
       viewOf(first.length > 0 ? first : places, padding) ??
         // Nowhere to show yet.
         { center: centreOf(mapStart()), zoom: 13 },
@@ -143,6 +149,7 @@ export function PlacesMap({
       start={start}
       startAtYou={startAtYou}
       camera={camera}
+      onMove={onMove}
       onSettle={({ nativeEvent }) => onSettle(nativeEvent.bounds)}
       onFailed={onFailed}
     >

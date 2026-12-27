@@ -39,6 +39,13 @@ let lastSeen: Position | undefined;
 /** Where a map for choosing an area or a pin should open. */
 export const mapStart = () => chosen ?? lastSeen ?? manchester;
 
+/**
+ * Where the map for changing the area opens: where you are, then where the search looks. The map
+ * itself goes to where you are now, if that's allowed.
+ */
+export const areaMapStart = (area: Area | undefined) =>
+  lastSeen ?? (area && area.around !== "Manchester" ? area.position : mapStart());
+
 export function forgetChosenArea() {
   chosen = undefined;
   lastSeen = undefined;

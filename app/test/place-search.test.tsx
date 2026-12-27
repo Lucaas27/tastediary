@@ -367,6 +367,95 @@ it("gives no distances when the phone only knows roughly where you are", async (
   expect(screen.getByText("Places near you")).toBeOnTheScreen();
 });
 
+describe("the map for changing the area", () => {
+  const {
+    moves: { easeTo },
+    useCurrentPosition,
+  } = jest.requireMock("@maplibre/maplibre-react-native");
+  afterEach(() => useCurrentPosition.mockReset());
+
+  const settleAt = async ({ longitude, latitude }: Position) => {
+    await fireEvent(screen.getByTestId("map"), "onRegionDidChange", {
+      nativeEvent: {
+        center: [longitude, latitude],
+        bounds: [longitude - 0.01, latitude - 0.01, longitude + 0.01, latitude + 0.01],
+      },
+    });
+    await act(async () => undefined);
+  };
+  const tap = (overtureId: string) =>
+    fireEvent(screen.getByTestId("source-others"), "press", {
+      nativeEvent: { features: [{ properties: { overtureId } }] },
+    });
+
+  it("goes to where you are, even after you chose somewhere else", async () => {
+    nearby();
+    await open("/log");
+    await screen.findByText("Places near you");
+    await press("Change area");
+    await settleAt({ longitude: -1.55, latitude: 53.8 });
+    await press("Look for places here");
+    await screen.findByText("Places in the area you chose");
+    useCurrentPosition.mockReturnValue(at(here));
+    easeTo.mockClear();
+    await press("Change area");
+    expect(cameraCentre()).toEqual([here.longitude, here.latitude]);
+    await fireEvent(screen.getByTestId("map"), "onDidFinishLoadingMap", { nativeEvent: null });
+    expect(easeTo).toHaveBeenLastCalledWith({
+      center: [here.longitude, here.latitude],
+      zoom: 15,
+      duration: 0,
+    });
+  });
+
+  it("logs a visit at the place you tap", async () => {
+    nearby();
+    places = [row("Test Café", "1 Example St", metresNorth(250))];
+    await open("/log");
+    await press("Change area");
+    await settleAt(here);
+    await tap(places[0]![0]);
+    expect(screen.getByRole("button", { name: "Look for places here" })).toBeOnTheScreen();
+    await press("Choose this place");
+    await press("8");
+    await press("Save visit");
+    expect(db.getAllSync("SELECT name, overture_id FROM places")).toEqual([
+      { name: "Test Café", overture_id: places[0]![0] },
+    ]);
+  });
+
+  it("adds a visit to a place of yours that you tap", async () => {
+    nearby();
+    saveVisit({
+      place: { name: "Corner Cup", kind: "Coffee", position: here },
+      score: 6,
+    });
+    await open("/log");
+    await press("Change area");
+    await settleAt(here);
+    // A pin takes the tap itself.
+    await fireEvent(screen.getAllByTestId("pin")[0]!, "press");
+    await press("Choose this place");
+    await press("8");
+    await press("Save visit");
+    expect(db.getAllSync("SELECT name FROM places")).toEqual([{ name: "Corner Cup" }]);
+    expect(db.getAllSync("SELECT id FROM visits")).toHaveLength(2);
+  });
+
+  it("finds a town, then lists the places there", async () => {
+    const york = { longitude: -1.08, latitude: 53.96 };
+    places = [row("York Café", "1 Example St", york)];
+    await open("/log");
+    await press("Choose area");
+    await press("Town, postcode or place");
+    await fireEvent.changeText(screen.getByLabelText("Find a town, postcode or place"), "york");
+    await press(/^York,? ?Town or city/);
+    // Without waiting for the map to stop.
+    await press("Look for places here");
+    expect(await screen.findByText("York Café")).toBeOnTheScreen();
+  });
+});
+
 it("reaches the credits from the search and from the map", async () => {
   await open("/log");
   await fireEvent.press(await screen.findByRole("link", { name: /See credits/ }));
