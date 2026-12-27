@@ -72,3 +72,69 @@ describe("someone's page", () => {
     expect(screen).toHavePathname(`/place/${idOf("SELECT id FROM places")}`);
   });
 });
+
+describe("opening it from a name", () => {
+  const search = async (text: string) => {
+    await open("/search");
+    await fireEvent.changeText(await screen.findByLabelText("Search your diary"), text);
+  };
+  const openPlace = async () => open(`/place/${idOf("SELECT id FROM places")}`);
+
+  it("goes straight there from a visit with one person", async () => {
+    visited("Corner Cup", "2026-03-02", ["Sam"]);
+    await openPlace();
+    await press("With Sam");
+    expect(screen).toHavePathname("/with");
+    expect(await screen.findByRole("header", { name: "Sam" })).toBeOnTheScreen();
+  });
+
+  it("asks which one when several people were there", async () => {
+    visited("Corner Cup", "2026-03-02", ["Priya", "Alex"]);
+    await openPlace();
+    await press("With Priya and Alex");
+    await press("Alex, 1 visit together");
+    expect(await screen.findByRole("header", { name: "Alex" })).toBeOnTheScreen();
+    expect(screen.queryByText("Who was there")).toBeNull();
+  });
+
+  it("works for a name with letters that addresses use", async () => {
+    visited("Corner Cup", "2026-03-02", ["Zoë / Mum 50% 🍜"]);
+    await openPlace();
+    await press("With Zoë / Mum 50% 🍜");
+    expect(await screen.findByRole("header", { name: "Zoë / Mum 50% 🍜" })).toBeOnTheScreen();
+    expect(screen.getByText("1 visit together")).toBeOnTheScreen();
+  });
+
+  it("goes there from the person you go out with most", async () => {
+    for (const day of [1, 2, 3, 4, 5]) visited("Corner Cup", `2026-03-0${day}`, ["Sam"]);
+    await open("/taste");
+    await fireEvent.press(await screen.findByLabelText("Most often with Sam, 5 visits"));
+    expect(screen).toHavePathname("/with");
+  });
+
+  it("finds people in the search, the ones you see most first", async () => {
+    visited("Corner Cup", "2026-03-02", ["Samantha", "Priya"]);
+    visited("Noodle Arch", "2026-03-01", ["Sam"]);
+    visited("Pasta Corner", "2026-02-01", ["Sam"]);
+    await search("sa");
+    expect(await screen.findByRole("header", { name: "People" })).toBeOnTheScreen();
+    const found = screen.getAllByRole("button", { name: /together$/ });
+    expect(found.map((one) => one.props.accessibilityLabel)).toEqual([
+      "Sam, 2 visits together",
+      "Samantha, 1 visit together",
+    ]);
+    await fireEvent.press(found[0]!);
+    expect(screen).toHavePathname("/with");
+  });
+
+  it("offers someone's page when a question is about one person", async () => {
+    visited("Corner Cup", "2026-03-02", ["Sam"]);
+    visited("Noodle Arch", "2026-03-01", ["Sam", "Priya"]);
+    await search("When did I go out with Sam?");
+    await fireEvent(screen.getByLabelText("Search your diary"), "submitEditing", {
+      nativeEvent: { text: "When did I go out with Sam?" },
+    });
+    await press("Sam, 2 visits together");
+    expect(screen).toHavePathname("/with");
+  });
+});

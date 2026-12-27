@@ -16,15 +16,25 @@ import { answerWords, askWords } from "../ask-words";
 import { answerTo } from "../diary-answer";
 import { examplesFrom } from "../diary-examples";
 import { askedOf, type Question } from "../diary-question";
-import { searchDiary } from "../diary-search";
+import { searchDiary, searchPeople } from "../diary-search";
 import { expectedWords } from "../listening";
-import { countOf, type Entry, today, useEntries, useWants, type Want } from "../places";
+import {
+  countOf,
+  type Entry,
+  today,
+  useEntries,
+  useWants,
+  type Want,
+  type Person,
+  usePeople,
+} from "../places";
 import { mapStart } from "../search-area";
 import { useTheme } from "../theme";
 import { AboveKeyboard } from "../ui/above-keyboard";
 import { Button } from "../ui/button";
 import { DiaryAnswer } from "../ui/diary-answer";
 import { FoundVisit, FoundWant } from "../ui/found-row";
+import { PersonRow } from "../ui/person-row";
 import { StatusBarOverPicture } from "../ui/rim";
 import { SearchBar } from "../ui/search-bar";
 import { Text } from "../ui/text";
@@ -35,7 +45,10 @@ import { buttonWords } from "../voice-words";
 /** Fewer words than this are seldom a question. */
 const fewestWords = 3;
 
-type Found = { type: "entry"; entry: Entry } | { type: "want"; want: Want };
+type Found =
+  | { type: "person"; person: Person }
+  | { type: "entry"; entry: Entry }
+  | { type: "want"; want: Want };
 
 /** Finds visits as you type. A question is answered once someone asks it, all of it on the phone. */
 export default function SearchScreen() {
@@ -205,16 +218,21 @@ function Matches({
   mayAsk: boolean;
 }) {
   const { colours } = useTheme();
+  const people = usePeople();
   const sections = useMemo(() => {
     const found = searchDiary(typed, entries, wants);
     return [
+      {
+        title: "People",
+        data: searchPeople(typed, people).map((person): Found => ({ type: "person", person })),
+      },
       {
         title: countOf(found.entries.length, "visit"),
         data: found.entries.map((entry): Found => ({ type: "entry", entry })),
       },
       { title: "Want to try", data: found.wants.map((want): Found => ({ type: "want", want })) },
     ].filter(({ data }) => data.length > 0);
-  }, [typed, entries, wants]);
+  }, [typed, entries, wants, people]);
   if (sections.length === 0) {
     return (
       <ScrollView
@@ -237,7 +255,13 @@ function Matches({
     <SectionList<Found, (typeof sections)[number]>
       style={{ flex: 1 }}
       sections={sections}
-      keyExtractor={(found) => (found.type === "entry" ? found.entry.visit.id : found.want.id)}
+      keyExtractor={(found) =>
+        found.type === "person"
+          ? `person ${found.person.name}`
+          : found.type === "entry"
+            ? found.entry.visit.id
+            : found.want.id
+      }
       stickySectionHeadersEnabled={false}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -248,7 +272,9 @@ function Matches({
         </Text>
       )}
       renderItem={({ item }) =>
-        item.type === "entry" ? (
+        item.type === "person" ? (
+          <PersonRow person={item.person} />
+        ) : item.type === "entry" ? (
           <FoundVisit entry={item.entry} typed={typed} />
         ) : (
           <FoundWant want={item.want} typed={typed} />

@@ -1,4 +1,4 @@
-import { Link, useRouter } from "expo-router";
+import { type Href, Link, useRouter } from "expo-router";
 import { Heart, type LucideIcon, Plus, Repeat2, Soup, UsersRound } from "lucide-react-native";
 import { type ReactNode, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -239,7 +239,7 @@ function Habits({ taste: { mostVisited, mostWith, kinds } }: { taste: Taste }) {
       label: "You go back most to",
       value: mostVisited.place.name,
       visits: mostVisited.visits,
-      placeId: mostVisited.place.id,
+      href: { pathname: "/place/[id]", params: { id: mostVisited.place.id } } as const,
     },
     {
       icon: kindIcons[top.kind],
@@ -252,6 +252,7 @@ function Habits({ taste: { mostVisited, mostWith, kinds } }: { taste: Taste }) {
       label: "Most often with",
       value: mostWith.name,
       visits: mostWith.visits,
+      href: { pathname: "/with", params: { name: mostWith.name } } as const,
     },
   ].filter((fact) => fact !== undefined);
   return (
@@ -259,7 +260,7 @@ function Habits({ taste: { mostVisited, mostWith, kinds } }: { taste: Taste }) {
       <Text accessibilityRole="header" weight={600} size={20}>
         Your habits
       </Text>
-      {facts.map(({ icon, label, value, visits, placeId }, index) => {
+      {facts.map(({ icon, label, value, visits, href }, index) => {
         const often = countOf(visits, "visit");
         const inside = <Fact icon={icon} label={label} value={value} often={often} />;
         const spoken = `${label} ${value}, ${often}`;
@@ -268,10 +269,10 @@ function Habits({ taste: { mostVisited, mostWith, kinds } }: { taste: Taste }) {
             key={label}
             style={{ borderColor: colours.card, borderTopWidth: index === 0 ? 0 : 1 }}
           >
-            {placeId ? (
-              <ToPlace id={placeId} label={spoken}>
+            {href ? (
+              <ToPage href={href} label={spoken}>
                 {inside}
-              </ToPlace>
+              </ToPage>
             ) : (
               <View accessible accessibilityLabel={spoken} style={styles.row}>
                 {inside}
@@ -321,9 +322,13 @@ function Fact({
   );
 }
 
-function ToPlace({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+function ToPlace({ id, ...rest }: { id: string; label: string; children: ReactNode }) {
+  return <ToPage href={{ pathname: "/place/[id]", params: { id } }} {...rest} />;
+}
+
+function ToPage({ href, label, children }: { href: Href; label: string; children: ReactNode }) {
   return (
-    <Link href={{ pathname: "/place/[id]", params: { id } }} asChild>
+    <Link href={href} asChild>
       <Pressable accessibilityRole="button" accessibilityLabel={label} style={styles.row}>
         {children}
       </Pressable>

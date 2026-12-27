@@ -4,10 +4,12 @@ import { Pressable, SectionList, StyleSheet, View } from "react-native";
 import { answerWords, askLabel, askWords, closeLine, notesLine } from "../ask-words";
 import { answerTo, type Close } from "../diary-answer";
 import { type Question, without } from "../diary-question";
-import { type Entry, toPounds } from "../places";
+import { sameName } from "../names";
+import { type Entry, toPounds, usePeople } from "../places";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { FoundVisit } from "./found-row";
+import { PersonRow } from "./person-row";
 import { Text } from "./text";
 
 type Section = { key: string; title?: string; close?: Close; data: Entry[] };
@@ -51,6 +53,13 @@ export function DiaryAnswer({
   const filters = [...question.filters].sort(
     (a, b) => order.indexOf(a.type) - order.indexOf(b.type),
   );
+  const known = usePeople();
+  const asked = filters.filter(({ type }) => type === "person");
+  const [who] = asked;
+  const person =
+    asked.length === 1 && who?.type === "person" && who.names.length === 1
+      ? known.find(({ name }) => sameName(name, who.names[0]!))
+      : undefined;
   const change = (next: Question) =>
     onChange(next.filters.length > 0 || next.asks !== "visits" ? next : undefined);
   return (
@@ -85,6 +94,7 @@ export function DiaryAnswer({
               {line}
             </Text>
           ))}
+          {person ? <PersonRow person={person} /> : null}
         </View>
       }
       renderSectionHeader={({ section }) =>
