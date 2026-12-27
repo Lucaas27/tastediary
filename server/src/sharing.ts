@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { written } from "./account-code.ts";
 import { hashOf, newKey } from "./keys.ts";
 import { shareAList } from "./lists.ts";
+import { askedFrom, nearFrom } from "./near.ts";
 import { notTooMuch, notTooOften } from "./not-too-often.ts";
 import { faceFor } from "./photo-checks.ts";
 import { areApart, isSuspended, sharesWith } from "./safety.ts";
@@ -22,6 +23,8 @@ const mostNames = 20;
 const longestName = 100;
 const longestPlace = 100;
 const mostHidden = 1000;
+
+const placeIs = (field: string) => `diary.body ->> '$.place.${field}'`;
 
 // These say no more than that it can't be done, so that nobody learns who has an account.
 const noInvitation = (c: Context) => c.json({ error: "no_invitation" }, 404);
@@ -322,6 +325,42 @@ sharing.delete("/sharing/people/:person", async (c) => {
 		.bind(c.get("personId"), c.req.param("person"))
 		.run();
 	return c.body(null, 204);
+});
+
+/**
+ * The average that each person gave the real places around a town, for whoever shares scores with them. It
+ * never says when they went or how often. The phone knows what the places are called. Places added by hand,
+ * which could be somebody's home, and hidden scores are left out. Each person's are worked out alone, in the
+ * order of the index `diary_scores`, because sorting everybody's together reads every visit twice.
+ */
+sharing.post("/sharing/scores", smallBody, async (c) => {
+	const near = nearFrom(await askedFrom(c));
+	if (!near) {
+		return c.json({ error: "invalid_search" }, 400);
+	}
+	const { results } = await c.env.DB.prepare(
+		`SELECT sharing.other_id AS id, (SELECT json_group_array(json_object('overtureId', place, 'score', score)) FROM (
+			SELECT ${placeIs("overtureId")} AS place, round(avg(diary.body ->> '$.score'), 1) AS score
+			FROM diary INDEXED BY diary_scores
+			WHERE diary.person_id = sharing.other_id AND diary.kind = 'visit'
+				AND ${placeIs("position.latitude")} BETWEEN ?2 AND ?3
+				AND ${placeIs("position.longitude")} BETWEEN ?4 AND ?5
+				AND typeof(diary.body ->> '$.score') IN ('integer', 'real')
+				AND diary.body ->> '$.score' BETWEEN 1 AND 10
+				AND typeof(${placeIs("overtureId")}) = 'text'
+				AND length(${placeIs("overtureId")}) BETWEEN 1 AND ${longestPlace}
+			GROUP BY ${placeIs("overtureId")}
+			HAVING NOT EXISTS (SELECT 1 FROM hidden_scores WHERE hidden_scores.person_id = sharing.other_id
+				AND hidden_scores.overture_id = ${placeIs("overtureId")}))) AS places
+		FROM sharing WHERE sharing.person_id = ?1 AND ${sharesWith("?1", "sharing.other_id")}
+		ORDER BY sharing.other_id`,
+	)
+		.bind(c.get("personId"), near.south, near.north, near.west, near.east)
+		.all<{ id: string; places: string }>();
+	const people = results.map(({ id, places }) => ({ id, places: JSON.parse(places) as unknown }));
+	return c.json({
+		people: people.filter(({ places }) => Array.isArray(places) && places.length > 0),
+	});
 });
 
 /** Hides the score of a real place, or shows it again. The place is in the body, as anything about where someone goes. */

@@ -7,7 +7,7 @@ import type { Context } from "hono";
  * goes for a surprise dinner: a code that works, names, and a place that is still a secret.
  */
 const isPrivate =
-	/^\/(?:invitations\/.+|public\/(?:lists|dishes|places\/scores)|surprises?|surprises\/.+|voice|what-to-order)$/;
+	/^\/(?:invitations\/.+|public\/(?:lists|dishes|places\/scores)|sharing\/scores|surprises?|surprises\/.+|voice|what-to-order)$/;
 
 /**
  * Logs what went wrong with a request, for us to look at. For the private addresses it logs nothing,
