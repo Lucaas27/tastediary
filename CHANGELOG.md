@@ -1,5 +1,13 @@
 # What's new in TasteDiary
 
+## 1.36.0 (2026-12-27)
+
+### New
+
+- Say that the microphone also fills in your taste
+- See what we decided after you ask us to look again at a hidden photo
+- Ask what to order from a menu, once it is switched on
+
 ## 1.35.0 (2026-12-27)
 
 ### New
