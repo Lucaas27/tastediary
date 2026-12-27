@@ -280,6 +280,8 @@ Photos have no second copy. Losing the whole Cloudflare account would lose the c
 | The live server, its database or its files don't answer | GitHub asks `/health` at both addresses about every ten minutes, though it can run late, and opens an issue for Lucas. The issue closes itself when the server answers again. See `.github/workflows/live-server.yml`. |
 | The nightly copy of the database | GitHub opens an issue, which closes itself after the next good copy. |
 | The monthly update of UK places | The same, until a run works. Phones keep the last good places meanwhile. |
+| A free limit of Cloudflare is 80% used | An email, once a day for each, or once a month for the files. `server/src/what-runs.ts` looks every half hour, and needs `USAGE_KEY`. |
+| A job stopped running, a report waits too long, or notifications fail | Health on [the page for reports](safety.md#on-the-page) shows it, in red. `job_runs` and `notice_problems` hold the times and the counts. It asks GitHub, without a key, when the jobs there last went well. |
 | The server answers, but with errors | Cloudflare counts the error lines our own code logs, and emails when there are 5 in 15 minutes. This is a monitor in Cloudflare's dashboard, under Observability, Alerts. |
 
 Neither keeps anything new about people. GitHub only sees whether `/health` answers. `/health` also says which version is running.

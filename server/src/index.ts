@@ -1,3 +1,4 @@
+import { forgetRuns, tellOfUsage, wentWell } from "./what-runs.ts";
 import { Hono } from "hono";
 import { forgetUses } from "./ai-limits.ts";
 import { appLinks } from "./app-links.ts";
@@ -112,6 +113,13 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 				throw result.reason;
 			}
 		}
+		const minute = new Date(controller.scheduledTime).getUTCMinutes();
+		if (minute % 10 === 0) {
+			await wentWell(env.DB, "minute");
+		}
+		if (minute % 30 === 0) {
+			await tellOfUsage(env);
+		}
 		return;
 	}
 	const problems: Array<unknown> = [];
@@ -128,6 +136,7 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 				forgetDeleted(env.DB),
 				forgetCounts(env.DB),
 				forgetLog(env.DB),
+				...forgetRuns(env.DB),
 				...forgetUses(byVoice, env.DB),
 				...forgetUses(whatToOrder, env.DB),
 			]),
@@ -142,6 +151,7 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 	if (problems.length > 0) {
 		throw new AggregateError(problems, "Part of the check failed");
 	}
+	await wentWell(env.DB, "daily");
 };
 
 export default Object.assign(app, { scheduled });

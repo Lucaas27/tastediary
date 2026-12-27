@@ -1,3 +1,4 @@
+import { howItRuns, lastRunsOnGitHub } from "./what-runs.ts";
 import { listPage, listsPage } from "./lists-page.ts";
 import type { Seen } from "./lists-page.ts";
 import { openPhoto } from "./photo-checks.ts";
@@ -386,27 +387,33 @@ desk.get("/health", async (c) => {
 		{ name: "Voice", feature: byVoice },
 		{ name: "What should I order?", feature: whatToOrder },
 	];
-	const [[[totals = {}] = [], [photos] = [], ...uses], usage, ...on] = await Promise.all([
-		queryOf(env.DB)([
-			{
-				sql: `SELECT (SELECT count(*) FROM people) AS people,
+	const [[[totals = {}] = [], [runs = {}] = [], [photos] = [], ...uses], usage, onGitHub, ...on] =
+		await Promise.all([
+			queryOf(env.DB)([
+				{
+					sql: `SELECT (SELECT count(*) FROM people) AS people,
 					(SELECT count(*) FROM people WHERE created_at > unixepoch('now', '-7 days')) AS fresh,
 					(SELECT count(*) FROM lists WHERE audience = 'public') AS lists,
 					EXISTS (SELECT 1 FROM photo_checking) AS checks`,
-			},
-			{ sql: "SELECT asked FROM photo_check_counts WHERE month = ?1", params: [month] },
-			...features.map(({ feature: { tables } }) => ({
-				sql: `SELECT (SELECT used FROM ${tables.counts} WHERE ${everyones} = ?1) AS today,
+				},
+				{ sql: howItRuns },
+				{ sql: "SELECT asked FROM photo_check_counts WHERE month = ?1", params: [month] },
+				...features.map(({ feature: { tables } }) => ({
+					sql: `SELECT (SELECT used FROM ${tables.counts} WHERE ${everyones} = ?1) AS today,
 					(SELECT used FROM ${tables.counts} WHERE ${everyones} = ?2) AS spent`,
-				params: [today, month],
-			})),
-		]),
-		usageToday(env),
-		...features.map(async ({ feature }) => isOn(feature, env)),
-	]);
+					params: [today, month],
+				})),
+			]),
+			usageToday(env),
+			lastRunsOnGitHub(),
+			...features.map(async ({ feature }) => isOn(feature, env)),
+		]);
 	return c.html(
 		healthPage(c.get("nonce"), {
 			totals,
+			runs,
+			onGitHub,
+			now: Date.now() / 1000,
 			usage,
 			photos: { used: Number(photos?.asked ?? 0), limit: Number(env.PHOTO_CHECKS_A_MONTH) },
 			features: features.map(({ name, feature }, index) => {

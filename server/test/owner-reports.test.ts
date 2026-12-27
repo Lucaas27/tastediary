@@ -1,3 +1,4 @@
+import { countProblem, tellOfUsage } from "../src/what-runs.ts";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
@@ -877,13 +878,15 @@ it("shows how we are doing, and switches off what costs money", async () => {
 	expect(plain(await read("/services"))).toContain("Google Cloud Vision");
 });
 
+let requests = 6200;
 const usedToday = () =>
 	Response.json({
 		data: {
 			viewer: {
 				accounts: [
 					{
-						requests: [{ sum: { requests: 6200 } }],
+						requests: [{ sum: { requests } }],
+						ours: [{ sum: { errors: 3 } }],
 						rows: [],
 						files: [
 							{ max: { payloadSize: 2e9, metadataSize: 0 } },
@@ -915,6 +918,7 @@ it("shows how much of Cloudflare's free limits is used, and carries on without a
 	expect(text).toContain("6,200 of 100,000 today");
 	expect(text).toContain("0 of 5,000,000 today");
 	expect(text).toContain("2.1 of 10 GB");
+	expect(text).toContain("Server errors today 3");
 	expect(sent).toHaveBeenCalledWith(
 		expect.objectContaining({
 			headers: expect.objectContaining({ Authorization: "Bearer a-secret" }),
@@ -1055,4 +1059,75 @@ it("shows a public list as a stranger sees it, and makes it private or renames i
 	const { results } = await env.DB.prepare("SELECT about FROM safety_log").all();
 	expect(results).toEqual([{ about: null }, { about: null }]);
 	expect(await count("reports WHERE handled_at IS NULL")).toBe(1);
+});
+
+const run = async (cron: string, scheduledTime: number) =>
+	app.scheduled({ cron, scheduledTime, noRetry: () => {} }, ready, createExecutionContext());
+
+it("says what waits, what is late, and which notifications weren't sent", async () => {
+	for (const table of ["reports", "photo_checks", "job_runs", "notice_problems"]) {
+		await env.DB.prepare(`DELETE FROM ${table}`).run();
+	}
+	const { alex, visit } = await shared();
+	let ranAt = new Date().toISOString();
+	const asked = vi.fn<(address: string) => void>();
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		const address = String(input);
+		if (!address.startsWith("https://api.github.com/")) {
+			return Response.json(keys);
+		}
+		asked(address);
+		return address.includes("places")
+			? new Response("no", { status: 500 })
+			: Response.json({ workflow_runs: [{ updated_at: ranAt }] });
+	});
+	const calm = plain(await read("/health"));
+	expect(calm).toContain("Open reports None");
+	expect(calm).toMatch(/Nightly copy 0 minutes ago UK places GitHub names none/);
+	expect(calm).not.toContain("Late");
+	expect(asked).toHaveBeenCalledTimes(2);
+
+	await run("* * * * *", Date.UTC(2026, 0, 1, 0, 11));
+	expect(await count("job_runs")).toBe(0);
+	await run("* * * * *", Date.UTC(2026, 0, 1, 0, 10));
+	await run("", Date.now());
+	expect(await count("job_runs")).toBe(2);
+
+	await report(alex, visit);
+	await env.DB.batch([
+		env.DB.prepare("UPDATE reports SET created_at = unixepoch('now', '-4 days')"),
+		env.DB.prepare("UPDATE job_runs SET ok_at = unixepoch('now', '-11 hours')"),
+	]);
+	await countProblem(env.DB, new Error("Apple refused a notification: BadTopic"));
+	await countProblem(env.DB, new Error("Apple refused a notification: BadTopic"));
+	await countProblem(env.DB, new Error(`fetch failed for ${"a".repeat(64)}`));
+	ranAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
+	const busy = plain(await read("/health"));
+	expect(busy).toContain("Open reports 1, oldest 4 days ago Answer soon");
+	expect(busy).toContain("Nightly copy 2 days ago Late");
+	expect(busy.match(/11 hours ago Late/g)).toHaveLength(2);
+	expect(busy).toContain("Notifications not sent in 7 days 3");
+	expect(busy).toContain("Why BadTopic, Not sent");
+});
+
+it("emails us once when most of a free limit is used, and again if that failed", async () => {
+	await env.DB.prepare("DELETE FROM usage_alarms").run();
+	const keyed = { ...ready, USAGE_KEY: "a-secret", USAGE_ACCOUNT: "an-account" };
+	vi.spyOn(globalThis, "fetch").mockImplementation(async () => usedToday());
+	vi.spyOn(console, "error").mockImplementation(() => undefined);
+	mail.mockReset().mockResolvedValue({ messageId: "m" });
+	await tellOfUsage(keyed);
+	expect(mail).not.toHaveBeenCalled();
+	requests = 80_000;
+	mail.mockRejectedValueOnce(new Error("no"));
+	await tellOfUsage(keyed);
+	await tellOfUsage(keyed);
+	await tellOfUsage(keyed);
+	expect(mail).toHaveBeenCalledTimes(2);
+	expect(mail).toHaveBeenLastCalledWith(
+		expect.objectContaining({ subject: "80% of a free Cloudflare limit is used" }),
+	);
+	requests = 6200;
+	await tellOfUsage(ready);
+	expect(mail).toHaveBeenCalledTimes(2);
 });
