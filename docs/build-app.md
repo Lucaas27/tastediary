@@ -9,4 +9,4 @@
 - **Check the privacy policy** before launch, and before adding ads, tracking, payments or a new outside service. See [Privacy promises](privacy-promises.md).
 - **Releases:** finished changes go to TestFlight without asking, once every part is merged.
 - **Change in progress:** management tools on the reports page. Live since 27 December 2026: changing decisions about photos, People, Health with switches, a reason and an end for a suspension, banned sign-ins, and public lists. Monitoring on Health and an account code for each person are live too. The app shows the code on profiles and in Settings since v1.37.0. Health also shows which versions of the app are in use, which was the last part.
-- **Also in progress:** "What should I order?". Both parts are out, in v1.36.0. Still to try on a real iPhone: a real menu with the camera, saying your taste, and the suggestions.
+- **Also in progress:** "What should I order?". Both parts are out, in v1.36.0. Since v1.38.1 it guesses the place, works without one, puts the meal in the diary at once, counts "Not again" only where it was said, and sorts spoken taste better. Still to try on a real iPhone: all of that.

@@ -28,7 +28,7 @@ import {
   type Want,
 } from "../../places";
 import { type DiaryAsk, useDiaryAsk } from "../../diary-ask";
-import { useHavingToAsk } from "../../having";
+import { useHaving } from "../../having";
 import { type Nearby, useNearbyWants } from "../../nearby";
 import { onPicture, useTheme } from "../../theme";
 import { DiaryMap } from "../../ui/diary-map";
@@ -75,7 +75,8 @@ export default function DiaryScreen() {
   if (ask.turn !== shown.turn) {
     setShown(ask);
     setTab("been");
-    setView("map");
+    setOrder("latest");
+    setView(ask.places ? "map" : "list");
     backToTop();
   }
 
@@ -91,6 +92,8 @@ export default function DiaryScreen() {
     <View style={{ flex: 1, backgroundColor: colours.background }}>
       {view === "list" ? (
         <Diary
+          // At the top again when another page asks for it.
+          key={shown.turn}
           tab={tab}
           onTab={setTab}
           order={order}
@@ -183,7 +186,7 @@ function Diary({
   const router = useRouter();
   const isTry = tab === "try";
   const isLatest = order === "latest";
-  const having = useHavingToAsk();
+  const having = useHaving();
   const [latest] = entries;
   const rated = useMemo(
     () => (order === "lowest" ? [...places].reverse() : places),

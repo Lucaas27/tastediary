@@ -275,6 +275,7 @@ const subscribe = (listener: () => void) => {
 
 export const usePlaces = () => useSyncExternalStore(subscribe, () => places);
 /** Every visit, the latest first. */
+export const readEntries = () => entries;
 export const useEntries = () => useSyncExternalStore(subscribe, () => entries);
 export const useWants = () => useSyncExternalStore(subscribe, () => wants);
 

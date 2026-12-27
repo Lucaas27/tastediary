@@ -6,6 +6,7 @@ import type { MyTaste } from "./my-taste";
 import { neverFinder } from "./never";
 import { noteOrderServer, useIsOrderOnServer } from "./order-choice";
 import { listed, type Place } from "./places";
+import { foodsKnown } from "./food-words";
 import { isListOf, isRecord } from "./records";
 
 // "What should I order?" The phone reads the menu and makes a short summary of this person's taste, our
@@ -58,15 +59,21 @@ const plain = (words: string) =>
 export const isSameDish = (a: string, b: string) => plain(a) === plain(b);
 
 /**
- * A menu often starts with the name of the place, which says where someone is. A dish that is called
- * like the place stays, and so does a food: "Pho" at Pho.
+ * A menu often starts with the name of the place, which says where someone is. A line with a price stays,
+ * because it is a dish: "Pho" at Pho.
+ *
+ * `near` are the names of the places close by, for when nobody said where they are. One that is only a
+ * food or a heading, such as "Fried Chicken", says nothing about where, and is often a dish. When the
+ * phone knows no place at all, the name stays in, as any other line does.
  */
-export function withoutPlace(menu: Line[], place: string): Line[] {
-  const name = plain(place);
+export function withoutPlace(menu: Line[], place?: string, near: string[] = []): Line[] {
+  const telling = near.filter((name) => !headings.has(plain(name)) && !foodsKnown(name));
+  const names = new Set([place ?? "", ...telling].map(plain).filter(Boolean));
+  const phrases = [...names].filter((name) => name.includes(" ")).map((name) => ` ${name} `);
   return menu.filter(({ name: line, pence }) => {
-    if (pence !== undefined || name === "") return true;
+    if (pence !== undefined) return true;
     const words = plain(line);
-    return words !== name && !(name.includes(" ") && ` ${words} `.includes(` ${name} `));
+    return !names.has(words) && !phrases.some((phrase) => ` ${words} `.includes(phrase));
   });
 }
 
@@ -84,20 +91,27 @@ function linesSent(menu: Line[]) {
   return lines;
 }
 
-/** How someone found each dish, wherever they had it. Here goes first, and then the latest. */
+/**
+ * How someone found each dish the last time at each place. Here goes first, and then the latest. "Not
+ * again" counts only here: another kitchen may make it well.
+ */
 function dishesRated(places: Place[], here: Place | undefined) {
-  const visits = places
-    .flatMap((place) => place.visits.map((visit) => ({ visit, isHere: place.id === here?.id })))
-    .sort(
-      (a, b) =>
-        Number(b.isHere) - Number(a.isHere) || b.visit.visitedOn.localeCompare(a.visit.visitedOn),
-    );
-  const found = new Map<string, Rated>();
-  for (const { visit } of visits) {
-    for (const { dish, rating } of visit.dishRatings) {
-      const name = cut(dish, most.line);
-      if (name && !found.has(plain(name))) found.set(plain(name), { name, rating });
+  const last = places.flatMap((place) => {
+    const isHere = place.id === here?.id;
+    const rated = new Map<string, Rated & { isHere: boolean; day: string }>();
+    // The latest visit is first.
+    for (const { visitedOn: day, dishRatings } of place.visits) {
+      for (const { dish, rating } of dishRatings) {
+        const name = cut(dish, most.line);
+        if (name && !rated.has(plain(name))) rated.set(plain(name), { name, rating, isHere, day });
+      }
     }
+    return [...rated.values()].filter(({ rating }) => isHere || rating !== "not-again");
+  });
+  last.sort((a, b) => Number(b.isHere) - Number(a.isHere) || b.day.localeCompare(a.day));
+  const found = new Map<string, Rated>();
+  for (const { name, rating } of last) {
+    if (!found.has(plain(name))) found.set(plain(name), { name, rating });
   }
   const all = [...found.values()];
   // An OK says the least.
@@ -164,10 +178,14 @@ export function whatIsSent({
         fancies: cut(listed(fancies.map(tidy).filter(Boolean)), most.fancies) || null,
       },
     },
-    visits: places
-      .flatMap((place) => place.visits)
-      .filter(({ dishRatings }) => dishRatings.some(({ dish }) => names.has(plain(cut(dish, 100)))))
-      .length,
+    visits: places.flatMap(({ id, visits }) =>
+      visits.filter(({ dishRatings }) =>
+        dishRatings.some(
+          ({ dish, rating }) =>
+            (rating !== "not-again" || id === here?.id) && names.has(plain(cut(dish, most.line))),
+        ),
+      ),
+    ).length,
   };
 }
 

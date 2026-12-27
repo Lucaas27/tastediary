@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { Bookmark, Utensils, X } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { forgetHaving, type Having } from "../having";
+import { forgetHaving, type Having, havingLine } from "../having";
 import type { Nearby } from "../nearby";
 import { havingWords } from "../order-words";
 import { today, type Want } from "../places";
@@ -73,14 +73,14 @@ export function NearbyLine({ nearby }: { nearby: Nearby[] }) {
   );
 }
 
-/** Asks how a meal was, once someone said what they were having. A tap opens the form, ready to rate. */
+/** The meal that someone said they are having, until they log it. A tap opens the form, ready to rate. */
 export function HavingLine({ having }: { having: Having }) {
   const { colours } = useTheme();
   const router = useRouter();
   return (
     <DiaryLine
       icon={<Utensils size={20} color={colours.accent} />}
-      text={havingWords.ask(having.place.name)}
+      text={havingLine(having)}
       onPress={() => router.push({ pathname: "/log", params: { having: "yes" } })}
       hideLabel={havingWords.hide}
       onHide={forgetHaving}

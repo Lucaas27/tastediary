@@ -1,6 +1,6 @@
+import { foodsKnown } from "./food-words";
 import { type MyTaste, longestFood, mostInList, noTaste, type TasteList } from "./my-taste";
 import { sameName } from "./names";
-import { foods } from "./taste-foods";
 
 // Sorts what someone said about food into what they love, aren't keen on and never eat. It is done on the
 // phone, by rules, and nothing of it is sent. It takes only what is clear: something left out is quickly
@@ -57,46 +57,46 @@ const joined = "\u2060";
 
 const filler =
   /^(?:(?:um|uh|er|erm|well|like|also|probably|definitely|really|all|any|some|the|an?|most|eating|having|things like|stuff like|lots of|loads of|a bit of|a good|good|obviously) )+/i;
-const onlyFiller =
-  /^(?:um|uh|er|erm|well|also|really|it|that|this|them|everything|anything|something|things|stuff|food|all|most|a|the|to|so|too|much|etc|and so on)$/i;
+const passing = /(?: (?:too|as well|either|at all|please|yeah|yes|you know|actually|really))+$/i;
+/** Said in passing. A food has at least one word that isn't here. */
+const notFood = new Set(
+  "a,all,also,and,any,anything,basically,bit,bits,dish,dishes,else,er,erm,etc,everything,food,foods,good,great,honestly,just,kind,like,meal,meals,most,much,nice,no,nothing,of,ok,okay,on,one,ones,other,please,really,right,say,so,some,something,sort,stuff,thank,thanks,that,the,them,thing,things,think,this,to,too,type,uh,um,very,well,yeah,yep,yes,you,know".split(
+    ",",
+  ),
+);
 /** Whatever comes after one of these depends on it, or is about something else. */
 const unclear =
   /\b(?:i|i'm|i've|he|she|it|it's|we|they|you|when|if|unless|when|how|sometimes|maybe|perhaps|much|enough|many|often|lots?|every day|at|who|what|never|not|don't|can't|is|are|was|were|does|for|to|on|them|my \w+(?!'))\b/i;
-const known = Object.values(foods).flat();
-const single = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/ies\b/g, "y")
-    .replace(/(?:s|es)\b/g, "");
-const bySingle = new Map(
-  known.flatMap((food) => {
-    const names = [food, food.replace(/ food$/, "")];
-    return names.map((name) => [single(name), food] as const);
-  }),
-);
-
-/** "Curry crispy things", said in one breath. Undefined unless all of it is known. */
-function knownIn(text: string): string[] | undefined {
-  const whole = bySingle.get(single(text));
-  if (whole) return [whole];
-  const words = text.split(" ");
-  for (let at = words.length - 1; at > 0; at -= 1) {
-    const first = bySingle.get(single(words.slice(0, at).join(" ")));
-    const rest = first && knownIn(words.slice(at).join(" "));
-    if (rest) return [first, ...rest];
-  }
-  return undefined;
-}
+/** Says when, and never what. */
+const when =
+  /\b(?:today|tonight|tomorrow|yesterday|(?:right |just )?now|at the moment|at present|currently|lately|recently|nowadays|these days|later on|this (?:morning|afternoon|evening|week|weekend|month|year))\b/gi;
+/** `foodsKnown` does this for what it knows. This is for the rest, such as "tapas stuff". */
+const vagueEnd = / (?:(?:kind|sort|type) of )?(?:stuff|things?|bits)(?: like that)?$/i;
+/**
+ * Someone who never eats "vegetarian food" eats meat, but the rules for what is never eaten read it as what
+ * they are, and would leave out all meat. "Non-halal" is what they mean.
+ */
+const isDiet = (one: string) =>
+  /\b(?:vegan|vegetarian|veggie|pescatarian|plant.based|meat.free|halal|kosher)\b/i.test(
+    one.replace(/\bnon[- ]\w+/gi, ""),
+  );
 
 const isFood = (one: string, mostWords: number) =>
   /\p{L}{2}/u.test(one) &&
   one.length <= longestFood &&
   one.split(" ").length <= mostWords &&
-  !onlyFiller.test(one) &&
+  !one
+    .toLowerCase()
+    .split(" ")
+    .every((word) => notFood.has(word)) &&
+  one.search(when) === -1 &&
   !unclear.test(one);
 
 function foodsIn(text: string, list: TasteList): string[] {
-  const [said = ""] = text.split(/\b(?:because|but|as i|i(?:'m|'ve)?)\b/i);
+  // "I love ramen today" is still love. "I don't fancy fish tonight" says nothing about tomorrow.
+  const [said = ""] = (list === "loves" ? text.replaceAll(when, ",") : text).split(
+    /\b(?:because|but|as i|i(?:'m|'ve)?)\b/i,
+  );
   // The rules for what is never eaten know what to do with "meat except chicken".
   const [, before = said, except = ""] =
     /^(.*?)(\b(?:except|apart from|other than|no|not|without)\b.*)$/i.exec(said) ?? [];
@@ -104,7 +104,7 @@ function foodsIn(text: string, list: TasteList): string[] {
     .replace(pairs, `$1 and${joined}$2`)
     .split(/,|;|&|\band\b(?!\u2060)|\bor\b|\bnor\b|\bplus\b/i)
     .map((one) => one.replaceAll(`and${joined}`, "and ").replaceAll(/\s+/g, " ").trim())
-    .map((one) => one.replace(filler, "").replace(/ (?:too|as well|either|at all|please)$/i, ""))
+    .map((one) => one.replace(filler, "").replace(passing, ""))
     .map((one) =>
       list === "neverEats"
         ? one.replace(
@@ -113,13 +113,15 @@ function foodsIn(text: string, list: TasteList): string[] {
           )
         : one,
     )
-    .filter((one) => isFood(one, 5))
-    .flatMap((one) => knownIn(one) ?? [one]);
+    .flatMap(
+      (one) => foodsKnown(one) ?? [one.replace(vagueEnd, "")].filter((food) => isFood(food, 5)),
+    )
+    .filter((one) => list !== "neverEats" || !isDiet(one));
   const last = all.at(-1);
   if (list !== "neverEats" || !last || !/^(?:except|apart|other)/i.test(except)) return all;
   const whole = `${last} ${except.replace(/[\s,]+$/, "")}`;
   // Without its exception it would say more than they did.
-  return [...all.slice(0, -1), ...(isFood(whole, 10) ? [whole] : [])];
+  return [...all.slice(0, -1), ...(isFood(whole, 10) && !isDiet(whole) ? [whole] : [])];
 }
 
 function sort(version: string): MyTaste {

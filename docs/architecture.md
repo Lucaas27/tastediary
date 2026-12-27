@@ -98,7 +98,13 @@ The owner agreed its words and limits on 27 December 2026, and it has been on si
 4. The server drops every dish that isn't on the menu, every reason that isn't in the summary, and a dish whose ingredients, as the AI gives them, hold what is never eaten. It sends back up to three dishes, up to three to skip, and those it left out.
 5. The phone checks them again with the same rules: `app/src/never.ts` reads `server/src/never-eats.ts`, so a change there is a change to the app too. It then writes the reasons itself, from the diary (`app/src/order-reasons.ts`).
 
-What someone says about their taste is sorted by rules on the phone (`app/src/taste-said.ts`), and never sent. It takes only what is clear. Use no named groups in patterns there: in the app `matchAll()` loses them, although the tests in Node pass.
+**The place is a guess, and optional.** `app/src/seem-here.ts` takes the nearest place on the phone: within 60 m of a good reading, and up to 150 m of a poor one. One of the person's own wins when the reading can't tell it from another. When the phone has never asked about location, it asks on this page, once. The menu can be scanned while it still looks. The place of an order is the one known when the menu was read, and a later guess doesn't change it.
+
+**"Not again" counts only at the place it was said of.** At a new place, or one we don't know, none of those ratings is sent or used, nor a kind of food made from them. "Loved" counts from everywhere.
+
+**"I'm having these"** saves the meal on the phone (`app/src/having.ts`) and opens the diary's list with it at the top. It goes when they dismiss it or log a visit to that place that wasn't in the diary before. Without a place, any new visit of that day counts, and a later one with one of the dishes.
+
+What someone says about their taste is sorted by rules on the phone (`app/src/taste-said.ts`), and never sent. It takes only what is clear. `app/src/food-words.ts` tells where one food ends and the next begins, and leaves words whole when it doesn't know one of them. Use no named groups in patterns there: in the app `matchAll()` loses them, although the tests in Node pass.
 
 | Answer | Means |
 |---|---|
