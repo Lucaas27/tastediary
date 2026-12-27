@@ -11,9 +11,9 @@ Open the link in the email, or `https://reports.tastediary.app`, and sign in. It
 - To lift a suspension or a ban later, open the person under **Suspended or banned**.
 - At the bottom is what was done lately. That is all that we write down: what, when and on which report. It goes after a year, or with the account.
 
-- **Health** shows how many accounts there are, how much of each limit is used, and the switches for photo checks, voice and "What should I order?". A feature without limits in `server/cloudflare.config.ts` can't be switched on there. "What we rely on" links to the status page of each service.
-
-`banned` and `let-back` are only commands.
+- **Lists** has every public list, with a search by its name or its owner's. One shows what anyone sees in Discover, without the comments, and each photo only after a tap. **Make private** and **Rename to "List"** need no report, and leave open those that there are. Nothing here shows a list that isn't public.
+- **Health** starts with what needs a look: open reports and the age of the oldest, photos that nobody checked for an hour, when each job last went well, and errors. Red means late. An email comes when 80% of a free Cloudflare limit is used, once a day for each.
+- **Health** also shows how many accounts there are, how much of each limit is used, and the switches for photo checks, voice and "What should I order?". A feature without limits in `server/cloudflare.config.ts` can't be switched on there. "What we rely on" links to the status page of each service.
 
 ## With commands
 
@@ -77,6 +77,10 @@ Don't tell the person why, unless the Agency says that you may.
 ## Stop someone
 
 On the page, open **People** to find anyone by name, whether they were reported or not, and suspend, unsuspend, ban or unban there. A report and a hidden photo have the same buttons, and lead to the person. It shows the newest accounts first, 25 at a time, and can show only those who were reported, suspended or banned. For each it shows a name, when they joined, how they sign in, how many lists others can open, and the reports about them, and nothing from their diary. Two people can have the same name, so check the rest before you ban.
+
+Suspending or banning asks why, and has room for a note that only you see. Keep what they wrote out of it. A suspension can end by itself after a week, 30 or 90 days, and then they can share again within a minute. A ban lasts until you undo it. The commands ask none of this.
+
+Under **Banned** is a link to people who were banned and then deleted their account. **Unban** there lets that sign-in make a new account.
 
 For the commands, the list of reports names the person each is about, and how many there have been. They take that person's ID, and leave the reports waiting, so close those too.
 

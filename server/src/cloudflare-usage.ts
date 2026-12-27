@@ -25,11 +25,19 @@ export const freeLimits = {
 	rowsWritten: 100_000,
 	bytes: 10 * 1000 ** 3,
 };
-export type Usage = Record<keyof typeof freeLimits, number>;
+export type Usage = Record<keyof typeof freeLimits, number> & {
+	/** Requests to our own live server that ended in an error. */
+	errors: number;
+};
+/** Its name in cloudflare.config.ts. */
+const liveServer = "tastediary";
 
-const question = `query($account: string!, $from: Time!, $day: Date!) {
+const question = `query($account: string!, $from: Time!, $day: Date!, $server: string!) {
 	viewer { accounts(filter: { accountTag: $account }) {
 		requests: workersInvocationsAdaptive(limit: 1, filter: { datetime_geq: $from }) { sum { requests } }
+		ours: workersInvocationsAdaptive(limit: 1, filter: { datetime_geq: $from, scriptName: $server }) {
+			sum { errors }
+		}
 		rows: d1AnalyticsAdaptiveGroups(limit: 1, filter: { date_geq: $day }) { sum { rowsRead rowsWritten } }
 		files: r2StorageAdaptiveGroups(limit: 100, filter: { date_geq: $day }) {
 			max { payloadSize metadataSize } dimensions { bucketName }
@@ -42,6 +50,7 @@ type Answer = {
 		viewer?: {
 			accounts?: Array<{
 				requests: Array<{ sum: { requests: number } }>;
+				ours: Array<{ sum: { errors: number } }>;
 				rows: Array<{ sum: { rowsRead: number; rowsWritten: number } }>;
 				files: Array<{ max: { payloadSize: number; metadataSize: number } }>;
 			}>;
@@ -64,7 +73,7 @@ export async function usageToday(
 			headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
 			body: JSON.stringify({
 				query: question,
-				variables: { account, day, from: `${day}T00:00:00Z` },
+				variables: { account, day, from: `${day}T00:00:00Z`, server: liveServer },
 			}),
 			// Another address must not get the key.
 			redirect: "manual",
@@ -75,10 +84,11 @@ export async function usageToday(
 		if (!response.ok || !found) {
 			throw new Error(`Cloudflare didn’t give our usage: ${response.status}`);
 		}
-		const { requests, rows, files } = found;
+		const { requests, ours, rows, files } = found;
 		return {
 			// Nothing yet today is an empty list.
 			requests: requests[0]?.sum.requests ?? 0,
+			errors: ours[0]?.sum.errors ?? 0,
 			rowsRead: rows[0]?.sum.rowsRead ?? 0,
 			rowsWritten: rows[0]?.sum.rowsWritten ?? 0,
 			bytes: files.reduce((sum, { max }) => sum + max.payloadSize + max.metadataSize, 0),

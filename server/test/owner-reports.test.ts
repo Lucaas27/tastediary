@@ -1,3 +1,4 @@
+import { countProblem, tellOfUsage } from "../src/what-runs.ts";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
@@ -103,7 +104,14 @@ async function press(path: string, more: Record<string, string> = {}) {
 	const question = await read(path);
 	// The form goes where it says, or to its own address.
 	const to = /<form method="post" action="([^"]+)"/.exec(question)?.[1] ?? path;
-	const response = await ask(to, { form: { seal: sealIn(question), ...more }, headers: ours });
+	const response = await ask(to, {
+		form: {
+			seal: sealIn(question),
+			...(question.includes('name="reason"') && { reason: "spam" }),
+			...more,
+		},
+		headers: ours,
+	});
 	return { question, status: response.status, to: response.headers.get("Location") };
 }
 
@@ -125,6 +133,7 @@ async function shared() {
 	const body = {
 		place: { name: `Place ${nasty}` },
 		dishes: [nasty],
+		visitedOn: "2026-12-20",
 		photos: ["p.jpg"],
 		note: nasty,
 		noteShared: true,
@@ -266,16 +275,18 @@ it("isn't at any other address of the server, even for the owner", async () => {
 
 it("answers nothing of the app at its own address", async () => {
 	const { sam } = await shared();
-	for (const path of ["/me", "/lists", "/privacy", "/places/current"]) {
+	for (const path of ["/me", "/privacy", "/places/current"]) {
 		const headers = { Authorization: `Bearer ${sam.key}` };
 		await isHidden(await ask(path, { note: null, headers }));
 		expect((await ask(path, { headers })).status).toBe(404);
 	}
 });
 
-it("has a page of its own at /health, and no answer for the app", async () => {
-	await isHidden(await ask("/health", { note: null }));
-	expect(await read("/health")).toMatch(/^<!DOCTYPE html>/);
+it("has pages of its own at two addresses of the app, and no answer for the app", async () => {
+	for (const path of ["/health", "/lists"]) {
+		await isHidden(await ask(path, { note: null }));
+		expect(await read(path)).toMatch(/^<!DOCTYPE html>/);
+	}
 });
 
 it("does nothing that another site asks for", async () => {
@@ -307,7 +318,7 @@ it("does nothing that another site asks for", async () => {
 	expect((await ask(`${path}?seal=${seal}`)).status).toBe(200);
 	expect(await sam.status("GET", "/lists")).toBe(200);
 	expect([await count("suspensions"), await count("safety_log")]).toEqual([0, 0]);
-	expect((await ask(path, { form: { seal }, headers: ours })).status).toBe(303);
+	expect((await ask(path, { form: { seal, reason: "spam" }, headers: ours })).status).toBe(303);
 	expect(await count("suspensions")).toBe(1);
 });
 
@@ -867,13 +878,15 @@ it("shows how we are doing, and switches off what costs money", async () => {
 	expect(plain(await read("/services"))).toContain("Google Cloud Vision");
 });
 
+let requests = 6200;
 const usedToday = () =>
 	Response.json({
 		data: {
 			viewer: {
 				accounts: [
 					{
-						requests: [{ sum: { requests: 6200 } }],
+						requests: [{ sum: { requests } }],
+						ours: [{ sum: { errors: 3 } }],
 						rows: [],
 						files: [
 							{ max: { payloadSize: 2e9, metadataSize: 0 } },
@@ -905,6 +918,7 @@ it("shows how much of Cloudflare's free limits is used, and carries on without a
 	expect(text).toContain("6,200 of 100,000 today");
 	expect(text).toContain("0 of 5,000,000 today");
 	expect(text).toContain("2.1 of 10 GB");
+	expect(text).toContain("Server errors today 3");
 	expect(sent).toHaveBeenCalledWith(
 		expect.objectContaining({
 			headers: expect.objectContaining({ Authorization: "Bearer a-secret" }),
@@ -919,4 +933,201 @@ it("shows how much of Cloudflare's free limits is used, and carries on without a
 		answer = wrong;
 		expect(await health()).toContain("Cloudflare didn’t answer");
 	}
+});
+
+/** The job that runs every minute. */
+const minute = () =>
+	app.scheduled(
+		{ cron: "* * * * *", scheduledTime: Date.now(), noRetry: () => {} },
+		ready,
+		createExecutionContext(),
+	);
+
+it("asks why someone is stopped, and lets them share again once the time is over", async () => {
+	const { sam } = await shared();
+	const path = `/person/${sam.id}`;
+	const row = () =>
+		env.DB.prepare(
+			"SELECT for_good, reason, note, until - unixepoch() AS left FROM suspensions WHERE person_id = ?",
+		)
+			.bind(sam.id)
+			.first();
+	const { question } = await press(`${path}/do/suspend`, { reason: "nothing we offer" });
+	expect(question).toContain("Private note");
+	expect(await row()).toBeNull();
+	await press(`${path}/do/suspend`, { days: "-5" });
+	expect(await row()).toBeNull();
+	await press(`${path}/do/suspend`, { reason: "unkind", days: "7", note: ` Twice. ${nasty} ` });
+	expect(await row()).toMatchObject({ for_good: 0, reason: "unkind", note: `Twice. ${nasty}` });
+	expect(Number((await row())?.left)).toBeGreaterThan(7 * 86_400 - 60);
+	const page = await read(path);
+	expect(page).toContain("Unkind or bullying");
+	expect(page).toContain("Twice. &lt;script&gt;");
+	expect(page).not.toContain("<script");
+	// They hear that they are suspended, and nothing of what we wrote.
+	const mine = await (await sam.call("GET", "/me")).text();
+	expect(mine).toContain('"suspended":"suspended"');
+	expect(mine).not.toContain("Twice");
+
+	await minute();
+	expect(await row()).not.toBeNull();
+	await env.DB.prepare("UPDATE suspensions SET until = unixepoch() - 1").run();
+	await minute();
+	expect(await row()).toBeNull();
+
+	// A ban has no end, and keeps what was said before if nothing new is.
+	await press(`${path}/do/suspend`, { reason: "unkind", days: "7", note: "First" });
+	expect((await read(`${path}/do/ban`)).includes('name="days"')).toBe(false);
+	await press(`${path}/do/ban`, { reason: "other", days: "7" });
+	expect(await row()).toEqual({ for_good: 1, reason: "other", note: "First", left: null });
+	await env.DB.prepare("DELETE FROM suspensions").run();
+});
+
+it("lets back a banned sign-in whose account was deleted, and writes down nothing about it", async () => {
+	await env.DB.prepare("DELETE FROM banned_sign_ins").run();
+	expect(await read("/banned")).toContain("There are none.");
+	expect(await read("/people?show=banned")).toContain('href="/banned"');
+	await env.DB.prepare("INSERT INTO banned_sign_ins (hash) VALUES ('abc123')").run();
+	expect(await read("/banned")).toContain('href="/banned/abc123/do/let-back"');
+	const { question, to } = await press("/banned/abc123/do/let-back");
+	expect(question).toContain("<h1>Unban?</h1>");
+	expect(to).toBe("/banned");
+	expect(await count("banned_sign_ins")).toBe(0);
+	const { results } = await env.DB.prepare("SELECT action, about FROM safety_log").all();
+	expect(results).toEqual([{ action: "let-back", about: null }]);
+	expect((await ask("/banned/abc123/do/let-back")).status).toBe(409);
+	expect((await ask("/banned/abc123/do/ban")).status).toBe(404);
+});
+
+it("shows a public list as a stranger sees it, and makes it private or renames it", async () => {
+	await env.DB.prepare("UPDATE lists SET audience = 'me'").run();
+	const { alex, sam, us, visit } = await shared();
+	const hidden = await sam.make("Hidden from everyone");
+	expect(await read("/lists")).toContain("There are none.");
+	expect((await ask(`/list/${us}`)).status).toBe(404);
+	await env.DB.prepare("UPDATE lists SET audience = 'public' WHERE id = ?").bind(us).run();
+	await report(alex, visit);
+
+	const lists = await read("/lists");
+	expect(lists).toContain(`href="/list/${us}"`);
+	expect(lists).not.toContain(hidden);
+	expect(plain(lists)).toContain("1 visit");
+	expect(plain(lists)).toContain("1 report");
+	const find = async (name: string) =>
+		(await ask("/lists", { form: { name }, headers: ours })).text();
+	expect(await find("sam")).toContain(us);
+	expect(await find("nothing like it")).toContain("No public list or owner");
+
+	const path = `/list/${us}`;
+	const page = await read(path);
+	expect(page).toContain("Place &lt;script&gt;");
+	expect(page).toContain("December 2026");
+	expect(page).not.toMatch(/<script|<img/);
+	expect(page).toContain("Open reports");
+	const photo = `${path}/photo/${sam.id}/v/0`;
+	expect(page).toContain(`href="${photo}"`);
+	expect(await read(photo)).toContain(`src="${photo}/file"`);
+	const file = async (headers: Record<string, string> = { "Sec-Fetch-Site": "same-origin" }) =>
+		ask(`${photo}/file`, { headers });
+	expect(await (await file()).text()).toBe("the visit");
+	expect((await file({})).status).toBe(404);
+	expect((await ask(`${path}/photo/${sam.id}/v/1`)).status).toBe(404);
+	expect((await ask(`/list/${hidden}/photo/${sam.id}/v/0`)).status).toBe(404);
+
+	// A phone can send a month that there isn't.
+	await env.DB.prepare(
+		"UPDATE diary SET body = json_set(body, '$.visitedOn', '2026-13-20') WHERE person_id = ?",
+	)
+		.bind(sam.id)
+		.run();
+	expect((await ask(path)).status).toBe(200);
+
+	// Where a child may be in danger, no photo of theirs may be opened.
+	await env.DB.prepare("UPDATE reports SET reason = 'child_in_danger'").run();
+	expect(await read(path)).not.toContain(photo);
+	expect((await file()).status).toBe(404);
+	await env.DB.prepare("UPDATE reports SET reason = 'unkind'").run();
+
+	await press(`${path}/do/list-name`);
+	expect(await read(path)).toContain("<bdi>List</bdi>");
+	const { question, to } = await press(`${path}/do/list-private`);
+	expect(question).toContain("nobody else can open it");
+	expect(to).toBe("/lists");
+	expect((await ask(path)).status).toBe(404);
+	expect((await ask(`/list/${hidden}/do/list-private`)).status).toBe(409);
+	expect(await count(`lists WHERE id = '${us}' AND audience = 'me'`)).toBe(1);
+	const { results } = await env.DB.prepare("SELECT about FROM safety_log").all();
+	expect(results).toEqual([{ about: null }, { about: null }]);
+	expect(await count("reports WHERE handled_at IS NULL")).toBe(1);
+});
+
+const run = async (cron: string, scheduledTime: number) =>
+	app.scheduled({ cron, scheduledTime, noRetry: () => {} }, ready, createExecutionContext());
+
+it("says what waits, what is late, and which notifications weren't sent", async () => {
+	for (const table of ["reports", "photo_checks", "job_runs", "notice_problems"]) {
+		await env.DB.prepare(`DELETE FROM ${table}`).run();
+	}
+	const { alex, visit } = await shared();
+	let ranAt = new Date().toISOString();
+	const asked = vi.fn<(address: string) => void>();
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		const address = String(input);
+		if (!address.startsWith("https://api.github.com/")) {
+			return Response.json(keys);
+		}
+		asked(address);
+		return address.includes("places")
+			? new Response("no", { status: 500 })
+			: Response.json({ workflow_runs: [{ updated_at: ranAt }] });
+	});
+	const calm = plain(await read("/health"));
+	expect(calm).toContain("Open reports None");
+	expect(calm).toMatch(/Nightly copy 0 minutes ago UK places GitHub names none/);
+	expect(calm).not.toContain("Late");
+	expect(asked).toHaveBeenCalledTimes(2);
+
+	await run("* * * * *", Date.UTC(2026, 0, 1, 0, 11));
+	expect(await count("job_runs")).toBe(0);
+	await run("* * * * *", Date.UTC(2026, 0, 1, 0, 10));
+	await run("", Date.now());
+	expect(await count("job_runs")).toBe(2);
+
+	await report(alex, visit);
+	await env.DB.batch([
+		env.DB.prepare("UPDATE reports SET created_at = unixepoch('now', '-4 days')"),
+		env.DB.prepare("UPDATE job_runs SET ok_at = unixepoch('now', '-11 hours')"),
+	]);
+	await countProblem(env.DB, new Error("Apple refused a notification: BadTopic"));
+	await countProblem(env.DB, new Error("Apple refused a notification: BadTopic"));
+	await countProblem(env.DB, new Error(`fetch failed for ${"a".repeat(64)}`));
+	ranAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
+	const busy = plain(await read("/health"));
+	expect(busy).toContain("Open reports 1, oldest 4 days ago Answer soon");
+	expect(busy).toContain("Nightly copy 2 days ago Late");
+	expect(busy.match(/11 hours ago Late/g)).toHaveLength(2);
+	expect(busy).toContain("Notifications not sent in 7 days 3");
+	expect(busy).toContain("Why BadTopic, Not sent");
+});
+
+it("emails us once when most of a free limit is used, and again if that failed", async () => {
+	await env.DB.prepare("DELETE FROM usage_alarms").run();
+	const keyed = { ...ready, USAGE_KEY: "a-secret", USAGE_ACCOUNT: "an-account" };
+	vi.spyOn(globalThis, "fetch").mockImplementation(async () => usedToday());
+	vi.spyOn(console, "error").mockImplementation(() => undefined);
+	mail.mockReset().mockResolvedValue({ messageId: "m" });
+	await tellOfUsage(keyed);
+	expect(mail).not.toHaveBeenCalled();
+	requests = 80_000;
+	mail.mockRejectedValueOnce(new Error("no"));
+	await tellOfUsage(keyed);
+	await tellOfUsage(keyed);
+	await tellOfUsage(keyed);
+	expect(mail).toHaveBeenCalledTimes(2);
+	expect(mail).toHaveBeenLastCalledWith(
+		expect.objectContaining({ subject: "80% of a free Cloudflare limit is used" }),
+	);
+	requests = 6200;
+	await tellOfUsage(ready);
+	expect(mail).toHaveBeenCalledTimes(2);
 });

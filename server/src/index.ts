@@ -1,3 +1,4 @@
+import { forgetRuns, tellOfUsage, wentWell } from "./what-runs.ts";
 import { Hono } from "hono";
 import { forgetUses } from "./ai-limits.ts";
 import { appLinks } from "./app-links.ts";
@@ -25,7 +26,7 @@ import { publicLists } from "./public-lists.ts";
 import { clearHandled, remindUs, reports } from "./reports.ts";
 import { rulesPage } from "./rules-page.ts";
 import { safety } from "./safety.ts";
-import { forgetLog } from "./safety-actions.ts";
+import { endSuspensions, forgetLog } from "./safety-actions.ts";
 import { notTooOld } from "./too-old.ts";
 import { voice } from "./voice.ts";
 import { byVoice } from "./voice-limits.ts";
@@ -102,7 +103,24 @@ app.onError((error, c) => {
 // `triggers` in cloudflare.config.ts says when.
 const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (controller, env) => {
 	if (controller.cron === everyMinute) {
-		return checkOnTime(env, controller.scheduledTime);
+		// One that fails mustn't stop the other.
+		const [ended, checked] = await Promise.allSettled([
+			endSuspensions(env.DB).run(),
+			checkOnTime(env, controller.scheduledTime),
+		]);
+		for (const result of [ended, checked]) {
+			if (result.status === "rejected") {
+				throw result.reason;
+			}
+		}
+		const minute = new Date(controller.scheduledTime).getUTCMinutes();
+		if (minute % 10 === 0) {
+			await wentWell(env.DB, "minute");
+		}
+		if (minute % 30 === 0) {
+			await tellOfUsage(env);
+		}
+		return;
 	}
 	const problems: Array<unknown> = [];
 	for (const job of [
@@ -118,6 +136,7 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 				forgetDeleted(env.DB),
 				forgetCounts(env.DB),
 				forgetLog(env.DB),
+				...forgetRuns(env.DB),
 				...forgetUses(byVoice, env.DB),
 				...forgetUses(whatToOrder, env.DB),
 			]),
@@ -132,6 +151,7 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 	if (problems.length > 0) {
 		throw new AggregateError(problems, "Part of the check failed");
 	}
+	await wentWell(env.DB, "daily");
 };
 
 export default Object.assign(app, { scheduled });

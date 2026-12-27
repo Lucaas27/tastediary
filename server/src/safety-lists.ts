@@ -1,5 +1,7 @@
 // What waits for us and what is held, for the commands in `server/safety/` and the owner's page alike.
 
+import { photosFor } from "./photo-checks.ts";
+import { isPhotoWaiting, shownVisits } from "./public-lists.ts";
 import { hiddenPhotos, isByItself } from "./hold.ts";
 
 export type Row = Record<string, string | number | null>;
@@ -22,7 +24,7 @@ export const howHeld = `EXISTS (SELECT 1 FROM held_reports AS held WHERE held.id
  * child may be in danger and we haven't closed that, or something of theirs is held. Name the table in
  * `who`, or it would be read as a column of the tables here.
  */
-const mayNotBeSeen = (who: string) => `(EXISTS (SELECT 1 FROM reports AS grave
+export const mayNotBeSeen = (who: string) => `(EXISTS (SELECT 1 FROM reports AS grave
 		WHERE grave.person_id = ${who} AND grave.reason = '${inDanger}' AND grave.handled_at IS NULL)
 	OR EXISTS (SELECT 1 FROM held_reports AS grave
 		WHERE grave.person_id = ${who} AND grave.until > unixepoch()))`;
@@ -84,7 +86,7 @@ const peopleThat = (which: string) => `SELECT people.id, people.name, people.cre
 	(SELECT group_concat(provider, ', ' ORDER BY provider) FROM sign_ins WHERE person_id = people.id) AS ways,
 	(SELECT count(*) FROM lists WHERE owner_id = people.id AND audience <> 'me') AS lists,
 	(SELECT count(*) FROM reports WHERE person_id = people.id) AS reports,
-	suspensions.for_good, suspensions.since
+	suspensions.for_good, suspensions.since, suspensions.reason, suspensions.until, suspensions.note
 	FROM people LEFT JOIN suspensions ON suspensions.person_id = people.id
 	WHERE ${which} ORDER BY people.created_at DESC, people.id`;
 export const peopleOnAPage = 25;
@@ -106,7 +108,45 @@ export const countPeople = `SELECT ${whichPeople
 	.map((which) => `count(*) FILTER (WHERE ${areThey[which]}) AS ${which}`)
 	.join(", ")}
 	FROM people LEFT JOIN suspensions ON suspensions.person_id = people.id WHERE ${isNamed}`;
+/** Sign-ins of people we banned who then deleted their account. Nothing says whose each was. */
+export const bannedSignIns =
+	"SELECT hash, created_at FROM banned_sign_ins ORDER BY created_at DESC, hash";
 export const personWith = peopleThat("people.id = ?1");
+/** Nobody: whoever looks as this sees what a stranger does. */
+export const stranger = "";
+const isListNamed = `listed.audience = 'public' AND (?2 = '' OR instr(lower(listed.name), lower(?2))
+	OR instr(lower(owner.name), lower(?2)))`;
+/** Public lists with ?2 in their name or their owner's, the newest first, after the first ?3. ?1 is `stranger`. */
+export const listsNamed = `SELECT found.*,
+	(SELECT count(*) ${shownVisits} AND lists.id = found.id) AS visits,
+	(SELECT count(*) FROM reports WHERE list_id = found.id AND handled_at IS NULL) AS reports
+	FROM (SELECT listed.id, listed.name, owner.name AS owner, listed.created_at, suspensions.for_good, suspensions.since
+		FROM lists AS listed JOIN people AS owner ON owner.id = listed.owner_id
+		LEFT JOIN suspensions ON suspensions.person_id = owner.id
+		WHERE ${isListNamed} ORDER BY listed.created_at DESC, listed.id
+		LIMIT ${peopleOnAPage} OFFSET CAST(?3 AS INTEGER)) AS found
+	ORDER BY found.created_at DESC, found.id`;
+export const countLists = `SELECT count(*) AS lists FROM lists AS listed
+	JOIN people AS owner ON owner.id = listed.owner_id WHERE ${isListNamed} AND ?1 = ''`;
+/** Public list ?2, and how many visits a stranger sees in it. */
+export const listWith = `SELECT listed.id, listed.name, listed.owner_id, owner.name AS owner, listed.created_at,
+	suspensions.since, (SELECT count(*) ${shownVisits} AND lists.id = listed.id) AS visits
+	FROM lists AS listed JOIN people AS owner ON owner.id = listed.owner_id
+	LEFT JOIN suspensions ON suspensions.person_id = owner.id
+	WHERE listed.id = ?2 AND listed.audience = 'public' AND ?1 = ''`;
+/** Photos that a stranger sees, and none of anyone who may have to do with a child in danger. */
+const photosSeen = `iif(${isPhotoWaiting} OR ${mayNotBeSeen("entry.person_id")}, '[]', ${photosFor("?1")})`;
+/** What a stranger sees in public list ?2, after the first ?3. */
+export const visitsIn = `SELECT diary.person_id, diary.id, diary.body, ${photosSeen} AS photos,
+	(SELECT name FROM people WHERE id = diary.person_id) AS who
+	${shownVisits} AND lists.id = ?2 ORDER BY entry.added_at DESC, entry.person_id, entry.entry_id
+	LIMIT ${peopleOnAPage} OFFSET CAST(?3 AS INTEGER)`;
+/** The photos that a stranger sees of person ?3's visit ?4 in public list ?2. */
+export const photosIn = `SELECT ${photosSeen} AS photos ${shownVisits} AND lists.id = ?2
+	AND entry.person_id = ?3 AND entry.entry_id = ?4`;
+export const openReportsOn = `SELECT id, created_at FROM reports WHERE list_id = ?1 AND handled_at IS NULL
+	ORDER BY created_at DESC, id LIMIT 20`;
+
 /** The reports about person ?1, the newest first. */
 export const reportsAbout = `SELECT id, reason, created_at, handled_at FROM reports WHERE person_id = ?1
 	ORDER BY created_at DESC, id LIMIT 20`;

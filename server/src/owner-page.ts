@@ -42,6 +42,15 @@ blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--line); 
 label { display: block; margin-bottom: 14px; font-weight: 600; }
 input { display: block; width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--background); color: var(--ink); font: inherit; }
 img { display: block; max-width: 100%; height: auto; border-radius: 12px; }
+fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 18px; padding: 0; border: 0; }
+legend { padding: 0 0 6px; font-weight: 600; }
+.choice { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: .92em; font-weight: 400; line-height: 1.3; cursor: pointer; }
+.choice:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.choice:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+.choice input { flex: none; width: 20px; min-height: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--accent); }
+textarea { display: block; width: 100%; margin: 6px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--background); color: var(--ink); font: inherit; font-weight: 400; }
+textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+label small { color: var(--muted); font-weight: 400; }
 .sections { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-bottom: 20px; padding: 4px; border-radius: 12px; background: var(--card); }
 nav.sections a { justify-content: center; width: auto; border-radius: 9px; color: var(--muted); font-size: .88em; font-weight: 600; text-decoration: none; }
 nav.sections a[aria-current] { background: var(--ink); color: var(--background); }
@@ -57,7 +66,7 @@ progress::-webkit-progress-value { border-radius: 4px; background: var(--accent)
 progress::-moz-progress-bar { border-radius: 4px; background: var(--accent); }
 progress.near::-webkit-progress-value { background: var(--warn); }
 progress.near::-moz-progress-bar { background: var(--warn); }
-.search { position: relative; }
+.search { position: relative; margin-bottom: 14px; }
 .search input { margin: 0; padding-right: 92px; }
 .search .button { position: absolute; right: 5px; bottom: 5px; min-height: 38px; padding: 4px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--background); }
 .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.4em, 100%), 1fr)); gap: 6px; margin: 14px 0; }
@@ -90,7 +99,7 @@ pre { margin: 0; font: .88em/1.5 ui-monospace, monospace; white-space: pre-wrap;
 
 const home = { to: "/", name: "All reports" };
 /** The parts of this site, for the top of each. */
-const tabs = { "/": "Reports", "/people": "People", "/health": "Health" };
+const tabs = { "/": "Reports", "/people": "People", "/lists": "Lists", "/health": "Health" };
 type Around = {
 	/** Which of those this is. */
 	tab?: keyof typeof tabs;
@@ -149,7 +158,7 @@ const aDay = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UT
 const day = (date: Row[string] | undefined) => aDay.format(new Date(`${date}T00:00:00Z`));
 
 /** Someone else wrote it. Letters that run from right to left stay inside, too. */
-const theirs = (words: Row[string] | undefined) => html`<bdi>${tidy(words ?? null)}</bdi>`;
+export const theirs = (words: Row[string] | undefined) => html`<bdi>${tidy(words ?? null)}</bdi>`;
 
 /** The same words as in the app. See `reasons` in `app/src/safety.ts`. */
 const reasons: Record<string, string> = {
@@ -182,6 +191,9 @@ const labels: Record<string, { button: string; done: string; isStrong?: boolean 
 	"show-photo": { button: "Show", done: "Hidden photo shown" },
 	"keep-hidden": { button: "Keep hidden", done: "Photo kept hidden" },
 	"hide-photo": { button: "Hide again", done: "Photo hidden again" },
+	"list-name": { button: "Rename to “List”", done: "Public list renamed" },
+	"list-private": { button: "Make private", done: "Public list made private" },
+	"let-back": { button: "Unban", done: "Deleted account unbanned" },
 	"check-photos": { button: "photo checks", done: "Photo checks" },
 	voice: { button: "voice", done: "Voice" },
 	order: { button: "What should I order?", done: "What should I order?" },
@@ -190,7 +202,7 @@ const labels: Record<string, { button: string; done: string; isStrong?: boolean 
 export const labelOf = (name: string, isBanned = false) =>
 	name === "lift" && isBanned ? "Unban" : (labels[name]?.button ?? name);
 
-const button = (path: string, name: string, isBanned = false) =>
+export const button = (path: string, name: string, isBanned = false) =>
 	html`<a class="${labels[name]?.isStrong ? "button strong" : "button"}" href="${path}/do/${name}"
 		>${labelOf(name, isBanned)}</a
 	>`;
@@ -199,7 +211,8 @@ const buttons = (path: string, names: Array<string>, isBanned = false) =>
 		? html`<div class="actions">${names.map((name) => button(path, name, isBanned))}</div>`
 		: "";
 
-const countOf = (many: number, one: string, more: string) => `${many} ${many === 1 ? one : more}`;
+export const countOf = (many: number, one: string, more: string) =>
+	`${many} ${many === 1 ? one : more}`;
 
 const stoppedAs = (stopped: Row[string] | undefined) =>
 	stopped === ", banned" ? "Banned" : stopped === ", suspended" ? "Suspended" : "No";
@@ -571,7 +584,9 @@ export const photoPage = (nonce: string, back: string, file: string) =>
 				it.${
 					back.startsWith("/report/")
 						? html` <a href="${back}?steps=1">See the steps</a>.`
-						: " Leave it hidden, and follow “Child sexual abuse” in docs/safety.md."
+						: back.startsWith("/list/")
+							? " Make the list private, and follow “Child sexual abuse” in docs/safety.md."
+							: " Leave it hidden, and follow “Child sexual abuse” in docs/safety.md."
 				}
 			</p>`,
 	);
@@ -638,7 +653,7 @@ export function hiddenPhotoPage(nonce: string, row: Row, can: Array<string>, log
 
 const stopOf = ({ for_good, since }: Row) =>
 	since === null ? undefined : for_good ? "Banned" : "Suspended";
-const chip = (row: Row, more = "") => {
+export const chip = (row: Row, more = "") => {
 	const stop = stopOf(row);
 	return stop ? html`<span class="chip ${stop.toLowerCase()}">${stop}${more}</span>` : "";
 };
@@ -648,10 +663,10 @@ const onDay = new Intl.DateTimeFormat("en-GB", {
 	year: "numeric",
 	timeZone: "Europe/London",
 });
-const dayOf = (seconds: Row[string] | undefined) => onDay.format(Number(seconds) * 1000);
+export const dayOf = (seconds: Row[string] | undefined) => onDay.format(Number(seconds) * 1000);
 const letters = new Intl.Segmenter("en-GB");
 /** Never their photo: one of those shows only after a tap. */
-const initial = ({ name }: Row) => {
+export const initial = ({ name }: Row) => {
 	const [first] = letters.segment(tidy(name ?? "?").trim());
 	return html`<span class="initial" aria-hidden="true"
 		>${first?.segment.toUpperCase() ?? "?"}</span
@@ -667,6 +682,37 @@ const kinds: Record<WhichPeople, string> = {
 type Shown = { name: string; which: WhichPeople; page: number; last: number; counts: Row };
 
 /** Every account, whether it was reported or not. */
+/** The words come in the form, never in the address. */
+export const searchFor = (name: string, to: string, label: string) =>
+	html`<div class="search">
+			<input
+				name="name"
+				value="${name}"
+				maxlength="100"
+				aria-label="${label}"
+				placeholder="${label}"
+				autocomplete="off"
+				autocapitalize="off"
+				spellcheck="false"
+			/>
+			<button class="button">Find</button>
+		</div>
+		${name ? html`<p><a href="${to}">Clear the search</a></p>` : ""}`;
+
+type Where = { page: number; last: number; all: number; first: number; shown: number };
+/** The way to the page before and after, if there is more than one. */
+export const pagesOf = (
+	{ page, last, all, first, shown }: Where,
+	go: (inside: string, to: number) => Html,
+) =>
+	last > 1
+		? html`<div class="pages">
+				${page > 1 ? go("Previous", page - 1) : html`<span></span>`}
+				<span>${first + 1} to ${first + shown} of ${all}</span>
+				${page < last ? go("Next", page + 1) : html`<span></span>`}
+			</div>`
+		: "";
+
 export function peoplePage(
 	nonce: string,
 	people: Array<Row>,
@@ -686,25 +732,13 @@ export function peoplePage(
 		nonce,
 		"People",
 		html`<form method="post" action="/people">
-			<div class="search">
-				<input
-					name="name"
-					value="${name}"
-					maxlength="100"
-					aria-label="Name"
-					placeholder="Find by name"
-					autocomplete="off"
-					autocapitalize="off"
-					spellcheck="false"
-				/>
-				<button class="button">Find</button>
-			</div>
-			${name ? html`<p><a href="/people">Clear the name</a></p>` : ""}
+			${searchFor(name, "/people", "Find by name")}
 			<div class="tabs">
 				${whichPeople.map((one) =>
 					go("tab", html`${kinds[one]} <span>${counts[one]}</span>`, one, 1, one === which),
 				)}
 			</div>
+			${which === "banned" ? html`<p><a href="/banned">Banned people who deleted their account</a></p>` : ""}
 			${
 				people.length === 0
 					? html`<p class="muted">${name ? "Nobody here has that in their name." : "Nobody."}</p>`
@@ -724,19 +758,38 @@ export function peoplePage(
 							)}
 						</ul>`
 			}
-			${
-				last > 1
-					? html`<div class="pages">
-							${page > 1 ? go("button", "Previous", which, page - 1) : html`<span></span>`}
-							<span>${first + 1} to ${first + people.length} of ${all}</span>
-							${page < last ? go("button", "Next", which, page + 1) : html`<span></span>`}
-						</div>`
-					: ""
-			}
+			${pagesOf({ page, last, all, first, shown: people.length }, (inside, to) => go("button", inside, which, to))}
 		</form>`,
 		{ tab: "/people" },
 	);
 }
+
+/** People we banned who then deleted their account. */
+export const bannedPage = (nonce: string, found: Array<Row>) =>
+	shell(
+		nonce,
+		"Banned, account deleted",
+		html`<p class="muted">
+				People you banned who then deleted their account. They can’t make a new one with the same
+				sign-in. Nothing here says whose each was, so ask them which day they deleted it.
+			</p>
+			${
+				found.length === 0
+					? html`<p>There are none.</p>`
+					: html`<ul class="rows">
+							${found.map(
+								({ hash, created_at }) =>
+									html`<li>
+										<div class="act">
+											<span class="who"><b>Deleted on ${when(created_at)}</b></span
+											>${button(`/banned/${hash}`, "let-back")}
+										</div>
+									</li>`,
+							)}
+						</ul>`
+			}`,
+		{ back: { to: "/people?show=banned", name: "Banned people" } },
+	);
 
 const waysIn: Record<string, string> = {
 	apple: "Apple",
@@ -780,6 +833,28 @@ export const personPage = (nonce: string, row: Row, reports: Array<Row>, can: Ar
 					<dd>${row.reports}</dd>
 				</div>
 			</dl>
+			${
+				row.since === null
+					? ""
+					: html`<div class="card">
+							<dl>
+								<dt>Why</dt>
+								<dd>${row.reason === null ? "You didn’t say" : reasonOf(row)}</dd>
+								${
+									row.for_good
+										? ""
+										: html`<dt>Until</dt>
+												<dd>${row.until === null ? "You undo it" : when(row.until)}</dd>`
+								}
+								${
+									row.note === null
+										? ""
+										: html`<dt>Your note</dt>
+												<dd>${theirs(row.note)}</dd>`
+								}
+							</dl>
+						</div>`
+			}
 			<h2>Account</h2>
 			<ul class="rows">
 				${can.map(
@@ -837,10 +912,55 @@ export type Question = {
 	isBanned?: boolean;
 	/** What it needs beside the yes. */
 	wants?: string;
+	/** Asks why, and until when if it can end. */
+	why?: { canEnd: boolean };
 };
+/** How long a suspension can last by itself, in days. */
+export const lengths: Record<string, string> = {
+	"": "Until I undo it",
+	"7": "1 week",
+	"30": "30 days",
+	"90": "90 days",
+};
+export const isReason = (reason: unknown): reason is string =>
+	typeof reason === "string" && Object.hasOwn(reasons, reason);
+export const longestNote = 500;
+const choice = (name: string, value: string, words: string, isChosen = false) =>
+	html`<label class="choice"
+		><input
+			type="radio"
+			name="${name}"
+			value="${value}"
+			required${isChosen ? raw(" checked") : ""}
+		/>${words}</label
+	>`;
+const whyFields = (canEnd: boolean) =>
+	html`<fieldset>
+			<legend>Why</legend>
+			${Object.entries(reasons).map(([value, words]) => choice("reason", value, words))}
+		</fieldset>
+		${
+			canEnd
+				? html`<fieldset>
+						<legend>How long</legend>
+						${Object.entries(lengths)
+							// An object puts numbers first.
+							.toSorted(([one], [other]) => Number(one) - Number(other))
+							.map(([days, words]) => choice("days", days, words, days === ""))}
+					</fieldset>`
+				: ""
+		}
+		<label
+			>Private note<textarea name="note" rows="3" maxlength="${longestNote}"></textarea
+			><small
+				>Only you see this. Don’t copy what they wrote. It goes when you undo this, or with the
+				account.</small
+			></label
+		>`;
+
 export const confirmPage = (
 	nonce: string,
-	{ name, back, will, seal, problem, wants, isBanned, turn }: Question,
+	{ name, back, will, seal, problem, wants, isBanned, turn, why }: Question,
 ) =>
 	shell(
 		nonce,
@@ -850,6 +970,7 @@ export const confirmPage = (
 			<form method="post">
 				<input type="hidden" name="seal" value="${seal}" />
 				${wants ? html`<label>Reference on the receipt<input name="more" required maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>` : ""}
+				${why ? whyFields(why.canEnd) : ""}
 				<div class="actions">
 					<button class="${labels[name]?.isStrong ? "button strong" : "button"}">
 						${turn ? `Turn ${turn}` : labelOf(name, isBanned)}</button
