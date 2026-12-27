@@ -213,6 +213,8 @@ Two people can agree to share scores, without a list. The server's part is `serv
 2. The other one says yes. That makes two rows in `sharing`, one for each, with the names that person uses for the other in their diary.
 3. Either can stop. Blocking stops it too. Suspending someone hides it until the suspension ends.
 
+`POST /sharing/scores` gives each of those people's average for the real places around a town, for "Where should I eat?". It gives only the place's ID and the score, because the phone has the names from the place files. The index `diary_scores` holds everything it needs, so 20 people with 1,000 visits each cost under 25,000 rows read. `server/test/sharing-scores.test.ts` checks that.
+
 `sharesWith` in `server/src/safety.ts` is the one rule for what they see of each other because of it. They can also ask each other into a list without a link. `hidden_scores` holds the real places whose score someone keeps to themselves.
 
 ## The Terms and Conditions
