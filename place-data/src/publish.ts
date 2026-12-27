@@ -38,12 +38,13 @@ async function main() {
   console.log(`Reading the UK's places from Overture ${latest}`);
   const built = build(await ukFoodAndDrink(latest), latest);
   const sizes = [...built.files.values()].map((file) => file.length);
-  const { version, places, squares, kinds } = built.about;
+  const { version, places, squares, kinds, foods } = built.about;
   console.log({
     version,
     places,
     squares,
     kinds,
+    foods,
     megabytes: Number((sizes.reduce((sum, size) => sum + size, 0) / 1024 ** 2).toFixed(1)),
     largestKilobytes: Math.round(sizes.reduce((most, size) => Math.max(most, size), 0) / 1024),
   });

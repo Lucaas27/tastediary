@@ -1,9 +1,10 @@
-import { squaresAround } from "../../app/src/squares.ts";
+import { foods, squaresAround } from "../../app/src/squares.ts";
 import type { Build, Version } from "./build.ts";
 import { kinds } from "./place.ts";
 import { towns, uk } from "./uk.ts";
 
 const megabyte = 1024 * 1024;
+const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0);
 
 /** Everything that makes a build unsafe to publish. Empty means it can go out. */
 export function problems({ about, rows, files }: Build, current?: Version, acceptDrop = false) {
@@ -32,13 +33,22 @@ export function problems({ about, rows, files }: Build, current?: Version, accep
   }
 
   const sizes = [...files.values()].map((file) => file.length);
-  const total = sizes.reduce((sum, size) => sum + size, 0);
+  const total = sum(sizes);
   const largest = sizes.reduce((most, size) => Math.max(most, size), 0);
   if (total > 60 * megabyte) found.push(`${Math.round(total / megabyte)} MB in all is too much.`);
   if (largest > megabyte) found.push("The largest square is over 1 MB, too slow on poor signal.");
 
   for (const kind of kinds) {
     if (!about.kinds[kind]) found.push(`No places of the kind "${kind}".`);
+  }
+
+  const counts = about.foods ?? {};
+  const fed = sum(Object.values(counts));
+  if (fed < about.places * 0.2) {
+    found.push(`Only ${fed} places say what food they serve. Expected about a quarter of them.`);
+  }
+  for (const food of Object.keys(foods)) {
+    if (!counts[food]) found.push(`No places with the food "${food}".`);
   }
 
   if (current && !acceptDrop) {
@@ -52,6 +62,11 @@ export function problems({ about, rows, files }: Build, current?: Version, accep
     for (const [kind, before] of Object.entries(current.kinds)) {
       const after = about.kinds[kind] ?? 0;
       if (after < before * 0.7) found.push(`"${kind}" fell from ${before} to ${after}.`);
+    }
+    // Some foods have only a few hundred places, so they may change more than a kind does.
+    for (const [food, before] of Object.entries(current.foods ?? {})) {
+      const after = counts[food] ?? 0;
+      if (after < before * 0.5) found.push(`The food "${food}" fell from ${before} to ${after}.`);
     }
   }
   return found;

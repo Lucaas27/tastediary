@@ -4,7 +4,7 @@
 
 1. `.github/workflows/places.yml` runs on the 28th of each month, after Overture's monthly release, or by hand from the Actions tab.
 2. `place-data/` reads the UK's food and drink places and writes one compressed file per map square. The squares are standard web map tiles at zoom 13, about 3 km across.
-3. It stops, changing nothing, if the result looks wrong: too few places, places outside the UK, an empty town or kind, files too big, or a sudden drop. GitHub then opens an issue for Lucas, which closes itself after a run that works.
+3. It stops, changing nothing, if the result looks wrong: too few places, places outside the UK, an empty town, kind or food, files too big, or a sudden drop. GitHub then opens an issue for Lucas, which closes itself after a run that works.
 4. It uploads everything as a new version, named by date and time, and reads the list back to check that every file arrived.
 5. Last, it switches `current.json` to the new version. Older versions stay in the bucket, about 20 MB each.
 6. The phone asks the server which version is current at most once a day, then downloads the squares around you. It does the same for the part of the map you look at. It never asks for a square it has, or for one already on its way. `app/src/uk-places.ts` keeps and searches them. A new version therefore reaches a phone within about a day: the server's answer may be kept for an hour, and the phone asks again after 24.
@@ -17,6 +17,29 @@ To run it from a computer, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID
 | `--again` | Publish an Overture release that is already live, after changing how files are built. |
 | `--accept-drop` | Publish although there are far fewer places than before, once you know why. |
 | `--use 2026-12-23-1015` | Go back to an older version. Phones follow within about a day. |
+
+## Kinds of food
+
+Each place has one of the app's five kinds. When Overture knows more, it also has a kind of food, such as Indian or sushi. `foods` in `app/src/squares.ts` lists them, and `foodOf` in `place-data/src/place.ts` says which of Overture's categories lead to each. The food is the last value of a place's row, left out when there is none, so older versions of the app ignore it.
+
+In the 16 December 2026 release, 124,935 of 389,944 places (32%) have one:
+
+| Where | Places | With a food | Of the restaurants and takeaways |
+|---|---|---|---|
+| UK | 389,944 | 32% | 57% |
+| Central Manchester | 4,611 | 35% | 55% |
+| Shrewsbury | 596 | 31% | 62% |
+| Ludlow | 135 | 25% | 59% |
+| Hawes, rural Yorkshire | 30 | 13% | 4 of 10 |
+
+Each town is its middle square and the eight around it. The largest foods are Indian (17,254), Chinese (14,059), fish and chips (13,700) and pizza (13,241). The smallest are Sri Lankan (235) and Brazilian (251).
+
+- A place has one food only, the narrowest: a sushi restaurant is Sushi, not Japanese too.
+- Vague categories are left out, such as "Asian". So is "American", because many of those are chicken shops or Chinese takeaways.
+- Overture's ramen category holds many general noodle bars.
+- Halal, kosher and gluten-free are left out on purpose. Overture lists too few, and a mistake there matters more.
+
+The job stops if fewer than a fifth of all places have a food, if any food has no places, or if one loses more than half of its places since the last version. Between the November and December releases, the biggest fall was 1%. The first version with foods has nothing to compare with, so only the first two checks apply to it.
 
 ## What the app must credit
 
@@ -84,6 +107,13 @@ Overture counts use places it doesn't mark as permanently closed, with a confide
 - Overture is noisy. In London, 59% of its places matched neither other source (48% in Shrewsbury). Some are real places the others lack, and some are junk, such as an awards company listed as a restaurant. Search should rank by name, distance and confidence, and let people report a wrong place.
 - 11% of the register's UK food places have no location, and more than 35% in some council areas. Those need a postcode lookup or are skipped.
 - Split into 3 km map squares and compressed, all 389,944 places come to about 22 MB. Central Manchester with its neighbouring squares is about 240 KB, and the largest single square is 212 KB.
+- Measured again on 27 December 2026 with the same release, before and after adding the kinds of food:
+
+| Compressed size | Before | After | Change |
+|---|---|---|---|
+| All places | 19.7 MB | 20.3 MB | +2.6% |
+| Largest square | 248 KB | 254 KB | +2.2% |
+| Central Manchester with its neighbours | 213 KB | 218 KB | +2.4% |
 
 ## Limits of the test
 

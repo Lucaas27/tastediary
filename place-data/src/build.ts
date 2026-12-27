@@ -12,6 +12,8 @@ export type Version = {
   places: number;
   squares: number;
   kinds: Record<string, number>;
+  /** How many places have each kind of food. Versions from before December 2026 have none. */
+  foods?: Record<string, number>;
   credits: typeof credits;
 };
 
@@ -27,6 +29,7 @@ export const versionName = (now: Date) =>
 export function build(found: OverturePlace[], release: string, now = new Date()): Build {
   const rows = new Map<string, PlaceRow[]>();
   const kinds: Record<string, number> = {};
+  const foods: Record<string, number> = {};
   for (const place of found) {
     const row = toRow(place);
     // The rounded position decides the square, because it's the only one the phone sees.
@@ -35,6 +38,7 @@ export function build(found: OverturePlace[], release: string, now = new Date())
     if (others) others.push(row);
     else rows.set(square, [row]);
     kinds[row[2]] = (kinds[row[2]] ?? 0) + 1;
+    if (row[7]) foods[row[7]] = (foods[row[7]] ?? 0) + 1;
   }
   const files = new Map<string, Buffer>();
   for (const [square, places] of rows) {
@@ -46,6 +50,7 @@ export function build(found: OverturePlace[], release: string, now = new Date())
     places: found.length,
     squares: files.size,
     kinds,
+    foods,
     credits,
   };
   return { about, rows, files };
