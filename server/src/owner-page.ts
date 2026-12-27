@@ -66,7 +66,7 @@ progress::-webkit-progress-value { border-radius: 4px; background: var(--accent)
 progress::-moz-progress-bar { border-radius: 4px; background: var(--accent); }
 progress.near::-webkit-progress-value { background: var(--warn); }
 progress.near::-moz-progress-bar { background: var(--warn); }
-.search { position: relative; }
+.search { position: relative; margin-bottom: 14px; }
 .search input { margin: 0; padding-right: 92px; }
 .search .button { position: absolute; right: 5px; bottom: 5px; min-height: 38px; padding: 4px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--background); }
 .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.4em, 100%), 1fr)); gap: 6px; margin: 14px 0; }
@@ -99,7 +99,7 @@ pre { margin: 0; font: .88em/1.5 ui-monospace, monospace; white-space: pre-wrap;
 
 const home = { to: "/", name: "All reports" };
 /** The parts of this site, for the top of each. */
-const tabs = { "/": "Reports", "/people": "People", "/health": "Health" };
+const tabs = { "/": "Reports", "/people": "People", "/lists": "Lists", "/health": "Health" };
 type Around = {
 	/** Which of those this is. */
 	tab?: keyof typeof tabs;
@@ -158,7 +158,7 @@ const aDay = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UT
 const day = (date: Row[string] | undefined) => aDay.format(new Date(`${date}T00:00:00Z`));
 
 /** Someone else wrote it. Letters that run from right to left stay inside, too. */
-const theirs = (words: Row[string] | undefined) => html`<bdi>${tidy(words ?? null)}</bdi>`;
+export const theirs = (words: Row[string] | undefined) => html`<bdi>${tidy(words ?? null)}</bdi>`;
 
 /** The same words as in the app. See `reasons` in `app/src/safety.ts`. */
 const reasons: Record<string, string> = {
@@ -191,6 +191,8 @@ const labels: Record<string, { button: string; done: string; isStrong?: boolean 
 	"show-photo": { button: "Show", done: "Hidden photo shown" },
 	"keep-hidden": { button: "Keep hidden", done: "Photo kept hidden" },
 	"hide-photo": { button: "Hide again", done: "Photo hidden again" },
+	"list-name": { button: "Rename to “List”", done: "Public list renamed" },
+	"list-private": { button: "Make private", done: "Public list made private" },
 	"let-back": { button: "Unban", done: "Deleted account unbanned" },
 	"check-photos": { button: "photo checks", done: "Photo checks" },
 	voice: { button: "voice", done: "Voice" },
@@ -200,7 +202,7 @@ const labels: Record<string, { button: string; done: string; isStrong?: boolean 
 export const labelOf = (name: string, isBanned = false) =>
 	name === "lift" && isBanned ? "Unban" : (labels[name]?.button ?? name);
 
-const button = (path: string, name: string, isBanned = false) =>
+export const button = (path: string, name: string, isBanned = false) =>
 	html`<a class="${labels[name]?.isStrong ? "button strong" : "button"}" href="${path}/do/${name}"
 		>${labelOf(name, isBanned)}</a
 	>`;
@@ -209,7 +211,8 @@ const buttons = (path: string, names: Array<string>, isBanned = false) =>
 		? html`<div class="actions">${names.map((name) => button(path, name, isBanned))}</div>`
 		: "";
 
-const countOf = (many: number, one: string, more: string) => `${many} ${many === 1 ? one : more}`;
+export const countOf = (many: number, one: string, more: string) =>
+	`${many} ${many === 1 ? one : more}`;
 
 const stoppedAs = (stopped: Row[string] | undefined) =>
 	stopped === ", banned" ? "Banned" : stopped === ", suspended" ? "Suspended" : "No";
@@ -581,7 +584,9 @@ export const photoPage = (nonce: string, back: string, file: string) =>
 				it.${
 					back.startsWith("/report/")
 						? html` <a href="${back}?steps=1">See the steps</a>.`
-						: " Leave it hidden, and follow “Child sexual abuse” in docs/safety.md."
+						: back.startsWith("/list/")
+							? " Make the list private, and follow “Child sexual abuse” in docs/safety.md."
+							: " Leave it hidden, and follow “Child sexual abuse” in docs/safety.md."
 				}
 			</p>`,
 	);
@@ -648,7 +653,7 @@ export function hiddenPhotoPage(nonce: string, row: Row, can: Array<string>, log
 
 const stopOf = ({ for_good, since }: Row) =>
 	since === null ? undefined : for_good ? "Banned" : "Suspended";
-const chip = (row: Row, more = "") => {
+export const chip = (row: Row, more = "") => {
 	const stop = stopOf(row);
 	return stop ? html`<span class="chip ${stop.toLowerCase()}">${stop}${more}</span>` : "";
 };
@@ -658,10 +663,10 @@ const onDay = new Intl.DateTimeFormat("en-GB", {
 	year: "numeric",
 	timeZone: "Europe/London",
 });
-const dayOf = (seconds: Row[string] | undefined) => onDay.format(Number(seconds) * 1000);
+export const dayOf = (seconds: Row[string] | undefined) => onDay.format(Number(seconds) * 1000);
 const letters = new Intl.Segmenter("en-GB");
 /** Never their photo: one of those shows only after a tap. */
-const initial = ({ name }: Row) => {
+export const initial = ({ name }: Row) => {
 	const [first] = letters.segment(tidy(name ?? "?").trim());
 	return html`<span class="initial" aria-hidden="true"
 		>${first?.segment.toUpperCase() ?? "?"}</span
@@ -677,6 +682,37 @@ const kinds: Record<WhichPeople, string> = {
 type Shown = { name: string; which: WhichPeople; page: number; last: number; counts: Row };
 
 /** Every account, whether it was reported or not. */
+/** The words come in the form, never in the address. */
+export const searchFor = (name: string, to: string, label: string) =>
+	html`<div class="search">
+			<input
+				name="name"
+				value="${name}"
+				maxlength="100"
+				aria-label="${label}"
+				placeholder="${label}"
+				autocomplete="off"
+				autocapitalize="off"
+				spellcheck="false"
+			/>
+			<button class="button">Find</button>
+		</div>
+		${name ? html`<p><a href="${to}">Clear the search</a></p>` : ""}`;
+
+type Where = { page: number; last: number; all: number; first: number; shown: number };
+/** The way to the page before and after, if there is more than one. */
+export const pagesOf = (
+	{ page, last, all, first, shown }: Where,
+	go: (inside: string, to: number) => Html,
+) =>
+	last > 1
+		? html`<div class="pages">
+				${page > 1 ? go("Previous", page - 1) : html`<span></span>`}
+				<span>${first + 1} to ${first + shown} of ${all}</span>
+				${page < last ? go("Next", page + 1) : html`<span></span>`}
+			</div>`
+		: "";
+
 export function peoplePage(
 	nonce: string,
 	people: Array<Row>,
@@ -696,20 +732,7 @@ export function peoplePage(
 		nonce,
 		"People",
 		html`<form method="post" action="/people">
-			<div class="search">
-				<input
-					name="name"
-					value="${name}"
-					maxlength="100"
-					aria-label="Name"
-					placeholder="Find by name"
-					autocomplete="off"
-					autocapitalize="off"
-					spellcheck="false"
-				/>
-				<button class="button">Find</button>
-			</div>
-			${name ? html`<p><a href="/people">Clear the name</a></p>` : ""}
+			${searchFor(name, "/people", "Find by name")}
 			<div class="tabs">
 				${whichPeople.map((one) =>
 					go("tab", html`${kinds[one]} <span>${counts[one]}</span>`, one, 1, one === which),
@@ -735,15 +758,7 @@ export function peoplePage(
 							)}
 						</ul>`
 			}
-			${
-				last > 1
-					? html`<div class="pages">
-							${page > 1 ? go("button", "Previous", which, page - 1) : html`<span></span>`}
-							<span>${first + 1} to ${first + people.length} of ${all}</span>
-							${page < last ? go("button", "Next", which, page + 1) : html`<span></span>`}
-						</div>`
-					: ""
-			}
+			${pagesOf({ page, last, all, first, shown: people.length }, (inside, to) => go("button", inside, which, to))}
 		</form>`,
 		{ tab: "/people" },
 	);

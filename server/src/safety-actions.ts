@@ -12,7 +12,7 @@ export type Query = (steps: Array<Step>) => Promise<Array<Array<Row>>>;
 
 export type Command = {
 	/** What it needs after its name. */
-	about: "report" | "held report" | "person" | "sign-in" | "photo" | "setting";
+	about: "report" | "held report" | "person" | "sign-in" | "photo" | "setting" | "list";
 	/** What it needs after that, if anything. Its steps take that as ?2. */
 	more?: { isGood: RegExp; wants: string };
 	/** Asks why, and until when if it can end. Its steps take the answer as ?2, in JSON, or nothing. */
@@ -110,7 +110,35 @@ const switchFor = (feature: "voice" | "order", name: string): Command => ({
 	],
 });
 
+/** Only one that is public. The others are nobody's business, ours neither. */
+const publicList = "(SELECT id FROM lists WHERE id = ?1 AND audience = 'public')";
+const lookAtList = `SELECT lists.name AS list_name, people.name FROM lists
+	JOIN people ON people.id = lists.owner_id WHERE lists.id = ${publicList}`;
+
 export const commands: Record<string, Command> = {
+	"list-name": {
+		about: "list",
+		look: lookAtList,
+		says: ({ list_name, name }) =>
+			list_name === newName
+				? { cannot: `It is called “${newName}” already.` }
+				: {
+						will: `Changes the name of ${tidy(name)}’s public list “${tidy(list_name)}” to “${newName}”. They can change it again. Reports about it stay open.`,
+					},
+		steps: [`UPDATE lists SET name = '${newName}' WHERE id = ${publicList}`],
+	},
+	"list-private": {
+		about: "list",
+		look: lookAtList,
+		says: ({ list_name, name }) => ({
+			will: `Makes ${tidy(name)}’s public list “${tidy(list_name)}” “Only me”, so nobody else can open it, and stops its unused links. They can share it again. Reports about it stay open.`,
+		}),
+		steps: [
+			`DELETE FROM list_links WHERE list_id = ${publicList}`,
+			`UPDATE list_people SET shown = NULL WHERE list_id = ${publicList}`,
+			`UPDATE lists SET audience = 'me' WHERE id = ${publicList}`,
+		],
+	},
 	voice: switchFor("voice", "logging by voice"),
 	order: switchFor("order", "“What should I order?”"),
 	"delete-comment": {

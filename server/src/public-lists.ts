@@ -68,7 +68,7 @@ const speakers = `SELECT talk.author_id FROM ${allTalk} AS talk
 	WHERE talk.list_id = ?2 AND ${isHeard} AND (talk.person_id, talk.entry_id) IN (
 		SELECT entry.person_id, entry.entry_id ${shownVisits} AND lists.id = ?2)`;
 
-const isPhotoWaiting = isWaiting("entry.person_id", "entry.entry_id");
+export const isPhotoWaiting = isWaiting("entry.person_id", "entry.entry_id");
 /** The photo of the person in `people`, once person ?1 may see it. */
 const face = `iif(${isWaiting("people.id")}, NULL, ${faceFor("?1")}) AS photo`;
 
@@ -317,7 +317,7 @@ publicLists.get("/public/lists/:list", async (c) => {
  * gives the first of the month and never the day. It is a whole date because versions of the app up
  * to 1.26 leave out a visit without one. Later ones show the month alone.
  */
-function forOutsiders(text: string) {
+export function forOutsiders(text: string) {
 	const { visitedOn, ...body } = forOthers(text, true);
 	const month = typeof visitedOn === "string" && /^(\d{4}-\d{2})-\d{2}$/.exec(visitedOn)?.[1];
 	return { ...body, visitedOn: month ? `${month}-01` : undefined };

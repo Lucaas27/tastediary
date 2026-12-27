@@ -1,3 +1,7 @@
+import { listPage, listsPage } from "./lists-page.ts";
+import type { Seen } from "./lists-page.ts";
+import { openPhoto } from "./photo-checks.ts";
+import { forOutsiders } from "./public-lists.ts";
 import { hasLimits, isOn, limitsOf } from "./ai-limits.ts";
 import { usageToday } from "./cloudflare-usage.ts";
 import { healthPage, servicesPage } from "./health-page.ts";
@@ -31,16 +35,23 @@ import type { Command, Query } from "./safety-actions.ts";
 import {
 	askedAgain,
 	bannedSignIns,
+	countLists,
 	countPeople,
 	heldOf,
 	holds,
 	inDanger,
+	listWith,
+	listsNamed,
+	openReportsOn,
 	peopleNamed,
 	peopleOnAPage,
 	personWith,
 	photoToDecide,
+	photosIn,
 	reportsAbout,
 	reportsThat,
+	stranger,
+	visitsIn,
 	waiting,
 	whichPeople,
 	withoutAccount,
@@ -338,11 +349,8 @@ async function showPeople(
 	const which = whichPeople.find((one) => one === asked.show) ?? "everyone";
 	const query = queryOf(c.env.DB);
 	const [[counts = {}] = []] = await query([{ sql: countPeople, params: [name] }]);
-	const last = Math.max(1, Math.ceil(Number(counts[which]) / peopleOnAPage));
-	const page = Math.min(last, Math.max(1, Math.trunc(Number(asked.page)) || 1));
-	const [people = []] = await query([
-		{ sql: peopleNamed(which), params: [name, String((page - 1) * peopleOnAPage)] },
-	]);
+	const { page, last, first } = pageOf(asked.page, Number(counts[which]));
+	const [people = []] = await query([{ sql: peopleNamed(which), params: [name, String(first)] }]);
 	return c.html(peoplePage(c.get("nonce"), people, { name, which, page, last, counts }));
 }
 desk.get("/people", async (c) =>
@@ -432,6 +440,98 @@ desk.get("/health", async (c) => {
 		}),
 	);
 });
+const forLists = ["list-name", "list-private"];
+/** Which page of `all` was asked for, and what comes before it. */
+function pageOf(asked: string | undefined, all: number) {
+	const last = Math.max(1, Math.ceil(all / peopleOnAPage));
+	const page = Math.min(last, Math.max(1, Math.trunc(Number(asked)) || 1));
+	return { page, last, all, first: (page - 1) * peopleOnAPage };
+}
+/** As with people, a name comes in the form and never in the address. */
+async function showLists(c: Context<Private>, asked: { name?: unknown; page?: string }) {
+	const name = typeof asked.name === "string" ? asked.name.trim().slice(0, longestName) : "";
+	const query = queryOf(c.env.DB);
+	const [[found] = []] = await query([{ sql: countLists, params: [stranger, name] }]);
+	const where = pageOf(asked.page, Number(found?.lists ?? 0));
+	const [lists = []] = await query([
+		{ sql: listsNamed, params: [stranger, name, String(where.first)] },
+	]);
+	return c.html(listsPage(c.get("nonce"), lists, { name, ...where }));
+}
+desk.get("/lists", async (c) => showLists(c, { page: c.req.query("page") }));
+desk.post("/lists", isFromHere, bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+	const { name, go } = await c.req.parseBody();
+	return showLists(c, { name, page: typeof go === "string" ? go : undefined });
+});
+
+const inMonth = new Intl.DateTimeFormat("en-GB", {
+	month: "long",
+	year: "numeric",
+	timeZone: "UTC",
+});
+/** What anyone sees of a visit. Phones wrote it, so nothing in it is sure to be there. */
+function seenIn({ person_id, id, who, body, photos }: Row): Seen {
+	const { place, visitedOn, score, dishes, note } = forOutsiders(String(body));
+	const day = Date.parse(visitedOn ?? "");
+	return {
+		personId: String(person_id),
+		id: String(id),
+		who: who === null ? null : String(who),
+		place: typeof place.name === "string" ? place.name : "No name",
+		month: Number.isNaN(day) ? "" : inMonth.format(day),
+		score: typeof score === "number" ? score : undefined,
+		dishes: Array.isArray(dishes) ? dishes.filter((dish) => typeof dish === "string") : [],
+		note: typeof note === "string" ? note : undefined,
+		photos: namesIn(photos),
+	};
+}
+/** The names of photos, from our own query. */
+function namesIn(photos: Row[string] | undefined): Array<string> {
+	const names: unknown = JSON.parse(String(photos ?? "[]"));
+	return Array.isArray(names) ? names.filter((name) => typeof name === "string") : [];
+}
+desk.get("/list/:id", async (c) => {
+	const id = c.req.param("id");
+	const query = queryOf(c.env.DB);
+	const [[list] = [], reports = []] = await query([
+		{ sql: listWith, params: [stranger, id] },
+		{ sql: openReportsOn, params: [id] },
+	]);
+	if (!list) {
+		return c.notFound();
+	}
+	const where = pageOf(c.req.query("page"), Number(list.visits));
+	const [[rows = []], can] = await Promise.all([
+		query([{ sql: visitsIn, params: [stranger, id, String(where.first)] }]),
+		possible(query, targetsOf(forLists, id)),
+	]);
+	return c.html(
+		listPage(c.get("nonce"), list, { ...where, visits: rows.map(seenIn), can, reports }),
+	);
+});
+
+/** A photo in a public list, if a stranger sees it at this moment. */
+async function listedPhoto(c: Context<Private>) {
+	const { id = "", person = "", visit = "", nth = "" } = c.req.param();
+	const [[found] = []] = await queryOf(c.env.DB)([
+		{ sql: photosIn, params: [stranger, id, person, visit] },
+	]);
+	const photo = /^\d$/.test(nth) ? namesIn(found?.photos)[Number(nth)] : undefined;
+	return photo === undefined ? undefined : { personId: person, visitId: visit, photo };
+}
+const listedAt = "/list/:id/photo/:person/:visit/:nth";
+desk.get(listedAt, async (c) =>
+	(await listedPhoto(c))
+		? c.html(photoPage(c.get("nonce"), `/list/${c.req.param("id")}`, `${c.req.path}/file`))
+		: c.notFound(),
+);
+desk.get(`${listedAt}/file`, async (c) => {
+	// The same rule as for every other photo here.
+	const found = c.req.header("Sec-Fetch-Site") === "same-origin" ? await listedPhoto(c) : undefined;
+	const file = found && (await openPhoto(c.env, stranger, found));
+	return file ? c.body(file.body, 200, { "Content-Type": "image/jpeg" }) : c.notFound();
+});
+
 desk.get("/banned", async (c) => {
 	const [found = []] = await queryOf(c.env.DB)([{ sql: bannedSignIns }]);
 	return c.html(bannedPage(c.get("nonce"), found));
@@ -448,6 +548,9 @@ async function targetOf(c: Context<Private>) {
 	}
 	if (c.req.path.startsWith("/banned/")) {
 		return targetsOf(["let-back"], id).find(({ name }) => name === action);
+	}
+	if (c.req.path.startsWith("/list/")) {
+		return targetsOf(forLists, id).find(({ name }) => name === action);
 	}
 	if (c.req.path.startsWith("/switch/")) {
 		return targetsOf(forSettings, id).find(({ name }) => name === action);
@@ -503,7 +606,7 @@ function whyFrom({ reason, days = "", note = "" }: Record<string, string | File>
 	return JSON.stringify({ reason, days: canEnd ? days : "", note: words });
 }
 
-for (const what of ["report", "photo", "person", "switch", "banned"]) {
+for (const what of ["report", "photo", "person", "switch", "banned", "list"]) {
 	const path = `/${what}/:id/do/:action`;
 	// Signing in again halfway comes back here without the yes, and so asks once more.
 	desk.get(path, async (c) => {
@@ -543,8 +646,8 @@ for (const what of ["report", "photo", "person", "switch", "banned"]) {
 			id,
 			more: extra,
 			via: "page",
-			// The log never says whose it was, so nothing about a person or a sign-in alone.
-			doneOn: /^\/(person|banned)\//.test(c.req.path) ? undefined : c.req.param("id"),
+			// The log never says whose it was, so nothing about a person, a sign-in or a list alone.
+			doneOn: /^\/(person|banned|list)\//.test(c.req.path) ? undefined : c.req.param("id"),
 		});
 		if (!hasWorked(command, await query(steps))) {
 			return c.html(messagePage(c.get("nonce"), "Nothing was changed", didNotWork, back), 409);
@@ -555,7 +658,9 @@ for (const what of ["report", "photo", "person", "switch", "banned"]) {
 			),
 		);
 		// To the page itself, so that going back or reloading never does it twice.
-		return c.redirect(forPhotos.includes(name) ? "/" : back, 303);
+		// One that isn't public any more has no page here.
+		const to = forPhotos.includes(name) ? "/" : name === "list-private" ? "/lists" : back;
+		return c.redirect(to, 303);
 	});
 }
 
