@@ -1,6 +1,6 @@
 import { sameName } from "./names";
 import { sharerCalled } from "./people";
-import { listed, mostTagged, type SharedWith, type Visit } from "./places";
+import { listed, mostTagged, type SharedWith, shareVisits, type Visit } from "./places";
 import { nameOnPhone, type Sharer, sharesMeals } from "./sharing";
 
 // Naming someone you share meals with on a visit shows them that visit. There is no switch, so whatever
@@ -56,3 +56,11 @@ export function seenWords({ names, others }: Pick<ReturnType<typeof whoSees>, "n
         : " Only you see the other names.";
   return `${upToThree(names)} will see this meal.${rest}`;
 }
+
+/** Whether someone you share meals with sees this visit by now. */
+export const isSharedWith = ({ sharedWith = [] }: Visit, { id, agreement }: Sharer) =>
+  sharedWith.some((one) => one.id === id && one.agreement === agreement);
+
+/** Shares earlier visits with someone who is on them. */
+export const shareEarlier = (ids: string[], sharer: Sharer) =>
+  shareVisits(ids, ({ people }) => whoSees(people, [sharer]).tagged);

@@ -146,6 +146,72 @@ it("can share a note with those tagged, without any list", async () => {
   expect(saved().noteShared).toBeUndefined();
 });
 
+describe("earlier meals", () => {
+  const cafe = (score: number, visitedOn: string, more: object = {}) =>
+    saveVisit({ place, score, visitedOn, people: ["Ana"], ...more });
+  const onPage = () => renderRouter("./src/app", { initialUrl: "/with?name=Ana" });
+  const box = (name: RegExp) => screen.getByRole("checkbox", { name });
+
+  it("are shared only once picked, starting with none", async () => {
+    cafe(5, "2026-01-05", { people: ["Annie", "Tom"], tagged: [tag("Tom", tom)] });
+    cafe(6, "2026-02-01");
+    cafe(7, "2026-03-02");
+    cafe(8, "2026-04-02", { tagged: [tag("Ana")] });
+    db.runSync("DELETE FROM unsent");
+    await onPage();
+    await press("Share 3 earlier meals with Ana?");
+    expect(
+      screen.getAllByRole("checkbox").every((one) => !one.props.accessibilityState.checked),
+    ).toBe(true);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Pick meals to share" })).toBeDisabled();
+    await fireEvent.press(box(/5 January/));
+    await press("Share 1 meal");
+    const shared = Object.fromEntries(
+      readRecords().visits.map(({ visitedOn, sharedWith }) => [visitedOn, sharedWith]),
+    );
+    expect(shared).toEqual({
+      "2026-01-05": [tag("Tom", tom), tag("Annie")],
+      "2026-02-01": undefined,
+      "2026-03-02": undefined,
+      "2026-04-02": [tag("Ana")],
+    });
+    // The account hears of that one, and of no other.
+    expect(db.getAllSync("SELECT id FROM unsent")).toHaveLength(1);
+    expect(
+      await screen.findByRole("button", { name: "Share 2 earlier meals with Ana?" }),
+    ).toBeOnTheScreen();
+  });
+
+  it("can all be picked at once, also those that don't show yet", async () => {
+    for (let day = 1; day <= 60; day += 1)
+      cafe(7, new Date(Date.UTC(2025, 0, day)).toISOString().slice(0, 10));
+    await onPage();
+    await press("Share 60 earlier meals with Ana?");
+    expect(screen.getAllByRole("checkbox")).toHaveLength(50);
+    await press("Pick all");
+    await press("Share 60 meals");
+    expect(readRecords().visits.every(({ sharedWith }) => sharedWith?.length === 1)).toBe(true);
+    expect(screen.queryByRole("button", { name: /earlier meal/ })).toBeNull();
+  });
+
+  it("are offered again after two people stopped and agreed again", async () => {
+    cafe(7, "2026-03-02", { tagged: [{ ...tag("Ana"), agreement: "old" }] });
+    await onPage();
+    await press("Share 1 earlier meal with Ana?");
+    await press("Pick all");
+    await press("Share 1 meal");
+    expect(readRecords().visits[0]!.sharedWith).toEqual([tag("Ana")]);
+  });
+
+  it("aren't offered with someone who shares only scores", async () => {
+    saveVisit({ place, score: 7, people: ["Kim"] });
+    await renderRouter("./src/app", { initialUrl: "/with?name=Kim" });
+    await screen.findByText("Sharing scores. 1 visit together");
+    expect(screen.queryByRole("button", { name: /earlier meal/ })).toBeNull();
+  });
+});
+
 describe("who sees a visit", () => {
   const people = [ana, tom, kim] as never;
   it("tags every name that someone has, and counts them once", () => {

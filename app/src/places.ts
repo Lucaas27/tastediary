@@ -517,6 +517,24 @@ export function changeVisit(id: string, visit: ChangedVisit) {
   reloadPlaces();
 }
 
+/** Shares saved visits with someone on them, and changes nothing else about those. */
+export function shareVisits(ids: string[], tagsFor: (visit: Visit) => SharedWith[]) {
+  const wanted = new Set(ids);
+  db.withTransactionSync(() => {
+    for (const visit of places.flatMap(({ visits }) => visits)) {
+      if (!wanted.has(visit.id)) continue;
+      const tagged = tagsFor(visit);
+      const shared = sharedWithNow({ ...visit, tagged }, visit.sharedWith);
+      db.runSync("UPDATE visits SET shared_with = ?, changed_at = ? WHERE id = ?", [
+        JSON.stringify(shared),
+        noteChange("visit", visit.id),
+        visit.id,
+      ]);
+    }
+  });
+  reloadPlaces();
+}
+
 /** Says how a dish on a saved visit was, or takes that back, and changes nothing else about it. */
 export function rateDish(visitId: string, dish: string, rating?: Rating) {
   db.withTransactionSync(() => {

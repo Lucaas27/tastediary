@@ -7,7 +7,7 @@ import { useProfile } from "../account";
 import { useLists } from "../lists";
 import { sameName } from "../names";
 import { sharerCalled, togetherWords, visitsWith } from "../people";
-import { listed, useEntries } from "../places";
+import { countOf, type Entry, listed, useEntries } from "../places";
 import {
   nameOnPhone,
   refreshSharing,
@@ -16,9 +16,11 @@ import {
   stopSharing,
   useSharing,
 } from "../sharing";
+import { isSharedWith } from "../tagging";
 import { onPicture, useTheme } from "../theme";
 import { Button } from "../ui/button";
 import { useConfirm } from "../ui/confirm";
+import { EarlierSheet } from "../ui/earlier-sheet";
 import { FoundVisit } from "../ui/found-row";
 import { ListRow } from "../ui/list-row";
 import { NamesSheet } from "../ui/names-sheet";
@@ -116,6 +118,9 @@ export default function WithScreen() {
             {sharer?.meals && !sharesMeals(sharer) ? (
               <MealsToo id={sharer.id} name={name} meals={sharer.meals} />
             ) : null}
+            {sharer && sharesMeals(sharer) ? (
+              <Earlier sharer={sharer} name={name} entries={together} />
+            ) : null}
             {sharer ? <Names sharer={sharer} name={name} /> : null}
             {together.length > 0 ? (
               <Text accessibilityRole="header" weight={600} size={20} style={styles.title}>
@@ -176,6 +181,36 @@ function MealsToo({
         style={{ borderRadius: 18, marginTop: 6 }}
       />
     </View>
+  );
+}
+
+/** Asks about the visits with them that they don't see yet. */
+function Earlier({ sharer, name, entries }: { sharer: Sharer; name: string; entries: Entry[] }) {
+  const { colours } = useTheme();
+  const [isPicking, setIsPicking] = useState(false);
+  const earlier = entries.filter(({ visit }) => !isSharedWith(visit, sharer));
+  if (earlier.length === 0) return null;
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setIsPicking(true)}
+        style={({ pressed }) => [styles.names, { opacity: pressed ? 0.8 : 1 }]}
+      >
+        <Text weight={600} colour={colours.accent} style={{ flex: 1, lineHeight: 24 }}>
+          {`Share ${countOf(earlier.length, "earlier meal")} with ${name}?`}
+        </Text>
+        <ChevronRight size={20} color={colours.accent} />
+      </Pressable>
+      {isPicking ? (
+        <EarlierSheet
+          sharer={sharer}
+          name={name}
+          entries={earlier}
+          onClose={() => setIsPicking(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
