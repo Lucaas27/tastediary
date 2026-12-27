@@ -1,5 +1,6 @@
 import { facePhoto } from "../lists";
-import type { Known } from "../people";
+import { type Known, sharerCalled } from "../people";
+import { useSharing } from "../sharing";
 import { Face } from "./face";
 import { Initial } from "./initial";
 
@@ -11,4 +12,10 @@ export function PersonFace({ person, size }: { person: Known; size: number }) {
   ) : (
     <Initial name={person.name} size={size} />
   );
+}
+
+/** The same for a name as it was typed. */
+export function NameFace({ name, size }: { name: string; size: number }) {
+  const sharer = sharerCalled(name, useSharing().people);
+  return <PersonFace person={{ name, visits: 0, sharer }} size={size} />;
 }

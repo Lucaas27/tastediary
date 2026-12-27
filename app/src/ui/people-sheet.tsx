@@ -15,8 +15,7 @@ import { hasAnyOf, namesOf, oftenWith, togetherWords, useEveryone } from "../peo
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { CheckTag, spokenCheck } from "./check-tag";
-import { Initial } from "./initial";
-import { PersonFace } from "./person-face";
+import { NameFace, PersonFace } from "./person-face";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
 
@@ -26,11 +25,14 @@ const mostFound = 6;
 /** Say who else was there. Names come from earlier visits, or are typed. Never from Contacts. */
 export function PeopleSheet({
   people,
+  who = "Only you can see these names.",
   toCheck = [],
   onPeople,
   onClose,
 }: {
   people: string[];
+  /** Says who will see what, when anyone will. */
+  who?: string;
   /** Names that were only heard. */
   toCheck?: string[];
   onPeople: (people: string[]) => void;
@@ -96,7 +98,7 @@ export function PeopleSheet({
                 { backgroundColor: colours.float, opacity: pressed ? 0.8 : 1 },
               ]}
             >
-              <Initial name={name} size={32} />
+              <NameFace name={name} size={32} />
               <Text weight={600} size={16} numberOfLines={1} style={{ flexShrink: 1 }}>
                 {name}
               </Text>
@@ -195,7 +197,7 @@ export function PeopleSheet({
         </View>
       ) : null}
       <Text size={14} colour={colours.muted}>
-        Only you can see these names.
+        {who}
       </Text>
     </Sheet>
   );

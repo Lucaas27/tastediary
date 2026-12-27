@@ -543,7 +543,7 @@ export function rateDish(visitId: string, dish: string, rating?: Rating) {
 }
 
 /** The server takes no more. */
-const mostTagged = 20;
+export const mostTagged = 20;
 
 /** Who sees it now: those who did and those tagged just now, for as long as their name is on it. */
 function sharedWithNow({ people = [], tagged = [] }: VisitDetails, before: SharedWith[] = []) {
