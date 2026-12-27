@@ -201,7 +201,7 @@ it("says nothing of any dinner by itself, in a preview or to someone without Jav
 	const { html: before } = await open();
 	const prepare = vi.spyOn(testEnv.DB, "prepare");
 	const { html } = await open();
-	expect(prepare).not.toHaveBeenCalled();
+	expect(prepare.mock.calls).toEqual([["SELECT 1 FROM switched_off WHERE feature = ?"]]);
 	expect(withoutNonce(html)).toBe(withoutNonce(before));
 	const said = [...html.matchAll(/<title>([^<]*)|(?:description|og:\w+)" content="([^"]*)/g)];
 	expect(said.map(([, title, content]) => title ?? content)).toEqual([
@@ -296,6 +296,38 @@ it("sends a guess, and offers another when the next clue opens", async () => {
 	expect(page.part("app").hidden).toBe(false);
 	await page.wait("2027-02-11T09:00:00Z");
 	expect([page.part("make").hidden, page.part("make").words]).toEqual([false, "Guess again"]);
+});
+
+const breakDatabase = () => {
+	const broken = vi.spyOn(testEnv.DB, "prepare").mockImplementation(() => {
+		throw new Error("busy");
+	});
+	return () => broken.mockRestore();
+};
+
+it("keeps asking when the database fails at dinner time, and shows the place once it answers", async () => {
+	const { code } = await plan();
+	const page = await visit(`#${code}`);
+	const mend = breakDatabase();
+	await page.wait("2027-02-13T19:30:00Z");
+	await page.wait("2027-02-13T19:30:30Z");
+	expect(page.asked).toHaveLength(3);
+	// What was there stays, with the lid on.
+	expect(page.shows()).toEqual(["invitation"]);
+	expect(page.part("title").words).toBe("Ana, dinner is a secret");
+	mend();
+	await page.wait("2027-02-13T19:32:00Z");
+	expect(page.part("title").words).toBe("It’s Noodle Yard");
+});
+
+it("opens while the database fails, and offers to try again", async () => {
+	const { code } = await plan();
+	const mend = breakDatabase();
+	const page = await visit(`#${code}`);
+	expect(page.shows()).toEqual(["trouble"]);
+	mend();
+	await page.again();
+	expect(page.shows()).toEqual(["invitation"]);
 });
 
 it("offers the app after a guess and after the lid comes off, and says how the guesses get there", async () => {
@@ -401,9 +433,16 @@ it("opens Google Maps where there is no Apple Maps, and copes with a place that 
 	expect(page.part("food-Restaurant").hidden).toBe(false);
 });
 
-it("is only the kind page while surprises are off, and runs nothing", async () => {
-	Object.assign(testEnv, { SURPRISES: "off" });
+it.each([
+	["in the settings", () => Object.assign(testEnv, { SURPRISES: "off" })],
+	[
+		"on the page for reports",
+		async () => env.DB.prepare("INSERT INTO switched_off (feature) VALUES ('surprises')").run(),
+	],
+])("is only the kind page while surprises are off %s, and runs nothing", async (_, switchOff) => {
+	await switchOff();
 	const { response, html } = await open();
+	await env.DB.prepare("DELETE FROM switched_off").run();
 	expect(response.status).toBe(200);
 	expect(response.headers.get("Content-Security-Policy")).not.toMatch(/script-src|connect-src/);
 	expect(html).toContain("This link doesn’t work now");

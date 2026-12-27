@@ -229,6 +229,7 @@ const labels: Record<string, { button: string; done: string; isStrong?: boolean 
 	"check-photos": { button: "photo checks", done: "Photo checks" },
 	voice: { button: "voice", done: "Voice" },
 	order: { button: "What should I order?", done: "What should I order?" },
+	surprises: { button: "surprise dinner", done: "Surprise dinner" },
 };
 /** `isBanned` is about the person now: undoing a ban and undoing a suspension have names of their own. */
 export const labelOf = (name: string, isBanned = false) =>

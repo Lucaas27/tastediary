@@ -47,6 +47,7 @@ it("takes a database with people in it from 0012 to the end, and suits the code 
 		"0037",
 		"0038",
 		"0039",
+		"0040",
 	]);
 	await applyD1Migrations(DB, all.slice(0, last + 1));
 
@@ -62,7 +63,16 @@ it("takes a database with people in it from 0012 to the end, and suits the code 
 		);
 	};
 	await write("sam");
+	// What was switched off before surprise dinners could be stays off.
+	const switches = names.findIndex((name) => name.startsWith("0040"));
+	await applyD1Migrations(DB, all.slice(0, switches));
+	await run("INSERT INTO switched_off (feature, since) VALUES ('voice', 7)");
 	await applyD1Migrations(DB, all);
+	await run("INSERT INTO switched_off (feature) VALUES ('order'), ('surprises')");
+	expect(
+		await DB.prepare("SELECT feature, since FROM switched_off WHERE since = 7").first(),
+	).toEqual({ feature: "voice", since: 7 });
+	await expect(run("INSERT INTO switched_off (feature) VALUES ('other')")).rejects.toThrow("CHECK");
 	expect(await DB.prepare("SELECT must_prove FROM sessions").first("must_prove")).toBe(0);
 	// Those who were there get a code, and so does everyone that the code from before makes.
 	expect(await count("people WHERE length(code) = 8")).toBe(await count("people"));

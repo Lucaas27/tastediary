@@ -276,3 +276,14 @@ it("removes a profile photo, and writes down what was done without whose it was"
 		{ action: "suspend", about: null, via: "command" },
 	]);
 });
+
+const isOff = () => env.DB.prepare("SELECT feature FROM switched_off").first("feature");
+it("switches surprise dinners off and on for everyone", async () => {
+	const off = await type("live surprises off");
+	expect(off.text).toContain("links already sent stop working");
+	expect([off.isDone, await isOff()]).toEqual([true, "surprises"]);
+	expect((await type("live surprises off")).text).toBe("surprise dinner is off already.");
+	expect((await type("live surprises on")).isDone).toBe(true);
+	expect(await isOff()).toBeNull();
+	expect((await type("live")).text).toContain("surprises off");
+});

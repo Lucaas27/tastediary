@@ -399,10 +399,11 @@ it("deletes a dinner at the first check after its link ends, also while it is sw
 	at("2027-02-20T19:29:00Z");
 	await daily();
 	expect(await count()).toBe(1);
-	Object.assign(testEnv, { SURPRISES: "off" });
+	await env.DB.prepare("INSERT INTO switched_off (feature) VALUES ('surprises')").run();
 	at("2027-02-20T19:30:00Z");
 	await daily();
 	expect(await count()).toBe(0);
+	await env.DB.prepare("DELETE FROM switched_off").run();
 	// The privacy page says within a day. If one of these fails, the next is at most 18 hours later.
 	expect(settings).toContain('schedule: "0 7,13,19 * * *"');
 });
@@ -433,18 +434,29 @@ it("reads few rows to show an invitation", async () => {
 	const { code } = await plan(sam);
 	const prepare = vi.spyOn(testEnv.DB, "prepare");
 	await see(code);
-	expect(prepare).toHaveBeenCalledOnce();
+	const switchAlone = ["SELECT 1 FROM switched_off WHERE feature = ?"];
+	expect(prepare).toHaveBeenCalledTimes(2);
+	expect(prepare.mock.calls[0]).toEqual(switchAlone);
 	prepare.mockClear();
-	await isGone("not a code");
-	expect(prepare).not.toHaveBeenCalled();
+	await look("not a code");
+	expect(prepare.mock.calls).toEqual([switchAlone]);
 });
 
 it("answers as if none of it existed while it is off, and stores nothing", async () => {
 	const sam = await someone("Sam");
 	const { id, code } = await plan(sam);
 	const before = await count();
-	for (const off of ["off", "", "yes", undefined]) {
-		Object.assign(testEnv, { SURPRISES: off });
+	const ways: Array<() => void | Promise<void>> = [
+		...["off", "", "yes", undefined].map((off) => () => {
+			Object.assign(testEnv, { SURPRISES: off });
+		}),
+		async () => {
+			Object.assign(testEnv, { SURPRISES: "on" });
+			await env.DB.prepare("INSERT INTO switched_off (feature) VALUES ('surprises')").run();
+		},
+	];
+	for (const switchOff of ways) {
+		await switchOff();
 		for (const [method, path, body] of [
 			["POST", "/surprises", dinner],
 			["GET", "/surprises"],
@@ -466,10 +478,27 @@ it("answers as if none of it existed while it is off, and stores nothing", async
 		}
 	}
 	expect(await count()).toBe(before);
-	Object.assign(testEnv, { SURPRISES: "on" });
+	await env.DB.prepare("DELETE FROM switched_off").run();
 	expect((await see(code)).guesses).toEqual([]);
 	// So that the app knows whether to offer it to someone without an account.
 	expect((await request("GET", "/surprises")).status).toBe(401);
+});
+
+it("says that something broke, and never that it is off, when the database doesn't answer", async () => {
+	const sam = await someone("Sam");
+	const { id, code } = await plan(sam);
+	vi.spyOn(testEnv.DB, "prepare").mockImplementation(() => {
+		throw new Error("busy");
+	});
+	for (const response of [
+		await sam.call("POST", "/surprises", dinner),
+		await sam.call("GET", "/surprises"),
+		await sam.call("PUT", `/surprises/${id}`, dinner),
+		await look(code),
+		await guess(code, "Pizza"),
+	]) {
+		expect(await answerOf(response)).toEqual([500, { error: "server_error" }]);
+	}
 });
 
 it("is on, on the live server too", () => {

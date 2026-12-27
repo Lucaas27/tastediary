@@ -13,7 +13,7 @@ Open the link in the email, or `https://reports.tastediary.app`, and sign in. It
 
 - **Lists** has every public list, with a search by its name or its owner's. One shows what anyone sees in Discover, without the comments, and each photo only after a tap. **Make private** and **Rename to "List"** need no report, and leave open those that there are. Nothing here shows a list that isn't public.
 - **Health** starts with what needs a look: open reports and the age of the oldest, photos that nobody checked for an hour, when each job last went well, and errors. Red means late. An email comes when 80% of a free Cloudflare limit is used, once a day for each.
-- **Health** also shows how many devices use each version of the app, how many accounts there are, how much of each limit is used, and the switches for photo checks, voice and "What should I order?". A feature without limits in `server/cloudflare.config.ts` can't be switched on there. "What we rely on" links to the status page of each service.
+- **Health** also shows how many devices use each version of the app, how many accounts there are, how much of each limit is used, and the switches for photo checks, voice, "What should I order?" and surprise dinners. A feature without limits, or set to off, in `server/cloudflare.config.ts` can't be switched on there. "What we rely on" links to the status page of each service.
 - **Metrics** shows whether people come back: how many of those who had joined used the app in each week, and how many still used it a month after joining. Below that are new people, visits, sharing, voice, "What should I order?" and deleted accounts, for 8 weeks, 6 months or a year. This week is compared with the same days of last week. It holds totals only, and names nobody. What can be counted only as it happens (coming back, sharing, voice, "What should I order?" and deleted accounts) begins on 27 December 2026.
 
 ## With commands
@@ -118,6 +118,7 @@ When this is on, Google looks at each photo before others can see it. See [the d
 | `npm run safety live keep-hidden PHOTO` | Leaves it hidden, and takes it off the list. Its author can't ask again. |
 | `npm run safety live hide-photo PHOTO` | Hides one again that you let others see. |
 | `npm run safety live voice off` | Stops logging by voice for everyone. `on` lets people use it again, up to its limits. `order` does the same for "What should I order?". |
+| `npm run safety live surprises off` | Stops surprise dinners for everyone: nobody can plan one, and links already sent stop working. Nothing is deleted. `on` brings back every dinner that isn't over. |
 | `npm run safety live check-photos on` | Starts checking. `off` stops it: what waits shows at once, and what was hidden stays hidden. |
 
 You can change either decision. On the page, open it under **Done lately**. The app tells the author what we decided, and no longer offers to ask. The server turns down a message about that photo from a phone that hasn't heard yet. They can still write to us about anything, as the Terms promise.
