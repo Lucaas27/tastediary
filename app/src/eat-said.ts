@@ -30,11 +30,11 @@ const kindsSaid: [RegExp, Kind][] = [
   [/\b(?:restaurants?)\b/, "Restaurant"],
 ];
 const no =
-  /\b(?:not|no|dont|anything but|except|apart from|instead of|without|never|hate|hates|but not)(?: \w+){0,2}$/;
+  /\b(?:not|no|dont|any\w+ but|except|apart from|instead of|without|never|hate|hates|but not)(?: \w+){0,2}$/;
 
 /** What they fancy, by what is said first. "Not Indian" is no wish, and goes no further than a pause. */
 function fancySaid(text: string): Fancy | undefined {
-  const parts = text.split(/[,.;:!?]+|(?<!anything )\bbut\b(?! not)/i).map(plainWords);
+  const parts = text.split(/[,.;:!?]+|(?<!\bany\w+ )\bbut\b(?! not)/i).map(plainWords);
   const isWanted = (part: string, at: number) => !no.test(part.split(" ").slice(0, at).join(" "));
   for (const part of parts) {
     const food = foodsSaid(part).find(({ at }) => isWanted(part, at));
@@ -156,8 +156,14 @@ export async function eatSaid(
   const heardSounds = new Set(
     heard.flatMap((name) => plainWords(name).split(" ")).map((word) => soundOf(word)),
   );
+  const names = new Set(known.flatMap(({ name }) => plainWords(name).split(" ")));
+  // "For Sam's birthday" says nothing about who is eating, but Sam isn't unknown.
   const isKnown = (word: string) =>
-    heardSounds.has(soundOf(word)) || foodsSaid(word).length > 0 || inTown.has(word);
+    heardSounds.has(soundOf(word)) ||
+    names.has(word.replace(/s$/, "")) ||
+    names.has(word) ||
+    foodsSaid(word).length > 0 ||
+    inTown.has(word);
   const inTown = new Set(plainWords(area?.name ?? "").split(" "));
   const missed = namesMissed(first, isKnown, area !== undefined || isNear);
   const food = fancy ? undefined : foodMissed(first);

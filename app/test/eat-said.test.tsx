@@ -41,6 +41,8 @@ describe("what someone says", () => {
     ],
     ["We want a Thai curry", { fancy: { food: "thai" } }],
     ["Not Indian, a pizza", { fancy: { food: "pizza" } }],
+    ["Anywhere but Indian, in Leeds", { town: "Leeds" }],
+    ["For Sam’s birthday in York", { town: "York" }],
     ["Fish and chips please", { fancy: { food: "fish_and_chips" } }],
     [
       "A pub near Leeds station with Ana",
