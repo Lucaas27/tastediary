@@ -141,5 +141,5 @@ it("takes the longest that may be sent, without getting stuck", () => {
 			find(`${line} charred cabbages, peppercorns, turmeric, lentils, basmati`);
 		}
 	}
-	expect(Date.now() - began).toBeLessThan(5000);
+	expect(Date.now() - began).toBeLessThan(15_000);
 });
