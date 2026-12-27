@@ -6,8 +6,10 @@ import {
   type HiddenPhoto,
   type PhotosWait,
   readAccount,
+  refreshAccount,
   whenAccountChanges,
 } from "./account";
+import { isFlagged } from "./flagged";
 import { db } from "./db";
 import { isListOf, isPlace, isRecord, isVisit, type SavedPlace, type SavedVisit } from "./records";
 import type { Kind } from "./places";
@@ -296,6 +298,10 @@ export async function refreshListContent(listId: string) {
     after = `?person=${encodeURIComponent(last.personId)}&after=${encodeURIComponent(last.id)}`;
   }
   keep(contentPath(listId), { entries, guests, asOf });
+  // A list hears of a flagged photo first, and the diary has to leave it out too.
+  const isNew = (hidden: HiddenPhoto & { photo: string }) =>
+    hidden.why === "flagged" && !isFlagged(hidden.photo);
+  if (entries.some(({ hiddenPhotos }) => hiddenPhotos?.some(isNew))) void refreshAccount();
 }
 
 /** Says that this person has seen everything up to then. */
@@ -389,7 +395,12 @@ export async function findPublicLists(town: Town, kind?: Kind) {
   return { lists: lists.map(withOwner), more };
 }
 type RawFound = Omit<FoundList, "owner"> & { owner: string | null };
-const withOwner = (list: RawFound): FoundList => ({ ...list, owner: list.owner ?? "Someone" });
+const withOwner = (list: RawFound): FoundList => ({
+  ...list,
+  owner: list.owner ?? "Someone",
+  // The server gives everyone their own.
+  photos: list.photos.filter(({ photo }) => !isFlagged(photo)),
+});
 
 const isDish = (dish: unknown): dish is { name: string; people: number } =>
   isRecord(dish) &&
@@ -506,7 +517,10 @@ function entryFrom({ body, kind, ...raw }: RawEntry): SharedEntry | undefined {
   if (kind === "want") return entry;
   const visit = { ...body, id: raw.id, placeId: "shared", people: [], createdAt: "shared" };
   if (kind !== "visit" || !isVisit(visit)) return undefined;
-  const { visitedOn, score, dishes, photos, note } = visit;
+  const { visitedOn, score, dishes, note } = visit;
+  // Its author has a flagged photo on the phone, but in a list it is gone for them as for everyone.
+  const flagged = raw.hiddenPhotos?.filter(({ why }) => why === "flagged") ?? [];
+  const photos = visit.photos.filter((name) => !flagged.some(({ photo }) => photo === name));
   return { ...entry, visit: { visitedOn, score, dishes, photos, note } };
 }
 

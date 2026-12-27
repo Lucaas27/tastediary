@@ -15,6 +15,8 @@ import {
   useWants,
   type Want,
 } from "../places";
+import { type Area, manchester, type OnArea } from "../search-area";
+import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
 import { metresBetween, searchUkPlaces } from "../uk-places";
@@ -48,7 +50,11 @@ const nearest = 40;
 const notFar = 5000;
 
 /** The places someone could mean: those that the search shows, and their own around there. */
-function placesToSay(saved: (Place | Want)[], area: Position | undefined): Candidate[] {
+function placesToSay(
+  saved: (Place | Want)[],
+  area: Position | undefined,
+  isElsewhere: boolean,
+): Candidate[] {
   const near = area ? searchUkPlaces("", area, nearest) : [];
   const metresTo = (place: Place | Want) =>
     area && place.position && metresBetween(area, place.position);
@@ -60,7 +66,9 @@ function placesToSay(saved: (Place | Want)[], area: Position | undefined): Candi
       place,
       saved: saved.find((other) => samePlace(other, place)),
       metresAway,
-      isPrivate: false,
+      // We say that we get the names of places nearby, not of those in a town that was said, in an area
+      // chosen on the map or near photos.
+      isPrivate: isElsewhere,
     })),
     ...mine.map((place) => ({
       place,
@@ -103,15 +111,33 @@ export default function LogVisitScreen() {
   });
 
   const area = useRef<Position>(undefined);
-  const noteArea = useCallback((position: Position | undefined) => {
+  const around = useRef<Area["around"]>(undefined);
+  const noteArea = useCallback<OnArea>((position, isAround) => {
     area.current = position;
+    around.current = isAround;
   }, []);
+  /** Another town that they said. Only for this visit: the next one starts where they are again. */
+  const [said, setSaid] = useState<SaidArea & { turn: number; photosTakenAt?: Position }>();
+  const { photosTakenAt } = draft;
+  // Whichever came last wins: the town, or photos from somewhere.
+  const isPhotosLast =
+    photosTakenAt !== undefined &&
+    JSON.stringify(photosTakenAt) !== JSON.stringify(said?.photosTakenAt);
+  const town = isPhotosLast ? undefined : said;
+  // The names around photos would say where they were taken.
+  const hasPhotos = draft.photos.photos.length > 0;
+  const isInTown = () => area.current !== undefined && area.current === town?.position;
   const mine = [...usePlaces(), ...useWants()];
   const isChosen = chosen.place && choice.step !== "search" && choice.step !== "hand";
   const voice = useVoice({
     draft,
     place: isChosen ? chosen.place?.name : undefined,
-    candidates: () => placesToSay(mine, area.current),
+    candidates: () =>
+      placesToSay(mine, area.current, isInTown() || hasPhotos || around.current === "chosen"),
+    saved: mine,
+    // Central Manchester is only where the search starts when it doesn't know where they are.
+    area: () => (isInTown() || area.current === manchester ? undefined : area.current),
+    onTown: (next) => setSaid((one) => ({ ...next, photosTakenAt, turn: (one?.turn ?? 0) + 1 })),
     onPlace: ({ place, saved: known }) =>
       setChoice(known ? { step: "saved", id: known.id } : { step: "found", place }),
   });
@@ -149,6 +175,7 @@ export default function LogVisitScreen() {
         onChoice={setChoice}
         missing={chosen.missing}
         voice={voice}
+        town={town}
         onArea={noteArea}
         onUse={() => chosen.place && setChoice({ step: "found", place: chosen.place })}
         onClose={close}
@@ -192,6 +219,7 @@ function WhichPlace({
   onChoice,
   missing,
   voice,
+  town,
   onArea,
   onUse,
   onClose,
@@ -201,7 +229,8 @@ function WhichPlace({
   onChoice: (choice: PlaceChoice) => void;
   missing: string | undefined;
   voice: Voice;
-  onArea: (position: Position | undefined) => void;
+  town: (SaidArea & { turn: number }) | undefined;
+  onArea: OnArea;
   onUse: () => void;
   onClose: () => void;
 }) {
@@ -230,6 +259,7 @@ function WhichPlace({
           photosTakenAt={draft.photosTakenAt}
           choice={choice}
           onChoice={onChoice}
+          said={town}
           onArea={onArea}
           savedNote="This is already on your list, so the visit will be added to it."
         />

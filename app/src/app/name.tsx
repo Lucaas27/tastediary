@@ -2,7 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { profilePhotoUri, refreshAccount, saveName, useProfile } from "../account";
+import { isFaceFlagged, profilePhotoUri, refreshAccount, saveName, useProfile } from "../account";
 import { useTheme } from "../theme";
 import { AboveKeyboard } from "../ui/above-keyboard";
 import { Button } from "../ui/button";
@@ -29,11 +29,13 @@ export default function NameScreen() {
   const { busy, problem, run } = useWork();
   const askForPhoto = useProfilePhoto(run);
   const photo = profilePhotoUri();
+  // One that was flagged can be changed or removed, but not seen.
+  const hasPhoto = photo !== undefined || isFaceFlagged();
   const wait = photo ? waitFrom(profile?.photoWaits) : undefined;
   // A photo is checked after it was saved, so what is known here may be from before.
   useFocusEffect(
     useCallback(() => {
-      if (profilePhotoUri()) void refreshAccount();
+      if (profilePhotoUri() || isFaceFlagged()) void refreshAccount();
     }, []),
   );
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
@@ -75,14 +77,16 @@ export default function NameScreen() {
           <Pressable
             accessibilityRole="button"
             disabled={busy}
-            onPress={() => askForPhoto(photo !== undefined)}
+            onPress={() => askForPhoto(hasPhoto)}
             style={styles.photo}
           >
             <Text weight={600} colour={colours.accent}>
-              {photo ? "Change photo" : "Add a photo of you"}
+              {hasPhoto ? "Change photo" : "Add a photo of you"}
             </Text>
           </Pressable>
-          {photo && profile?.photoHidden ? <HiddenPhoto hidden={profile.photoHidden} /> : null}
+          {hasPhoto && profile?.photoHidden ? (
+            <HiddenPhoto hidden={profile.photoHidden} what="your photo" />
+          ) : null}
           {wait ? (
             <Text size={15} colour={colours.muted}>
               {wait.why === "new"

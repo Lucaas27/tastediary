@@ -58,10 +58,11 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - **Say it instead,** at the foot of the place screen, and a microphone beside Save visit. Your iPhone turns your speech into words by itself, and shows them while you speak. **Done** has an AI on our server turn the words into fields, and the form fills in. Nothing is saved until Save visit.
 - It needs iOS 26 or later, an account and a yes, which is asked for on first use. A switch in Settings turns it off again, and signing out does too. Without an account the button says so and offers signing in. When the iPhone or the server can't do it, no microphone shows at all.
 - The phone finds the place itself, by sound, among those near you and your own. If it isn't sure, it asks, with up to five to pick from. It also asks when two people in your diary fit a name.
+- **Another town:** "Kiln House in Leeds" looks for it in Leeds, among all the places within a few kilometres of its middle and your own there. It understands towns, smaller areas and postcodes. One clear place opens the form. A chain asks which one. Without a name, or when none fits, the place screen opens with the search in that town, and the form fills in after you choose. A town in the name of a place or a dish, or a person called Chester, moves nothing. When photos also say where they were taken, whichever came last decides where the search looks. The next visit starts near you again.
 - Speaking again only adds, or changes what you mention. It never clears anything, and what you type while an answer is on its way stays. A spoken note goes below a typed one. A dish without a spoken rating stays unrated, and a score that wasn't said stays empty.
 - Whatever the AI or the phone is unsure of is marked "Check", until you look at it.
 - It stops on Done, on a tap elsewhere, when you leave, on a phone call, when the app goes to the background, and after a minute. Music carries on afterwards. No sound is ever kept or sent.
-- Only the words, the day and names of places are sent: the chosen or found place alone, or else up to 40 near you. The people and dishes in your diary, what is on the form and where you are never are.
+- Only the words, the day and names of places are sent: the chosen or found place alone, or else up to 40 near you. From another town that you said, only the one that was found or chosen, never a list. The same goes for an area you chose on the map and for places near your photos. The people and dishes in your diary, what is on the form and where you are never are.
 - Without signal, at a limit, on any error or after 10 seconds, the ordinary form opens with your words in the note and one line that says why.
 
 ### 3. Place page
@@ -100,7 +101,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - **Opening the link:** they see who invited them and to which list, sign in if they haven't, then join or say no. On an iPhone with the app, the link opens it straight away. Without the app, the link opens a web page that says how to get it.
 - **People you know:** anyone you share a list with now can be invited to another with one tap. The invitation waits in their lists until they accept it or say no.
 - The app never reads your contacts, and nobody can look you up.
-- **Public lists** are found by town and kind of place, under **Discover** in the menu. They also show on your profile. Lists with places that several people have been to, and lists that people outside them reacted to, come first. Anyone signed in can look, save a place to try, comment and react. Only the owner and the people they invite can add visits.
+- **Public lists** are found by town and kind of place, under **Discover** in the menu. It opens on the town nearest to you, if location is allowed, or else on the one you chose last. They also show on your profile. Lists with places that several people have been to, and lists that people outside them reacted to, come first. Anyone signed in can look, save a place to try, comment and react. Only the owner and the people they invite can add visits.
 - **People outside a public list see the month of each visit,** such as "December 2026", and never the day. The people in the list see the day.
 - **Going public is each person's own choice.** The owner is asked first, and told how many shared notes anyone could then read. Everyone else in the list stays hidden, with their visits, name and photo, until they say yes. They can change their mind, and are asked again if the list is made public a second time. Someone invited to a list that is already public is told before they join that everyone will see what they add, so they aren't asked again.
 - Everyone sees the comments and reactions on a public list, with the name and photo of whoever left them. What was said while the list was private stays between the people in it. So do places to try.
@@ -215,7 +216,7 @@ OpenStreetMap is used for the map only. Its place data would bring share-alike r
 
 **Not planned for the first version:** following, searching for people, reviews from strangers, suggestions from an AI, ads, payments, table booking and accounts for businesses.
 
-**Later, if wanted:** Android testing, sign-in by email, home cooking, a yearly summary, importing from Google Maps, and App Store launch.
+**Later, if wanted:** Android testing, sign-in by email, a yearly summary, importing from Google Maps, and App Store launch.
 
 ### Staying safe
 
@@ -225,6 +226,7 @@ Apple requires these of any app where people see each other's words. The owner a
 - **Reporting** works for a comment, a visit, a place to try, a list's name or a person. It hides that comment, visit or place from whoever reported it, at once. There are five reasons, with "A child may be in danger" first, and room to add something. `docs/safety.md` says how reports are looked at. The app promises that we look within 3 to 5 business days, says what can happen and names places that help. Whoever reports can block the person in the same step.
 - **We can suspend or ban someone.** Nobody else then sees what they shared, and they see nothing of others. Their diary still works and saves, and they can delete their account. The app tells them.
 - **Some photos wait** before people outside a public list see them: all of an account's in its first three days, and those that two different people reported, until we have looked. The people in the list see them all the same, and the app tells their author why.
+- **A flagged photo is hidden from everyone,** its author too. The drawing for the kind of place stands in if there is no other photo, and the visit says that one was hidden, with a way to ask us to look again.
 - **The worst swear words lose a letter** in public lists, as in "shi*", and slurs lose nearly all of theirs. Nothing is turned down. Lists for chosen people, and names of places and dishes, stay as written.
 
 ## Done when

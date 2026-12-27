@@ -36,9 +36,10 @@ type Problem = "camera-off" | "failed";
 /**
  * The photos of a visit being logged or changed. Files added here are deleted when the screen
  * closes, unless the draft is kept. The ones it started with belong to a saved visit, so they are only
- * taken off the list. `kept` names those of a draft that is picked up again.
+ * taken off the list. `kept` names those of a draft that is picked up again. `unseen` is how many more
+ * the visit has that no screen may show.
  */
-export function useDraftPhotos(saved: string[] = [], kept: string[] = []) {
+export function useDraftPhotos(saved: string[] = [], kept: string[] = [], unseen = 0) {
   const [again] = useState(() => draftPhotoUris(kept));
   const [photos, setPhotos] = useState([...saved, ...again]);
   /** What those from the library say about themselves. It stays here, and is never saved. */
@@ -68,7 +69,7 @@ export function useDraftPhotos(saved: string[] = [], kept: string[] = []) {
         setProblem("camera-off");
         return;
       }
-      const room = maxPhotos - photos.length;
+      const room = maxPhotos - unseen - photos.length;
       const options: ImagePickerOptions = {
         mediaTypes: "images",
         // Skips a needless conversion, because each photo is made again anyway.
@@ -121,7 +122,7 @@ export function useDraftPhotos(saved: string[] = [], kept: string[] = []) {
     setPhotos((current) => current.filter((photo) => photo !== uri));
   };
 
-  return { photos, details, adding, problem, add, remove };
+  return { photos, details, most: maxPhotos - unseen, adding, problem, add, remove };
 }
 
 export type DraftPhotos = ReturnType<typeof useDraftPhotos>;
@@ -129,6 +130,7 @@ export type DraftPhotos = ReturnType<typeof useDraftPhotos>;
 /** The photos as small tiles, with a button to add more. It sits on top of a picture. */
 export function PhotoStrip({
   photos,
+  most,
   adding,
   add,
   shown,
@@ -171,7 +173,7 @@ export function PhotoStrip({
           ))}
         </ScrollView>
       ) : null}
-      {photos.length < maxPhotos ? (
+      {photos.length < most ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Add photos"

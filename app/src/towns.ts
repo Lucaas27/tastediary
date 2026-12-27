@@ -30,6 +30,9 @@ function towns() {
   return all;
 }
 
+/** Every town with its name as it is compared, the biggest first. */
+export const listedTowns = () => towns().map(({ town, words }) => ({ town, plain: words.name }));
+
 /** How well each town matches, from above 0 to 1, with the biggest first. */
 export function matchTowns(text: string) {
   const match = finder(text);
@@ -86,6 +89,15 @@ export function cityAt({ longitude, latitude }: Position) {
 }
 
 const nameInFull = ({ name, county }: Town) => `${name}, ${county}`;
+
+/** Further from every UK town than this is somewhere else. */
+const farthest = 50_000;
+
+/** The town someone is in or closest to. Undefined outside the UK. */
+export function townNear(position: Position) {
+  const town = nearestTown(position);
+  return metresBetween(position, town) <= farthest ? town : undefined;
+}
 
 /** The town chosen last, on this phone only. */
 export function lastTown() {

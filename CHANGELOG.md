@@ -1,5 +1,17 @@
 # What's new in TasteDiary
 
+## 1.34.0 (2026-12-27)
+
+### New
+
+- Open Discover on your nearest town, and hide flagged photos with a note on the visit
+- Find a place in another town when someone says which, by voice
+- Start a visit from your photos, with the day and nearby places filled in
+
+### Fixed
+
+- Send no list of places from an area chosen on the map
+
 ## 1.33.0 (2026-12-26)
 
 ### New
