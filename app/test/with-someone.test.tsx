@@ -222,6 +222,17 @@ describe("someone you share meals with", () => {
     expect(screen.getByTestId("face-photo")).toBeOnTheScreen();
   });
 
+  it("has one name wherever a visit is listed, and once", async () => {
+    await open("/with?name=Ana");
+    expect(await screen.findAllByText("With Ana")).toHaveLength(2);
+    await open("/search");
+    await fireEvent.changeText(await screen.findByLabelText("Search your diary"), "corner cup");
+    expect(await screen.findByText("With Ana")).toBeOnTheScreen();
+    await open("/");
+    expect(await screen.findAllByText(/With Ana$/)).not.toHaveLength(0);
+    expect(screen.queryByText(/Annie/)).toBeNull();
+  });
+
   it("is found and counted once in search, by either name", async () => {
     await open("/search");
     await fireEvent.changeText(await screen.findByLabelText("Search your diary"), "annie");

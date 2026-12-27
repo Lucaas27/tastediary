@@ -120,7 +120,7 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
                   <Button
                     label="Ask"
                     accessibilityLabel={`Ask ${person.name}`}
-                    tone="float"
+                    tone="card"
                     height={44}
                     disabled={busy}
                     onPress={() =>

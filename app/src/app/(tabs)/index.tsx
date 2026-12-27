@@ -24,11 +24,11 @@ import {
   useEntries,
   usePlaces,
   useWants,
-  visitLine,
   type Want,
 } from "../../places";
 import { type DiaryAsk, useDiaryAsk } from "../../diary-ask";
 import { useHaving } from "../../having";
+import { useVisitLine } from "../../people";
 import { type Nearby, useNearbyWants } from "../../nearby";
 import { onPicture, useTheme } from "../../theme";
 import { DiaryMap } from "../../ui/diary-map";
@@ -186,6 +186,7 @@ function Diary({
   const wants = useWants();
   const router = useRouter();
   const isTry = tab === "try";
+  const visitLine = useVisitLine();
   const isLatest = order === "latest";
   const having = useHaving();
   const [latest] = entries;

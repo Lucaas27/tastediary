@@ -684,7 +684,7 @@ export const listed = (names: string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 /** What you had and who with: "Miso ramen, Tea, with Sam". Empty if it says neither. */
-export function visitLine({ dishes, people }: Visit) {
+export function visitLine({ dishes, people }: Pick<Visit, "dishes" | "people">) {
   const company = people.length > 0 ? `with ${listed(people)}` : "";
   return capital([...dishes, company].filter(Boolean).join(", "));
 }

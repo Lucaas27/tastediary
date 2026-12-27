@@ -17,7 +17,7 @@ export function MessagePage({
 }: {
   title: string;
   text?: string;
-  /** Between the words and the answers. */
+  /** Between the words and the answers, which then stay in sight however much there is to read. */
   more?: ReactNode;
   problem?: string;
   seat?: ReactNode;
@@ -26,14 +26,32 @@ export function MessagePage({
 }) {
   const { colours } = useTheme();
   const insets = useSafeAreaInsets();
+  const bottom = Math.max(insets.bottom, 16);
+  const answers = (
+    <View style={[styles.answers, more ? styles.pinned : styles.atFoot]}>
+      {problem ? (
+        <Text accessibilityRole="alert" weight={600}>
+          {problem}
+        </Text>
+      ) : null}
+      {children}
+      {no ? (
+        <Pressable accessibilityRole="button" onPress={no.onPress} style={styles.no}>
+          <Text weight={600} size={17}>
+            {no.label}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: colours.background }}>
       <StatusBarOverPicture isPast={false} />
       <ScrollView
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: Math.max(insets.bottom, 16) }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: more ? 20 : bottom }}
       >
-        <RimWithSeat height={insets.top + 230} picture={<Saucers />} seat={seat} />
+        <RimWithSeat height={insets.top + (more ? 84 : 230)} picture={<Saucers />} seat={seat} />
         <View accessibilityLiveRegion="polite" style={{ gap: 10, paddingHorizontal: 20 }}>
           <Text accessibilityRole="header" weight={600} size={30} style={{ lineHeight: 35 }}>
             {title}
@@ -45,28 +63,21 @@ export function MessagePage({
           ) : null}
         </View>
         {more}
-        <View style={styles.answers}>
-          {problem ? (
-            <Text accessibilityRole="alert" weight={600}>
-              {problem}
-            </Text>
-          ) : null}
-          {children}
-          {no ? (
-            <Pressable accessibilityRole="button" onPress={no.onPress} style={styles.no}>
-              <Text weight={600} size={17}>
-                {no.label}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        {more ? null : answers}
       </ScrollView>
+      {more ? (
+        <View style={{ paddingBottom: bottom, borderTopWidth: 1, borderTopColor: colours.card }}>
+          {answers}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   words: { lineHeight: 24 },
-  answers: { flex: 1, justifyContent: "flex-end", gap: 10, paddingHorizontal: 20, paddingTop: 32 },
+  answers: { gap: 10, paddingHorizontal: 20 },
+  atFoot: { flex: 1, justifyContent: "flex-end", paddingTop: 32 },
+  pinned: { paddingTop: 14 },
   no: { minHeight: 52, alignItems: "center", justifyContent: "center" },
 });

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { eachName, plainName, sameName } from "./names";
-import { countOf, type Entry, type Person, useEntries } from "./places";
+import { countOf, type Entry, type Person, useEntries, visitLine } from "./places";
 import { nameOnPhone, type Sharer, useSharing } from "./sharing";
 
 // The people you eat with. Each is a name on your visits, and someone you share scores with can have
@@ -56,6 +56,13 @@ export function useEveryone() {
   const entries = useEntries();
   const { people } = useSharing();
   return useMemo(() => eachPerson(entries, people), [entries, people]);
+}
+
+/** What each visit's line says, with one name for each person. */
+export function useVisitLine() {
+  const { people: sharers } = useSharing();
+  return ({ dishes, people }: Entry["visit"]) =>
+    visitLine({ dishes, people: eachName(people.map((name) => calledNow(name, sharers))) });
 }
 
 /** The visits that have someone with one of these names, in the order given. */

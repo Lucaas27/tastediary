@@ -157,8 +157,13 @@ function allow(granted: boolean) {
     .mocked(Location.getLastKnownPositionAsync)
     .mockImplementation(async () => ({ coords: { ...here, accuracy: 10 } }) as never);
 }
-const log = (name: string, metres: number, score: number, dishes: string[] = []) =>
-  saveVisit({ place: placeInfo(name, metres), score, visitedOn: today(), dishes });
+const log = (
+  name: string,
+  metres: number,
+  score: number,
+  dishes: string[] = [],
+  people: string[] = [],
+) => saveVisit({ place: placeInfo(name, metres), score, visitedOn: today(), dishes, people });
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const press = async (name: string | RegExp) => fireEvent.press(await button(name));
 const open = async () => {
@@ -384,6 +389,14 @@ describe("someone who shares scores", () => {
     const about = asked.filter(({ path }) => path === "/sharing/scores");
     expect(about).toHaveLength(1);
     expect(Object.keys(JSON.parse(about[0]!.text)).sort()).toEqual(["km", "latitude", "longitude"]);
+  });
+
+  it("isn't told that a place is new for them when they were there with you", async () => {
+    averages = [];
+    log("Curry Yard", 250, 8, [], ["Pri"]);
+    await open();
+    await pick();
+    expect(await button(/^Curry Yard.*You gave it 8\.$/)).toBeOnTheScreen();
   });
 
   it("still counts without signal, for a week", async () => {

@@ -13,6 +13,7 @@ import {
 } from "./food-kinds";
 import type { Audience, Member, SharedEntry, SharedList } from "./lists";
 import type { MyTaste } from "./my-taste";
+import { plainName } from "./names";
 import { neverFinder } from "./never";
 import { wantKey } from "./outbox";
 import { type Kind, kinds, type Place, type PlaceInfo, type Want } from "./places";
@@ -157,6 +158,8 @@ export type Asked = {
   averages?: Average[];
   /** The others who are eating. */
   eating: string[];
+  /** Every name in the diary of each person who shares scores, by their ID. */
+  diaryNames?: Map<string, string[]>;
   /** Undefined until they are here, and without a connection or an account. */
   publicScores?: PublicScores;
   rows: PlaceRow[];
@@ -365,7 +368,14 @@ export function findIdeas(asked: Asked): Idea[] {
     const score = scoreOf(mine, eaters, others, one.open);
     if (score && score.value < goodEnough) continue;
 
-    const been = new Set<Who>([...(mine ? ["you"] : []), ...eaters.map(({ who }) => who)]);
+    const withYou = new Set(mine?.visits.flatMap(({ people }) => people.map(plainName)));
+    const wasWithYou = (who: string) =>
+      asked.diaryNames?.get(who)?.some((name) => withYou.has(plainName(name))) ?? false;
+    const been = new Set<Who>([
+      ...(mine ? ["you"] : []),
+      ...eaters.map(({ who }) => who),
+      ...eating.filter(wasWithYou),
+    ]);
     const everyone: Who[] = ["you", ...eating];
     const wantedBy: Who[] = [
       ...(want ? ["you"] : []),

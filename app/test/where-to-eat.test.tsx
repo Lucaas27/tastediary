@@ -25,7 +25,7 @@ const info = (name: string, metres: number, kind: Kind = "Restaurant") => ({
   address: `1 ${name} Road, Leeds`,
   position: north(metres),
 });
-type Extra = Partial<Pick<Visit, "dishes" | "dishRatings" | "visitedOn">>;
+type Extra = Partial<Pick<Visit, "dishes" | "dishRatings" | "people" | "visitedOn">>;
 const visit = (score: number, extra: Extra = {}): Visit => ({
   id: String(Math.random()),
   visitedOn: "2026-12-20",
@@ -365,6 +365,22 @@ describe("a group", () => {
       "Corner Curry 8.5: You gave it 8 and Ana gave it 9. New for Sam.",
       "Toms 7: Tom gave it 7.",
       "Saffron Room -: You and Sam both want to try it.",
+    ]);
+  });
+
+  it("isn't new for someone your diary says was there, by any name they have in it", () => {
+    expect(
+      lines({
+        eating: ["ana", "sam"],
+        diaryNames: new Map([["ana", ["Ana", "Annie"]]]),
+        places: [
+          been("Spice House", 300, [visit(9), visit(9, { people: ["annie "] })]),
+          been("Corner Curry", 300, [visit(8, { people: ["Tom"] })]),
+        ],
+      }),
+    ).toEqual([
+      "Spice House 9: You gave it 9. New for Sam.",
+      "Corner Curry 8: You gave it 8. New for Ana and Sam.",
     ]);
   });
 

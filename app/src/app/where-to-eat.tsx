@@ -86,11 +86,12 @@ export default function WhereToEatScreen() {
         wants,
         shared,
         averages,
+        diaryNames: new Map(agreed.map(({ id, names: all }) => [id, all])),
         publicScores: scores,
         rows,
         taste,
       },
-    [area, isReady, places, wants, shared, averages, scores, rows, taste],
+    [area, isReady, places, wants, shared, averages, agreed, scores, rows, taste],
   );
   // The tap shows at once, and the ideas follow.
   const lookedFor = useDeferredValue(fancy);
