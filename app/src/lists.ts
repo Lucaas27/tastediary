@@ -29,6 +29,8 @@ export type Member = {
   photo: string | null;
   /** False for someone who was asked and hasn't answered. Only the owner sees them. */
   joined: boolean;
+  /** Tells them apart from others with the same name. Missing from a list kept by an older app. */
+  code?: string | null;
 };
 export type SharedList = {
   id: string;
@@ -421,17 +423,18 @@ const isMonth = (value: unknown): value is string =>
 /** Someone with the public lists where they show themselves. Undefined if there are none. */
 export async function readPublicPerson(personId: string) {
   try {
-    const { id, name, photo, joinedIn, lists } = (await ask(
+    const { id, name, code, photo, joinedIn, lists } = (await ask(
       "GET",
       `/public/people/${encodeURIComponent(personId)}`,
     )) as {
       id: string;
       name: string | null;
+      code?: string | null;
       photo: string | null;
       joinedIn?: unknown;
       lists: RawFound[];
     };
-    const person: Member = { id, name: name ?? "Someone", photo, joined: true };
+    const person: Member = { id, name: name ?? "Someone", code, photo, joined: true };
     return {
       person,
       /** The month they joined, such as 2026-12. */

@@ -12,6 +12,7 @@ import {
   type Profile,
   profilePhotoUri,
   readAccount,
+  refreshAccount,
   savePhoto,
   signOut,
 } from "../src/account";
@@ -581,4 +582,15 @@ it("remembers the look someone chose, and gives it to what the phone draws", asy
   await fireEvent(dark(), "valueChange", true);
   expect(readSetting("look")).toBe("dark");
   expect(phoneDraws).toHaveBeenLastCalledWith("dark");
+});
+
+it("shows the account's code in Settings, once the server has sent one", async () => {
+  await signInWithApple();
+  await openSettings();
+  expect(await screen.findByText("Name and photo")).toBeOnTheScreen();
+  // Signed in by an older app, which kept a profile without it.
+  expect(screen.queryByText("Account code")).toBeNull();
+  profile = { ...profile, code: "K7F2-9QD4" };
+  await act(refreshAccount);
+  expect(await screen.findByText("K7F2-9QD4")).toBeOnTheScreen();
 });
