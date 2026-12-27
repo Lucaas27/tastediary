@@ -13,8 +13,10 @@ struct Engines {
   /// Nothing when this iPhone can't do it at all.
   static func find() async -> Engines? {
     guard let locale = british(await DictationTranscriber.supportedLocales) else { return nil }
+    // Apple's hint for a heavy accent. On a Mac it uses the same download as without. The newer one
+    // has no such hint, so one version is always heard without it.
     let dictation = DictationTranscriber(
-      locale: locale, contentHints: [], transcriptionOptions: [.punctuation],
+      locale: locale, contentHints: [.atypicalSpeech], transcriptionOptions: [.punctuation],
       reportingOptions: [.volatileResults], attributeOptions: [])
     guard await AssetInventory.status(forModules: [dictation]) != .unsupported else { return nil }
 
