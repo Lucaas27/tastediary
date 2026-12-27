@@ -249,6 +249,31 @@ const plain = (text: string) =>
     .trim()
     .replace(/^the (?=.)/, "");
 
+const shortened: Record<string, string> = {
+  street: "st",
+  road: "rd",
+  lane: "ln",
+  avenue: "ave",
+  drive: "dr",
+  square: "sq",
+  place: "pl",
+};
+
+/**
+ * The name with the number and street, the same for a place that the files list twice: "12-14 Mill St"
+ * and "12-14 Mill Street". Undefined without a number in a street, because branches of a chain can share
+ * all the rest. "Unit 1" is in every retail park.
+ */
+export function doorOf({ name, address = "" }: Pick<PlaceInfo, "name" | "address">) {
+  const door = address
+    .split(",")
+    .map(plain)
+    .find((part) => /^\d+[a-z]?( \d+[a-z]?)? \p{L}{2}/u.test(part));
+  if (!door) return undefined;
+  const words = door.split(" ").map((word) => shortened[word] ?? word);
+  return `${plain(name)}/${words.join(" ")}`;
+}
+
 /** From 0, not a match, to 1, the exact name. */
 function nameMatch({ name, words, addressWords }: Searchable, wanted: string) {
   if (name === wanted) return 1;

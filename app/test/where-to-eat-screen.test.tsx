@@ -307,7 +307,7 @@ it("picks by kind", async () => {
   await press("Ramen and noodles");
   expect(
     await button(
-      /^Noodle Yard, Ramen and noodles, \d+ m, We don’t know of a review of this place yet\.$/,
+      /^Noodle Yard, Ramen and noodles, \d+ m, We don’t know of a TasteDiary score yet\.$/,
     ),
   ).toBeOnTheScreen();
   expect(screen.queryByText("Spice House")).toBeNull();

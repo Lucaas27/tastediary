@@ -64,9 +64,9 @@ function sinceWords(lastVisit: string, today: string) {
 const inSentence = (dish: string) =>
   /^\p{Lu}\p{Ll}/u.test(dish) ? dish.charAt(0).toLocaleLowerCase("en-GB") + dish.slice(1) : dish;
 
-const nobodyYet = "Nobody has reviewed this place here yet.";
-/** When there may be reviews that this phone hasn't heard of. */
-const noneKnown = "We don’t know of a review of this place yet.";
+const nobodyYet = "No TasteDiary scores yet.";
+/** When there may be scores that this phone hasn't heard of. */
+const noneKnown = "We don’t know of a TasteDiary score yet.";
 /** More names than this in one sentence are hard to follow. */
 const mostNamed = 3;
 
@@ -100,12 +100,12 @@ export function reasonFor(idea: Idea, nameOf: (id: string) => string, today: str
     const verb = wantedBy.length === 1 && only !== "you" ? "wants" : "want";
     return `${capital(names(wantedBy))} ${wantedBy.length === 2 ? "both " : ""}${verb} to try it.`;
   }
-  const reviews = idea.knowsPublic ? nobodyYet : noneKnown;
+  const scores = idea.knowsPublic ? nobodyYet : noneKnown;
   const who = likes?.who ?? [];
   // One that is only of the kind they picked.
-  if (!likes || who.length === 0) return reviews;
+  if (!likes || who.length === 0) return scores;
   const verb = `${likes.isLove ? "love" : "like"}${who.length === 1 && who[0] !== "you" ? "s" : ""}`;
-  return `${likersOf(who, idea.eaters, names)} ${verb} ${likes.words}. ${reviews}`;
+  return `${likersOf(who, idea.eaters, names)} ${verb} ${likes.words}. ${scores}`;
 }
 
 const wantedTail = (wantedBy: Who[], names: (all: Who[]) => string) =>

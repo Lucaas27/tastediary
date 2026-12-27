@@ -4,6 +4,7 @@
 
 - Two places are the same only when they have the same Overture ID. The name decides only between two places that have no ID: those added by hand, and those saved before the app knew real places.
 - A place added by hand is never joined to a real one because their names match. Both are offered in the search, and the person picks.
+- "Where should I eat?" shows only one of two entries with the same name, number and street within 1 km. That hides an idea and joins nothing: both stay in the search, with their own visits.
 - Wherever two places on the lists share a name, their addresses are shown.
 - What was saved about a place stays as it was saved, even when the public data changes its name, address or position.
 
