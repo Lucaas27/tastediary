@@ -101,6 +101,8 @@ play() {
 fresh() {
   phone uninstall "$app_id"
   phone install "$work/TasteDiary.app"
+  # Or the phone's own question about it stays open over "Where should I eat?".
+  phone privacy revoke location "$app_id"
 }
 fill() {
   phone terminate "$app_id" 2> /dev/null || true
