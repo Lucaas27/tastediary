@@ -5,6 +5,7 @@ import { usePeople } from "../places";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { CheckTag, spokenCheck } from "./check-tag";
+import { Initial } from "./initial";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
 import { Tick } from "./tick";
@@ -110,29 +111,6 @@ export function PeopleSheet({
         );
       })}
     </Sheet>
-  );
-}
-
-/** Someone's first letter in a circle. */
-export function Initial({ name, size }: { name: string; size: number }) {
-  const { colours } = useTheme();
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: colours.highlight,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Text weight={600} size={size * 0.42} colour={colours.onHighlight} maxFontSizeMultiplier={1}>
-        {[...name][0]?.toLocaleUpperCase("en-GB")}
-      </Text>
-    </View>
   );
 }
 

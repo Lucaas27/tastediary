@@ -10,7 +10,7 @@ import {
   wantKey,
 } from "./outbox";
 import { type Flagged, readFlagged, whenFlaggedChange } from "./flagged";
-import { plainName, sameName } from "./names";
+import { eachName, plainName, sameName } from "./names";
 import { maxPhotos, deletePhoto, keepPhotos, photoUri } from "./photos";
 import type { Position } from "./squares";
 import { isWebLink } from "./web-link";
@@ -301,10 +301,11 @@ export function peopleIn(all: Place[]): Person[] {
     .flatMap((place) => place.visits)
     .sort((a, b) => b.visitedOn.localeCompare(a.visitedOn));
   const found = new Map<string, Person>();
-  for (const name of visits.flatMap(({ people }) => people)) {
+  // The same name twice on one visit is still one visit.
+  for (const name of visits.flatMap(({ people }) => eachName(people))) {
     const person = found.get(plainName(name));
     if (person) person.visits += 1;
-    else found.set(plainName(name), { name, visits: 1 });
+    else found.set(plainName(name), { name: name.trim(), visits: 1 });
   }
   return [...found.values()];
 }

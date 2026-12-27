@@ -1,5 +1,5 @@
 import { latestRating } from "./dish-ratings";
-import { plainName } from "./names";
+import { eachName, plainName } from "./names";
 import { type Entry, type Kind, kinds, type Person, type Place, type Visit } from "./places";
 
 // What the diary says about this person's taste. All of it is worked out on the phone.
@@ -67,7 +67,7 @@ export function tasteOf(entries: Entry[], period: Period): Taste {
     if (found) found.visits.push(visit);
     else byPlace.set(place.id, { place, visits: [visit] });
     byKind.set(place.kind, (byKind.get(place.kind) ?? 0) + 1);
-    for (const name of visit.people) {
+    for (const name of eachName(visit.people)) {
       const person = byPerson.get(plainName(name));
       if (person) person.visits += 1;
       else byPerson.set(plainName(name), { name, visits: 1 });

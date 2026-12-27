@@ -6,7 +6,7 @@ import { type Blocked, readBlocked, unblock } from "../safety";
 import { useTheme } from "../theme";
 import { Button } from "../ui/button";
 import { ListsNeedAccount } from "../ui/lists-need-account";
-import { Initial } from "../ui/people-sheet";
+import { Initial } from "../ui/initial";
 import { SettingsGroup, SettingsPage } from "../ui/settings-page";
 import { Text } from "../ui/text";
 import { useWork, wordsFor } from "../ui/work";
