@@ -7,7 +7,7 @@ it("shows the privacy policy to anyone, and runs nothing", async () => {
 	expect(response.status).toBe(200);
 	expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
 	expect(html).toContain("<h1>Privacy in TasteDiary</h1>");
-	expect(html).toContain("mailto:tastediary@lucasgomes.dev");
+	expect(html).toContain("mailto:hello@tastediary.app");
 	// Cloudflare may not swap that address for a script, which this page wouldn't run.
 	expect(response.headers.get("Cache-Control")).toContain("no-transform");
 	const nonce = /<style nonce="([\w-]{43})">/.exec(html)?.[1];

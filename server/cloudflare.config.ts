@@ -81,7 +81,7 @@ export default defineConfig(({ mode }) => {
 				CONTACT_INBOX: bindings.secret(),
 				// Who those emails say they are from, so that a test is never taken for a real person.
 				MAIL_NAME: bindings.text(isTest ? "TasteDiary test" : "TasteDiary"),
-				EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["tastediary@lucasgomes.dev"] }),
+				EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["hello@tastediary.app"] }),
 				GOOGLE_CLIENT_ID: bindings.text(
 					"618847436398-9gsq0nv8ugo4chehnjc90dnrsmendjv0.apps.googleusercontent.com",
 				),

@@ -54,7 +54,7 @@ it("shows the rules to anyone, and runs nothing", async () => {
 	expect(html).toContain("<h1>Terms and Conditions</h1>");
 	expect(html).toContain("Last changed on 26 December 2026");
 	expect(html).toContain('<a href="/help">');
-	expect(html).toContain("mailto:tastediary@lucasgomes.dev");
+	expect(html).toContain("mailto:hello@tastediary.app");
 	const nonce = /<style nonce="([\w-]{43})">/.exec(html)?.[1];
 	expect(response.headers.get("Content-Security-Policy")).toBe(
 		`default-src 'none'; style-src 'nonce-${nonce}'; ` +
