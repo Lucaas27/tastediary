@@ -31,10 +31,10 @@ const homePage: SitePage & { path: string } = {
 	description:
 		"Remember every restaurant, café and pub worth going back to: what you had, what you thought, and where to eat next. Coming soon to iPhone.",
 	body: `<header class="hero">
-<svg class="rings" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" fill="none" stroke="#fff" stroke-opacity=".13" stroke-width="1.5" aria-hidden="true"><circle cx="500" cy="-900" r="1360"/><circle cx="500" cy="-900" r="1230"/><circle cx="500" cy="-900" r="1100"/></svg>
+<svg class="rings" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" fill="none" stroke-opacity=".13" stroke-width="1.5" aria-hidden="true"><circle cx="500" cy="-900" r="1360"/><circle cx="500" cy="-900" r="1230"/><circle cx="500" cy="-900" r="1100"/></svg>
 ${topOf("/")}
 <div class="in pitch">
-<div class="words"><h1>Remember everywhere worth going back to</h1><p class="lead">TasteDiary is a diary for the places you eat and drink: what you had, what you thought, and where to go next.</p>${soon}<small>Android later.</small></div>
+<div class="words"><h1>Remember everywhere worth going back to</h1><p class="lead">TasteDiary is a diary for the places you eat and drink: what you had, what you thought, and where to go next.</p>${soon}</div>
 ${phone("two", "A shared list in TasteDiary, with both people’s scores for Golden Ramen", true)}
 </div>
 ${rim}
@@ -89,6 +89,11 @@ ${phone("surprise", surprisePicture)}
 ${phone("group", "A shared list called Best flat whites, with two scores for each café")}
 </section>
 
+<section class="row in quiet">
+<div class="last-on-phones">${phone("ask", "The answer to “What did I spend eating out in November?”: £92.50 over 4 visits, with each place and price")}</div>
+<div><h2>Ask your diary</h2><p class="lead">“Where did I have that great ramen last spring?” “What did I spend eating out in November?” Type it or say it. Your iPhone finds the answer in your own visits, even without signal.</p></div>
+</section>
+
 <section class="taste in">
 <div><h2>Find out what you really like</h2><p class="lead">The dishes you love, the places you keep going back to, and a map of everywhere you’ve been.</p></div>
 ${phone("map", "Where you’ve been: a map of the UK with the number of places in each town")}
@@ -140,7 +145,7 @@ ${phone("where", wherePicture, true)}
 <dl>
 <div><dt>Somewhere you loved</dt><dd>“You gave it 9, and haven’t been since June.” The good ones you’ve forgotten come back.</dd></div>
 <div><dt>Somewhere you’ve been meaning to go</dt><dd>“Ana gave it 8.5, and you want to try it.” Your list of places to try finally gets used.</dd></div>
-<div><dt>Somewhere new</dt><dd>“You love ramen. Nobody has reviewed this place here yet.” It says so when it’s a guess.</dd></div>
+<div><dt>Somewhere new</dt><dd>“You love ramen. No TasteDiary scores yet.” It says so when it’s a guess.</dd></div>
 </dl>
 </section>
 

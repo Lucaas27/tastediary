@@ -1,5 +1,5 @@
 import { siteFiles } from "./site-files.ts";
-import { siteLook, siteScript } from "./site-look.ts";
+import { lookScript, siteLook, siteScript } from "./site-look.ts";
 
 /** Where the website lives. Search engines are told that no other address counts. */
 export const home = "https://tastediary.app";
@@ -36,6 +36,7 @@ const pictures = {
 	where: [360, 720, 1564],
 	surprise: [360, 720, 1521],
 	order: [360, 414, 900],
+	ask: [360, 720, 1566],
 	"film-still": [360, 590, 1285],
 } as const;
 export type Picture = keyof typeof pictures;
@@ -53,12 +54,21 @@ export const phone = (name: Picture, alt: string, isFirst = false) =>
 
 /** Its picture stays under the video until that plays, and is all there is without the script. */
 export const film = (alt: string) =>
-	`<figure class="phone film">${image("film-still", alt, false)}<video data-src="${siteFiles["film/voice.mp4"]}" width="590" height="1282" preload="none" muted loop playsinline></video><button type="button" aria-label="Play the video" hidden></button></figure>`;
+	`<figure class="phone film">${image("film-still", alt, false)}<video data-src="${siteFiles["film/voice.mp4"]}" width="590" height="1282" preload="none" muted loop playsinline></video><button type="button" class="play" aria-label="Play the video" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button></figure>`;
 
-export const soon = '<span class="soon">Coming soon to iPhone</span>';
-/** The curve of a saucer's rim, where one colour meets white. */
+/**
+ * Apple's own badge, which nobody may redraw. It leads nowhere until the app is out.
+ * https://developer.apple.com/app-store/marketing/guidelines/
+ */
+export const soon = `<p class="store"><img src="${siteFiles["app-store.svg"]}" width="197" height="66" alt="Download on the App Store"></p>`;
+/** The curve of a saucer's rim, where one colour meets the page. */
 export const rim =
-	'<svg class="under" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 200 100 0V100H0Z" fill="#fff"/></svg>';
+	'<svg class="under" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 200 100 0V100H0Z"/></svg>';
+
+const sun =
+	'<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>';
+const moon =
+	'<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2z"/></svg>';
 
 const features = [
 	["/where-should-i-eat", "Where should I eat?"],
@@ -68,6 +78,7 @@ const features = [
 export const topOf = (path?: string) => `<div class="in top">
 <a class="brand" href="/"><img src="${siteFiles["icon.svg"]}" width="40" height="40" alt="">TasteDiary</a>
 <nav aria-label="Main">${features.map(([to, name]) => `<a href="${to}"${to === path ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav>
+<button type="button" class="look" aria-label="Change the colours" hidden>${sun}${moon}</button>
 </div>`;
 
 const about = JSON.stringify({
@@ -104,7 +115,7 @@ ${
 <link rel="icon" href="${siteFiles["icon.svg"]}" type="image/svg+xml">
 <link rel="icon" href="${siteFiles["icon-512.png"]}" type="image/png" sizes="512x512">
 <link rel="apple-touch-icon" href="${siteFiles["icon-180.png"]}">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TasteDiary">
 <meta property="og:locale" content="en_GB">
@@ -119,11 +130,12 @@ ${path === "/" ? `<script type="application/ld+json">${about}</script>` : ""}
 <style nonce="${nonce}">
 ${siteLook}
 </style>
+<script nonce="${nonce}">${lookScript}</script>
 </head>
 <body>
 ${body}
 <div class="end">
-<svg class="lip" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 200 100 0Z" fill="#fff"/></svg>
+<svg class="lip" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 200 100 0Z"/></svg>
 <div class="big"><h2>The next good one deserves writing down</h2>${soon}</div>
 <footer class="in"><nav aria-label="More"><a href="/">Home</a>${features.map(([to, name]) => `<a href="${to}">${name}</a>`).join("")}<a href="/help">Help and safety</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:hello@tastediary.app">hello@tastediary.app</a></nav></footer>
 </div>
