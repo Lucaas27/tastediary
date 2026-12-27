@@ -1,5 +1,11 @@
 # What's new in TasteDiary
 
+## 1.39.0 (2026-12-27)
+
+### New
+
+- Ask where to eat, with ideas from your diary, your lists and public lists
+
 ## 1.38.1 (2026-12-27)
 
 ### Fixed
