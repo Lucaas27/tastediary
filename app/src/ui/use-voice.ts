@@ -285,7 +285,9 @@ export function useVoice({
       const diary = [...people.map(({ name }) => name), ...now.current.draft.onForm.people];
       const said = understand(answer, heard, { diary: [...new Set(diary)], today: today() });
       // Only now, so that what is sent never holds what was learned.
-      said.dishes = withLearned(said.dishes, readLearned(), dishesHad(now.current.saved));
+      // What is on the form already is what they had.
+      const had = [...dishesHad(now.current.saved), ...now.current.draft.onForm.dishes];
+      said.dishes = withLearned(said.dishes, readLearned(), had);
       // The place that was chosen before speaking isn't in doubt.
       isPlaceUnsure = said.check.fields.includes("place") && !chosen;
       said.check.fields = said.check.fields.filter((field) => field !== "place");

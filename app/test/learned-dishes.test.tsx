@@ -50,6 +50,14 @@ describe("what it learns", () => {
     ["Samosa", "Mimosa"],
     ["Lamb biryani", "Ham biryani"],
     ["Tacos", "Nachos"],
+    ["Lager", "Burger"],
+    ["Coke", "Coffee"],
+    ["Chaat", "Chapati"],
+    ["Puri", "Paratha"],
+    ["Mojito", "Mocha"],
+    ["Stout", "Sprouts"],
+    ["Kulfi", "Coffee"],
+    ["Zork lager", "Burger"],
   ])("nothing when %s, an ordinary dish, became %s", (heard, meant) => {
     expect(learnFrom([], [said(heard)], [meant], [])).toEqual([]);
   });
@@ -83,6 +91,11 @@ describe("what it learns", () => {
     expect(all).toHaveLength(200);
     expect([all[0]!.heard, all.at(-1)]).toEqual(["Zork 1", bheri]);
   });
+});
+
+it("asks for the same first sound when they are only a little alike", () => {
+  expect(learnFrom([], [said("Zorka")], ["Burka"], [])).toEqual([]);
+  expect(learnFrom([], [said("Bheri")], ["Bhindi"], [])).toHaveLength(1);
 });
 
 describe("when it uses it", () => {

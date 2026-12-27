@@ -1,6 +1,7 @@
 import { readAccount } from "./account";
 import { foodsOf } from "./food-kinds";
 import { isFoodWord } from "./food-words";
+import { neverFinder } from "./never";
 import { plainWords, similar, soundOf } from "./phone-match";
 import { isListOf, isRecord } from "./records";
 import { forgetSetting, readSetting, saveSetting } from "./settings";
@@ -32,6 +33,8 @@ const most = 200;
 const mostExpected = 20;
 /** Less than half the same is another dish. Measured on about 100 made-up ones, spoken and misheard. */
 const alikeEnough = 0.5;
+/** From here on, names are clearly the same. Below it, there has to be more to go by. */
+const clearlyAlike = 0.7;
 
 const same = (a: string, b: string) => plainWords(a) === plainWords(b);
 const has = (names: string[], name: string) => names.some((one) => same(one, name));
@@ -59,17 +62,25 @@ function onlyIn(name: string, other: string) {
     .filter((word) => word && !words.includes(word));
 }
 
-function isAlike(a: string, b: string) {
+/** From 0 to 1. */
+function likeness(a: string, b: string) {
   const [one, two] = [onlyIn(a, b).join(" "), onlyIn(b, a).join(" ")];
   // "Biryani" and "lamb biryani" are the same dish, told better.
-  if (!one || !two) return false;
-  return (
-    similar(soundOf(one), soundOf(two)) >= alikeEnough ||
-    spelledAlike(one.replaceAll(" ", ""), two.replaceAll(" ", "")) >= alikeEnough
+  if (!one || !two) return 0;
+  const [sound, other] = [soundOf(one), soundOf(two)];
+  const best = Math.max(
+    similar(sound, other),
+    spelledAlike(one.replaceAll(" ", ""), two.replaceAll(" ", "")),
   );
+  return best >= clearlyAlike || (best >= alikeEnough && sound[0] === other[0]) ? best : 0;
 }
 
-/** Dishes that the lists of `food-words.ts` and `food-kinds.ts` don't have. Add to it freely. */
+/** Every food and drink that the rules for what someone never eats know. */
+const isOnMenus = neverFinder([
+  ...["meat", "seafood", "dairy", "egg", "honey", "nut", "mushroom", "gluten", "alcohol", "chilli"],
+  ...["aubergine", "courgette", "coriander", "soya"],
+]);
+/** Dishes and drinks that none of the other lists has. Add to it freely. */
 const moreDishes = new Set(
   (
     "ale apple arancini artichoke baguette balti banana bao basil bean beer beetroot bhindi birria " +
@@ -84,20 +95,30 @@ const moreDishes = new Set(
     "parmesan parsnip pastry pavlova pea peach pear pecan pepperoni pickle pineapple pint pistachio plum poppadom " +
     "porridge prosciutto pudding pumpkin quiche rabbit radish raita raspberry rhubarb ribs rocket rose roti rum " +
     "saag salami salsa samosa sangria satay sauce scallop scampi schnitzel scone sesame shakshuka skewer sorbet " +
-    "sourdough spinach spritz sprout squash strawberry sundae syrup tabbouleh tagine tapas tart tartare tea " +
+    "sourdough spinach spritz sprout squash americano bakewell bellini bhatura bhuna bourbon burek cava chaat chapati " +
+    "chapatti chips coke cola cordial cortado daiquiri dhansak dhokla fanta gazpacho goulash granola gulab " +
+    "horchata jamun jalebi kedgeree kombucha kulfi lager laksa lemonade macchiato madeira matcha merlot " +
+    "mocktail mojito nougat pakoda papad paratha pepsi perry pilsner pimms pitta port prosecco puri rendang rioja " +
+    "riesling roulade shandy sherry shiraz smoothie soda sprite stout stroganoff strudel tango toffee tonic " +
+    "uttapam vada water watermelon strawberry sundae syrup tabbouleh tagine tapas tart tartare tea " +
     "tempura tiramisu tofu tortilla trifle truffle tzatziki udon veal vodka waffle walnut whisky wine yoghurt yogurt"
   ).split(" "),
 );
 const isFood = (word: string) =>
   isFoodWord(word) ||
   foodsOf(word).length > 0 ||
+  isOnMenus(word) !== undefined ||
   moreDishes.has(word) ||
   moreDishes.has(word.replace(/e?s$/, "")) ||
   moreDishes.has(word.replace(/s$/, ""));
 
 /** Whether someone could well have had what was heard, so that it must stay as it is. */
-const isRealDish = (heard: string, meant: string, had: string[]) =>
-  has(had, heard) || onlyIn(heard, meant).every(isFood);
+function isRealDish(heard: string, meant: string, had: string[]) {
+  const words = onlyIn(heard, meant);
+  if (has(had, heard) || words.every(isFood)) return true;
+  // "Dale lager" that became "burger" is no slip of the ear, though nobody knows "Dale".
+  return likeness(heard, meant) < clearlyAlike && words.some(isFood);
+}
 
 /**
  * What the names that voice filled in teach, once the visit is saved. `had` is every dish in the diary.
@@ -116,7 +137,7 @@ export function learnFrom(
   const added = saved.filter((name) => !filled.some((one) => same(one.name, name)));
   const could = gone.flatMap(({ heard, name, before }) =>
     added
-      .filter((one) => !has(before, one) && (isAlike(heard, one) || isAlike(name, one)))
+      .filter((one) => !has(before, one) && (likeness(heard, one) || likeness(name, one)))
       .map((meant) => ({ heard, meant })),
   );
   const isClear = (pair: (typeof could)[number]) =>

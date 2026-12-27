@@ -103,7 +103,7 @@ export function useVisitDraft(
 
   const [checks, setChecks] = useState(noChecks);
   /** The dishes that voice put on the form, to learn from once the visit is saved. */
-  const [filled, setFilled] = useState<Filled[]>([]);
+  const [filled, setFilled] = useState<Filled[]>(kept?.filled ?? []);
   /** Words that aren't on the form yet. They go in the note if the app ends before they are. */
   const [held, setHeld] = useState("");
   const onForm: OnForm = {
@@ -245,6 +245,7 @@ export function useVisitDraft(
       score,
       dishes: dishes.names,
       dishRatings: dishes.ratings,
+      filled,
       price,
       // It may be picked up again on another day.
       visitedOn: visitedOn ?? today(),

@@ -546,6 +546,34 @@ describe("learning from corrections", () => {
     expect(await button("Bheri, Loved it")).toBeOnTheScreen();
   });
 
+  it("rates the dish that they typed, and adds no other beside it", async () => {
+    await teach();
+    curry({ name: "bheri", rating: "loved" });
+    await openForm();
+    await press("Add a dish");
+    await fireEvent.changeText(screen.getByLabelText("Dish"), "Bheri");
+    await press("Add “Bheri”");
+    await press("OK");
+    await press("Done");
+    await speak("The bheri was gorgeous");
+    expect(await button("Bheri, Loved it")).toBeOnTheScreen();
+    isGone(/^Remove Bhindi/);
+  });
+
+  it("still learns when iOS closed the app before the visit was saved", async () => {
+    curry({ name: "bheri", rating: "loved" });
+    await openForm();
+    await speak("The bheri was gorgeous, an eight");
+    await button("Bheri, Loved it");
+    const { id } = readRecords().places[0]!;
+    await waitFor(() => expect(readSetting("draft")).toMatch(/"filled":\[\{/));
+    await screen.unmount();
+    await openLog(`/log?placeId=${id}`);
+    await change("Bheri", "Bhindi");
+    await press("Save visit");
+    expect(readLearned()).toHaveLength(1);
+  });
+
   it("learns nothing from a dish that they didn't have", async () => {
     curry({ name: "bheri", rating: null }, { name: "naan", rating: null });
     await visit("The bheri, and a naan");
