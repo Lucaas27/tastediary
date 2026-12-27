@@ -95,6 +95,14 @@ For the commands, the list of reports names the person each is about, and how ma
 
 Nobody else sees anything they shared, and their lists close to everyone else in them. They see nothing of others either. Their diary still works, and they can take it with them or delete their account. The app tells them the next time it opens. When it is lifted, everything comes back as it is in their diary by then, so look at what they changed if that matters.
 
+If someone complains about a **surprise dinner**, ask them for the link. Nothing in the app reports one. The code after the `#` finds who planned it. Inside `server/`, this prints its hash:
+
+```bash
+printf %s CODE | shasum -a 256
+```
+
+Look for that `code_hash` in `surprises`, reading only `planner_id`, in Cloudflare's page for the database. Then suspend or ban that person as above, which stops all their links. A week after the dinner there is nothing left to find.
+
 Someone suspended can delete their account and start again. Someone banned can't, as long as the server has its `BAN_KEY` (see "Secrets" in [the architecture](architecture.md)). When they delete it, the server keeps a scrambled code of how they signed in, and nothing else. If one of them should come back after all, `npm run safety live banned` shows those codes with the day each account was deleted, and `npm run safety live let-back SIGN-IN` removes one. Nothing says whose it was, so ask the person for the day. See [the decision](adr/2026-12-25-someone-suspended-keeps-their-diary.md).
 
 ## Photos that a computer hid

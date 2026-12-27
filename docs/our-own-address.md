@@ -16,6 +16,9 @@ Cloudflare keeps the address of each request on our own domain for up to 31 days
 | `POST /public/places/scores` | Nothing. The town is in the body | Allowed |
 | `/invitations/CODE`, `/invitations/CODE/join` | A code that lets someone in | Refused. `POST /invitations/look` and `/invitations/join` |
 | `/join#CODE` | Nothing. The code never leaves the phone | Allowed |
+| `/surprise#CODE` | That this internet address opened a surprise dinner. The code never leaves the browser | Allowed |
+| `/surprises/look`, `/surprises/guess` | The same. The code and the guess are in the body | Allowed |
+| `/surprises`, `/surprises/ID` | That this internet address plans one, and its random ID, which opens nothing without a key | Allowed |
 | `/lists/…`, `/public/lists/ID/…`, `/people/…`, `/public/people/…`, `/diary/visits/…`, `/blocks/ID`, `/reports/ID`, `/photo-checks/ID/asked` | Random IDs of a list, person, visit, photo, comment or report, and which reaction | Allowed. They open nothing without a key, but show that one internet address asked about them, or blocked that person |
 | `/`, `/where-should-i-eat`, `/surprise-dinner`, `/site/…`, `/robots.txt`, `/sitemap.xml` | That this internet address read the website, and which page | Allowed |
 | `/voice` | That this internet address logged a visit by voice, or asked whether it can. What was said is in the body | Allowed |
