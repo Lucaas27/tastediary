@@ -85,6 +85,7 @@ it("gives nobody else a rating, or whether someone would go back, at any address
 		for (const [path, body] of [
 			["/public/lists/search", { latitude: "41", longitude: "-2", km: "5" }],
 			["/public/dishes", { place: "tile-street" }],
+			["/public/places/scores", { latitude: "41", longitude: "-2", km: "5" }],
 			["/invitations/look", { code: await alex.link(us) }],
 		] as const) {
 			const response = await who.call("POST", path, body);

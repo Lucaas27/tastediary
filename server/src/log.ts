@@ -5,7 +5,8 @@ import type { Context } from "hono";
  * they are writing about. Cloudflare may add a request's address to a line that we log. And what is sent
  * to `/voice` and `/what-to-order` is what someone said or eats, which an error could repeat.
  */
-const isPrivate = /^\/(?:invitations\/.+|public\/(?:lists|dishes)|voice|what-to-order)$/;
+const isPrivate =
+	/^\/(?:invitations\/.+|public\/(?:lists|dishes|places\/scores)|voice|what-to-order)$/;
 
 /**
  * Logs what went wrong with a request, for us to look at. For the private addresses it logs nothing,

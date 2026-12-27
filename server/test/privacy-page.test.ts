@@ -43,7 +43,7 @@ it.each([
 	"<strong>What should I order?</strong> If you use it, we get the words on the menu and a short summary of your taste: what you like, how you rated dishes and kinds of food, and what you fancy today. AI on Cloudflare, which may be outside the UK, reads them to suggest dishes. We don’t keep them, and they aren’t used to train AI. The photo stays on your iPhone. We count your uses each day to stop misuse, and delete the count within two days.",
 	"<strong>What you never eat</strong> is sent too, if you tell us. It can hint at your health or religion, so it’s optional, and you can change or delete it at any time.",
 	"You can change these at any time in your iPhone’s settings.",
-	"When you look for public lists, the app sends us the middle of your nearest town, or of one you choose, never where you are.",
+	"When you look for public lists or somewhere to eat, the app sends us the middle of your nearest town, or of one you choose, never where you are.",
 	"When you add photos to a visit, your phone reads when and where they were taken, to fill in the day and list places nearby. For that list, it asks our server for an area about 3 km across, never the exact spot.",
 	"<strong>Because you said yes:</strong> your location, camera, microphone and photos, logging by voice, and What should I order?",
 	"<strong>Phones signed in to an account you delete:</strong> up to a year.",

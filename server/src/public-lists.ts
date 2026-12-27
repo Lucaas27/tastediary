@@ -37,6 +37,11 @@ const mostDishes = 20;
 const longestDish = 100;
 /** Of different people, before a dish is offered, so that nobody can put words in front of strangers alone. */
 const enoughHadIt = 2;
+/** Of different people, before a place has a score, so that one or two never stand for everyone. */
+const enoughScored = 3;
+const mostScored = 100;
+const longestPlaceName = 200;
+const longestAddress = 300;
 
 /** Whether the person in `who` is shown to person ?1 in the public list in `lists`. */
 const isShown = `lists.audience = 'public' AND who.joined_at IS NOT NULL
@@ -254,6 +259,103 @@ const findDishes = async (c: Context<SignedIn>) => {
 };
 publicLists.get("/public/dishes", findDishes);
 publicLists.post("/public/dishes", smallBody, findDishes);
+
+const placeIs = (field: string) => `diary.body ->> '$.place.${field}'`;
+/** Text from a phone, or null when it is anything else or far too long. */
+const wordsOf = (
+	field: string,
+	longest: number,
+) => `iif(json_type(diary.body, '$.place.${field}') = 'text'
+	AND length(${placeIs(field)}) <= ${longest}, nullif(trim(${placeIs(field)}), ''), NULL)`;
+
+/**
+ * The real places around a town that at least three others scored in public lists, with the average
+ * and nothing about who they are. Each person counts once, with their own average there. A place with
+ * fewer people is left out as if nobody had been. All of it was typed on someone's phone, so what a
+ * place is called never rests on one person's word. When someone has more than one name for it, one
+ * of them counts. Two people agree on a name when there are fewer names than people who gave one.
+ */
+publicLists.post("/public/places/scores", smallBody, async (c) => {
+	const near = nearFrom(await askedFrom(c));
+	if (!near) {
+		return c.json({ error: "invalid_search" }, 400);
+	}
+	// D1 also counts each row read from a step in between, so there are as few of those as possible.
+	const { results } = await c.env.DB.prepare(
+		`SELECT place AS overtureId, round(avg(score), 1) AS score, count(*) AS people,
+			json_group_array(name) AS names, json_group_array(kind) AS kinds,
+			json_group_array(address) AS addresses,
+			json_group_array(latitude) AS latitudes, json_group_array(longitude) AS longitudes
+		FROM (SELECT place, avg(score) AS score, min(name) AS name, min(kind) AS kind,
+				min(address) AS address, min(latitude) AS latitude, min(longitude) AS longitude
+			FROM (SELECT DISTINCT entry.person_id, entry.entry_id, ${placeIs("overtureId")} AS place,
+					${wordsOf("name", longestPlaceName)} AS name, ${wordsOf("kind", longestKind)} AS kind,
+					${wordsOf("address", longestAddress)} AS address,
+					${placeIs("position.latitude")} AS latitude, ${placeIs("position.longitude")} AS longitude,
+					diary.body ->> '$.score' AS score
+				${shownVisits} AND entry.person_id <> ?1
+					AND ${placeIs("position.latitude")} BETWEEN ?2 AND ?3
+					AND ${placeIs("position.longitude")} BETWEEN ?4 AND ?5
+					AND json_type(diary.body, '$.score') IN ('integer', 'real')
+					AND diary.body ->> '$.score' BETWEEN 1 AND 10
+					AND json_type(diary.body, '$.place.overtureId') = 'text'
+					AND length(${placeIs("overtureId")}) BETWEEN 1 AND ${longestPlace})
+			GROUP BY place, person_id)
+		GROUP BY place HAVING count(*) >= ${enoughScored}
+			AND count(DISTINCT name) < count(name) AND count(DISTINCT kind) < count(kind)
+		ORDER BY 2 DESC, people DESC, place LIMIT ${mostScored + 1}`,
+	)
+		.bind(c.get("personId"), near.south, near.north, near.west, near.east)
+		.all<ScoredRow>();
+	return c.json({
+		places: results.slice(0, mostScored).map((row) => ({
+			overtureId: row.overtureId,
+			name: mostSay(row.names),
+			kind: mostSay(row.kinds),
+			address: mostSay(row.addresses),
+			position: { latitude: middle(row.latitudes), longitude: middle(row.longitudes) },
+			score: row.score,
+			people: row.people,
+		})),
+		more: results.length > mostScored,
+	});
+});
+
+/** The last five hold what each person says, as JSON. */
+type ScoredRow = {
+	overtureId: string;
+	score: number;
+	people: number;
+	names: string;
+	kinds: string;
+	addresses: string;
+	latitudes: string;
+	longitudes: string;
+};
+const listFrom = (text: string): Array<unknown> => {
+	const all: unknown = JSON.parse(text);
+	return Array.isArray(all) ? all : [];
+};
+
+/** What the most people say, if at least two do. */
+function mostSay(said: string) {
+	const counts = new Map<string, number>();
+	for (const one of listFrom(said)) {
+		if (typeof one === "string") {
+			counts.set(one, (counts.get(one) ?? 0) + 1);
+		}
+	}
+	const [most] = [...counts].toSorted(
+		([one, times], [other, otherTimes]) => otherTimes - times || (one < other ? -1 : 1),
+	);
+	return most && most[1] > 1 ? mild(most[0]) : undefined;
+}
+
+/** The middle number, so that nobody can move a place far alone. */
+function middle(said: string) {
+	const all = listFrom(said).filter((one) => typeof one === "number");
+	return all.toSorted((one, other) => one - other)[Math.floor((all.length - 1) / 2)];
+}
 
 /** One public list: the people in it who agreed to be shown, their visits, and what was said. */
 publicLists.get("/public/lists/:list", async (c) => {
