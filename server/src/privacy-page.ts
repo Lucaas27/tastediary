@@ -57,7 +57,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <body>
 <main>
 <h1>Privacy in TasteDiary</h1>
-<p class="date">Last changed on 26 December 2026</p>
+<p class="date">Last changed on 27 December 2026</p>
 
 <div class="short">
 <ul>
@@ -86,7 +86,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <li><strong>Safety.</strong> Who you’ve blocked, what you report, and that we stopped you from sharing and when, if we did. A report keeps a copy of the words you reported. If it’s about a visit or a person, it also keeps a copy of what others could see of the visit or profile, with its photos. The result of the check on each photo, and whether you asked us to look again.</li>
 </ul>
 <p>We use these to save your diary, show it on your phones, share what you choose to share, and keep people safe. We don’t use them for anything else. A computer decides two things about you by itself. One is the photo check below. The other is whether your photos wait before everyone can see them in public lists. They wait for the first three days of a new account. A visit’s photos also wait once two people have reported that visit, and your own photo once two people have reported you, until a person has looked. The people in your lists still see them once they’ve been checked.</p>
-<p>When you share a photo, or add one to your profile, a computer checks it for nudity and sexual content before other people can see it. Google does the check, and it may take place outside the UK. If a photo is flagged, other people can’t see it, and you can ask us to look again. The check can make mistakes. We also check photos you shared before this began. People can still see those until they are checked.</p>
+<p>When you share a photo, or add one to your profile, a computer checks it for nudity and sexual content before other people can see it. Google does the check, and it may take place outside the UK. If a photo is flagged, the app hides it from everyone, including you. We keep it in your account, and you can ask us to look again. The check can make mistakes. We also check photos you shared before this began. People can still see those until they are checked.</p>
 <p>Think before you write private things about other people, such as their health. You don’t need to give full names.</p>
 
 <h2>When you write to us</h2>
@@ -102,7 +102,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 <h2>Your phone</h2>
 <ul>
-<li><strong>Location.</strong> If you allow it, the app uses your location to show places near you. To do that it asks our server for an area about 3 km across, never your exact position. We keep no record of which one. It also tells you when a place you want to try is near. That is worked out on your phone.</li>
+<li><strong>Location.</strong> If you allow it, the app uses your location to show places near you. To do that it asks our server for an area about 3 km across, never your exact position. We keep no record of which one. When you look for public lists, the app sends us the middle of your nearest town, or of one you choose, never where you are. It also tells you when a place you want to try is near. That is worked out on your phone.</li>
 <li><strong>Photos and camera.</strong> The app gets only the photos you choose or take. When you add photos to a visit, your phone reads when and where they were taken, to fill in the day and list places nearby. For that list, it asks our server for an area about 3 km across, never the exact spot. It removes hidden details, such as where a photo was taken, before saving it. Photos of menus are read on your phone and never sent.</li>
 <li><strong>Microphone.</strong> Your iPhone listens only after you tap the microphone, and turns speech into words itself. We never get a recording.</li>
 <li><strong>Logging by voice.</strong> If you turn it on, we get the words you say, and the names of places near you or the place you chose. Nearby names show roughly where you are. AI on Cloudflare, which may be outside the UK, reads them to fill in the form. We don’t keep them, and they aren’t used to train AI. Names from your diary aren’t sent unless you say them. We count your uses each day to stop misuse, and delete the count within two days.</li>
