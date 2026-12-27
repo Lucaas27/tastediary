@@ -1,6 +1,7 @@
 import {
   Image,
   type ImageStyle,
+  Pressable,
   type StyleProp,
   StyleSheet,
   View,
@@ -17,12 +18,15 @@ export function Photo({
   name,
   kind,
   label,
+  onPress,
   style,
 }: {
   name: string;
   /** The place's, for a drawing if the photo never arrived. Without it, the space stays empty. */
   kind?: Kind;
   label?: string;
+  /** Makes it a button, once there is a photo to see. */
+  onPress?: () => void;
   style: StyleProp<ImageStyle>;
 }) {
   const { colours } = useTheme();
@@ -43,14 +47,25 @@ export function Photo({
       </View>
     );
   }
-  return (
+  const picture = (
     <Image
       source={{ uri: photoUri(name) }}
       resizeMode="cover"
-      accessible={label !== undefined}
+      accessible={!onPress && label !== undefined}
       accessibilityRole="image"
-      accessibilityLabel={label}
-      style={[{ backgroundColor: colours.card }, style]}
+      accessibilityLabel={onPress ? undefined : label}
+      style={[{ backgroundColor: colours.card }, onPress ? StyleSheet.absoluteFill : style]}
     />
+  );
+  if (!onPress) return picture;
+  return (
+    <Pressable
+      accessibilityRole="imagebutton"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[style as StyleProp<ViewStyle>, { overflow: "hidden" }]}
+    >
+      {picture}
+    </Pressable>
   );
 }

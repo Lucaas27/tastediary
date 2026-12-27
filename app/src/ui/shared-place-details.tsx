@@ -32,7 +32,7 @@ import { MemberFace } from "./member-face";
 import { PhotoViewer } from "./photo-viewer";
 import { PictureTitle, RimWithSeat, StatusBarOverPicture, usePastPicture } from "./rim";
 import { MyCup, myScoreLabel, OtherCup, otherScoreLabel, pairWidth } from "./score-pair";
-import { SharedPhoto, type Shot } from "./shared-photo";
+import { SharedPhoto, type Shot, sourceOf } from "./shared-photo";
 import { beenTooLink } from "./shared-place-row";
 import { SharedReview } from "./shared-review";
 import { Text } from "./text";
@@ -222,7 +222,7 @@ export function SharedPlaceDetails({
       />
       {opened ? (
         <PhotoViewer
-          group={group}
+          sourceOf={(shot) => sourceOf(group, shot)}
           shots={shots}
           first={opened}
           title={place.place.name}
