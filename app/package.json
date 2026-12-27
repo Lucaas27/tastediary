@@ -64,6 +64,9 @@
     "moduleNameMapper": {
       "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js"
     },
+    "modulePaths": [
+      "<rootDir>/node_modules"
+    ],
     "preset": "jest-expo",
     "setupFiles": [
       "react-native-gesture-handler/jestSetup.js",

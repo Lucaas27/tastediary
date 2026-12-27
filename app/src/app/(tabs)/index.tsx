@@ -28,6 +28,7 @@ import {
   type Want,
 } from "../../places";
 import { type DiaryAsk, useDiaryAsk } from "../../diary-ask";
+import { useHavingToAsk } from "../../having";
 import { type Nearby, useNearbyWants } from "../../nearby";
 import { onPicture, useTheme } from "../../theme";
 import { DiaryMap } from "../../ui/diary-map";
@@ -37,7 +38,7 @@ import { KindPicture } from "../../ui/kind-picture";
 import { readAccount } from "../../account";
 import { readSetting, saveSetting } from "../../settings";
 import { MonthView } from "../../ui/month-view";
-import { NearbyLine } from "../../ui/nearby-line";
+import { HavingLine, NearbyLine } from "../../ui/nearby-line";
 import { Photo } from "../../ui/photo";
 import { placeLine, PlaceRow } from "../../ui/place-row";
 import {
@@ -182,6 +183,7 @@ function Diary({
   const router = useRouter();
   const isTry = tab === "try";
   const isLatest = order === "latest";
+  const having = useHavingToAsk();
   const [latest] = entries;
   const rated = useMemo(
     () => (order === "lowest" ? [...places].reverse() : places),
@@ -313,7 +315,7 @@ function Diary({
                 <PictureTitle title="Where did you last eat or drink?" />
               )}
             </RimWithSeat>
-            <NearbyLine nearby={nearby} />
+            {having ? <HavingLine having={having} /> : <NearbyLine nearby={nearby} />}
             {!isTry && latest ? (
               <OrderPicker order={order} onOrder={onOrder} />
             ) : (

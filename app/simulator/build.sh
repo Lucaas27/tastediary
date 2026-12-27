@@ -16,9 +16,11 @@ kept="${TASTEDIARY_SIMULATOR_CACHE:-$HOME/Library/Caches/tastediary-simulator}"
 export LANG=en_US.UTF-8 EXPO_NO_TELEMETRY=1
 
 cd "$here/../.."
+# The one file outside `app` that is in the app. See `app/metro.config.js`.
+shared=server/src/never-eats.ts
 # Tests and these scripts aren't in the app, so changing one doesn't need another build.
 key="$({
-  git ls-tree -r "$commit" -- app | grep -vE $'\tapp/(test|simulator)/'
+  git ls-tree -r "$commit" -- app "$shared" | grep -vE $'\tapp/(test|simulator)/'
   echo "$recipe $version $nowhere $(uname -m)"
   xcodebuild -version
 } | shasum -a 256 | cut -c1-16)"
@@ -45,7 +47,8 @@ trap finish EXIT
 # Always the same folder, so that what was compiled for one version can be reused for the next.
 source="$kept/building/source"
 mkdir "$source"
-git archive "$commit" app | tar -x -C "$source"
+# Older versions don't have the shared one.
+git ls-tree -z --name-only "$commit" -- app "$shared" | xargs -0 git archive "$commit" | tar -x -C "$source"
 cd "$source/app"
 
 echo "Building $version, which takes several minutes" >&2

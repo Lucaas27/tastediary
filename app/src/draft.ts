@@ -18,6 +18,8 @@ export type Start = {
   /** With `listId`, starts at the place of something in it: who put it there, and its ID. */
   from?: string;
   entry?: string;
+  /** Starts with what someone said they were having: see `having.ts`. */
+  having?: "yes";
 };
 
 export type WrittenVisit = {
@@ -81,12 +83,13 @@ function isDraft(value: unknown): value is Draft & { layout: number } {
 }
 
 /** Only what says where it started, in one order, so that two can be compared. */
-export const startOf = ({ placeId, overtureId, listId, from, entry }: Start): Start => ({
+export const startOf = ({ placeId, overtureId, listId, from, entry, having }: Start): Start => ({
   placeId,
   overtureId,
   listId,
   from,
   entry,
+  having,
 });
 
 /** The draft that was started from the same place, if there is one. */

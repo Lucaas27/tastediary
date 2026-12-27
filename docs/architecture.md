@@ -90,12 +90,15 @@ npx cf d1 query b1394878-f347-4886-b7c2-0fd716cec4f5 --sql "SELECT period, used 
 
 ## What should I order?
 
-The server's part. **It is off everywhere, and has never been on.** The app doesn't use it yet.
+**It is off everywhere, and has never been on.** The app shows its button only while the server says that it is on (`app/src/order.ts`).
 
 1. The app asks `GET /what-to-order` whether it is on. Anyone may ask, and it reads only the settings.
 2. The phone reads the menu itself, and sends its lines with their prices and a short summary of the person's taste to `POST /what-to-order`. That needs an account. Nothing else may be in it (`server/src/order-picks.ts`).
 3. The server takes out what clearly holds something the person never eats (`server/src/never-eats.ts`), counts the call, and asks the AI. The AI answers with the numbers of lines and codes of the summary.
-4. The server drops every dish that isn't on the menu, every reason that isn't in the summary, and a dish whose ingredients, as the AI gives them, hold what is never eaten. It sends back up to three dishes, up to three to skip, and those it left out. The phone checks them again.
+4. The server drops every dish that isn't on the menu, every reason that isn't in the summary, and a dish whose ingredients, as the AI gives them, hold what is never eaten. It sends back up to three dishes, up to three to skip, and those it left out.
+5. The phone checks them again with the same rules: `app/src/never.ts` reads `server/src/never-eats.ts`, so a change there is a change to the app too. It then writes the reasons itself, from the diary (`app/src/order-reasons.ts`).
+
+What someone says about their taste is sorted by rules on the phone (`app/src/taste-said.ts`), and never sent. It takes only what is clear. Use no named groups in patterns there: in the app `matchAll()` loses them, although the tests in Node pass.
 
 | Answer | Means |
 |---|---|

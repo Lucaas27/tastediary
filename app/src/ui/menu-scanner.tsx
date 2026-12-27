@@ -1,17 +1,9 @@
-import {
-  type ImagePickerOptions,
-  launchCameraAsync,
-  launchImageLibraryAsync,
-  requestCameraPermissionsAsync,
-  UIImagePickerPreferredAssetRepresentationMode as Representation,
-} from "expo-image-picker";
 import { ScanText, X } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Image,
-  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -19,26 +11,17 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { type Menu, type MenuDish, readMenu } from "../menu";
-import { clearOriginals, deletePhoto, preparePhoto } from "../photos";
+import type { Menu, MenuDish } from "../menu";
 import { countOf, toPounds } from "../places";
 import { onPicture, useTheme } from "../theme";
 import { Button } from "./button";
 import { DishChip } from "./dish-chip";
+import { MenuProblem, useMenuPhoto } from "./menu-photo";
 import { PictureButton } from "./rim";
 import { Text } from "./text";
 
-/** Small print needs more detail than a photo that is kept. */
-const longestSide = 2600;
-
 /** How far a dish's outline is above and below its line. */
 const around = 4;
-
-const problems = {
-  "camera-off": "TasteDiary can’t use the camera. You can turn it on in Settings.",
-  "no-words": "No words found in that photo. Try closer, or with more light.",
-  failed: "That didn’t work. Try again, or choose another photo.",
-};
 
 type Props = {
   /** How many more dishes the visit can have. */
@@ -50,65 +33,7 @@ type Props = {
 /** Reads a photo of a menu, to tap what you had on it. The photo is deleted straight after. */
 export function ScanMenu({ room, onAdd }: Props) {
   const { colours, isDark } = useTheme();
-  const [reading, setReading] = useState(false);
-  const [problem, setProblem] = useState<keyof typeof problems>();
-  const [scan, setScan] = useState<{ uri: string; menu: Menu }>();
-  const file = useRef<string>(undefined);
-  const open = useRef(true);
-
-  const clear = () => {
-    if (file.current) deletePhoto(file.current);
-    file.current = undefined;
-  };
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-      if (file.current) deletePhoto(file.current);
-    };
-  }, []);
-
-  const read = async (from: "camera" | "library") => {
-    setProblem(undefined);
-    setReading(true);
-    try {
-      if (from === "camera" && !(await requestCameraPermissionsAsync()).granted) {
-        setProblem("camera-off");
-        return;
-      }
-      const options: ImagePickerOptions = {
-        mediaTypes: "images",
-        // Skips a needless conversion, because the photo is made again anyway.
-        preferredAssetRepresentationMode: Representation.Current,
-      };
-      const { assets } = await (from === "camera" ? launchCameraAsync : launchImageLibraryAsync)(
-        options,
-      );
-      const original = assets?.[0]?.uri;
-      if (!original) return;
-      const uri = await preparePhoto(original, longestSide);
-      if (!open.current) {
-        deletePhoto(uri);
-        return;
-      }
-      file.current = uri;
-      const menu = await readMenu(uri);
-      if (!open.current) return;
-      if (menu.dishes.length > 0) {
-        setScan({ uri, menu });
-      } else {
-        clear();
-        setProblem("no-words");
-      }
-    } catch (error) {
-      console.error(error);
-      clear();
-      clearOriginals();
-      setProblem("failed");
-    } finally {
-      setReading(false);
-    }
-  };
+  const { reading, problem, scan, read, close } = useMenuPhoto();
 
   const choose = () =>
     Alert.alert(
@@ -121,10 +46,6 @@ export function ScanMenu({ room, onAdd }: Props) {
       ],
       { cancelable: true, userInterfaceStyle: isDark ? "dark" : "light" },
     );
-  const close = () => {
-    setScan(undefined);
-    clear();
-  };
 
   return (
     <>
@@ -148,16 +69,7 @@ export function ScanMenu({ room, onAdd }: Props) {
           </Text>
         </View>
       </Pressable>
-      {problem ? <Text accessibilityRole="alert">{problems[problem]}</Text> : null}
-      {problem === "camera-off" ? (
-        <Button
-          label="Open Settings"
-          tone="card"
-          height={44}
-          style={{ alignSelf: "flex-start" }}
-          onPress={() => void Linking.openSettings()}
-        />
-      ) : null}
+      <MenuProblem problem={problem} />
       {scan ? (
         <Modal animationType="fade" statusBarTranslucent onRequestClose={close}>
           <SafeAreaProvider>

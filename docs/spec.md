@@ -125,6 +125,17 @@ You can change or delete only your own visits and comments. A list's owner can t
 
 **Someone's profile:** tap a person to see their name, photo and the lists you're allowed to see. You can open the profile of anyone you share a list with, or whose public list you're looking at. If they show themselves in a public list, it also says the month they joined.
 
+### What should I order?
+
+Hidden until it is switched on. A button at the top of Discover.
+
+- The first time, it explains what the AI reads. Then it asks what you love, aren't keen on and never eat, by voice or by tapping. You check it before it is kept, and can skip it. Change or delete it here or in Settings. It stays on your phone.
+- Each time: choose the place, say what you fancy today if you like, and scan the menu or choose a photo of it.
+- It suggests up to three dishes, says why from your diary, and names those to maybe skip. It says how many visits it is based on.
+- It leaves out dishes that may have what you never eat. It never says that food is safe, halal or kosher, and always says to ask the staff.
+- "Suggest something else" leaves out the dishes it already showed.
+- "I'm having these" remembers the place and the dishes. The next time you open the app, the diary asks how it was, and opens the form with them filled in.
+
 ### 5. Taste
 
 What your diary says about you. The phone works it out from your own visits, and only you see it.
@@ -144,7 +155,7 @@ What your diary says about you. The phone works it out from your own visits, and
 - **The Terms and Conditions** come first for a new account: one screen to accept them and say that you are 13 or over. Accounts from before them are asked once. Saying no keeps the diary and private lists as they are, and only stops things in public.
 - **A new account** then asks what to call you, filled in from Apple or Google if they share it, and you can add a photo. Only you see them until you share a list.
 - **Your profile** shows your name, photo and totals, your three best-scored places, your lists, and the people you share them with.
-- **Settings,** a button on the profile, has your name and photo, dark mode, a switch for logging by voice, a switch for each kind of notification, a way to download your diary, a form for writing to us, the Terms and Conditions, the privacy policy, a page of help and safety, the map and data credits, the app's version, the devices you're signed in on, with a way to sign out any of them, signing out and, at the foot of the page, deleting your account.
+- **Settings,** a button on the profile, has your name and photo, dark mode, a switch for logging by voice, your taste for "What should I order?" once that is on, a switch for each kind of notification, a way to download your diary, a form for writing to us, the Terms and Conditions, the privacy policy, a page of help and safety, the map and data credits, the app's version, the devices you're signed in on, with a way to sign out any of them, signing out and, at the foot of the page, deleting your account.
 - An account opens with the one that made it, Apple or Google. Using the other one makes a new account. Accounts are never joined by matching email addresses. We don't store your email address.
 - Signing in is offered on first opening and from the profile button, and "Not now" is always there. Without an account the app works as before, but only on that phone, and it says so.
 - Once you're signed in, visits, places to try and photos save to your account by themselves. Logging never waits for a signal: what couldn't be sent is sent later. Signing out warns you if anything is still waiting.

@@ -13,6 +13,9 @@ import {
 } from "./account";
 import { db, fromLists } from "./db";
 import { forgetDraft } from "./draft";
+import { forgetHaving } from "./having";
+import { forgetTaste } from "./my-taste";
+import { turnOrder } from "./order-choice";
 import {
   forgetRefused,
   askAgainAfterUpdate,
@@ -44,6 +47,7 @@ import {
 } from "./outbox";
 import { clearLeftoverPhotos, deletePhoto, photoFinder, photoUri, writePhoto } from "./photos";
 import { reloadPlaces } from "./places";
+import { forgetSetting } from "./settings";
 import { turnVoice } from "./voice-choice";
 import {
   insertRecord,
@@ -661,6 +665,10 @@ function clearDiary() {
   forgetDraft();
   // The next person here says yes to it for themselves.
   turnVoice(false);
+  turnOrder(false);
+  forgetSetting("taste-asked");
+  forgetTaste();
+  forgetHaving();
   clearLeftoverPhotos();
   reloadPlaces();
 }
