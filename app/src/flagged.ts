@@ -4,7 +4,7 @@ import type { HiddenPhoto } from "./account";
 // their author, but their files stay: someone may look again and find that the check was wrong. The
 // account knows them (`account.ts`), and the diary leaves them out (`places.ts`).
 
-export type Flagged = Pick<HiddenPhoto, "id" | "asked"> & { photo: string };
+export type Flagged = Pick<HiddenPhoto, "id" | "asked" | "decided"> & { photo: string };
 
 let flagged: Flagged[] = [];
 const listeners = new Set<() => void>();
