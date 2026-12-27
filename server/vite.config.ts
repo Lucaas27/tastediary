@@ -25,8 +25,8 @@ export default defineConfig({
 				},
 			},
 			{
-				// It is run by hand, and prints how it went.
-				files: ["try-voice/**"],
+				// They are run by hand, and print how it went.
+				files: ["try-order/**", "try-voice/**"],
 				rules: { "no-console": "off" },
 			},
 		],

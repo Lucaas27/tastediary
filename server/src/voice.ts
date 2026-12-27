@@ -1,18 +1,11 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { countUse, isOn, settle, tellOfLimits } from "./ai-limits.ts";
 import { askAI, mostItCosts, reader } from "./ai.ts";
-import type { Outcome } from "./ai.ts";
 import { notTooManyPages } from "./not-too-often.ts";
 import { noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
-import {
-	countVoice,
-	isVoiceOn,
-	settleVoice,
-	tellOfLimits,
-	tellOfNoCredit,
-} from "./voice-limits.ts";
-import type { Counted } from "./voice-limits.ts";
+import { byVoice } from "./voice-limits.ts";
 import { questionAbout, saidFrom, visitFrom } from "./voice-visit.ts";
 
 // "Log a visit by voice": the phone sends the words it heard, and gets the form filled in. Nothing of
@@ -25,7 +18,7 @@ export const voice = new Hono<SignedIn>();
  * Whether to show the microphone. It works without an account, so that the app can say that voice needs
  * one. It says nothing else, and reads only the settings.
  */
-voice.get("/voice", notTooManyPages, noStore, (c) => c.json({ on: isVoiceOn(c.env) }));
+voice.get("/voice", notTooManyPages, noStore, (c) => c.json({ on: isOn(byVoice, c.env) }));
 
 /** The most that may be sent, in letters that take three bytes each, fits well inside. */
 const largestBody = 48 * 1024;
@@ -35,7 +28,7 @@ voice.post(
 	noStore,
 	signedIn,
 	async (c, next) => {
-		if (!isVoiceOn(c.env)) {
+		if (!isOn(byVoice, c.env)) {
 			return c.json({ error: "off" }, 503);
 		}
 		const { success } = await c.env.VOICE_LIMIT.limit({ key: c.get("personId") });
@@ -51,18 +44,21 @@ voice.post(
 			return c.json({ error: "invalid_voice" }, 400);
 		}
 		const question = questionAbout(said);
-		const { counted, refused } = await countVoice(
+		const { counted, refused } = await countUse(
+			byVoice,
 			c.env,
 			c.get("personId"),
 			mostItCosts(reader, question),
 		);
 		if (refused) {
-			c.executionCtx.waitUntil(quietly(tellOfLimits(c.env, counted)));
+			c.executionCtx.waitUntil(quietly(tellOfLimits(byVoice, c.env, counted)));
 			return c.json({ error: refused }, 429);
 		}
 		const asked = askAI(c.env, reader, question);
 		// Also when the phone has hung up meanwhile.
-		c.executionCtx.waitUntil(asked.then((outcome) => quietly(settle(c.env, counted, outcome))));
+		c.executionCtx.waitUntil(
+			asked.then((outcome) => quietly(settle(byVoice, c.env, counted, outcome))),
+		);
 		const outcome = await asked;
 		const visit = "answer" in outcome ? visitFrom(outcome.answer, said) : undefined;
 		if (!visit) {
@@ -75,14 +71,6 @@ voice.post(
 		return c.json(visit);
 	},
 );
-
-async function settle(env: Cloudflare.Env, counted: Counted, outcome: Outcome) {
-	await settleVoice(env.DB, counted, outcome.spent);
-	if ("problem" in outcome && outcome.problem === "no_credit") {
-		await tellOfNoCredit(env, counted);
-	}
-	await tellOfLimits(env, counted);
-}
 
 /** The phone has its answer by now. If this fails, the call stays counted at the most it could cost. */
 const quietly = (work: Promise<void>) =>

@@ -17,6 +17,7 @@ Cloudflare keeps the address of each request on our own domain for up to 31 days
 | `/join#CODE` | Nothing. The code never leaves the phone | Allowed |
 | `/lists/…`, `/public/lists/ID/…`, `/people/…`, `/public/people/…`, `/diary/visits/…`, `/blocks/ID`, `/reports/ID`, `/photo-checks/ID/asked` | Random IDs of a list, person, visit, photo, comment or report, and which reaction | Allowed. They open nothing without a key, but show that one internet address asked about them, or blocked that person |
 | `/voice` | That this internet address logged a visit by voice, or asked whether it can. What was said is in the body | Allowed |
+| `/what-to-order` | That this internet address asked what to order, or whether it can. The menu and what someone likes are in the body | Allowed |
 | `/me/devices/ID` | The hash of a device's key, which can't be used to sign in | Allowed |
 | `/diary/changes?since=…`, `/lists/ID/entries?…`, `?v=…` on photos | A counter, random IDs, or the hash of a photo's name | Allowed |
 

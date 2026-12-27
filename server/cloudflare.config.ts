@@ -61,6 +61,17 @@ export default defineConfig(({ mode }) => {
 					namespace: isTest ? "2022" : "2021",
 					simple: { limit: 3, period: 60 },
 				}),
+				// "What should I order?" asks the same AI, with counts of its own: see src/order-limits.ts. 0 in
+				// any of the three switches it off for everyone. It has never been on. The owner agrees the
+				// numbers, and the words on the privacy page, before it is.
+				ORDER_A_DAY_EACH: bindings.text("0"),
+				ORDER_A_DAY_IN_ALL: bindings.text("0"),
+				ORDER_DOLLARS_A_MONTH: bindings.text("0"),
+				// For one person in a minute.
+				ORDER_LIMIT: bindings.rateLimit({
+					namespace: isTest ? "2024" : "2023",
+					simple: { limit: 3, period: 60 },
+				}),
 				// Which version is running, so that /health can say it.
 				VERSION: bindings.versionMetadata(),
 				// The oldest version of the app that still works. Read docs/old-versions.md before raising
