@@ -38,7 +38,13 @@ export type PhotosWait = { why: "new"; until: number } | { why: "reported" };
  * A photo that others can't see. It still waits for its check, couldn't be read, or was flagged. Then
  * its author may have asked us to look again.
  */
-export type HiddenPhoto = { id: string; why: "waiting" | "failed" | "flagged"; asked: boolean };
+export type HiddenPhoto = {
+  id: string;
+  why: "waiting" | "failed" | "flagged";
+  asked: boolean;
+  /** Someone looked again and kept it hidden, so there is nothing more to ask. Older servers don't say. */
+  decided?: boolean;
+};
 type Account = { key: string; profile: Profile };
 
 /** Why something about the account didn't work, in words for the person. */
@@ -352,6 +358,7 @@ const words: Record<string, string> = {
   rules_first: "Accept the Terms and Conditions to do this in public, then try again.",
   rules_changed: "The Terms and Conditions have just changed. Read them again, then accept them.",
   no_comment: "This comment isn’t there any more.",
+  photo_decided: "We’ve already looked at this photo again, so you can’t ask about it any more.",
 };
 
 export async function call(method: string, path: string, body?: object): Promise<unknown> {

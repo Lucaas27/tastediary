@@ -8,6 +8,9 @@ import { Text } from "./text";
 /** Nobody sees it, not even its author, so this can't point at it. */
 const flagged = (what: string) =>
   `We’ve hidden ${what} because it may contain nudity. If we got this wrong, you can ask us to look again.`;
+/** They can ask once. */
+const decidedOn = (what: string) =>
+  `We looked again at ${what} and decided to keep it hidden, because it may contain nudity.`;
 
 const words = {
   waiting: "This photo is being checked. Other people can’t see it yet.",
@@ -16,7 +19,7 @@ const words = {
 
 /** Tells someone why others can't see a photo of theirs, or why nobody can. They can ask about that. */
 export function HiddenPhoto({
-  hidden: { id, why, asked },
+  hidden: { id, why, asked, decided },
   what = "a photo from this visit",
   children,
 }: {
@@ -33,9 +36,9 @@ export function HiddenPhoto({
       {children}
       <View style={{ flex: 1 }}>
         <Text size={15} colour={colours.muted} style={{ lineHeight: 21 }}>
-          {why === "flagged" ? flagged(what) : words[why]}
+          {why !== "flagged" ? words[why] : decided ? decidedOn(what) : flagged(what)}
         </Text>
-        {why !== "flagged" ? null : asked ? (
+        {why !== "flagged" || decided ? null : asked ? (
           <Text size={15} weight={600} style={styles.asked}>
             You’ve asked us to look again.
           </Text>
