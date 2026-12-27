@@ -74,7 +74,7 @@ export function WantDetails({ want, onRemoved }: { want: Want; onRemoved: () => 
           </Pressable>
         </View>
       </ScrollView>
-      <PlaceActions place={want} />
+      <PlaceActions place={want} start={{ placeId: want.id }} />
     </>
   );
 }

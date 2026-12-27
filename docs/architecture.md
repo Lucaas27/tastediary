@@ -88,6 +88,18 @@ npx cf d1 query b1394878-f347-4886-b7c2-0fd716cec4f5 --sql "SELECT period, used 
 
 `npm run try-voice` there asks the real AI about made-up visits and says how many it got right and what it cost, about a cent. It uses `app/src/phone-match.ts` for the phone's half of the work, so the app's packages must be installed, and your own Cloudflare sign-in. `TRY_PHONE` names that file somewhere else. It never runs by itself. See [the decision](adr/2026-12-26-deepseek-on-cloudflare-reads-spoken-visits.md).
 
+## Where should I eat?
+
+Everything is worked out on the phone, by rules. No AI is asked, and what someone says to it isn't sent.
+
+- `app/src/where-to-eat.ts` finds the ideas and their order, in plain functions. `app/src/eat-words.ts` says why each one is there. `app/src/food-kinds.ts` knows the kind of food of a place, from the place files or its name, and of a dish. `app/src/eat-said.ts` finds the town, the people and the kind of food in what was said.
+- **They come from** the diary, places to try, the lists this phone has already read, scores in public lists, and the place files. Without an account or signal, whatever is on the phone is used.
+- **The order:** places with a score, highest first; then places to try that nobody scored; then places nearby of a kind that someone likes. The score is that of the people eating, else of the others they share a list with, else the public one. One in every three is somewhere none of those eating has been, while there is one.
+- **Below 6 of 10 is never an idea,** whosever score it is: an average, somebody eating's own average, or the latest visit. Nor is a place where every dish they rated is "Not again", or one that is nearly all something they never eat. It never says that a place suits a diet.
+- **"You like ramen"** takes two good visits, and twice as many good as bad ones, or their own word in "Your taste". A kind of place, such as Coffee, takes three.
+- **"Nobody has reviewed this place here yet"** shows only when the phone has every public score of that town.
+- **The server hears** only the middle of a town from our list, once for each town while the screen is open (`app/src/ui/eat-places.ts`). The name and address of a place come from the place files, before what the scores say.
+
 ## What should I order?
 
 The owner agreed its words and limits on 27 December 2026, and it has been on since that day. The app shows its button only while the server says that it is on (`app/src/order.ts`).

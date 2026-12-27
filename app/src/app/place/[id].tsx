@@ -123,7 +123,7 @@ function PlaceDetails({ place }: { place: Place }) {
           </View>
         </View>
       </ScrollView>
-      <PlaceActions place={place} />
+      <PlaceActions place={place} start={{ placeId: place.id }} />
     </>
   );
 }

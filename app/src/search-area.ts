@@ -16,7 +16,7 @@ import type { Position } from "./squares";
 export const manchester: Position = { longitude: -2.2426, latitude: 53.4808 };
 
 /** `rough` when the phone may be far out, as it is with Precise Location turned off. */
-type Whereabouts = Position & { rough: boolean };
+export type Whereabouts = Position & { rough: boolean };
 
 export type Area = {
   around: "you" | "chosen" | "shared" | "photos" | "said" | "Manchester";
@@ -112,7 +112,7 @@ export type LocationState = "finding" | "ask" | "on" | "off" | "failed";
 type Found = { location: LocationState; area: Area };
 
 /** Where the phone is, if that is allowed. Asks only when told to. */
-export async function whereAllowed(ask = false): Promise<Position | undefined> {
+export async function whereAllowed(ask = false): Promise<Whereabouts | undefined> {
   try {
     const { granted } = await (ask
       ? requestForegroundPermissionsAsync()
@@ -120,6 +120,15 @@ export async function whereAllowed(ask = false): Promise<Position | undefined> {
     return granted ? await whereYouAre() : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** Whether the phone lets the app know where it is. Never asks. */
+export async function mayLocate() {
+  try {
+    return (await getForegroundPermissionsAsync()).granted;
+  } catch {
+    return false;
   }
 }
 

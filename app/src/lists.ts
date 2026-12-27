@@ -12,9 +12,10 @@ import {
 import { isFlagged } from "./flagged";
 import { db } from "./db";
 import { isListOf, isPlace, isRecord, isVisit, type SavedPlace, type SavedVisit } from "./records";
-import type { Kind } from "./places";
+import { type Kind, kinds } from "./places";
 import { serverAddress } from "./server";
 import type { Town } from "./towns";
+import type { PublicScore, PublicScores } from "./where-to-eat";
 
 // Lists live on the server, which decides who sees what. This file asks for them, and keeps the last
 // answer so that they can be read without signal. Changing one needs signal, except for which lists
@@ -415,6 +416,59 @@ const isDish = (dish: unknown): dish is { name: string; people: number } =>
 export async function findDishes(overtureId: string) {
   const answer = await ask("POST", "/public/dishes", { place: overtureId });
   return isRecord(answer) && Array.isArray(answer.dishes) ? answer.dishes.filter(isDish) : [];
+}
+
+const isWithin = (value: unknown, least: number, most: number): value is number =>
+  typeof value === "number" && value >= least && value <= most;
+
+/** One place with a score, or nothing when any part of it can't be right. */
+function scoreFrom(one: unknown): PublicScore[] {
+  if (!isRecord(one) || !isRecord(one.position)) return [];
+  const { overtureId, name, address, score, people } = one;
+  const { latitude, longitude } = one.position;
+  const kind = kinds.find((each) => each === one.kind);
+  if (
+    !kind ||
+    typeof overtureId !== "string" ||
+    !overtureId ||
+    typeof name !== "string" ||
+    !name.trim() ||
+    !isWithin(latitude, -90, 90) ||
+    !isWithin(longitude, -180, 180) ||
+    !isWithin(score, 1, 10) ||
+    !isWithin(people, 1, Number.MAX_SAFE_INTEGER)
+  ) {
+    return [];
+  }
+  return [
+    {
+      overtureId,
+      name,
+      kind,
+      // Left out when people don't agree on one.
+      address: typeof address === "string" && address ? address : undefined,
+      position: { latitude, longitude },
+      score,
+      people,
+    },
+  ];
+}
+
+/**
+ * The best places around a town by what people in public lists gave them, each with at least three people.
+ * Like those lists, they are never kept on the phone. Never says who.
+ */
+export async function findPublicScores({ latitude, longitude, km }: Town): Promise<PublicScores> {
+  const answer = await ask("POST", "/public/places/scores", { latitude, longitude, km });
+  if (!isRecord(answer) || !Array.isArray(answer.places)) {
+    throw new Error("The scores can't be read");
+  }
+  return {
+    places: answer.places.flatMap(scoreFrom),
+    more: answer.more !== false,
+    middle: { latitude, longitude },
+    metres: km * 1000,
+  };
 }
 
 const isMonth = (value: unknown): value is string =>

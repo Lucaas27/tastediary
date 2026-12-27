@@ -385,8 +385,15 @@ export function ukPlacesWithin(
     .map(({ row }) => placeOf(row, middle));
 }
 
-/** A place from the area last searched or shown on a map. */
+/** A real place that was opened from somewhere else than a search or a map, until the app closes. */
+let lastOpened: UkPlace | undefined;
+export function noteOpened({ overtureId, position, ...place }: PlaceInfo) {
+  if (overtureId && position) lastOpened = { ...place, overtureId, position, metresAway: 0 };
+}
+
+/** A place from the area last searched or shown on a map, or the one that was just opened. */
 export function recentUkPlace(id: string): UkPlace | undefined {
+  if (lastOpened?.overtureId === id) return lastOpened;
   const place = [...opened.values()].flat().find(({ row }) => row[0] === id);
   return place && placeOf(place.row, { longitude: place.row[4], latitude: place.row[5] });
 }

@@ -86,6 +86,8 @@ function Screens() {
         <Stack.Screen name="search" options={{ animation: "fade" }} />
         <Stack.Screen name="log" options={{ presentation: "modal" }} />
         <Stack.Screen name="order" options={{ presentation: "modal" }} />
+        <Stack.Screen name="where-to-eat" />
+        <Stack.Screen name="idea" />
         <Stack.Screen name="my-taste" options={{ presentation: "modal" }} />
         <Stack.Screen name="visit/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="want" options={{ presentation: "modal" }} />

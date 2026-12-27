@@ -1,0 +1,501 @@
+import { reasonFor } from "../src/eat-words";
+import { foodsOf } from "../src/food-kinds";
+import type { SharedList } from "../src/lists";
+import type { Kind, Place, Visit, Want } from "../src/places";
+import type { Food, PlaceRow } from "../src/squares";
+import {
+  type Asked,
+  fanciesHere,
+  findIdeas,
+  type PublicScores,
+  type Shared,
+  sharedIn,
+  sharersIn,
+  withSomewhereNew,
+} from "../src/where-to-eat";
+
+const here = { latitude: 53.7974, longitude: -1.5438 };
+const today = "2026-12-27";
+/** So many metres north of here. */
+const north = (metres: number) => ({ ...here, latitude: here.latitude + metres / 111_195 });
+const info = (name: string, metres: number, kind: Kind = "Restaurant") => ({
+  name,
+  kind,
+  overtureId: `uk-${name}`,
+  address: `1 ${name} Road, Leeds`,
+  position: north(metres),
+});
+type Extra = Partial<Pick<Visit, "dishes" | "dishRatings" | "visitedOn">>;
+const visit = (score: number, extra: Extra = {}): Visit => ({
+  id: String(Math.random()),
+  visitedOn: "2026-12-20",
+  score,
+  dishes: [],
+  dishRatings: [],
+  people: [],
+  noteShared: false,
+  photos: [],
+  lists: [],
+  ...extra,
+});
+function been(name: string, metres: number, visits: Visit[], kind?: Kind): Place {
+  const total = visits.reduce((sum, { score }) => sum + score, 0);
+  return {
+    ...info(name, metres, kind),
+    id: `my-${name}`,
+    sharesName: false,
+    score: Math.round((total / visits.length) * 10) / 10,
+    visits: visits as Place["visits"],
+  };
+}
+const want = (name: string, metres: number): Want => ({
+  ...info(name, metres),
+  id: `my-${name}`,
+  sharesName: false,
+  lists: [],
+});
+let entries = 0;
+const shares = (personId: string, name: string, metres: number, score?: number): Shared => ({
+  id: `entry-${++entries}`,
+  personId,
+  listId: "list",
+  addedAt: 1,
+  place: info(name, metres),
+  ...(score !== undefined && {
+    visit: { visitedOn: "2026-12-01", score, dishes: [], photos: [] },
+  }),
+  comments: [],
+  reactions: [],
+});
+const row = (name: string, metres: number, food?: Food, kind: Kind = "Restaurant"): PlaceRow => [
+  `uk-${name}`,
+  name,
+  kind,
+  `1 ${name} Road, Leeds`,
+  here.longitude,
+  north(metres).latitude,
+  0.9,
+  food,
+];
+const open = (scores: [string, number, number, number][], more = false): PublicScores => ({
+  places: scores.map(([name, metres, score, people]) => ({ ...info(name, metres), score, people })),
+  more,
+  middle: here,
+  metres: 5000,
+});
+const names: Record<string, string> = { ana: "Ana", sam: "Sam", tom: "Tom" };
+const ideas = (asked: Partial<Asked>) =>
+  findIdeas({
+    here,
+    metres: 3000,
+    places: [],
+    wants: [],
+    shared: [],
+    eating: [],
+    rows: [],
+    ...asked,
+  });
+const lines = (asked: Partial<Asked>) =>
+  ideas(asked).map(
+    (idea) =>
+      `${idea.place.name} ${idea.score?.value ?? "-"}: ${reasonFor(idea, (id) => names[id]!, today)}`,
+  );
+const ramenFan = [
+  been("Broth One", 9000, [visit(9, { dishes: ["Miso ramen"] })]),
+  been("Broth Two", 9000, [visit(8, { dishes: ["Tonkotsu ramen"] })]),
+];
+
+describe("the order", () => {
+  it("has the highest score first, whoever's it is, and says whose", () => {
+    expect(
+      lines({
+        places: [been("Mine", 300, [visit(8)])],
+        shared: [
+          shares("ana", "Mine", 300, 10),
+          shares("ana", "Theirs", 400, 9),
+          shares("sam", "Theirs", 400, 8),
+          shares("ana", "Hers", 500, 8.2),
+        ],
+        wants: [want("Hers", 500), want("Wanted", 100)],
+        publicScores: open([
+          ["Theirs", 400, 10, 5],
+          ["Open", 200, 8.8, 6],
+        ]),
+      }),
+    ).toEqual([
+      "Open 8.8: The average from 6 people in public lists.",
+      "Theirs 8.5: Ana gave it 9 and Sam gave it 8.",
+      "Hers 8.2: Ana gave it 8.2, and you want to try it.",
+      "Mine 8: You gave it 8.",
+      "Wanted -: You want to try it.",
+    ]);
+  });
+
+  it("puts places that nobody scored after them, and then kinds they like", () => {
+    expect(
+      lines({
+        places: [been("Mine", 300, [visit(7)]), ...ramenFan],
+        wants: [want("Wanted", 100)],
+        rows: [row("Noodle Yard", 600, "ramen"), row("Grill", 10, "greek")],
+        publicScores: open([]),
+      }),
+    ).toEqual([
+      "Mine 7: You gave it 7.",
+      "Wanted -: You want to try it.",
+      "Noodle Yard -: You like ramen. Nobody has reviewed this place here yet.",
+    ]);
+  });
+
+  it("has somewhere new in every three, in the order of their scores", () => {
+    const places = [9.9, 9.8, 9.7, 9.6, 9.5].map((score, at) =>
+      been(`Mine ${at}`, 300, [visit(score)]),
+    );
+    const found = ideas({
+      places,
+      publicScores: open([
+        ["Low", 100, 7, 3],
+        ["High", 200, 8, 3],
+      ]),
+    });
+    expect(found.map(({ place }) => place.name)).toEqual([
+      "Mine 0",
+      "Mine 1",
+      "High",
+      "Mine 2",
+      "Mine 3",
+      "Low",
+      "Mine 4",
+    ]);
+    expect(ideas({ places })).toHaveLength(5);
+  });
+
+  it("keeps every idea once", () => {
+    const some = [1, 0, 0, 0, 1, 1, 0, 0].map((isNew, id) => ({ id, isNew: isNew === 1 }));
+    expect(
+      withSomewhereNew(some)
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+});
+
+it("takes a place's details from the place files, not from the answer", () => {
+  const [place] = open([["Bl*** Swan", 5000, 9, 4]]).places;
+  const rows = [row("Black Swan", 200)];
+  const publicScores = {
+    ...open([]),
+    places: [{ ...place!, overtureId: rows[0]![0], address: undefined }],
+  };
+  expect(ideas({ rows, publicScores })).toMatchObject([
+    { place: { name: "Black Swan", address: "1 Black Swan Road, Leeds" }, score: { value: 9 } },
+  ]);
+});
+
+describe("what is never an idea", () => {
+  it("is a place with a low score, from any of them", () => {
+    const rows = ["Mine", "Hers", "Open", "Sorry"].map((name) => row(name, 300, "ramen"));
+    expect(
+      lines({
+        places: [
+          ...ramenFan,
+          been("Mine", 300, [visit(5.9)]),
+          // Fine on the whole, but not the last time.
+          been("Sorry", 300, [visit(3), visit(10), visit(10)]),
+        ],
+        shared: [shares("ana", "Hers", 300, 5), shares("ana", "Mine", 300, 10)],
+        wants: [want("Hers", 300)],
+        publicScores: open([
+          ["Open", 300, 5.5, 9],
+          ["Hers", 300, 9, 9],
+        ]),
+        rows,
+      }),
+    ).toEqual([]);
+  });
+
+  it("is a place where every dish they rated was “Not again”", () => {
+    const dishRatings = [{ dish: "Soup", rating: "not-again" as const }];
+    const place = been("Mine", 300, [visit(8, { dishes: ["Soup"], dishRatings })]);
+    expect(ideas({ places: [place] })).toEqual([]);
+  });
+
+  it("is one that somebody eating scored low, however good the average", () => {
+    const places = [been("Mine", 300, [visit(10)])];
+    const shared = [shares("ana", "Mine", 300, 4)];
+    expect(ideas({ places, shared, eating: ["ana"] })).toEqual([]);
+    expect(ideas({ places, shared })).toHaveLength(1);
+  });
+
+  it("is a kind of food that they never eat", () => {
+    const asked = {
+      taste: { loves: ["steak"], notKeen: [], neverEats: ["meat", "fish", "shellfish"] },
+      publicScores: open([
+        ["Oak Steakhouse", 100, 9, 4],
+        ["Thai Corner", 100, 8, 4],
+        ["Burger Barn", 100, 7, 4],
+      ]),
+      rows: [row("Rump", 100, "steak")],
+    };
+    expect(ideas(asked).map(({ place }) => place.name)).toEqual(["Thai Corner", "Burger Barn"]);
+    expect(
+      fanciesHere({ here, metres: 3000, places: [], wants: [], shared: [], ...asked }),
+    ).not.toContainEqual({ food: "steak" });
+  });
+
+  it("is too far away, or has no place on the map", () => {
+    const nowhere = { ...been("Somewhere", 0, [visit(9)]), position: undefined };
+    expect(ideas({ places: [been("Far", 3100, [visit(9)]), nowhere] })).toEqual([]);
+  });
+});
+
+describe("what someone likes", () => {
+  const noodles = [row("Noodle Yard", 600, "ramen")];
+  const likes = (asked: Partial<Asked>) =>
+    lines({ rows: noodles, publicScores: open([]), ...asked });
+
+  it("takes more than one visit, and more good ones than bad", () => {
+    expect(likes({ places: ramenFan.slice(0, 1) })).toEqual([]);
+    expect(likes({ places: ramenFan })).toHaveLength(1);
+    const poor = been("Bad Broth", 9000, [
+      visit(3, { dishes: ["Ramen"] }),
+      visit(4, { dishes: ["Ramen"] }),
+    ]);
+    expect(likes({ places: [...ramenFan, poor] })).toEqual([]);
+  });
+
+  it("counts a loved dish, and what they said themselves", () => {
+    const loved = { dishes: ["Ramen"], dishRatings: [{ dish: "Ramen", rating: "loved" as const }] };
+    const love = "Noodle Yard -: You love ramen. Nobody has reviewed this place here yet.";
+    expect(likes({ places: [been("Broth", 9000, [visit(7, loved), visit(7, loved)])] })).toEqual([
+      love,
+    ]);
+    expect(likes({ taste: { loves: ["ramen"], notKeen: [], neverEats: [] } })).toEqual([love]);
+    expect(
+      likes({ places: ramenFan, taste: { loves: [], notKeen: ["ramen"], neverEats: [] } }),
+    ).toEqual([]);
+  });
+
+  it("never says that nobody has reviewed it when we can't know", () => {
+    const line = "Noodle Yard -: You like ramen. We don’t know of a review of this place yet.";
+    expect(likes({ places: ramenFan, publicScores: undefined })).toEqual([line]);
+    expect(likes({ places: ramenFan, publicScores: open([], true) })).toEqual([line]);
+  });
+
+  it("isn't needed for a kind they picked", () => {
+    expect(likes({ fancy: { food: "ramen" } })).toEqual([
+      "Noodle Yard -: Nobody has reviewed this place here yet.",
+    ]);
+    expect(likes({ fancy: { food: "thai" } })).toEqual([]);
+  });
+
+  it("calls it what they had or said", () => {
+    const line = (words: string) =>
+      `Noodle Yard -: You ${words}. Nobody has reviewed this place here yet.`;
+    expect(likes({ taste: { loves: ["Noodles"], notKeen: [], neverEats: [] } })).toEqual([
+      line("love noodles"),
+    ]);
+    // The files say only that these have one or the other.
+    const places = ["Wok A", "Wok B"].map((name) => been(name, 900, [visit(8)]));
+    const rows = [...noodles, row("Wok A", 900, "ramen"), row("Wok B", 900, "ramen")];
+    expect(likes({ places, rows })).toContain(line("like ramen and noodles"));
+  });
+
+  it("finds a narrower kind under a wider one, with its own name", () => {
+    const rows = [
+      ...noodles,
+      row("Roll House", 700, "sushi"),
+      row("Izakaya One", 800, "japanese"),
+      row("Tapas Bar", 100, "tapas"),
+    ];
+    const found = ideas({ rows, fancy: { food: "japanese" } });
+    expect(found.map(({ fancy }) => fancy)).toEqual([
+      { food: "ramen" },
+      { food: "sushi" },
+      { food: "japanese" },
+    ]);
+    expect(ideas({ rows, fancy: { food: "sushi" } })).toHaveLength(1);
+    const around = { here, metres: 3000, places: [], wants: [], shared: [] };
+    expect(fanciesHere({ ...around, rows: rows.slice(0, 2) })).toContainEqual({ food: "japanese" });
+    expect(fanciesHere({ ...around, rows: rows.slice(3) })).not.toContainEqual({ food: "spanish" });
+    const never = { loves: [], notKeen: [], neverEats: ["Japanese food"] };
+    expect(ideas({ rows, fancy: { food: "sushi" }, taste: never })).toEqual([]);
+  });
+
+  it("keeps a place of theirs with no known food only for a dish they had there", () => {
+    const places = [
+      been("Corner", 300, [visit(8, { dishes: ["Miso ramen"] })]),
+      been("Unknown", 300, [visit(9, { dishes: ["Soup"] })]),
+      been("The Swan", 300, [visit(9, { dishes: ["Ramen"] })], "Pub or bar"),
+    ];
+    expect(ideas({ places, fancy: { food: "ramen" } }).map(({ place }) => place.name)).toEqual([
+      "Corner",
+    ]);
+  });
+
+  it("copes with a food that this version doesn't know", () => {
+    const odd: PlaceRow = [...row("Odd Place", 100)];
+    odd[7] = "klingon";
+    expect(ideas({ rows: [odd], publicScores: open([["Odd Place", 100, 9, 3]]) })).toMatchObject([
+      { fancy: { kind: "Restaurant" } },
+    ]);
+  });
+
+  it("works with files from before kinds of food", () => {
+    expect(
+      likes({ places: ramenFan, rows: [row("Tokyo Ramen", 50), row("Corner", 50)] }),
+    ).toHaveLength(1);
+  });
+});
+
+describe("a group", () => {
+  it("has the average of those who scored it, and says for whom it is new", () => {
+    expect(
+      lines({
+        eating: ["ana", "sam"],
+        places: [been("Spice House", 300, [visit(9)]), been("Corner Curry", 300, [visit(8)])],
+        shared: [
+          shares("ana", "Corner Curry", 300, 9),
+          shares("tom", "Corner Curry", 300, 1),
+          shares("sam", "Saffron Room", 300),
+          shares("tom", "Toms", 300, 7),
+        ],
+        wants: [want("Saffron Room", 300)],
+      }),
+    ).toEqual([
+      "Spice House 9: You gave it 9. New for Ana and Sam.",
+      "Corner Curry 8.5: You gave it 8 and Ana gave it 9. New for Sam.",
+      "Toms 7: Tom gave it 7.",
+      "Saffron Room -: You and Sam both want to try it.",
+    ]);
+  });
+
+  it("says who likes a kind, the most of them first", () => {
+    const ate = (who: string, dish: string) => {
+      const entry = shares(who, `Far ${dish}`, 9000, 9);
+      return { ...entry, visit: { ...entry.visit!, dishes: [dish] } };
+    };
+    expect(
+      lines({
+        eating: ["ana", "sam"],
+        places: ramenFan,
+        shared: [
+          ate("ana", "Ramen"),
+          ate("ana", "Black ramen"),
+          ate("sam", "Ramen"),
+          ate("sam", "White ramen"),
+          ate("sam", "Pizza"),
+          ate("sam", "Pizza bianca"),
+        ],
+        rows: [row("Pizza Place", 10, "pizza"), row("Noodle Yard", 600, "ramen")],
+        publicScores: open([]),
+      }),
+    ).toEqual([
+      "Noodle Yard -: You all like ramen. Nobody has reviewed this place here yet.",
+      "Pizza Place -: Sam likes pizza. Nobody has reviewed this place here yet.",
+    ]);
+  });
+});
+
+describe("the words", () => {
+  const mine = (visits: Visit[]) => lines({ places: [been("Mine", 300, visits)] })[0];
+  it("say how long ago it was, or which dish they loved", () => {
+    const loved = {
+      dishes: ["Cardamom bun"],
+      dishRatings: [{ dish: "Cardamom bun", rating: "loved" as const }],
+    };
+    expect(mine([visit(8, loved)])).toBe("Mine 8: You gave it 8, and loved the cardamom bun.");
+    expect(mine([visit(9, { visitedOn: "2026-06-11" })])).toBe(
+      "Mine 9: You gave it 9, and haven’t been since June.",
+    );
+    expect(mine([visit(9, { visitedOn: "2025-06-11" })])).toBe(
+      "Mine 9: You gave it 9, and haven’t been since June 2025.",
+    );
+    expect(mine([visit(9), visit(8)])).toBe("Mine 8.5: You gave it 8.5 on average.");
+  });
+
+  it("tell a Thai curry from an Indian one", () => {
+    expect(foodsOf("Lamb curry")).toEqual(["indian"]);
+    expect(foodsOf("Thai green curry")).toEqual(["thai"]);
+    expect(foodsOf("Katsu curry")).toEqual(["japanese"]);
+    expect(foodsOf("Chicken pie")).toEqual([]);
+  });
+});
+
+it("offers the kinds that are here, with the liked ones near the start", () => {
+  const rows = [
+    row("A", 10, "greek"),
+    row("B", 20, "greek"),
+    row("C", 30, "ramen"),
+    row("D", 30, "pizza"),
+    row("E", 9000, "thai"),
+  ];
+  const found = fanciesHere({
+    here,
+    metres: 3000,
+    places: ramenFan,
+    wants: [],
+    shared: [shares("ana", "Tandoori Nights", 50, 9)],
+    rows,
+  });
+  expect(found.map((one) => ("food" in one ? one.food : one.kind))).toEqual([
+    "Coffee",
+    "ramen",
+    "greek",
+    "pizza",
+    "Restaurant",
+    "Pub or bar",
+    "Bakery",
+    "Takeaway",
+    "indian",
+  ]);
+});
+
+it("counts only people who joined a list that is shared, and each thing once", () => {
+  const member = (id: string, joined = true) => ({
+    id,
+    name: names[id] ?? "Me",
+    photo: null,
+    joined,
+  });
+  const list = (id: string, audience: SharedList["audience"], ids: string[]): SharedList => ({
+    id,
+    name: id,
+    audience,
+    ownerId: "me",
+    news: 0,
+    people: [member("me"), ...ids.map((one) => member(one)), member("tom", false)],
+  });
+  const lists = [
+    list("a", "people", ["sam", "ana"]),
+    list("b", "public", ["ana"]),
+    list("c", "me", ["ana"]),
+  ];
+  const sharers = sharersIn(lists, "me");
+  expect(sharers.map(({ person, lists: count }) => [person.name, count])).toEqual([
+    ["Ana", 2],
+    ["Sam", 1],
+  ]);
+  const { listId: _, ...one } = shares("ana", "X", 1, 9);
+  const others = [one, { ...one, personId: "tom" }, { ...one, personId: "me" }];
+  expect(sharedIn(lists, sharers, () => ({ entries: others }))).toHaveLength(1);
+});
+
+it("is quick with a very large diary", () => {
+  const dishes = ["Ramen", "Lamb biryani", "Flat white", "Pizza", "Soup"];
+  const places = Array.from({ length: 1350 }, (_, at) =>
+    been(
+      `Place ${at}`,
+      at * 2,
+      Array.from({ length: 4 }, (__, one) =>
+        visit(6 + ((at + one) % 5), { dishes: [dishes[(at + one) % 5]!] }),
+      ),
+    ),
+  );
+  const foods: Food[] = ["ramen", "indian", "pizza", "thai"];
+  const rows = Array.from({ length: 12_000 }, (_, at) => row(`Real ${at}`, at / 4, foods[at % 9]));
+  const from = performance.now();
+  expect(ideas({ places, rows }).length).toBeGreaterThan(1000);
+  const took = performance.now() - from;
+  // Far more than it takes, so that a busy computer passes too.
+  expect(took).toBeLessThan(1500);
+});
