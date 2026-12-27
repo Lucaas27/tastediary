@@ -193,20 +193,19 @@ it("says who was there, offering the people from earlier visits first", async ()
   await press("Log a visit");
   await press("8");
   await press("With, Add people");
-  const person = (name: string) => screen.getByRole("checkbox", { name });
-  await fireEvent.press(person("Priya"));
-  const name = screen.getByLabelText("Add a name");
+  await press("Priya");
+  const name = screen.getByLabelText("Find or add a name");
   await fireEvent.changeText(name, "Sam");
   await fireEvent(name, "submitEditing", { nativeEvent: { text: "Sam" } });
-  expect(person("Sam")).toBeChecked();
+  expect(screen.getByRole("button", { name: "Remove Sam" })).toBeOnTheScreen();
   // The same person, however it's typed, and Done counts as adding.
   await fireEvent.changeText(name, " alex ");
   await press("Done");
   await press("With, Priya, Sam, Alex");
-  await fireEvent.press(person("Sam"));
+  await press("Remove Sam");
   await press("Done");
   await press("Save visit");
-  expect(await screen.findByText("With Priya and Alex")).toBeOnTheScreen();
+  expect(await screen.findByRole("button", { name: "With Priya and Alex" })).toBeOnTheScreen();
 });
 
 it("changes a visit, starting from everything it has", async () => {

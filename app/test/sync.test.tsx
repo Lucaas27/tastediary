@@ -1547,6 +1547,67 @@ describe("lists", () => {
     expect([...server.rows.values()][0]!.body.noteShared).toBeUndefined();
   });
 
+  describe("with someone who was there", () => {
+    const ana = { id: "ana-1", name: "Ana", agreement: "key" };
+    const tom = { id: "tom-1", name: "Tom", agreement: "other-key" };
+    const edit = { score: 5, removedPhotos: [], newPhotos: [] };
+    const inAccount = () => [...server.rows.values()][0]!.body;
+
+    it("goes to the account and to the person's other phone", async () => {
+      const [one, two] = [newPhone("sam"), newPhone("sam")];
+      one.saveVisit({ place: cafe, score: 5, people: ["Ana", "Mum"], tagged: [ana] });
+      await one.sync();
+      await two.sync();
+      expect(inAccount().sharedWith).toEqual([ana]);
+      expect(visits(two)[0]!.sharedWith).toEqual([ana]);
+    });
+
+    it("says nothing of it when nobody is tagged", async () => {
+      const phone = newPhone("sam");
+      phone.saveVisit({ place: cafe, score: 5, people: ["Mum"] });
+      await phone.sync();
+      expect(inAccount()).not.toHaveProperty("sharedWith");
+    });
+
+    it("stays while the name does, and ends when it is taken off", async () => {
+      const phone = newPhone("sam");
+      phone.saveVisit({ place: cafe, score: 5, people: ["Ana"], tagged: [ana] });
+      const { id } = visits(phone)[0]!;
+      phone.changeVisit(id, { ...edit, score: 6, people: ["Ana", "Tom"], tagged: [tom] });
+      await phone.sync();
+      expect(inAccount().sharedWith).toEqual([ana, tom]);
+      phone.changeVisit(id, { ...edit, people: ["Tom"] });
+      await phone.sync();
+      expect(inAccount().sharedWith).toEqual([tom]);
+      phone.changeVisit(id, { ...edit, people: [] });
+      await phone.sync();
+      expect(inAccount()).not.toHaveProperty("sharedWith");
+    });
+
+    it("doesn't come back from a form that was open while another phone ended it", async () => {
+      const [one, two] = [newPhone("sam"), newPhone("sam")];
+      one.saveVisit({ place: cafe, score: 5, people: ["Ana"], tagged: [ana] });
+      await one.sync();
+      await two.sync();
+      const { id } = visits(one)[0]!;
+      two.changeVisit(id, { ...edit, people: [] });
+      await two.sync();
+      await one.sync();
+      one.changeVisit(id, { ...edit, score: 9, people: ["Ana"] });
+      await one.sync();
+      expect(inAccount()).not.toHaveProperty("sharedWith");
+    });
+
+    it("isn't passed to the next person's account", async () => {
+      const phone = newPhone("priya");
+      phone.saveVisit({ place: cafe, score: 5, people: ["Ana"], tagged: [ana] });
+      phone.setAccountHere({ personId: "sam", seen: 7 });
+      await phone.sync();
+      expect(inAccount()).toMatchObject({ people: ["Ana"] });
+      expect(inAccount()).not.toHaveProperty("sharedWith");
+    });
+  });
+
   it("doesn't put a visit back in a list that another phone took it out of", async () => {
     const [one, two] = [newPhone("sam"), newPhone("sam")];
     one.saveVisit({ place: cafe, score: 5, lists: ["us"] });

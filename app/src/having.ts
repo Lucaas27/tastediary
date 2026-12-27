@@ -121,11 +121,13 @@ export const formFor = ({
   dishes,
   day,
   people = [],
-}: Having & { people?: string[] }): WrittenVisit => ({
+  guessed,
+}: Having & Pick<Partial<WrittenVisit>, "people" | "guessed">): WrittenVisit => ({
   dishes,
   price: "",
   visitedOn: day,
   people,
+  ...(guessed?.length && { guessed }),
   note: "",
   ticked: [],
   photos: [],

@@ -4,22 +4,31 @@ import { useEffect } from "react";
 import { AccountProblem, call, readAccount, useProfile, whenAccountChanges } from "./account";
 import { entryKey } from "./list-places";
 import { refreshLists } from "./lists";
+import { refreshMeals } from "./meals";
 import { isRecord } from "./records";
 import { forgetSetting, readSetting, saveSetting } from "./settings";
 
 // Notifications. This phone keeps which ones it wants, and tells the server where Apple can find it.
 // The server decides who hears about what.
 
-export type Wanted = { invitations: boolean; comments: boolean; reactions: boolean };
+export type Wanted = {
+  invitations: boolean;
+  comments: boolean;
+  reactions: boolean;
+  meals: boolean;
+};
 const wantsAny = (wanted: Wanted) => Object.values(wanted).includes(true);
 
 export function readWanted(): Wanted {
   const saved = parse(readSetting("notices"));
-  return {
+  const before = {
     invitations: saved.invitations === true,
     comments: saved.comments === true,
     reactions: saved.reactions === true,
   };
+  // Whoever chose before there were meals gets those too, unless they wanted nothing.
+  const meals = saved.meals ?? Object.values(before).includes(true);
+  return { ...before, meals: meals === true };
 }
 
 /** Nothing for one that is damaged, so that all are off and can be chosen again. */
@@ -105,7 +114,9 @@ export function useNotices() {
   useEffect(() => {
     refreshDevice().catch(quietly);
     const arrived = Notifications.addNotificationReceivedListener(() => {
-      if (readAccount()) refreshLists().catch(quietly);
+      if (!readAccount()) return;
+      refreshLists().catch(quietly);
+      refreshMeals().catch(quietly);
     });
     return () => arrived.remove();
   }, []);
@@ -115,7 +126,14 @@ export function useNotices() {
     // Otherwise the next start would open it again.
     Notifications.clearLastNotificationResponse();
     const about: unknown = tapped.notification.request.content.data;
-    if (!me || !isRecord(about) || typeof about.list !== "string") return;
+    if (!me || !isRecord(about)) return;
+    if (about.kind === "meals") {
+      const { person, visit } = about;
+      if (typeof person === "string" && typeof visit === "string")
+        router.push({ pathname: "/meal/[person]/[visit]", params: { person, visit } });
+      return;
+    }
+    if (typeof about.list !== "string") return;
     if (about.kind === "invitations") {
       router.navigate("/lists");
     } else if (typeof about.person === "string" && typeof about.entry === "string") {

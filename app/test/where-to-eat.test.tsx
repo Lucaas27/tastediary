@@ -25,7 +25,7 @@ const info = (name: string, metres: number, kind: Kind = "Restaurant") => ({
   address: `1 ${name} Road, Leeds`,
   position: north(metres),
 });
-type Extra = Partial<Pick<Visit, "dishes" | "dishRatings" | "visitedOn">>;
+type Extra = Partial<Pick<Visit, "dishes" | "dishRatings" | "people" | "visitedOn">>;
 const visit = (score: number, extra: Extra = {}): Visit => ({
   id: String(Math.random()),
   visitedOn: "2026-12-20",
@@ -368,6 +368,22 @@ describe("a group", () => {
     ]);
   });
 
+  it("isn't new for someone your diary says was there, by any name they have in it", () => {
+    expect(
+      lines({
+        eating: ["ana", "sam"],
+        diaryNames: new Map([["ana", ["Ana", "Annie"]]]),
+        places: [
+          been("Spice House", 300, [visit(9), visit(9, { people: ["annie "] })]),
+          been("Corner Curry", 300, [visit(8, { people: ["Tom"] })]),
+        ],
+      }),
+    ).toEqual([
+      "Spice House 9: You gave it 9. New for Sam.",
+      "Corner Curry 8: You gave it 8. New for Ana and Sam.",
+    ]);
+  });
+
   it("says who likes a kind, the most of them first", () => {
     const ate = (who: string, dish: string) => {
       const entry = shares(who, `Far ${dish}`, 9000, 9);
@@ -418,6 +434,90 @@ describe("the words", () => {
     expect(foodsOf("Katsu curry")).toEqual(["japanese"]);
     expect(foodsOf("Chicken pie")).toEqual([]);
   });
+});
+
+describe("scores that someone shares", () => {
+  const gave = (personId: string, name: string, score: number) => ({
+    personId,
+    overtureId: `uk-${name}`,
+    score,
+  });
+  const rows = [row("Olive Room", 300, "italian"), row("Broth Bar", 400, "ramen")];
+
+  it("count without a list, with the place's name from the files", () => {
+    expect(
+      lines({
+        eating: ["ana"],
+        rows,
+        places: [been("Broth Bar", 400, [visit(8)])],
+        averages: [gave("ana", "Olive Room", 9), gave("ana", "Broth Bar", 7)],
+      }),
+    ).toEqual([
+      "Olive Room 9: Ana gave it 9. New for you.",
+      "Broth Bar 7.5: You gave it 8 and Ana gave it 7.",
+    ]);
+  });
+
+  it("count once for each person, before what is in a list", () => {
+    expect(
+      lines({
+        rows,
+        shared: [shares("ana", "Olive Room", 300, 6), shares("sam", "Olive Room", 300, 8)],
+        averages: [gave("ana", "Olive Room", 9)],
+      })[0],
+    ).toBe("Olive Room 8.5: Ana gave it 9 and Sam gave it 8.");
+  });
+
+  it("keep a place away when one of those eating wouldn't go back", () => {
+    const asked = { rows, places: [been("Broth Bar", 400, [visit(10)])] };
+    const averages = [gave("ana", "Broth Bar", 5)];
+    expect(lines({ ...asked, averages, eating: ["ana"] }).join()).not.toContain("Broth Bar");
+    expect(lines({ ...asked, averages }).join()).toContain("Broth Bar 10: You gave it 10");
+  });
+
+  it("are left out for a place that the phone doesn't know", () => {
+    expect(ideas({ rows: [], averages: [gave("ana", "Gone", 9)] })).toEqual([]);
+  });
+
+  it("say what someone likes", () => {
+    const three = [
+      row("One", 200, "ramen"),
+      row("Two", 9000, "ramen"),
+      row("Three", 9000, "ramen"),
+    ];
+    expect(
+      lines({
+        rows: three,
+        eating: ["ana"],
+        averages: [gave("ana", "Two", 9), gave("ana", "Three", 9)],
+      }),
+    ).toEqual(["One -: Ana likes ramen and noodles. We don’t know of a TasteDiary score yet."]);
+  });
+});
+
+it("lets someone be picked for a list, for scores, or for both, once each", () => {
+  const list = {
+    id: "l1",
+    name: "Fridays",
+    audience: "people",
+    ownerId: "me",
+    news: 0,
+    people: ["me", "ana", "tom"].map((id) => ({ id, name: id, photo: null, joined: true })),
+  } as SharedList;
+  const ana = { id: "ana", name: "Ana Reed", photo: null, names: ["Ana", "Annie"] };
+  const pri = { id: "pri", name: "Priya", photo: null, names: [] };
+  expect(
+    sharersIn([list], "me", [ana, pri] as never).map(({ person, lists, hasScores }) => [
+      person.id,
+      person.name,
+      lists,
+      hasScores,
+    ]),
+  ).toEqual([
+    ["ana", "Ana", 1, true],
+    ["pri", "Priya", 0, true],
+    ["tom", "tom", 1, false],
+  ]);
 });
 
 it("offers the kinds that are here, with the liked ones near the start", () => {

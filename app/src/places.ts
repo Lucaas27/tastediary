@@ -10,7 +10,7 @@ import {
   wantKey,
 } from "./outbox";
 import { type Flagged, readFlagged, whenFlaggedChange } from "./flagged";
-import { plainName, sameName } from "./names";
+import { eachName, plainName, sameName } from "./names";
 import { maxPhotos, deletePhoto, keepPhotos, photoUri } from "./photos";
 import type { Position } from "./squares";
 import { isWebLink } from "./web-link";
@@ -27,6 +27,16 @@ export const kindWords: Record<Kind, string> = {
   Takeaway: "takeaways",
 };
 
+/** Someone who sees a visit because they were there, and both of you share meals. */
+export type SharedWith = {
+  /** Their account. */
+  id: string;
+  /** What `people` says, letter for letter. An older app that takes it off so stops the sharing too. */
+  name: string;
+  /** The key that the server gave the two of you. Another one means that you stopped since. */
+  agreement: string;
+};
+
 export type Visit = {
   id: string;
   /** The day of the visit, like 2026-12-23. */
@@ -35,10 +45,12 @@ export type Visit = {
   score: number;
   /** In the order they were added. */
   dishes: string[];
-  /** How those were that this person rated. Nobody else ever sees it. */
+  /** How those were that this person rated. Only those in `sharedWith` see it. */
   dishRatings: DishRating[];
   /** Who else was there. Only names, and only this person sees them. */
   people: string[];
+  /** Those of them who see it. Missing when nobody does. */
+  sharedWith?: SharedWith[];
   pricePence?: number;
   note?: string;
   /** Whether people in its lists may read the note. */
@@ -87,13 +99,23 @@ export type Want = OnList & {
 
 type VisitDetails = Omit<
   Visit,
-  "id" | "visitedOn" | "photos" | "dishes" | "dishRatings" | "people" | "lists" | "noteShared"
+  | "id"
+  | "visitedOn"
+  | "photos"
+  | "dishes"
+  | "dishRatings"
+  | "people"
+  | "sharedWith"
+  | "lists"
+  | "noteShared"
 > & {
   /** Today, unless it says otherwise. */
   visitedOn?: string;
   dishes?: string[];
   dishRatings?: DishRating[];
   people?: string[];
+  /** Who among them was added just now and sees it. Whoever saw it before still does, if they are in it. */
+  tagged?: SharedWith[];
   /** Left out, it stays as it was, and a new visit keeps its note private. */
   noteShared?: boolean;
 };
@@ -150,8 +172,14 @@ type Row = PlaceColumns & {
   price_pence: number | null;
   note: string | null;
   note_shared: number;
+  shared_with: string;
   lists: string;
 };
+
+export function toSharedWith(column: string) {
+  const all = JSON.parse(column) as SharedWith[];
+  return all.length > 0 ? all : undefined;
+}
 
 type Extras = Pick<Visit, "dishes" | "dishRatings" | "people" | "photos" | "flaggedPhotos">;
 
@@ -162,6 +190,7 @@ const toVisit = (row: Row, extras: Extras): Visit => ({
   pricePence: row.price_pence ?? undefined,
   note: row.note ?? undefined,
   noteShared: row.note_shared === 1,
+  sharedWith: toSharedWith(row.shared_with),
   lists: toLists(row.lists),
   ...extras,
 });
@@ -301,10 +330,11 @@ export function peopleIn(all: Place[]): Person[] {
     .flatMap((place) => place.visits)
     .sort((a, b) => b.visitedOn.localeCompare(a.visitedOn));
   const found = new Map<string, Person>();
-  for (const name of visits.flatMap(({ people }) => people)) {
+  // The same name twice on one visit is still one visit.
+  for (const name of visits.flatMap(({ people }) => eachName(people))) {
     const person = found.get(plainName(name));
     if (person) person.visits += 1;
-    else found.set(plainName(name), { name, visits: 1 });
+    else found.set(plainName(name), { name: name.trim(), visits: 1 });
   }
   return [...found.values()];
 }
@@ -470,9 +500,9 @@ export function changeVisit(id: string, visit: ChangedVisit) {
       db.runSync(
         `UPDATE visits
          SET visited_on = ?, score = ?, price_pence = ?, note = ?,
-           note_shared = ?, lists = ?, changed_at = ?
+           note_shared = ?, shared_with = ?, lists = ?, changed_at = ?
          WHERE id = ?`,
-        [...visitValues(visit, before.noteShared), fromLists(lists), noteChange("visit", id), id],
+        [...visitValues(visit, before), fromLists(lists), noteChange("visit", id), id],
       );
       for (const table of ["dishes", "companions", "photos"]) {
         db.runSync(`DELETE FROM ${table} WHERE visit_id = ?`, [id]);
@@ -484,6 +514,24 @@ export function changeVisit(id: string, visit: ChangedVisit) {
   for (const name of before.photos) {
     if (!kept.includes(name)) deletePhoto(photoUri(name));
   }
+  reloadPlaces();
+}
+
+/** Shares saved visits with someone on them, and changes nothing else about those. */
+export function shareVisits(ids: string[], tagsFor: (visit: Visit) => SharedWith[]) {
+  const wanted = new Set(ids);
+  db.withTransactionSync(() => {
+    for (const visit of places.flatMap(({ visits }) => visits)) {
+      if (!wanted.has(visit.id)) continue;
+      const tagged = tagsFor(visit);
+      const shared = sharedWithNow({ ...visit, tagged }, visit.sharedWith);
+      db.runSync("UPDATE visits SET shared_with = ?, changed_at = ? WHERE id = ?", [
+        JSON.stringify(shared),
+        noteChange("visit", visit.id),
+        visit.id,
+      ]);
+    }
+  });
   reloadPlaces();
 }
 
@@ -512,13 +560,26 @@ export function rateDish(visitId: string, dish: string, rating?: Rating) {
   reloadPlaces();
 }
 
-const visitValues = (visit: VisitDetails, wasShared = false) => [
+/** The server takes no more. */
+export const mostTagged = 20;
+
+/** Who sees it now: those who did and those tagged just now, for as long as their name is on it. */
+function sharedWithNow({ people = [], tagged = [] }: VisitDetails, before: SharedWith[] = []) {
+  const names = people.map((name) => name.trim());
+  const isNew = ({ id }: SharedWith) => tagged.some((one) => one.id === id);
+  return [...before.filter((one) => !isNew(one)), ...tagged]
+    .filter(({ name }) => names.includes(name))
+    .slice(0, mostTagged);
+}
+
+const visitValues = (visit: VisitDetails, before?: Pick<Visit, "noteShared" | "sharedWith">) => [
   visit.visitedOn ?? today(),
   Math.round(visit.score * 10) / 10,
   visit.pricePence ?? null,
   visit.note?.trim() || null,
   // Without a note there is nothing to share, and the next one starts private.
-  Number(Boolean(visit.note?.trim()) && (visit.noteShared ?? wasShared)),
+  Number(Boolean(visit.note?.trim()) && (visit.noteShared ?? before?.noteShared ?? false)),
+  JSON.stringify(sharedWithNow(visit, before?.sharedWith)),
 ];
 
 function insertExtras(
@@ -569,9 +630,9 @@ function insertVisit(visit: NewVisit, files: string[]) {
     }
     takeOffWants(placeId);
     db.runSync(
-      `INSERT INTO visits (id, place_id, visited_on, score, price_pence, note, note_shared, lists,
-          changed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO visits (id, place_id, visited_on, score, price_pence, note, note_shared,
+          shared_with, lists, changed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         visitId,
         placeId,
@@ -623,7 +684,7 @@ export const listed = (names: string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 /** What you had and who with: "Miso ramen, Tea, with Sam". Empty if it says neither. */
-export function visitLine({ dishes, people }: Visit) {
+export function visitLine({ dishes, people }: Pick<Visit, "dishes" | "people">) {
   const company = people.length > 0 ? `with ${listed(people)}` : "";
   return capital([...dishes, company].filter(Boolean).join(", "));
 }

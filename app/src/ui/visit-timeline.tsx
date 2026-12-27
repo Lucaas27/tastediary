@@ -6,7 +6,6 @@ import { type Rating, ratingOf, ratingWords } from "../dish-ratings";
 import {
   dayName,
   gapName,
-  listed,
   type Place,
   rateDish,
   toDate,
@@ -23,6 +22,7 @@ import { RatingSheet } from "./rating-sheet";
 import { ScoreCup } from "./score-cup";
 import { mostDishes, useFew } from "./show-more";
 import { Text } from "./text";
+import { WhoWith } from "./who-with";
 
 /** Every visit to a place, newest first, on a line with the time between them. */
 export function VisitTimeline({ place }: { place: Place }) {
@@ -57,13 +57,8 @@ function TimelineVisit({ visit, place, before }: { visit: Visit; place: Place; b
   const { shown, more } = useFew(visit.dishes, mostDishes);
   const date = toDate(visit.visitedOn);
   const year = date.getFullYear();
-  const about = [
-    visit.people.length > 0 ? `With ${listed(visit.people)}` : undefined,
-    visit.pricePence === undefined ? undefined : toPounds(visit.pricePence),
-  ]
-    .filter(Boolean)
-    .join(", ");
-  const isBare = visit.dishes.length === 0 && !about && !visit.note;
+  const price = visit.pricePence === undefined ? undefined : toPounds(visit.pricePence);
+  const isBare = visit.dishes.length === 0 && visit.people.length === 0 && !price && !visit.note;
   return (
     <View style={{ flexDirection: "row", gap: 12 }}>
       <View accessible accessibilityLabel={dayName(visit.visitedOn)} style={styles.date}>
@@ -97,9 +92,10 @@ function TimelineVisit({ visit, place, before }: { visit: Visit; place: Place; b
                 {more}
               </View>
             ) : null}
-            {about ? (
+            {visit.people.length > 0 ? <WhoWith people={visit.people} /> : null}
+            {price ? (
               <Text size={15} colour={colours.muted}>
-                {about}
+                {price}
               </Text>
             ) : null}
             {isBare ? (

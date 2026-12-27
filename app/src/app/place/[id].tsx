@@ -13,6 +13,7 @@ import {
   useWants,
 } from "../../places";
 import { onPicture, useTheme } from "../../theme";
+import { useHideScore } from "../../ui/hide-score";
 import { KindPicture } from "../../ui/kind-picture";
 import { KindTitle } from "../../ui/kind-title";
 import { DishesHad } from "../../ui/dishes-had";
@@ -77,6 +78,7 @@ function PlaceDetails({ place }: { place: Place }) {
   const height = insets.top + 310;
   const { isPast, onScroll } = usePastPicture(height);
   const hasPhotos = photosOf(place).length > 0;
+  const { isHidden, problem, button } = useHideScore(place);
   return (
     <>
       <StatusBarOverPicture isPast={isPast} />
@@ -89,7 +91,11 @@ function PlaceDetails({ place }: { place: Place }) {
           height={height}
           picture={
             hasPhotos ? (
-              <Photos place={place} height={height + 60} />
+              <Photos
+                place={place}
+                height={height + 60}
+                counterRight={button === undefined ? 16 : 68}
+              />
             ) : (
               <KindPicture kind={place.kind} top={insets.top - 42} scale={1.1} />
             )
@@ -115,6 +121,16 @@ function PlaceDetails({ place }: { place: Place }) {
         <Text size={14} colour={colours.muted} style={{ textAlign: "center" }}>
           {countOf(visits.length, "visit")}
         </Text>
+        {isHidden ? (
+          <Text size={14} colour={colours.muted} style={{ textAlign: "center" }}>
+            People you share meals with can’t see your average
+          </Text>
+        ) : null}
+        {problem ? (
+          <Text accessibilityRole="alert" weight={600} style={{ margin: 20 }}>
+            {problem}
+          </Text>
+        ) : null}
         <View style={styles.body}>
           <DishesHad place={place} />
           <PlanSurprise placeId={place.id} />
@@ -127,12 +143,22 @@ function PlaceDetails({ place }: { place: Place }) {
         </View>
       </ScrollView>
       <PlaceActions place={place} start={{ placeId: place.id }} />
+      <View style={{ position: "absolute", right: 16, top: insets.top + 4 }}>{button}</View>
     </>
   );
 }
 
 /** Every photo of the place, one at a time. */
-function Photos({ place, height }: { place: Place; height: number }) {
+function Photos({
+  place,
+  height,
+  counterRight,
+}: {
+  place: Place;
+  height: number;
+  /** Leaves room for the button there, if there is one. */
+  counterRight: number;
+}) {
   const [shown, setShown] = useState(0);
   const [opened, setOpened] = useState<string>();
   const { width } = useWindowDimensions();
@@ -164,7 +190,8 @@ function Photos({ place, height }: { place: Place; height: number }) {
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[styles.counter, { top: insets.top + 11 }]}
+          testID="photo-counter"
+          style={[styles.counter, { top: insets.top + 11, right: counterRight }]}
         >
           <Text size={14} weight={600} colour={onPicture.ink}>
             {Math.min(Math.max(shown, 0), count - 1) + 1} of {count}
@@ -188,7 +215,6 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 26, gap: 32 },
   counter: {
     position: "absolute",
-    right: 16,
     minHeight: 30,
     paddingHorizontal: 12,
     borderRadius: 15,

@@ -191,7 +191,7 @@ The server keeps lists and who is in them. The app shows them to people with an 
    - "Interested" is kept apart from reactions, in `list_interests` (`server/src/list-interests.ts`). Only people in the list can say it or see it, only about a place to try, and nobody is notified. The row hangs on the person's place in the list, so it goes however they leave.
 8. The server counts what others added since someone last looked. The phone sends back the time it got with the list, so nothing added in between is missed.
 
-9. The phone keeps the server's last answers in its `answers` table, so lists can be read without signal. `app/src/lists.ts` is the only file that asks. Another account on the same phone starts with none.
+9. The phone keeps the server's last answers in its `answers` table, so lists can be read without signal. `app/src/lists.ts` is the only file that asks about lists, `app/src/sharing.ts` about who shares what, and `app/src/meals.ts` about meals. Another account on the same phone starts with none.
 
 `mayOpen` in `server/src/lists.ts` is the one rule for who can open a list. Beside it, `isPaused` leaves out what the others put in a list while it is "Only me". `inList` in `server/src/list-entries.ts` uses both.
 

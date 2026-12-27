@@ -144,6 +144,13 @@ const migrations = [
   `ALTER TABLE visits DROP COLUMN would_go_back;
   UPDATE settings SET value = json_remove(value, '$.visit.wouldGoBack')
     WHERE name = 'draft' AND json_valid(value);`,
+  // Who a visit is shared with, because they were there, as JSON. See `SharedWith` in places.ts. What a
+  // newer version said of it before this one could read it moves out of `unknown`, as dish ratings did.
+  `ALTER TABLE visits ADD COLUMN shared_with TEXT NOT NULL DEFAULT '[]';
+  UPDATE visits SET shared_with = json_extract(unknown, '$.sharedWith')
+    WHERE json_type(unknown, '$.sharedWith') = 'array';
+  UPDATE visits SET unknown = json_remove(unknown, '$.sharedWith');
+  UPDATE account_here SET seen = 0;`,
 ];
 
 /** The server takes no visit or place to try that names more. */

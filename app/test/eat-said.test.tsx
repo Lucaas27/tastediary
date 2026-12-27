@@ -89,3 +89,14 @@ describe("what someone says", () => {
     expect(await hear("Um, somewhere nice for tonight")).toEqual({ missed: [] });
   });
 });
+
+it("knows someone by any of their names, and asks only when two people share one", async () => {
+  const names = (id: string, ...all: string[]) => all.map((name) => ({ id, name }));
+  const ana = names("ana", "Ana", "Annie", "Ana Reed");
+  expect((await hear("With Ana", ana)).eating).toEqual(["ana"]);
+  expect((await hear("With Annie", ana)).eating).toEqual(["ana"]);
+  const two = await hear("With Ana", [...ana, ...names("other", "Ana Lopez")]);
+  expect(two.unclear ?? two.eating).toEqual(["ana"]);
+  const both = [...names("one", "Ana Reed"), ...names("other", "Ana Lopez")];
+  expect((await hear("With Ana", both)).unclear).toEqual({ what: "person", name: "Ana" });
+});
