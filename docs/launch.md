@@ -39,7 +39,7 @@ Everything with the name in it waits for the first line: the address, the store 
 - [ ] Search the UK trade mark register for the name. See "Still open" in [the spec](spec.md).
 - [ ] Decide whether a company replaces the owner's name as the one responsible.
 - [ ] Settle the legal side of keeping strangers' information and showing what they write, and have a lawyer read the Terms and Conditions and the privacy policy.
-- [ ] Buy the final address and move the service to it. The old address must keep working for older versions of the app.
+- [x] Buy the final address and move the service to it: `tastediary.app`. The old address must keep working for older versions of the app.
 
 ## 4. The doors
 

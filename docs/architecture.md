@@ -21,9 +21,9 @@ flowchart LR
 
 Each is its own npm project, and so is `release/`, which works out the app's version. The app and the job share one file, `app/src/squares.ts`, which defines the map squares and the layout of a place file.
 
-## The two addresses
+## The addresses
 
-The live server answers at `tastediary.lucasgomes.dev` and at a `workers.dev` address. The app uses the first for everything except the files of UK places, because Cloudflare records what is asked for there. Versions up to 1.24 use the second for everything. `app/src/server.ts` names both, and `server/src/own-address.ts` refuses what may not be recorded. See [our own address](our-own-address.md).
+The live server answers at `tastediary.app` and at a `workers.dev` address. The app uses the first for everything except the files of UK places, because Cloudflare records what is asked for there. Versions up to 1.24 use the second for everything. The ones after that, up to the move to `tastediary.app`, use `tastediary.lucasgomes.dev`, which answers as well until nobody has them. `app/src/server.ts` names both, and `server/src/own-address.ts` refuses what may not be recorded. See [our own address](our-own-address.md).
 
 ## What the phone keeps
 
@@ -185,7 +185,7 @@ The form in Settings sends to `/contact` (`server/src/contact.ts`), which emails
 | `APNS_PRIVATE_KEY` | The key for sending notifications, used only in `server/src/apns.ts` |
 | `BAN_KEY` | Any long random text. It scrambles the sign-ins of banned people who delete their account (`server/src/banned.ts`). The server works without it, and then a ban ends with the account. A new key forgets the old bans, so don't change it. |
 | `GOOGLE_VISION_KEY` | An API key that may only use Google's Cloud Vision API, used only in `server/src/photo-judge-google.ts`. A different one on each server. The server works without it while photo checks are off. Once they are on, new photos wait without it. |
-| `REPORTS_ADDRESS`, `ACCESS_TEAM`, `ACCESS_APP`, `OWNER_EMAIL` | The private page for reports: its name (`reports.tastediary.lucasgomes.dev`), the team's sign-in address (`https://TEAM.cloudflareaccess.com`), the AUD tag of its Access application, and the one email address that may come in. Used only in `server/src/owner.ts`. Only on the live server. Without all four there is no page. |
+| `REPORTS_ADDRESS`, `ACCESS_TEAM`, `ACCESS_APP`, `OWNER_EMAIL` | The private page for reports: its name (`reports.tastediary.app`), the team's sign-in address (`https://TEAM.cloudflareaccess.com`), the AUD tag of its Access application, and the one email address that may come in. Used only in `server/src/owner.ts`. Only on the live server. Without all four there is no page. |
 
 The two servers have different Apple keys, named in `server/cloudflare.config.ts`. The test one's notification key reaches only Apple's test service and this app. Never put a live key on the test server: it runs pull requests before anyone has read them. Apple allows two Sign in with Apple keys for each app and both are in use, so to replace the live one, revoke the test one first.
 

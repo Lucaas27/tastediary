@@ -1,5 +1,7 @@
 # Our own address, and what stays off it
 
+The address itself has changed since: see [tastediary.app is our own address](2026-12-27-tastediary-app-is-our-own-address.md). Everything else here holds for the new one.
+
 ## Decision
 
 - New versions of the app use `https://tastediary.lucasgomes.dev` for the account, photos, lists, invitation links, the Terms and the privacy policy.
