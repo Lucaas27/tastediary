@@ -57,10 +57,10 @@ export const film = (alt: string) =>
 	`<figure class="phone film">${image("film-still", alt, false)}<video data-src="${siteFiles["film/voice.mp4"]}" width="590" height="1282" preload="none" muted loop playsinline></video><button type="button" class="play" aria-label="Play the video" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button></figure>`;
 
 /**
- * Apple's own badge, which nobody may redraw. It leads nowhere until the app is out.
+ * Apple's own badge, which nobody may redraw. The address works from the day that Apple publishes the app.
  * https://developer.apple.com/app-store/marketing/guidelines/
  */
-export const soon = `<p class="store"><img src="${siteFiles["app-store.svg"]}" width="197" height="66" alt="Download on the App Store"></p>`;
+export const badge = `<p class="store"><a href="https://apps.apple.com/gb/app/id6851257019"><img src="${siteFiles["app-store.svg"]}" width="197" height="66" alt="Download on the App Store"></a></p>`;
 /** The curve of a saucer's rim, where one colour meets the page. */
 export const rim =
 	'<svg class="under" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 200 100 0V100H0Z"/></svg>';
@@ -136,7 +136,7 @@ ${siteLook}
 ${body}
 <div class="end">
 <svg class="lip" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0Q50 200 100 0Z"/></svg>
-<div class="big"><h2>The next good one deserves writing down</h2>${soon}</div>
+<div class="big"><h2>The next good one deserves writing down</h2>${badge}</div>
 <footer class="in"><nav aria-label="More"><a href="/">Home</a>${features.map(([to, name]) => `<a href="${to}">${name}</a>`).join("")}<a href="/help">Help and safety</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:hello@tastediary.app">hello@tastediary.app</a></nav></footer>
 </div>
 <script nonce="${nonce}">

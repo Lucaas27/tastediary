@@ -23,6 +23,7 @@ const open = [
 	"GET /rules",
 	"GET /site/film/:name",
 	"GET /sitemap.xml",
+	"GET /surprise",
 	"GET /surprise-dinner",
 	"GET /surprise-dinner/",
 	"GET /terms",
@@ -36,6 +37,8 @@ const open = [
 	"POST /sharing/look",
 	"POST /sign-in",
 	"POST /sign-in/code",
+	"POST /surprises/guess",
+	"POST /surprises/look",
 ];
 
 /** Every route the server has, once each. A `use` answers to every method, and isn't a route. */
@@ -81,6 +84,7 @@ it("has no route that answers to every method, which the test above would miss",
 		"/rules",
 		"/sharing/*",
 		"/surprise-dinner",
+		"/surprises/*",
 		"/terms",
 		"/where-should-i-eat",
 	]);

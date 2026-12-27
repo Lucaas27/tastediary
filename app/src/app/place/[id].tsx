@@ -16,6 +16,7 @@ import { onPicture, useTheme } from "../../theme";
 import { KindPicture } from "../../ui/kind-picture";
 import { KindTitle } from "../../ui/kind-title";
 import { DishesHad } from "../../ui/dishes-had";
+import { OwnPhotos } from "../../ui/own-photos";
 import { Photo } from "../../ui/photo";
 import { actionsHeight, PlaceActions } from "../../ui/place-actions";
 import {
@@ -131,6 +132,7 @@ function PlaceDetails({ place }: { place: Place }) {
 /** Every photo of the place, one at a time. */
 function Photos({ place, height }: { place: Place; height: number }) {
   const [shown, setShown] = useState(0);
+  const [opened, setOpened] = useState<string>();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const photos = photosOf(place);
@@ -150,6 +152,7 @@ function Photos({ place, height }: { place: Place; height: number }) {
             name={item}
             kind={place.kind}
             label={`Photo ${index + 1} of ${count}`}
+            onPress={() => setOpened(item)}
             style={{ width, height }}
           />
         )}
@@ -165,6 +168,14 @@ function Photos({ place, height }: { place: Place; height: number }) {
             {Math.min(Math.max(shown, 0), count - 1) + 1} of {count}
           </Text>
         </View>
+      ) : null}
+      {opened ? (
+        <OwnPhotos
+          place={place}
+          photos={photos}
+          first={opened}
+          onClose={() => setOpened(undefined)}
+        />
       ) : null}
     </View>
   );
