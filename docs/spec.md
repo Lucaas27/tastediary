@@ -20,7 +20,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 
 - Two tabs: **Been** and **Want to try**.
 - Your latest visit, the first place by rating or "Where next?" fills the top of the screen, and the two tabs sit either side of its score. It is in the list below as well, with its photo.
-- **Been** opens on **Latest**: every visit by date, newest first and grouped by month, each on its own card with its photo (or the drawing for its kind of place), what you had, who with and the note.
+- **Been** opens on **Latest**: every visit by date, newest first and grouped by month, each on its own card with its photo (or the drawing for its kind of place), what you had, who with and the note. Tap the photo to see all of that visit's, and the rest of the card to open the place.
 - **Rating** shows each place once, with your best photo, score and last visit. The highest score comes first, and tapping it again puts the lowest first.
 - **Month** is a calendar with your photos on the days you went out. A day with several visits shows how many. Tap a day to see its visits. The arrows or a swipe change the month, back to any month and up to this one. Places to try have no day, so that tab has no Month.
 - **Search**, at the top right, finds visits and places to try by place, kind, dish, person or note. It ignores capitals and accents, and runs on the phone. Visits with a dish you loved that matches come first. People whose name matches are above them.
@@ -79,6 +79,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - Each visit shows its dishes side by side, with a symbol for the rating. It starts with four, and "+4 more" opens the rest. Someone else's visit in a list does the same, without ratings. "More" never hides just one dish.
 - A tap on a dish of any visit asks "How was it?", and saves the answer at once. A dashed circle marks a dish without a rating, and "Tap a dish to rate it" shows once.
 - Every visit, newest first, on a timeline with the time between them: what you had, who with, price, note and photos.
+- A tap on any photo here, or at the top of the page, opens it whole.
 - In a shared list of two, both scores are shown side by side: "You 9, Sam 6". With three or more, the second one is the group's average. It includes your score, and each person counts once. A small badge on each says whose it is, because colour alone doesn't: the person's photo or initial, or a people icon for the average. Screen readers say it in words. This page also shows everyone's own score.
 - If you haven't been to a place in a shared list, a "+" takes the place of your score, to add your review.
 - A button to log another visit.
@@ -91,6 +92,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 
 - Everything you log goes in **My diary**, which only you ever see. A list is a choice of visits and places to try from it, such as "Us" or "Best flat whites". One visit can be in several lists, or in none.
 - A visit is shared only when you put it in a list. The visit form offers your lists, and none is ticked for you. With more than five, it offers the three you used last, and a sheet to find any other by its name or by who is in it.
+- **New list** makes one, in two places. It is the first row of **My lists**, or a button there until you have a list. It is also under your lists on the visit form, where a small panel asks for a name and whether it is for only you or people you choose. The new list is then ticked for that visit, and the rest of the form stays as it was. Without an account, the row on the form says that it needs one, and signing in leads back to the visit.
 - **My lists**, under Discover, puts the ones with something new first, then those you used last. With more than ten, it has a search, and buttons for yours and those shared with you.
 
 **Who can see a list.** Its owner chooses, and can change it at any time:
@@ -163,6 +165,17 @@ Hidden until it is switched on. A button at the top of Discover.
 - It leaves out dishes that may have what you never eat. It never says that food is safe, halal or kosher, and always says to ask the staff.
 - "Suggest something else" leaves out the dishes it already showed.
 - "I'm having these" opens the diary with that meal at the top. Tap it to log it, with the place and the dishes filled in. It stays until you log it or dismiss it, and from the next day on it asks how it was.
+
+### Surprise dinner
+
+Hidden until it is switched on.
+
+- You choose the place, the day, the time and where to meet, and write up to three clues and an extra one. You get a link to send. Planning needs an account.
+- Your guest opens the link in a browser, without the app. They see who it is from, when and where to meet, how long is left, and a clue a day. The first is open from the start.
+- They can guess once for each clue. You see their guesses, and so does anyone with the link.
+- At dinner time the lid comes off: the place, its address and "Open in Maps". Before that, the page can't show it, because our server doesn't send it.
+- The extra clue shows only in the app.
+- The link works for anyone who has it, until a week after the dinner. Then we delete everything about it.
 
 ### 5. Taste
 
@@ -245,7 +258,7 @@ OpenStreetMap is used for the map only. Its place data would bring share-alike r
 ## Look and feel
 
 - Build to the approved mockups in `design/`. Real photos replace the drawings.
-- Photos in shared lists open whole. Swipe for the next, and pinch to look closer.
+- Photos open whole, your own and those in shared lists. Swipe for the next, and pinch to look closer.
 - A place with no photo shows the drawing for its kind, gently moving at the top of a screen and still in lists. Nothing moves for someone who has Reduce Motion on.
 - Clean and calm, with your photos as the main colour. Scores sit in small cups: blue for you, amber for the other person.
 - One main action per screen, with touch targets of at least 44 pt.

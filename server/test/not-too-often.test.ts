@@ -52,7 +52,7 @@ it("refuses a flood of map requests, while everyone else carries on", async () =
 	expect((await ask("/places/current", "192.0.2.2")).status).toBe(200);
 });
 
-it.each(["/health", "/join", "/privacy", "/help"])(
+it.each(["/health", "/join", "/together", "/privacy", "/help"])(
 	"limits how often one address opens %s",
 	async (path) => {
 		const all = await statuses(130, () => ask(path, "192.0.2.3"));

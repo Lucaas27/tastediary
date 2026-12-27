@@ -24,7 +24,7 @@ import { waitFrom } from "./photos-wait";
 import { ScoreCup } from "./score-cup";
 import { myScoreLabel, otherScoreLabel } from "./score-pair";
 import { PhotoViewer } from "./photo-viewer";
-import { SharedPhoto, type Shot } from "./shared-photo";
+import { SharedPhoto, type Shot, sourceOf } from "./shared-photo";
 import { mostDishes, useFew } from "./show-more";
 import { Text } from "./text";
 import { useWork } from "./work";
@@ -184,7 +184,7 @@ export function SharedReview({
         ) : null}
         {opened && visit ? (
           <PhotoViewer
-            group={group}
+            sourceOf={(shot) => sourceOf(group, shot)}
             shots={visit.photos.map((photo) => ({ personId, id: entry.id, photo }))}
             first={opened}
             title={entry.place.name}

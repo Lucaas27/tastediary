@@ -31,7 +31,7 @@ import {
 } from "../../../ui/rim";
 import { ReportSheet } from "../../../ui/report-sheet";
 import { ScoreCup } from "../../../ui/score-cup";
-import { SharedPhoto, type Shot } from "../../../ui/shared-photo";
+import { SharedPhoto, type Shot, sourceOf } from "../../../ui/shared-photo";
 import { Text } from "../../../ui/text";
 import { WantToTry } from "../../../ui/want-to-try";
 
@@ -163,7 +163,7 @@ export default function PublicListScreen() {
       ) : null}
       {opened ? (
         <PhotoViewer
-          group={group}
+          sourceOf={(shot) => sourceOf(group, shot)}
           shots={shotsOf(opened.place)}
           first={opened.shot}
           title={opened.place.place.name}
