@@ -29,11 +29,10 @@ it.each(paths)("tells people and search engines what %s is", async (path) => {
 	expect(titleOf(html).length).toBeLessThanOrEqual(60);
 	expect(descriptionOf(html).length).toBeGreaterThanOrEqual(70);
 	expect(descriptionOf(html).length).toBeLessThanOrEqual(155);
-	// The app isn't out, so the badge leads nowhere yet.
-	const badge = `<img src="${siteFiles["app-store.svg"]}" width="197" height="66" alt="Download on the App Store">`;
+	const badge = `<a href="https://apps.apple.com/gb/app/id6851257019"><img src="${siteFiles["app-store.svg"]}" width="197" height="66" alt="Download on the App Store"></a>`;
 	expect(html.split(badge)).toHaveLength(3);
 	expect(html).not.toContain("<small>");
-	expect(html).not.toContain("Android later");
+	expect(html).not.toMatch(/coming soon|android/i);
 });
 
 it.each(paths)("runs only its own script on %s, and asks no other company", async (path) => {
@@ -49,7 +48,9 @@ it.each(paths)("runs only its own script on %s, and asks no other company", asyn
 	expect(response.headers.get("Set-Cookie")).toBeNull();
 	// A style or a script in an attribute would be ignored, because only those with the nonce count.
 	expect(html).not.toMatch(/\sstyle=|\son\w+=/);
-	expect(html).not.toMatch(/https?:\/\/(?!tastediary\.app|schema\.org|www\.w3\.org)/);
+	expect(html).not.toMatch(
+		/https?:\/\/(?!tastediary\.app|apps\.apple\.com\/gb\/app\/id6851257019"|schema\.org|www\.w3\.org)/,
+	);
 	expect(html).not.toContain("innerHTML");
 	expect(html).not.toContain("undefined");
 });

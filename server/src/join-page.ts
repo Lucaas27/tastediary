@@ -74,6 +74,7 @@ h1 { margin: 0 0 0.75rem; font-size: 1.875rem; line-height: 1.2; }
 h2 { margin: 2.5rem 0 0.25rem; font-size: 1.1875rem; }
 p { margin: 0; color: var(--muted); }
 a { display: block; margin-top: 1.75rem; padding: 1rem; border-radius: 1.125rem; background: var(--accent); color: var(--on-accent); font-weight: 600; text-align: center; text-decoration: none; }
+.get { background: none; box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
 a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 [hidden] { display: none; }
 </style>
@@ -85,7 +86,8 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 <p>${what}</p>
 <a id="open">Open in TasteDiary</a>
 <h2>Don’t have the app?</h2>
-<p>TasteDiary is an iPhone app that only invited testers can get for now. Ask whoever sent you this link how to get it. Once you have it, open this link again.</p>
+<p>TasteDiary is a free iPhone app. Get it, then open this link again.</p>
+<a class="get" href="https://apps.apple.com/gb/app/id6851257019">Get TasteDiary</a>
 </div>
 <div id="broken" hidden>
 <h1>Part of this link is missing</h1>

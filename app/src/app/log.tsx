@@ -5,6 +5,7 @@ import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { draftFrom, type Start, startOf } from "../draft";
 import { forgetHaving, formFor, readHaving } from "../having";
+import { dishesHad, learnFromVisit } from "../learned-dishes";
 import { readListContent } from "../lists";
 import {
   changeKind,
@@ -174,6 +175,7 @@ export default function LogVisitScreen() {
       return;
     }
     saved.current = true;
+    learnFromVisit(draft.filled, draft.dishes.names, dishesHad(mine));
     if (start.having) forgetHaving();
     forget();
     leave();

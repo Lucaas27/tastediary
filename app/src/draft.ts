@@ -1,4 +1,5 @@
 import type { DishRating } from "./dish-ratings";
+import type { Filled } from "./learned-dishes";
 import type { Kind } from "./places";
 import { isDishRatings, isListOf, isRecord } from "./records";
 import { forgetSetting, readSetting, saveSetting } from "./settings";
@@ -27,6 +28,8 @@ export type WrittenVisit = {
   dishes: string[];
   /** Missing from one that an older version kept. */
   dishRatings?: DishRating[];
+  /** What voice filled in, to learn from. Missing from one that an older version kept. */
+  filled?: Filled[];
   price: string;
   visitedOn: string;
   people: string[];
@@ -67,6 +70,9 @@ export function readDraft(): Draft | undefined {
 
 const isText = (value: unknown): value is string => typeof value === "string";
 
+const isFilled = (value: unknown): value is Filled =>
+  isRecord(value) && isText(value.heard) && isText(value.name) && isListOf(value.before, isText);
+
 function isDraft(value: unknown): value is Draft & { layout: number } {
   if (!isRecord(value) || value.layout !== layout) return false;
   const { start, choice, visit } = value;
@@ -78,7 +84,8 @@ function isDraft(value: unknown): value is Draft & { layout: number } {
     [visit.dishes, visit.people, visit.ticked, visit.photos].every((list) =>
       isListOf(list, isText),
     ) &&
-    (visit.dishRatings === undefined || isDishRatings(visit.dishRatings))
+    (visit.dishRatings === undefined || isDishRatings(visit.dishRatings)) &&
+    (visit.filled === undefined || isListOf(visit.filled, isFilled))
   );
 }
 

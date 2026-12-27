@@ -17,7 +17,6 @@ async function throwAway() {
   const buttons = alert.mock.lastCall?.[2];
   await act(async () => buttons?.find(({ text }) => text === "Discard")?.onPress?.());
 }
-const image = (name: string | RegExp) => screen.queryAllByRole("image", { name });
 /** The small pictures in the form. */
 const added = () => screen.queryAllByRole("imagebutton", { name: /^Photo/ });
 
@@ -82,9 +81,9 @@ it("saves the photos you add, without the one you remove, and shows them on the 
   await press("Save visit");
 
   await waitFor(() => expect(screen.queryByLabelText("Note for future me")).toBeNull());
-  expect(image("Photo 1 of 2")).toHaveLength(1);
+  expect(screen.getByRole("imagebutton", { name: "Photo 1 of 2" })).toBeOnTheScreen();
   expect(screen.getByText("1 of 2", { includeHiddenElements: true })).toBeOnTheScreen();
-  expect(image(/from this visit/)).toHaveLength(2);
+  expect(screen.getAllByRole("imagebutton", { name: /from this visit/ })).toHaveLength(2);
   expect(savedFiles()).toEqual(["small one", "small three"]);
   expect(temporaryFiles()).toEqual([]);
 });
