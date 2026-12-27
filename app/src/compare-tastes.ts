@@ -42,13 +42,8 @@ export function compareTastes(places: SharedPlace[], me: string, them: string) {
   };
 }
 
-/** Whoever this person has the most places in common with, to start from. */
-export const closestTo = (places: SharedPlace[], me: string, others: string[]) =>
-  others.reduce<string | undefined>(
-    (best, one) =>
-      best !== undefined &&
-      compareTastes(places, me, best).shared >= compareTastes(places, me, one).shared
-        ? best
-        : one,
-    undefined,
-  );
+/** The others, starting with whoever this person has the most places in common with. */
+export function closestFirst(places: SharedPlace[], me: string, others: string[]) {
+  const shared = new Map(others.map((one) => [one, compareTastes(places, me, one).shared]));
+  return [...others].sort((a, b) => shared.get(b)! - shared.get(a)!);
+}
