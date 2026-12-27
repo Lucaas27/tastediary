@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import {
   closeEnough,
-  closestTo,
+  closestFirst,
   compareTastes,
   fewestShared,
   lovedFrom,
@@ -31,13 +31,14 @@ export default function CompareScreen() {
   const router = useRouter();
   const [chosen, setChosen] = useState<string>();
   const { me, people, isTogether } = group;
-  const others = useMemo(
-    () => (isTogether ? people.map((one) => one.id).filter((one) => one !== me) : []),
-    [isTogether, people, me],
-  );
-  const start = useMemo(() => me && closestTo(places, me, others), [places, me, others]);
+  // The first is the one the page opens on, so that in a long row it is always in sight.
+  const others = useMemo(() => {
+    if (!isTogether || !me) return [];
+    const ids = people.map((one) => one.id).filter((one) => one !== me);
+    return closestFirst(places, me, ids);
+  }, [isTogether, people, me, places]);
   // They may have left since.
-  const them = chosen && others.includes(chosen) ? chosen : start;
+  const them = chosen && others.includes(chosen) ? chosen : others[0];
 
   // The list itself says that it's gone.
   useEffect(() => {
