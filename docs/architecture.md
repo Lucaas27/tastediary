@@ -23,7 +23,7 @@ Each is its own npm project, and so is `release/`, which works out the app's ver
 
 ## The addresses
 
-The live server answers at `tastediary.app` and at a `workers.dev` address. The app uses the first for everything except the files of UK places, because Cloudflare records what is asked for there. Versions up to 1.24 use the second for everything. The ones after that, up to the move to `tastediary.app`, use `tastediary.lucasgomes.dev`, which answers as well until nobody has them. `app/src/server.ts` names both, and `server/src/own-address.ts` refuses what may not be recorded. See [our own address](our-own-address.md).
+The live server answers at `tastediary.app` and at a `workers.dev` address. The app uses the first for everything except the files of UK places, because Cloudflare records what is asked for there. Versions up to 1.24 use the second for everything. The ones after that, before 1.35.0, used `tastediary.lucasgomes.dev`, which is gone, so they can’t reach the account. `app/src/server.ts` names both, and `server/src/own-address.ts` refuses what may not be recorded. See [our own address](our-own-address.md).
 
 ## What the phone keeps
 
@@ -199,7 +199,7 @@ Settings has a switch for each kind (`app/src/notices.ts`), and the iPhone asks 
 
 The form in Settings sends to `/contact` (`server/src/contact.ts`), which emails it to us and keeps nothing. New reports send an email too, without what was said. The live server looks three times a day for a report that has waited two days, and reminds us once a day at most (`remindUs` in `server/src/reports.ts`). Until a report is handled, it keeps what others could see of the visit it is about, with copies of the photos under `people/<person>/reports/`. The same job then lets go of them. A copy of an urgent report, for up to 7 days, and what the law makes us keep for longer are held apart, under `held/` and in tables that don't go with the account: see `server/src/held.ts`. `server/src/mail.ts` sends both, through Cloudflare. It is free, because it only writes to our own inbox, which was confirmed by hand. Writing to anyone else needs Cloudflare's paid plan. Emails from the test server come from "TasteDiary test".
 
-`hello@tastediary.app` is forwarded to the same inbox by Cloudflare’s Email Routing on that domain. So is the earlier `tastediary@lucasgomes.dev`, until no supported version of the app uses the old address.
+`hello@tastediary.app` is forwarded to the same inbox by Cloudflare’s Email Routing on that domain.
 
 ## Secrets
 

@@ -32,8 +32,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           # The app uses the first for nearly everything and workers.dev for the map. Versions up to 1.24
-          # use workers.dev for all of it, and the ones after that the second.
-          ADDRESSES: ${{ inputs.address || 'https://tastediary.app/health https://tastediary.lucasgomes.dev/health https://tastediary.lucasggomees.workers.dev/health' }}
+          # use workers.dev for all of it.
+          ADDRESSES: ${{ inputs.address || 'https://tastediary.app/health https://tastediary.lucasggomees.workers.dev/health' }}
           TITLE: ${{ inputs.address && 'Trying out the alert' || 'The live server is not answering' }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |

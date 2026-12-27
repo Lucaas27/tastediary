@@ -1,7 +1,7 @@
 import type { Context, MiddlewareHandler } from "hono";
 
-// The server answers at our own addresses, tastediary.app and the earlier tastediary.lucasgomes.dev,
-// and at the workers.dev one that versions of the app up to 1.24 use for everything. On our own,
+// The server answers at our own address, tastediary.app, and at the workers.dev one that versions of the
+// app up to 1.24 use for everything. On our own,
 // Cloudflare keeps the address of each request for up to 31 days, with the internet address it came
 // from. So nothing that says where someone is, or that lets someone in, may be part of an address
 // there. See docs/adr/2026-12-26-our-own-address-and-what-stays-off-it.md.

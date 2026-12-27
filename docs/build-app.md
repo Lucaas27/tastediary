@@ -10,4 +10,3 @@
 - **Releases:** finished changes go to TestFlight without asking, once every part is merged.
 - **Change in progress:** management tools on the reports page. Live since 27 December 2026: changing decisions about photos, People, Health with switches, a reason and an end for a suspension, banned sign-ins, and public lists. Monitoring on Health and an account code for each person are live too. The app shows the code on profiles and in Settings since v1.37.0. Health also shows which versions of the app are in use, which was the last part.
 - **Also in progress:** "What should I order?". Both parts are out, in v1.36.0. Still to try on a real iPhone: a real menu with the camera, saying your taste, and the suggestions.
-- **Waits for every phone to have v1.35.0:** taking the earlier address away. See [Our own address](our-own-address.md#taking-the-earlier-address-away). The owner wants that done, and says yes to the exact list first.

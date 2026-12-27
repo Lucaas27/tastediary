@@ -3,7 +3,6 @@ import { freeLimits } from "./cloudflare-usage.ts";
 import type { Usage } from "./cloudflare-usage.ts";
 import { countOf, shell } from "./owner-page.ts";
 import type { Row } from "./safety-lists.ts";
-import { isBefore } from "./too-old.ts";
 import { lateAfter } from "./what-runs.ts";
 
 // How TasteDiary is doing, for the owner: totals, limits, switches, and the services it needs.
@@ -97,8 +96,6 @@ const lastRun = ({ name, does, at, late, none }: Run, now: number) =>
 		: fact(name, ago(at, now), now - at > late ? "Late" : undefined, does);
 const numberIn = (value: Row[string] | undefined) => (value ? Number(value) : undefined);
 
-/** The first version that uses tastediary.app. See docs/our-own-address.md. */
-const ownAddressSince = "1.35.0";
 /** The newest first, and those that don't say last. */
 const newestFirst = (one: Row, other: Row) =>
 	String(other.version ?? "").localeCompare(String(one.version ?? ""), "en", { numeric: true });
@@ -111,11 +108,7 @@ const versionRow = ({ version, devices }: Row) => {
 				undefined,
 				"Not used since we began to note it on 27 December 2026, or older than 1.24.",
 			)
-		: fact(
-				String(version),
-				said,
-				isBefore(String(version), ownAddressSince) ? "Earlier address" : undefined,
-			);
+		: fact(String(version), said);
 };
 
 export type Health = {
@@ -206,8 +199,7 @@ export const healthPage = (
 			</ul>
 			<h2>App versions</h2>
 			<p class="muted">
-				Devices that were used in the last 30 days, by the version of the app they had. Those before
-				${ownAddressSince} need the earlier address, so it can go once there are none.
+				Devices that were used in the last 30 days, by the version of the app they had.
 			</p>
 			<ul class="rows">
 				${versions.length === 0 ? fact("None yet", "") : versions.toSorted(newestFirst).map(versionRow)}

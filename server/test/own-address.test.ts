@@ -112,7 +112,5 @@ it("tells iPhones that invitations open our app, and nothing else does", async (
 			],
 		},
 	});
-	expect(app.expo.ios.associatedDomains).toEqual(
-		[own, earlier].map((address) => `applinks:${new URL(address).hostname}`),
-	);
+	expect(app.expo.ios.associatedDomains).toEqual([`applinks:${new URL(own).hostname}`]);
 });

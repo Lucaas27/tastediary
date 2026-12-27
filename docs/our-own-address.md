@@ -2,7 +2,7 @@
 
 `https://tastediary.app` is the live server's main address. `https://tastediary.lucasggomees.workers.dev` is the same server, for the map and for versions of the app up to 1.24. [The decision](adr/2026-12-26-our-own-address-and-what-stays-off-it.md) says why there are two.
 
-`https://tastediary.lucasgomes.dev` was the main address until 27 December 2026. It answers too, for versions of the app from 1.25 until [the move](adr/2026-12-27-tastediary-app-is-our-own-address.md). See "Taking the earlier address away".
+`https://tastediary.lucasgomes.dev` was the main address until 27 December 2026. It went after [the move](adr/2026-12-27-tastediary-app-is-our-own-address.md). See "The earlier address".
 
 ## What may be in an address
 
@@ -101,14 +101,10 @@ Typing the address into Safari, or a link inside another web page on our domain,
 - `tastediary.app` runs out yearly. If it isn't renewed, the app stops reaching the account.
 - For a new name, add it to `isOurOwn` in `server/src/own-address.ts` and put that live first. Then attach it beside this one, and keep this one for older versions.
 
-## Taking the earlier address away
+## The earlier address
 
-`tastediary.lucasgomes.dev` goes once nobody has a version of the app that uses it. Those versions would no longer reach the account, though visits wait safely on the phone until the update. Invitation links made with it stop working too, and those last 14 days.
+`tastediary.lucasgomes.dev` was taken away on 27 December 2026, once no signed-in device needed it: the custom domains `tastediary.lucasgomes.dev` and `reports.tastediary.lucasgomes.dev`, that name in the Access application, and the rule that forwarded `tastediary@lucasgomes.dev`. The rest of that domain belongs to other projects.
 
-1. See that nobody needs it: "App versions" on Health, on the page for reports, marks versions before 1.35.0 with "Earlier address". A device under "Not known" may have one too. App Store Connect, TestFlight, shows the version each tester has.
-2. Take the address out of `live-server.yml`, `associatedDomains` in `app/app.json` and the tests, and merge.
-3. Remove the custom domains `tastediary.lucasgomes.dev` and `reports.tastediary.lucasgomes.dev` from `tastediary`, as in "Undoing it". Their DNS records go with them.
-4. Take `reports.tastediary.lucasgomes.dev` out of the "TasteDiary reports" application in Cloudflare Access.
-5. Delete the rule that forwards `tastediary@lucasgomes.dev`. Leave the rest of that domain alone: other projects use it.
+Versions 1.25 to 1.34 no longer reach the account. Visits wait safely on the phone until the update. Invitation links that they made don't work either.
 
 Keep `lucasgomes.dev` in `isOurOwn`, in case a name there ever leads to the server again.

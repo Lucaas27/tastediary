@@ -555,14 +555,10 @@ describe("joining with a link", () => {
     await waitFor(() => expect(screen).toHavePathname("/list/lisbon"));
   });
 
-  it.each([
-    "https://tastediary.app",
-    // Earlier versions made links with this one.
-    "https://tastediary.lucasgomes.dev",
-  ])("opens from a link at %s, and sends the code only in a body", async (address) => {
+  it("opens from a link, and sends the code only in a body", async () => {
     await signedIn();
     answers["POST /invitations/join"] = joined;
-    await open(`${address}/join#${code}`);
+    await open(`https://tastediary.app/join#${code}`);
     await screen.findByRole("header", { name: "Priya invited you to “Lisbon”" });
     await press("Join the list");
     await waitFor(() => expect(screen).toHavePathname("/list/lisbon"));
