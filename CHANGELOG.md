@@ -1,5 +1,11 @@
 # What's new in TasteDiary
 
+## 1.38.0 (2026-12-27)
+
+### New
+
+- Pick the place on the map when you log a visit, and search it by town or postcode
+
 ## 1.37.0 (2026-12-27)
 
 ### New
