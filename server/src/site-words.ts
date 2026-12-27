@@ -31,10 +31,10 @@ const homePage: SitePage & { path: string } = {
 	description:
 		"Remember every restaurant, café and pub worth going back to: what you had, what you thought, and where to eat next. Coming soon to iPhone.",
 	body: `<header class="hero">
-<svg class="rings" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" fill="none" stroke="#fff" stroke-opacity=".13" stroke-width="1.5" aria-hidden="true"><circle cx="500" cy="-900" r="1360"/><circle cx="500" cy="-900" r="1230"/><circle cx="500" cy="-900" r="1100"/></svg>
+<svg class="rings" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMax slice" fill="none" stroke-opacity=".13" stroke-width="1.5" aria-hidden="true"><circle cx="500" cy="-900" r="1360"/><circle cx="500" cy="-900" r="1230"/><circle cx="500" cy="-900" r="1100"/></svg>
 ${topOf("/")}
 <div class="in pitch">
-<div class="words"><h1>Remember everywhere worth going back to</h1><p class="lead">TasteDiary is a diary for the places you eat and drink: what you had, what you thought, and where to go next.</p>${soon}<small>Android later.</small></div>
+<div class="words"><h1>Remember everywhere worth going back to</h1><p class="lead">TasteDiary is a diary for the places you eat and drink: what you had, what you thought, and where to go next.</p>${soon}</div>
 ${phone("two", "A shared list in TasteDiary, with both people’s scores for Golden Ramen", true)}
 </div>
 ${rim}

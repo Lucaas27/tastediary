@@ -8,6 +8,8 @@
 - Each file has a piece of its content's hash in its name, so a browser can keep it for a year. `node site/name-files.ts`, inside `server/`, gives the names, and the check fails if one is out of date.
 - **Searches find it only at `tastediary.app`.** At any other address, such as the test server's, each page says `noindex`. All of them name `tastediary.app` as the real one.
 - It sets no cookie, counts nobody and loads nothing from another company.
+- **It is dark for everyone at first**, whatever their phone is set to, as Lucas asked. The sun at the top makes it light. That choice stays in their own browser (`look`), only once they make it, and never reaches us.
+- **The App Store badge is Apple's own file**, unchanged, as [their rules](https://developer.apple.com/app-store/marketing/guidelines/) ask. Until the app is out it isn't a link, and "Coming soon" stands beside it.
 - It must be whole without its script, and still for people who ask for less motion.
 
 ## Why
