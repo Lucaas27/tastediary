@@ -80,19 +80,20 @@ const ago = (at: number, now: number) => {
 		? `${countOf(hours, "hour", "hours")} ago`
 		: `${countOf(Math.floor(hours / 24), "day", "days")} ago`;
 };
-/** One fact, with a word in red if it needs a look. */
-const fact = (name: string, said: string, problem?: string) =>
+/** One fact, with a word in red if it needs a look, and what it is about. */
+const fact = (name: string, said: string, problem?: string, does?: string) =>
 	html`<li class="usage">
 		<p>
 			<b>${name}</b
 			><span>${said}${problem ? html` <span class="chip banned">${problem}</span>` : ""}</span>
 		</p>
+		${does ? html`<small>${does}</small>` : ""}
 	</li>`;
-type Run = { name: string; at: number | undefined; late: number; none: string };
-const lastRun = ({ name, at, late, none }: Run, now: number) =>
+type Run = { name: string; does: string; at: number | undefined; late: number; none: string };
+const lastRun = ({ name, does, at, late, none }: Run, now: number) =>
 	at === undefined
-		? fact(name, none)
-		: fact(name, ago(at, now), now - at > late ? "Late" : undefined);
+		? fact(name, none, undefined, does)
+		: fact(name, ago(at, now), now - at > late ? "Late" : undefined, does);
 const numberIn = (value: Row[string] | undefined) => (value ? Number(value) : undefined);
 
 export type Health = {
@@ -136,24 +137,37 @@ export const healthPage = (
 				)}
 				${fact("Photos unchecked for an hour", runs.photos ? String(runs.photos) : "None", runs.photos ? "Stuck" : undefined)}
 			</ul>
-			<h2>Last good run</h2>
+			<h2>Automatic jobs</h2>
+			<p class="muted">
+				These run by themselves. Each shows when it last finished without a problem, and “Late” if
+				that is too long ago.
+			</p>
 			<ul class="rows">
 				${[
 					{
-						name: "Nightly copy",
+						name: "Database backup",
+						does: "Copies every account and diary, without photos, each night. Each copy is kept for 29 days, in case something breaks.",
 						at: onGitHub.backup,
 						late: lateAfter.backup,
 						none: "GitHub names none",
 					},
 					{
-						name: "UK places",
+						name: "UK places update",
+						does: "Fetches new and changed places to eat and drink on the 28th of each month, for the map and search.",
 						at: onGitHub.places,
 						late: lateAfter.places,
 						none: "GitHub names none",
 					},
-					{ name: "Clean-up", at: numberIn(runs.daily), late: lateAfter.daily, none: "Not yet" },
 					{
-						name: "Photo checks",
+						name: "Clean-up and reminders",
+						does: "Deletes what the privacy page says we don’t keep, and emails you about reports that still wait. Runs at 7:00, 13:00 and 19:00 UTC.",
+						at: numberIn(runs.daily),
+						late: lateAfter.daily,
+						none: "Not yet",
+					},
+					{
+						name: "Every-minute checks",
+						does: "Sends shared photos to be checked, and ends suspensions whose time is up. Noted here every 10 minutes.",
 						at: numberIn(runs.minute),
 						late: lateAfter.minute,
 						none: "Not yet",
