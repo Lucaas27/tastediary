@@ -89,7 +89,11 @@ function PlaceDetails({ place }: { place: Place }) {
           height={height}
           picture={
             hasPhotos ? (
-              <Photos place={place} height={height + 60} />
+              <Photos
+                place={place}
+                height={height + 60}
+                counterRight={button === undefined ? 16 : 68}
+              />
             ) : (
               <KindPicture kind={place.kind} top={insets.top - 42} scale={1.1} />
             )
@@ -142,7 +146,16 @@ function PlaceDetails({ place }: { place: Place }) {
 }
 
 /** Every photo of the place, one at a time. */
-function Photos({ place, height }: { place: Place; height: number }) {
+function Photos({
+  place,
+  height,
+  counterRight,
+}: {
+  place: Place;
+  height: number;
+  /** Leaves room for the button there, if there is one. */
+  counterRight: number;
+}) {
   const [shown, setShown] = useState(0);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -172,7 +185,8 @@ function Photos({ place, height }: { place: Place; height: number }) {
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[styles.counter, { top: insets.top + 11 }]}
+          testID="photo-counter"
+          style={[styles.counter, { top: insets.top + 11, right: counterRight }]}
         >
           <Text size={14} weight={600} colour={onPicture.ink}>
             {Math.min(Math.max(shown, 0), count - 1) + 1} of {count}
@@ -188,7 +202,6 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 26, gap: 32 },
   counter: {
     position: "absolute",
-    right: 16,
     minHeight: 30,
     paddingHorizontal: 12,
     borderRadius: 15,

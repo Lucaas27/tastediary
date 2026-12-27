@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Check, X } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { AccountProblem, useProfile } from "../account";
 import { facePhoto } from "../lists";
@@ -8,7 +8,15 @@ import { sameName } from "../names";
 import { pageOf, sharerCalled } from "../people";
 import { type Person, usePeople } from "../places";
 import { saveSetting } from "../settings";
-import { type Account, answerRequest, joinSharing, lookAtInvite, useSharing } from "../sharing";
+import {
+  type Account,
+  answerRequest,
+  joinSharing,
+  lookAtInvite,
+  readSharing,
+  refreshSharing,
+  useSharing,
+} from "../sharing";
 import { similarNames } from "../similar-names";
 import { useTheme } from "../theme";
 import { Button } from "../ui/button";
@@ -77,7 +85,7 @@ function Invite({ code }: { code: string }) {
       return (
         <Agree
           name={step.from}
-          onYes={(names) => joinSharing(code, names)}
+          onYes={(names, before) => joinSharing(code, names, before)}
           onGone={() => setStep({ name: "gone" })}
         />
       );
@@ -144,40 +152,51 @@ function Agree({
   name: string;
   person?: Account;
   /** Gives the ID of whoever they share with now. */
-  onYes: (names: string[]) => Promise<string>;
+  onYes: (names: string[], before: string[]) => Promise<string>;
   onGone: () => void;
 }) {
   const { colours } = useTheme();
   const router = useRouter();
   const close = useClose();
   const isSignedIn = useProfile() !== undefined;
-  const sharers = useSharing().people;
-  // Not the names of someone else you already share with.
   const everyone = usePeople();
-  const people = everyone.filter((one) => !sharerCalled(one.name, sharers));
   const { busy, problem, run } = useWork();
   const [alike, setAlike] = useState<Person[]>();
+  /** Who you shared with before the first yes here. */
+  const before = useRef<string[]>(undefined);
 
-  const say = (names: string[]) =>
-    run(async () => {
-      let id: string;
-      try {
-        id = await onYes(names);
-      } catch (error) {
-        if (!isGone(error)) throw error;
-        onGone();
-        return;
-      }
-      router.replace(pageOf(names[0] ?? name, id));
-    });
+  const yes = async (names: string[]) => {
+    let id: string;
+    try {
+      id = await onYes(names, before.current ?? []);
+    } catch (error) {
+      if (!isGone(error)) throw error;
+      onGone();
+      return;
+    }
+    router.replace(pageOf(names[0] ?? name, id));
+  };
+  const say = (names: string[]) => run(() => yes(names));
   // Their own name, so that a visit you add later is with them. Not when it is somebody else's too.
   const ownName = () =>
-    name === "Someone" || everyone.some((one) => sameName(one.name, name)) ? [] : [name];
-  const agree = () => {
-    const found = similarNames(name, people);
-    if (found.length > 0) setAlike(found);
-    else say(ownName());
-  };
+    name === "Someone" ||
+    everyone.some((one) => sameName(one.name, name)) ||
+    sharerCalled(name, readSharing().people)
+      ? []
+      : [name];
+  const agree = () =>
+    run(async () => {
+      // A phone that has just signed in doesn't know yet who shares already.
+      await refreshSharing();
+      before.current ??= readSharing().people.map(({ id }) => id);
+      const taken = readSharing().people;
+      const found = similarNames(
+        name,
+        everyone.filter((one) => !sharerCalled(one.name, taken)),
+      );
+      if (found.length > 0) setAlike(found);
+      else await yes(ownName());
+    });
 
   if (alike)
     return (
@@ -188,6 +207,7 @@ function Agree({
         problem={problem}
         onDone={say}
         onNone={() => say(ownName())}
+        onBack={() => setAlike(undefined)}
       />
     );
   return (
@@ -207,6 +227,10 @@ function Agree({
               Each other’s average score for every place, and new ones as you go
             </Text>
           </View>
+          <View style={styles.line}>
+            <Check size={20} color={colours.accent} />
+            <Text style={styles.words}>Each other’s name, photo and account code</Text>
+          </View>
           <Text accessibilityRole="header" weight={600}>
             Never
           </Text>
@@ -214,7 +238,9 @@ function Agree({
             <X size={20} color={colours.muted} />
             <Text style={styles.words}>Visits, photos, notes or prices</Text>
           </View>
-          <Text colour={colours.muted}>You can stop sharing at any time.</Text>
+          <Text colour={colours.muted}>
+            Places you added by hand aren’t shared. You can stop at any time.
+          </Text>
         </View>
       }
     >

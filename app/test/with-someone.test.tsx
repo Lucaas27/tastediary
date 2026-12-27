@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
+import { File, Paths } from "expo-file-system";
 import { renderRouter } from "expo-router/testing-library";
 import { ActionSheetIOS, Alert, Share } from "react-native";
 import { signIn } from "../src/account";
@@ -9,6 +10,7 @@ import { eachPerson } from "../src/people";
 import { reloadPlaces, saveVisit } from "../src/places";
 import { refreshSharing } from "../src/sharing";
 import { signOutAndClear } from "../src/sync";
+import { codeFor } from "../src/ui/code-to-scan";
 
 /** A stand-in for our server. Each answer is worked out when it is asked for. */
 let answers: Record<string, () => Response | Promise<Response>>;
@@ -128,11 +130,13 @@ describe("someone who is only a name", () => {
     await signedIn();
     await open("/with?name=Mum");
     await press("Share scores with Mum");
-    expect(await screen.findByText("2 invites haven’t been used yet.")).toBeOnTheScreen();
-    await press("Stop unused invites");
+    expect(
+      await screen.findByText("2 invites and requests haven’t been answered yet."),
+    ).toBeOnTheScreen();
+    await press("Take back invites and requests");
     expect(sent("DELETE", "/sharing/links")).toEqual([]);
-    await agree(/Stop unused invites\?/);
-    await waitFor(() => expect(screen.queryByText(/haven’t been used/)).toBeNull());
+    await agree(/Take back/);
+    await waitFor(() => expect(screen.queryByText(/haven’t been answered/)).toBeNull());
   });
 
   it("needs an account first", async () => {
@@ -140,6 +144,60 @@ describe("someone who is only a name", () => {
     await open("/with?name=Ana");
     await press("Share scores with Ana");
     expect(screen).toHavePathname("/sign-in");
+  });
+});
+
+describe("invites and requests that wait", () => {
+  beforeEach(() => visited("Corner Cup", "2026-03-02", ["Ana"]));
+
+  it("lets a request be taken back when there is no invite", async () => {
+    sharing.asked = [{ id: "ana", name: "Ana Reed" }];
+    answers["DELETE /sharing/links"] = () => {
+      sharing.asked = [];
+      return done();
+    };
+    await signedIn();
+    await open("/with?name=Ana");
+    await press("Share scores with Ana");
+    expect(
+      await screen.findByText("1 invite or request hasn’t been answered yet."),
+    ).toBeOnTheScreen();
+    await press("Take back invites and requests");
+    await agree(/Take back/);
+    expect(await screen.findByRole("button", { name: "Ask Ana Reed" })).toBeOnTheScreen();
+  });
+
+  it("makes a new invite once the last one was used", async () => {
+    await signedIn();
+    await open("/with?name=Ana");
+    await press("Share scores with Ana");
+    await press("Send an invite");
+    await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(1));
+    sharing.links = 0;
+    await press("Send an invite");
+    await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(2));
+    expect(sent("POST", "/sharing/links")).toHaveLength(2);
+  });
+
+  it("sees the yes while the code is still showing", async () => {
+    await signedIn();
+    await open("/with?name=Ana");
+    await press("Share scores with Ana");
+    await press("Show a code to scan");
+    await screen.findByLabelText("A code for Ana to scan");
+    sharing.links = 0;
+    sharing.people = [ana];
+    expect(
+      await screen.findByText("Sharing scores. 1 visit together", {}, { timeout: 8000 }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByLabelText("A code for Ana to scan")).toBeNull();
+  }, 15_000);
+
+  it("shows a dot on Discover for a request, as soon as the app opens", async () => {
+    await signedIn();
+    sharing.requests = [{ id: "ana", name: "Ana Reed", code: null, photo: null }];
+    await open("/");
+    expect(await screen.findByRole("tab", { name: "Discover, something new" })).toBeOnTheScreen();
   });
 });
 
@@ -210,6 +268,32 @@ describe("someone you share scores with", () => {
     expect(screen.queryByText("Noodle Arch")).toBeNull();
   });
 
+  it("can be stopped from the top, however many visits there are", async () => {
+    jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    await open("/with?name=Ana");
+    await press("More about Ana");
+    const [{ options }, then] = jest.mocked(ActionSheetIOS.showActionSheetWithOptions).mock
+      .lastCall!;
+    await act(async () => then(options.indexOf("Stop sharing")));
+    expect(jest.mocked(Alert.alert).mock.lastCall![0]).toBe("Stop sharing scores with Ana?");
+  });
+
+  it("can lose every name, and still has a page", async () => {
+    answers["PUT /sharing/people/ana"] = () => {
+      sharing.people = [{ ...ana, names: [] }];
+      return done();
+    };
+    await open("/with?name=Ana&id=ana");
+    await press("Also in your diary as Annie");
+    for (const name of [/^Ana,/, /^Annie,/])
+      await fireEvent.press(screen.getByRole("checkbox", { name }));
+    await press("Done");
+    expect(await screen.findByRole("header", { name: "Ana Reed" })).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", { name: "Which names in your diary are Ana Reed?" }),
+    ).toBeOnTheScreen();
+  });
+
   it("goes back to being a name when it stops, once sure", async () => {
     answers["DELETE /sharing/people/ana"] = () => {
       sharing.people = [];
@@ -227,10 +311,10 @@ describe("someone you share scores with", () => {
     answers["PUT /blocks/ana"] = done;
     jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
     await open("/with?name=Ana");
-    await press("Report or block Ana");
-    await act(async () =>
-      jest.mocked(ActionSheetIOS.showActionSheetWithOptions).mock.lastCall![1](1),
-    );
+    await press("More about Ana");
+    const [{ options }, then] = jest.mocked(ActionSheetIOS.showActionSheetWithOptions).mock
+      .lastCall!;
+    await act(async () => then(options.indexOf("Block Ana")));
     sharing.people = [];
     await agree(/Block Ana\?/);
     await waitFor(() => expect(sent("PUT", "/blocks/ana")).toHaveLength(1));
@@ -370,11 +454,58 @@ describe("hiding a score", () => {
     ]);
   });
 
-  it("isn't offered for a place added by hand, which nobody sees, or without an account", async () => {
+  it("isn't offered without an account", async () => {
+    saveVisit({
+      place: { name: "Corner Cup", kind: "Coffee", overtureId: "real" },
+      score: 7,
+      visitedOn: "2026-03-02",
+    });
+    await open(`/place/${placeId()}`);
+    await screen.findByRole("button", { name: "Log a visit" });
+    expect(screen.queryByRole("button", { name: /^More about/ })).toBeNull();
+  });
+
+  it("leaves the number of photos in sight", async () => {
+    saveVisit({
+      place: { name: "Corner Cup", kind: "Coffee", overtureId: "real" },
+      score: 7,
+      visitedOn: "2026-03-02",
+      photos: ["one", "two"].map((text) => {
+        const file = new File(Paths.cache, `${text}.jpg`);
+        void file.write(text);
+        return file.uri;
+      }),
+    });
+    await signedIn();
+    await open(`/place/${placeId()}`);
+    await screen.findByRole("button", { name: "More about Corner Cup" });
+    expect(screen.getByTestId("photo-counter", { includeHiddenElements: true })).toHaveStyle({
+      right: 68,
+    });
+  });
+
+  it("isn't offered for a place added by hand, which nobody sees", async () => {
     visited("Corner Cup", "2026-03-02", []);
     await signedIn();
     await open(`/place/${placeId()}`);
     await screen.findByRole("button", { name: "Log a visit" });
     expect(screen.queryByRole("button", { name: /^More about/ })).toBeNull();
   });
+});
+
+it("draws a code that holds the whole link", async () => {
+  const link = `https://tastediary.app/together#${"A".repeat(43)}`;
+  const make = jest.requireActual<typeof import("qrcode-generator")>("qrcode-generator");
+  const right = make(0, "M");
+  right.addData(link);
+  right.make();
+  const count = right.getModuleCount();
+  let dark = 0;
+  for (let row = 0; row < count; row++)
+    for (let column = 0; column < count; column++) if (right.isDark(row, column)) dark += 1;
+  const { path, whole } = codeFor(link);
+  expect(whole).toBe(count + 8);
+  expect(path.match(/M/g)).toHaveLength(dark);
+  // The corner that cameras look for, inside the light edge.
+  expect(path.startsWith("M4 4h1v1h-1z")).toBe(true);
 });

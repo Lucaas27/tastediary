@@ -59,10 +59,10 @@ export function useEveryone() {
 }
 
 /** The visits that have someone with one of these names, in the order given. */
-export const visitsWith = (entries: Entry[], names: string[]) =>
-  entries.filter(({ visit }) =>
-    visit.people.some((one) => names.some((name) => sameName(one, name))),
-  );
+export function visitsWith(entries: Entry[], names: string[]) {
+  const wanted = new Set(names.map(plainName));
+  return entries.filter(({ visit }) => visit.people.some((one) => wanted.has(plainName(one))));
+}
 
 export const togetherWords = (visits: number) => `${countOf(visits, "visit")} together`;
 

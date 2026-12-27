@@ -363,7 +363,7 @@ const words: Record<string, string> = {
   too_many_people:
     "One of you already shares scores with 20 people, which is the most there’s room for.",
   too_many_invites:
-    "You have 20 invites and requests that nobody has answered yet. Stop those first, or wait for an answer.",
+    "You have 20 invites and requests that nobody has answered yet. Take those back first, or wait for an answer.",
   asked_already: "You’ve asked them already. You can’t ask again for now.",
   too_many_places: "You’ve hidden your score for 1,000 places, which is the most there’s room for.",
   no_entry: "This isn’t in the list any more.",

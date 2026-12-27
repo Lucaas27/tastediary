@@ -176,3 +176,48 @@ it("explains a request that was taken back", async () => {
   await open("/together?from=sam");
   expect(await header("This request isn’t there any more")).toBeOnTheScreen();
 });
+
+it("knows that it worked when only the answer to the yes was lost", async () => {
+  await signedIn();
+  await open(`/together?code=${code}`);
+  const works = answers["POST /sharing/join"]!;
+  answers["POST /sharing/join"] = () => {
+    void works();
+    throw new Error("lost");
+  };
+  await press("Share scores with Sam");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/no connection/);
+  answers["POST /sharing/join"] = () => refused("no_invitation");
+  await press("Share scores with Sam");
+  await waitFor(() => expect(screen).toHavePathname("/with"));
+});
+
+it("doesn't take somebody already shared with for the one who sent a dead invite", async () => {
+  answers["GET /sharing"] = () =>
+    Response.json({ ...nobody, people: [{ ...sam, id: "kim", name: "Kim", names: [] }] });
+  await signedIn();
+  await open(`/together?code=${code}`);
+  answers["POST /sharing/join"] = () => refused("no_invitation");
+  await press("Share scores with Sam");
+  expect(await header("This invite doesn’t work any more")).toBeOnTheScreen();
+});
+
+it("doesn't give a second Sam the name of the first", async () => {
+  answers["GET /sharing"] = () =>
+    Response.json({ ...nobody, people: [{ ...sam, id: "other", names: ["Sam"] }] });
+  await signedIn();
+  await open(`/together?code=${code}`);
+  await press("Share scores with Sam");
+  await waitFor(() => expect(sent("POST", "/sharing/join")).toEqual([{ code, names: [] }]));
+});
+
+it("can be left from the question about names", async () => {
+  await signedIn();
+  eaten("Sam");
+  await open(`/together?code=${code}`);
+  await press("Share scores with Sam");
+  await header("Which of these are Sam?");
+  await press("Not now");
+  expect(await header("Sam wants to share scores with you")).toBeOnTheScreen();
+  expect(sent("POST", "/sharing/join")).toEqual([]);
+});

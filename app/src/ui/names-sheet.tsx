@@ -36,7 +36,7 @@ export function NamesSheet({ sharer, onClose }: { sharer: Sharer; onClose: () =>
       footer={
         <Button
           label="Done"
-          disabled={busy || picked.length === 0}
+          disabled={busy}
           onPress={() =>
             run(async () => {
               await setNames(sharer.id, picked);

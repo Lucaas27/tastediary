@@ -136,10 +136,10 @@ Two people agree once to see each other's average score for every real place, an
 
 - **Asking:** from their page, under "Share scores with Ana". There are three ways: "Ask", for someone in a list with you; a code for them to scan; or an invite in a message. The code and the message are the same invite. It works for one person, once, within 14 days.
 - **Answering:** a request waits at the top of the lists. An invite or a request opens a page that says what both would see. "Not now" tells nobody. After a no, the same person can't ask again for 30 days, and isn't told.
-- **Which names are theirs:** if names in your diary are like theirs, the app asks which ones are them, and you can pick several or none. It doesn't ask otherwise. You can change this later on their page, under "Also in your diary as". The other person never sees it.
+- **Which names are theirs:** if names in your diary are like theirs, the app asks which ones are them, and you can pick several or none. It doesn't ask otherwise. You can change this later on their page, near the top. The other person never sees it.
 - **One person everywhere:** all the names you picked count as one in the search, on Taste, when you say who was there, and on their page. Your visits keep what you typed.
 - **Hide my score,** in the menu of a real place's page, keeps your average there from everyone you share scores with. A visit in a shared list still shows its own score in that list.
-- **Stopping:** either of you can, at any time, on the other's page. Blocking someone stops it too. Up to 20 people.
+- **Stopping:** either of you can, at any time, in the menu of the other’s page. Invites and requests that nobody has answered can be taken back, all together. Blocking someone stops it too. Up to 20 people.
 
 ### Where should I eat?
 
@@ -181,7 +181,7 @@ What your diary says about you. The phone works it out from your own visits, and
 - **One page to sign in or sign up,** with Apple or Google. There are no passwords. The first time, it makes an account; after that, it opens the one you have.
 - **The Terms and Conditions** come first for a new account: one screen to accept them and say that you are 13 or over. Accounts from before them are asked once. Saying no keeps the diary and private lists as they are, and only stops things in public.
 - **A new account** then asks what to call you, filled in from Apple or Google if they share it, and you can add a photo. Only you see them until you share a list.
-- **Your profile** shows your name, photo and totals, your three best-scored places, your lists, and up to twelve people: those you share scores with, those in your lists, then the names most often on your visits.
+- **Your profile** shows your name, photo and totals, your three best-scored places, your lists, and your people: those you share scores with, those in your lists, then the names most often on your visits, up to twelve in all unless your lists have more.
 - **Settings,** a button on the profile, has your name and photo, dark mode, a switch for logging by voice, your taste for "What should I order?" once that is on, a switch for each kind of notification, a way to download your diary, a form for writing to us, the Terms and Conditions, the privacy policy, a page of help and safety, the map and data credits, the app's version, the devices you're signed in on, with a way to sign out any of them, signing out and, at the foot of the page, deleting your account.
 - An account opens with the one that made it, Apple or Google. Using the other one makes a new account. Accounts are never joined by matching email addresses. We don't store your email address.
 - Signing in is offered on first opening and from the profile button, and "Not now" is always there. Without an account the app works as before, but only on that phone, and it says so.

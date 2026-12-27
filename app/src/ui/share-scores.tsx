@@ -1,8 +1,15 @@
-import { useState } from "react";
-import { Share, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { AccessibilityInfo, Share, StyleSheet, View } from "react-native";
 import { facePhoto, peopleYouKnow, useLists } from "../lists";
 import { countOf } from "../places";
-import { askToShare, makeInvite, stopInvites, useSharing } from "../sharing";
+import {
+  askToShare,
+  makeInvite,
+  readSharing,
+  refreshSharing,
+  stopInvites,
+  useSharing,
+} from "../sharing";
 import { similarNames } from "../similar-names";
 import { useTheme } from "../theme";
 import { Button } from "./button";
@@ -14,15 +21,19 @@ import { Sheet } from "./sheet";
 import { Text } from "./text";
 import { useWork } from "./work";
 
+/** How often to look for a yes while someone may be scanning the code. */
+const lookEvery = 4000;
+
 /** The ways to ask someone in your diary to share scores. */
 export function ShareScoresSheet({ name, onClose }: { name: string; onClose: () => void }) {
   const { colours } = useTheme();
   const { lists } = useLists();
   const { people, asked, links } = useSharing();
+  const waiting = links + asked.length;
   const { busy, problem, run } = useWork();
   const confirm = useConfirm();
   // The code and the message are one invite, so that only one person can use them.
-  const [link, setLink] = useState<string>();
+  const [invite, setInvite] = useState<{ link: string; links: number }>();
   const [isShowing, setIsShowing] = useState(false);
 
   const left = peopleYouKnow("", { lists })
@@ -31,32 +42,44 @@ export function ShareScoresSheet({ name, onClose }: { name: string; onClose: () 
   const alike = similarNames(name, left);
   const known = [...alike, ...left.filter((one) => !alike.includes(one))];
 
+  useEffect(() => {
+    if (!isShowing) return;
+    const looking = setInterval(() => void refreshSharing().catch(() => undefined), lookEvery);
+    return () => clearInterval(looking);
+  }, [isShowing]);
+
   const inviteOnce = async () => {
-    const made = link ?? (await makeInvite([name]));
-    setLink(made);
-    return made;
+    if (invite) {
+      await refreshSharing();
+      // With fewer than there were, one was used. It may be this one, and a new one always works.
+      if (readSharing().links >= invite.links) return invite.link;
+    }
+    const link = await makeInvite([name]);
+    setInvite({ link, links: readSharing().links });
+    return link;
   };
   const send = () =>
     run(async () => {
-      const invite = await inviteOnce();
+      const link = await inviteOnce();
       await Share.share({
-        message: `Share scores with me in TasteDiary. It needs the newest version: ${invite}`,
+        message: `Share scores with me in TasteDiary. It needs the newest version: ${link}`,
       });
     });
   const show = () =>
     run(async () => {
       await inviteOnce();
       setIsShowing(true);
+      AccessibilityInfo.announceForAccessibility(`A code for ${name} to scan`);
     });
   const askToStop = () =>
     confirm(
-      "Stop unused invites?",
-      "Nobody can say yes to them any more, or to requests that wait for an answer. You can make new ones.",
-      "Stop invites",
+      "Take back invites and requests?",
+      "Nobody can say yes to any of them after that. You can send new ones.",
+      "Take back",
       () =>
         run(async () => {
           await stopInvites();
-          setLink(undefined);
+          setInvite(undefined);
           setIsShowing(false);
         }),
     );
@@ -100,7 +123,12 @@ export function ShareScoresSheet({ name, onClose }: { name: string; onClose: () 
                     tone="float"
                     height={44}
                     disabled={busy}
-                    onPress={() => run(async () => void (await askToShare(person.id, [name])))}
+                    onPress={() =>
+                      run(async () => {
+                        await askToShare(person.id, [name]);
+                        AccessibilityInfo.announceForAccessibility(`Asked ${person.name}`);
+                      })
+                    }
                   />
                 )}
               </View>
@@ -112,9 +140,9 @@ export function ShareScoresSheet({ name, onClose }: { name: string; onClose: () 
         <Text accessibilityRole="header" weight={600} size={17}>
           {`${known.length > 0 ? "Or let" : "Let"} ${name} scan a code, or send an invite`}
         </Text>
-        {isShowing && link ? (
+        {isShowing && invite ? (
           <View style={{ alignItems: "center" }}>
-            <CodeToScan link={link} label={`A code for ${name} to scan`} size={220} />
+            <CodeToScan link={invite.link} label={`A code for ${name} to scan`} size={220} />
           </View>
         ) : (
           <Button
@@ -130,14 +158,14 @@ export function ShareScoresSheet({ name, onClose }: { name: string; onClose: () 
           It opens TasteDiary, or says how to get it. It works for one person, once, within 14 days.
         </Text>
       </View>
-      {links > 0 ? (
+      {waiting > 0 ? (
         <View>
           <Text size={14} colour={colours.muted}>
-            {links === 1
-              ? "1 invite hasn’t been used yet."
-              : `${links} invites haven’t been used yet.`}
+            {waiting === 1
+              ? "1 invite or request hasn’t been answered yet."
+              : `${waiting} invites and requests haven’t been answered yet.`}
           </Text>
-          <TextButton label="Stop unused invites" onPress={askToStop} />
+          <TextButton label="Take back invites and requests" onPress={askToStop} />
         </View>
       ) : null}
     </Sheet>

@@ -6,26 +6,28 @@ import Svg, { Path } from "react-native-svg";
 /** The light edge that cameras need around a code, in squares. */
 const edge = 4;
 
+/** The dark squares of a code as one shape, and how many squares wide it is with its light edge. */
+export function codeFor(link: string) {
+  const code = makeCode(0, "M");
+  code.addData(link);
+  code.make();
+  const count = code.getModuleCount();
+  const all = Array.from({ length: count }, (_, index) => index);
+  return {
+    whole: count + 2 * edge,
+    path: all
+      .flatMap((row) =>
+        all
+          .filter((column) => code.isDark(row, column))
+          .map((column) => `M${column + edge} ${row + edge}h1v1h-1z`),
+      )
+      .join(""),
+  };
+}
+
 /** A link as a code for another phone's camera. Black on white in dark mode too, or some can't read it. */
 export function CodeToScan({ link, label, size }: { link: string; label: string; size: number }) {
-  const { path, count } = useMemo(() => {
-    const code = makeCode(0, "M");
-    code.addData(link);
-    code.make();
-    const squares = code.getModuleCount();
-    const all = Array.from({ length: squares }, (_, index) => index);
-    return {
-      count: squares,
-      path: all
-        .flatMap((row) =>
-          all
-            .filter((column) => code.isDark(row, column))
-            .map((column) => `M${column + edge} ${row + edge}h1v1h-1z`),
-        )
-        .join(""),
-    };
-  }, [link]);
-  const whole = count + 2 * edge;
+  const { path, whole } = useMemo(() => codeFor(link), [link]);
   return (
     <View
       accessible

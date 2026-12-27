@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
-import { call } from "./account";
+import { AccountProblem, call } from "./account";
 import { ask, keep, type Member, recall, subscribe } from "./lists";
+import { plainName, sameName } from "./names";
 import { serverAddress } from "./server";
 
 // The people you agreed to share scores with. The server holds who they are, and this file is the only
@@ -40,18 +41,47 @@ export async function refreshSharing() {
     requests: Raw<Account>[];
     asked: Raw<{ id: string; name: string }>[];
   };
-  keep(path, {
-    people: answer.people.map((one) => named<Sharer>(one)),
+  const before = readSharing();
+  const next: Sharing = {
+    people: eachNameOnce(
+      answer.people.map((one) => named<Sharer>(one)),
+      before.people,
+    ),
     requests: answer.requests.map((one) => named<Account>(one)),
     asked: answer.asked.map((one) => named<{ id: string; name: string }>(one)),
     links: answer.links,
     hidden: answer.hidden,
-  } satisfies Sharing);
+  };
+  // The same answer stays the same object, so that nothing is worked out again for it.
+  if (JSON.stringify(next) !== JSON.stringify(before)) keep(path, next);
+}
+
+/**
+ * Two people can't both be Ana in one diary. Whoever had the name on this phone keeps it, or else the
+ * first of them. The other is shown by their own name until you pick one for them.
+ */
+function eachNameOnce(people: Sharer[], before: Sharer[]): Sharer[] {
+  const owner = new Map<string, string>();
+  for (const { id, names } of [
+    ...before.map((had) => ({
+      id: had.id,
+      names: had.names.filter((name) =>
+        people.find((one) => one.id === had.id)?.names.some((other) => sameName(other, name)),
+      ),
+    })),
+    ...people,
+  ])
+    for (const name of names) if (!owner.has(plainName(name))) owner.set(plainName(name), id);
+  return people.map((one) => ({
+    ...one,
+    names: one.names.filter((name) => owner.get(plainName(name)) === one.id),
+  }));
 }
 
 async function change(method: string, to: string, body?: object) {
   const answer = await ask(method, `${path}${to}`, body);
-  await refreshSharing();
+  // It worked by now, so nothing may look as if it hadn't. The next page to open asks again.
+  await refreshSharing().catch(() => undefined);
   return answer;
 }
 
@@ -76,10 +106,21 @@ export async function lookAtInvite(code: string) {
   return from ?? "Someone";
 }
 
-/** Says yes to an invite, and gives the ID of whoever sent it. */
-export async function joinSharing(code: string, names: string[]) {
-  const { id } = (await change("POST", "/join", { code, names })) as { id: string };
-  return id;
+/**
+ * Says yes to an invite, and gives the ID of whoever sent it. `before` is who you shared with when it
+ * was opened. An invite works once, so if the answer to a yes was lost, whoever is new since then is them.
+ */
+export async function joinSharing(code: string, names: string[], before: string[]) {
+  try {
+    const { id } = (await change("POST", "/join", { code, names })) as { id: string };
+    return id;
+  } catch (error) {
+    if (!(error instanceof AccountProblem && error.reason === "no_invitation")) throw error;
+    await refreshSharing();
+    const isNew = readSharing().people.find(({ id }) => !before.includes(id));
+    if (!isNew) throw error;
+    return isNew.id;
+  }
 }
 
 /** Asks someone in a list with you. */

@@ -2,7 +2,7 @@ import { Ellipsis } from "lucide-react-native";
 import { ActionSheetIOS, Pressable } from "react-native";
 import { useTheme } from "../theme";
 
-type Choice = { text: string; isDestructive?: boolean; onPress: () => void };
+export type Choice = { text: string; isDestructive?: boolean; onPress: () => void };
 
 /** Opens the phone's own list of things to do. */
 export function useChoices() {

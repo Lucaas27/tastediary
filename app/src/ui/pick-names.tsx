@@ -13,6 +13,7 @@ export function PickNames({
   problem,
   onDone,
   onNone,
+  onBack,
 }: {
   name: string;
   people: Person[];
@@ -20,6 +21,7 @@ export function PickNames({
   problem?: string;
   onDone: (names: string[]) => void;
   onNone: () => void;
+  onBack: () => void;
 }) {
   const [picked, setPicked] = useState(() => people.slice(0, 1).map((one) => one.name));
   return (
@@ -27,7 +29,7 @@ export function PickNames({
       title={`Which of these are ${name}?`}
       text={`Pick every name you’ve used for this ${name}. They’ll show as one person.`}
       problem={problem}
-      no={{ label: "None of these", onPress: () => (busy ? undefined : onNone()) }}
+      no={{ label: "Not now", onPress: onBack }}
       more={
         <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
           {people.map((one) => (
@@ -45,6 +47,13 @@ export function PickNames({
         label={busy ? "One moment…" : "Done"}
         disabled={busy || picked.length === 0}
         onPress={() => onDone(picked)}
+        style={{ borderRadius: 18 }}
+      />
+      <Button
+        label="None of these"
+        tone="card"
+        disabled={busy}
+        onPress={onNone}
         style={{ borderRadius: 18 }}
       />
     </InvitationPage>

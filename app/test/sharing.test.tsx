@@ -87,7 +87,7 @@ it("puts the code of an invite after a #, and sends it back in a body", async ()
   answers["POST /sharing/look"] = () => Response.json({ from: null });
   expect(await lookAtInvite("abc")).toBe("Someone");
   answers["POST /sharing/join"] = () => Response.json({ id: "ana" });
-  await act(async () => expect(await joinSharing("abc", ["Ana"])).toBe("ana"));
+  await act(async () => expect(await joinSharing("abc", ["Ana"], [])).toBe("ana"));
   expect(sent()).toEqual([
     { method: "POST", path: "/sharing/links", body: { names: ["Ana"] } },
     { method: "POST", path: "/sharing/look", body: { code: "abc" } },
@@ -138,4 +138,35 @@ it("takes someone who was blocked away at once, even if the server can't be aske
     await leaveBehind("ana");
   });
   expect(readSharing().people).toEqual([]);
+});
+
+it("doesn't call a change failed when only asking again afterwards did", async () => {
+  await act(refreshSharing);
+  answers["PUT /sharing/hidden"] = done;
+  delete answers["GET /sharing"];
+  await act(async () => void (await hideScore("place", true)));
+  expect(sent()).toHaveLength(1);
+});
+
+it("gives a name to one person only, and leaves it with whoever had it", async () => {
+  const two = (first: string[], second: string[]) => () =>
+    Response.json({
+      ...nobody,
+      people: [
+        { ...ana, id: "adam", name: "Adam", names: first },
+        { ...ana, names: second },
+      ],
+    });
+  answers["GET /sharing"] = two([], ["Ana"]);
+  await act(refreshSharing);
+  answers["GET /sharing"] = two(["ana ", "Adam"], ["Ana"]);
+  await act(refreshSharing);
+  expect(readSharing().people.map(({ names }) => names)).toEqual([["Adam"], ["Ana"]]);
+});
+
+it("keeps the same answer when nothing changed, so that nothing is worked out again", async () => {
+  await act(refreshSharing);
+  const before = readSharing();
+  await act(refreshSharing);
+  expect(readSharing()).toBe(before);
 });
