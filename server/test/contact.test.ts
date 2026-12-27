@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import app from "../src/index.ts";
 import { mail, person, testEnv } from "./people.ts";
@@ -45,6 +46,31 @@ it("needs a message and a whole email address", async () => {
 		expect((await write({ ...good, ...wrong })).status).toBe(400);
 	}
 	expect(mail).not.toHaveBeenCalled();
+});
+
+it("turns down a message about a photo that we decided about, and no other", async () => {
+	const alex = await person("Alex");
+	const ids = { decided: "00000000000000d1", open: "00000000000000d2" };
+	for (const [name, id] of Object.entries(ids)) {
+		await env.DB.prepare(
+			`INSERT INTO photo_checks (id, person_id, visit_id, photo, state, decided_at)
+			VALUES (?1, ?2, 'v', ?3, 'flagged', ?4)`,
+		)
+			.bind(id, alex.id, name, name === "decided" ? 1 : null)
+			.run();
+	}
+	const about = (id: string) => ({
+		...good,
+		message: `Please look at my photo again.\n\nPhoto: ${id}`,
+	});
+	const answer = await write(about(ids.decided));
+	expect(answer.status).toBe(409);
+	expect(await answer.json()).toEqual({ error: "photo_decided" });
+	expect(mail).not.toHaveBeenCalled();
+	expect((await write(about(ids.open))).status).toBe(204);
+	expect((await write(about("00000000000000d3"))).status).toBe(204);
+	// They can still write about anything else, also to complain.
+	expect((await write(good)).status).toBe(204);
 });
 
 it("ignores a version that isn't one", async () => {
