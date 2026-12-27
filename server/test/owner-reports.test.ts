@@ -834,6 +834,7 @@ it("shows how we are doing, and switches off what costs money", async () => {
 		VOICE_A_DAY_EACH: "20",
 		VOICE_A_DAY_IN_ALL: "1000",
 		VOICE_DOLLARS_A_MONTH: "10",
+		ORDER_A_DAY_EACH: "0",
 	};
 	const health = async (more: object = {}) =>
 		plain(await (await ask("/health", { on: { ...on, ...more } })).text());
