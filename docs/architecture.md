@@ -83,7 +83,9 @@ The server's part. It has been on since 26 December 2026.
 
 Dictation is told up to 100 names to expect: places, people, and then the dishes someone has most (`app/src/listening.ts`). They stay on the phone.
 
-Nothing of it is saved or logged. `voice_counts` holds how often each person used it today, how often everyone did, and what each month cost. Days that are over are deleted by the next call, or by the check that runs three times a day.
+**It learns from corrections,** in `app/src/learned-dishes.ts`. When a visit is saved without a dish that voice filled in, and with exactly one new dish that sounds or is spelled like it, the phone keeps that pair: "Bheri" is "Bhindi". The next time the AI answers "Bheri", the form says "Bhindi", marked to check until it has been saved unchanged once. An ordinary dish, one in the diary, or one said together with the other is never replaced. Saving what was heard after all forgets the pair. At most 200 are kept, in the settings on this phone, for the person who taught them. Turning voice off or signing out clears them. People aren't learned, because `phone-match.ts` already matches them to the diary, and places have rules of their own.
+
+The server saves and logs nothing of it. `voice_counts` holds how often each person used it today, how often everyone did, and what each month cost. Days that are over are deleted by the next call, or by the check that runs three times a day.
 
 **To change a limit, or switch it off,** change `VOICE_A_DAY_EACH`, `VOICE_A_DAY_IN_ALL` or `VOICE_DOLLARS_A_MONTH` in `server/cloudflare.config.ts` and merge. 0 in any of them is off for everyone. To switch it off at once, without a deploy, use Health on [the page for reports](safety.md#on-the-page), which writes it in `switched_off`. Read what a month cost, in millionths of a dollar, in `server/`:
 

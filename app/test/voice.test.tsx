@@ -9,6 +9,7 @@ import { Alert, Linking } from "react-native";
 import { readAccount, signIn } from "../src/account";
 import { loadSmallAreas } from "../src/areas";
 import { db } from "../src/db";
+import { learnedNames, readLearned } from "../src/learned-dishes";
 import { reloadPlaces, saveVisit } from "../src/places";
 import { readRecords } from "../src/records";
 import { forgetChosenArea, mapStart } from "../src/search-area";
@@ -16,6 +17,7 @@ import { forgetSetting, readSetting, saveSetting } from "../src/settings";
 import { type PlaceRow, squareAt } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
 import { whatIsSent } from "../src/voice";
+import { turnVoice } from "../src/voice-choice";
 import { panelWords, problemWords, turnOnWords } from "../src/voice-words";
 
 /** A stand-in for the microphone and Apple's recognisers. */
@@ -471,6 +473,105 @@ describe("speaking on the form", () => {
     await press("Hana");
     expect(await button(/^With.*Hana/)).toBeOnTheScreen();
     isGone(/^With.*check/);
+  });
+});
+
+describe("learning from corrections", () => {
+  const curry = (...dishes: { name: string; rating: string | null }[]) => {
+    read = () => Response.json({ ...answer, score: 8, dishes });
+  };
+  const save = async () => {
+    await press("Save visit");
+    await screen.unmount();
+  };
+  const visit = async (words: string) => {
+    await openForm();
+    await speak(words);
+  };
+  const change = async (from: string, to: string) => {
+    await press(`Remove ${from}`);
+    await press("Add a dish");
+    await fireEvent.changeText(screen.getByLabelText("Dish"), to);
+    await press(`Add “${to}”`);
+    await press("Loved it");
+    await press("Done");
+  };
+  const teach = async () => {
+    curry({ name: "bheri", rating: "loved" });
+    await visit("The bheri was gorgeous, an eight");
+    await button("Bheri, Loved it");
+    await change("Bheri", "Bhindi");
+    // Not before it is saved.
+    expect(readLearned()).toEqual([]);
+    await save();
+    expect(readLearned()).toEqual([{ heard: "Bheri", meant: "Bhindi", isSure: false }]);
+  };
+
+  it("has the second visit right, marks it once, and never sends what it learned", async () => {
+    await teach();
+    curry({ name: "bheri", rating: "not-again" }, { name: "naan", rating: null });
+    await visit("The bheri was awful, and a naan");
+    expect(await button("Bhindi, Not again, check")).toBeOnTheScreen();
+    expect(await button("Naan, not rated")).toBeOnTheScreen();
+    expect(mockListener.startAsync.mock.lastCall?.[0][0]).toBe("Bhindi");
+    await save();
+    expect(readRecords().visits).toContainEqual(
+      expect.objectContaining({
+        dishes: ["Bhindi", "Naan"],
+        dishRatings: [{ dish: "Bhindi", rating: "not-again" }],
+      }),
+    );
+
+    await visit("The bheri was awful, and a naan");
+    expect(await button("Bhindi, Not again")).toBeOnTheScreen();
+    expect(sent()).toHaveLength(3);
+    for (const { body } of sent()) {
+      expect(Object.keys(body as object).sort()).toEqual(["heard", "places", "today"]);
+      expect(JSON.stringify(body)).toMatch(/bheri/);
+    }
+    // The diary has the dish that was saved. Nothing has what was heard but the words themselves.
+    const others = asked.filter(({ path }) => path !== "/voice");
+    expect(JSON.stringify(others)).not.toMatch(/bheri/i);
+  });
+
+  it("forgets it when someone puts back what was heard, and keeps that from then on", async () => {
+    await teach();
+    curry({ name: "bheri", rating: "loved" });
+    await visit("The bheri was gorgeous");
+    await button("Bhindi, Loved it, check");
+    await change("Bhindi", "Bheri");
+    await save();
+    expect(readLearned()).toEqual([]);
+    await visit("The bheri was gorgeous");
+    expect(await button("Bheri, Loved it")).toBeOnTheScreen();
+  });
+
+  it("learns nothing from a dish that they didn't have", async () => {
+    curry({ name: "bheri", rating: null }, { name: "naan", rating: null });
+    await visit("The bheri, and a naan");
+    await press("Remove Bheri");
+    await save();
+    expect(readLearned()).toEqual([]);
+  });
+
+  it("forgets everything when voice is turned off, and on signing out", async () => {
+    await teach();
+    const kept = readSetting("learned-dishes")!;
+    turnVoice(false);
+    expect(readSetting("learned-dishes")).toBeUndefined();
+    turnVoice(true);
+    saveSetting("learned-dishes", kept);
+    expect(readLearned()).toHaveLength(1);
+    await act(signOutAndClear);
+    expect(readSetting("learned-dishes")).toBeUndefined();
+  });
+
+  it("is never another person's", async () => {
+    await teach();
+    const kept = JSON.parse(readSetting("learned-dishes")!);
+    saveSetting("learned-dishes", JSON.stringify({ ...kept, person: "p2" }));
+    expect(learnedNames()).toEqual([]);
+    expect(readSetting("learned-dishes")).toBeUndefined();
   });
 });
 

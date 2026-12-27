@@ -26,6 +26,7 @@ import {
   type OnForm,
   swapPerson,
 } from "../fill-in";
+import type { Filled } from "../learned-dishes";
 import { firstDetails } from "../photo-details";
 import { draftPhotoName, photoUri } from "../photos";
 import { sameName } from "../names";
@@ -101,6 +102,8 @@ export function useVisitDraft(
   const lists = useListTicks(visit?.lists, fromList, kept?.ticked);
 
   const [checks, setChecks] = useState(noChecks);
+  /** The dishes that voice put on the form, to learn from once the visit is saved. */
+  const [filled, setFilled] = useState<Filled[]>([]);
   /** Words that aren't on the form yet. They go in the note if the app ends before they are. */
   const [held, setHeld] = useState("");
   const onForm: OnForm = {
@@ -175,6 +178,7 @@ export function useVisitDraft(
     lookedAtDish,
     lookedAtPeople: () => setChecks((all) => ({ ...all, people: [] })),
     onForm,
+    filled,
     hold: setHeld,
     /** Puts what someone said on the form, and says whether some of it needs another look. */
     fill: (said: Said, before: OnForm) => {
@@ -187,6 +191,13 @@ export function useVisitDraft(
       setPeople(form.people);
       setNote(form.note);
       dishes.replace(form.dishes, form.dishRatings);
+      const { dishes: were } = latest.current;
+      const isIn = (names: string[], name: string) => names.some((one) => sameName(one, name));
+      const added = said.dishes.filter(({ name }) => isIn(form.dishes, name) && !isIn(were, name));
+      setFilled((all) => [
+        ...all,
+        ...added.map(({ name, heard = name }) => ({ heard, name, before: were })),
+      ]);
       setChecks((all) => joined(all, more));
       return [more.fields, more.people, more.dishes].some((list) => list.length > 0);
     },
