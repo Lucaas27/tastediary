@@ -64,9 +64,9 @@ type Found = Row & { from: string | null };
 /** Anything but "on" in cloudflare.config.ts is off, and then only a deploy can switch it on. */
 export const areSurprisesSet = (env: Cloudflare.Env) => env.SURPRISES === "on";
 
-/** Whether people can use it. No, if the database doesn't say that we didn't switch it off. */
+/** Whether people can use it. Fails with the database, so that nobody hears "off" when it is only busy. */
 export const hasSurprises = async (env: Cloudflare.Env) =>
-	areSurprisesSet(env) && !(await isSwitchedOff("surprises", env.DB).catch(() => true));
+	areSurprisesSet(env) && !(await isSwitchedOff("surprises", env.DB));
 
 const whenOn: MiddlewareHandler<SignedIn> = async (c, next) =>
 	(await hasSurprises(c.env)) ? next() : c.notFound();

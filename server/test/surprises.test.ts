@@ -126,11 +126,7 @@ it.each([
 		const logs = (["log", "info", "warn", "error", "debug"] as const).map((level) =>
 			vi.spyOn(console, level).mockImplementation(() => undefined),
 		);
-		const { prepare } = testEnv.DB;
-		const broken = vi.spyOn(testEnv.DB, "prepare").mockImplementation((sql) => {
-			if (sql.includes("switched_off")) {
-				return prepare.call(testEnv.DB, sql);
-			}
+		const broken = vi.spyOn(testEnv.DB, "prepare").mockImplementation(() => {
 			throw new Error(JSON.stringify(place));
 		});
 		for (const response of [await look(code), await guess(code, "Pizza")]) {
@@ -450,7 +446,6 @@ it("answers as if none of it existed while it is off, and stores nothing", async
 	const sam = await someone("Sam");
 	const { id, code } = await plan(sam);
 	const before = await count();
-	const { prepare } = testEnv.DB;
 	const ways: Array<() => void | Promise<void>> = [
 		...["off", "", "yes", undefined].map((off) => () => {
 			Object.assign(testEnv, { SURPRISES: off });
@@ -458,16 +453,6 @@ it("answers as if none of it existed while it is off, and stores nothing", async
 		async () => {
 			Object.assign(testEnv, { SURPRISES: "on" });
 			await env.DB.prepare("INSERT INTO switched_off (feature) VALUES ('surprises')").run();
-		},
-		async () => {
-			await env.DB.prepare("DELETE FROM switched_off").run();
-			// The database doesn't answer whether it is on.
-			vi.spyOn(testEnv.DB, "prepare").mockImplementation((sql) => {
-				if (sql.includes("switched_off")) {
-					throw new Error("busy");
-				}
-				return prepare.call(testEnv.DB, sql);
-			});
 		},
 	];
 	for (const switchOff of ways) {
@@ -493,10 +478,27 @@ it("answers as if none of it existed while it is off, and stores nothing", async
 		}
 	}
 	expect(await count()).toBe(before);
-	vi.restoreAllMocks();
+	await env.DB.prepare("DELETE FROM switched_off").run();
 	expect((await see(code)).guesses).toEqual([]);
 	// So that the app knows whether to offer it to someone without an account.
 	expect((await request("GET", "/surprises")).status).toBe(401);
+});
+
+it("says that something broke, and never that it is off, when the database doesn't answer", async () => {
+	const sam = await someone("Sam");
+	const { id, code } = await plan(sam);
+	vi.spyOn(testEnv.DB, "prepare").mockImplementation(() => {
+		throw new Error("busy");
+	});
+	for (const response of [
+		await sam.call("POST", "/surprises", dinner),
+		await sam.call("GET", "/surprises"),
+		await sam.call("PUT", `/surprises/${id}`, dinner),
+		await look(code),
+		await guess(code, "Pizza"),
+	]) {
+		expect(await answerOf(response)).toEqual([500, { error: "server_error" }]);
+	}
 });
 
 it("is on, on the live server too", () => {

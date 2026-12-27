@@ -221,7 +221,7 @@ Two people can agree to share scores, without a list. The server's part is `serv
 
 ## Surprise dinners
 
-Someone plans a dinner in the app and sends a link. The guest opens it in a browser, without the app or an account. `SURPRISES` in `server/cloudflare.config.ts` switches it off for everyone with anything but "on". To switch it off at once, without a deploy, use Health on [the page for reports](safety.md#on-the-page), which writes it in `switched_off` and can't turn on what the settings have off. Each request reads one row for that, and counts it as off if the database doesn't answer. While it is off, the routes answer as if they didn't exist, and `/surprise` says that the link doesn't work.
+Someone plans a dinner in the app and sends a link. The guest opens it in a browser, without the app or an account. `SURPRISES` in `server/cloudflare.config.ts` switches it off for everyone with anything but "on". To switch it off at once, without a deploy, use Health on [the page for reports](safety.md#on-the-page), which writes it in `switched_off` and can't turn on what the settings have off. Each request reads one row for that. If the database doesn't answer, the routes say `server_error` as others do, and the page goes on asking. While it is off, the routes answer as if they didn't exist, and `/surprise` says that the link doesn't work.
 
 1. `server/src/surprises.ts` keeps the plan and gives the phone a code, once. The database holds only its hash. The code comes after the `#` in `/surprise#CODE`, as in an invitation to a list.
 2. The page (`server/src/surprise-page.ts`) is the same for everyone and reads only that switch from the database. Its script sends the code in a body to `/surprises/look`, and asks again when a clue opens and at dinner time.

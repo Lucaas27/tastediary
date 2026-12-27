@@ -298,6 +298,38 @@ it("sends a guess, and offers another when the next clue opens", async () => {
 	expect([page.part("make").hidden, page.part("make").words]).toEqual([false, "Guess again"]);
 });
 
+const breakDatabase = () => {
+	const broken = vi.spyOn(testEnv.DB, "prepare").mockImplementation(() => {
+		throw new Error("busy");
+	});
+	return () => broken.mockRestore();
+};
+
+it("keeps asking when the database fails at dinner time, and shows the place once it answers", async () => {
+	const { code } = await plan();
+	const page = await visit(`#${code}`);
+	const mend = breakDatabase();
+	await page.wait("2027-02-13T19:30:00Z");
+	await page.wait("2027-02-13T19:30:30Z");
+	expect(page.asked).toHaveLength(3);
+	// What was there stays, with the lid on.
+	expect(page.shows()).toEqual(["invitation"]);
+	expect(page.part("title").words).toBe("Ana, dinner is a secret");
+	mend();
+	await page.wait("2027-02-13T19:32:00Z");
+	expect(page.part("title").words).toBe("It’s Noodle Yard");
+});
+
+it("opens while the database fails, and offers to try again", async () => {
+	const { code } = await plan();
+	const mend = breakDatabase();
+	const page = await visit(`#${code}`);
+	expect(page.shows()).toEqual(["trouble"]);
+	mend();
+	await page.again();
+	expect(page.shows()).toEqual(["invitation"]);
+});
+
 it("offers the app after a guess and after the lid comes off, and says how the guesses get there", async () => {
 	const { html } = await open();
 	const app = "https://apps.apple.com/gb/app/id6851257019";
@@ -407,17 +439,9 @@ it.each([
 		"on the page for reports",
 		async () => env.DB.prepare("INSERT INTO switched_off (feature) VALUES ('surprises')").run(),
 	],
-	[
-		"because the database doesn't answer",
-		() =>
-			vi.spyOn(testEnv.DB, "prepare").mockImplementation(() => {
-				throw new Error("busy");
-			}),
-	],
 ])("is only the kind page while surprises are off %s, and runs nothing", async (_, switchOff) => {
 	await switchOff();
 	const { response, html } = await open();
-	vi.restoreAllMocks();
 	await env.DB.prepare("DELETE FROM switched_off").run();
 	expect(response.status).toBe(200);
 	expect(response.headers.get("Content-Security-Policy")).not.toMatch(/script-src|connect-src/);
