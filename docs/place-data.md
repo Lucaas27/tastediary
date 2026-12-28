@@ -3,7 +3,7 @@
 ## How it reaches the phone
 
 1. `.github/workflows/places.yml` runs on the 28th of each month, after Overture's monthly release, or by hand from the Actions tab.
-2. A first job opens every website and looks for its menu, without any key. See [Links](#links). A second one does the rest.
+2. The evening before, our own server has opened every website and looked for its menu, without any key of ours. See [the server that opens them](#the-server-that-opens-them). A first job collects what it found, and a second one does the rest.
 3. `place-data/` reads the UK's food and drink places and writes one compressed file per map square. The squares are standard web map tiles at zoom 13, about 3 km across.
 4. It stops, changing nothing, if the result looks wrong: too few places, places outside the UK, an empty town, kind, food or kind of link, files too big, or a sudden drop. GitHub then opens an issue for Lucas, which closes itself after a run that works.
 5. It uploads everything as a new version, named by date and time, and reads the list back to check that every file arrived.
@@ -71,6 +71,22 @@ A row's tenth value holds up to four links, as `PackedLinks` in `app/src/squares
   - **A front page without links** is drawn by a program. It then tries `/menu`, once. Of 40 such sites in the samples below, 18 answered with a page that wasn't a menu, so the page must say that it is one where the front page doesn't. None of the 40 had one there, so this finds few.
 - If the website leads to another name, that is often another business. It saves a menu only when the two names start with the same seven letters, or when the name is in the address of a page on a group's site. Then only what is below that page, or a file, counts.
 - It stops after 180 minutes. It opens websites in a random order, so a run that ends early leaves out different ones each month.
+
+### The server that opens them
+
+A small Oracle server in London opens the websites on the 27th at 20:00 UTC, because GitHub's machines are only meant for building and publishing. `place-data/vps/` has its files:
+
+| File | On the server | What it does |
+|---|---|---|
+| `tastediary-check.timer`, `.service` | `/etc/systemd/system/` | Starts the check each month, in an account of its own that can't read other files there, or reach the server itself or its private network |
+| `tastediary-update` | `/usr/local/sbin/` | Fetches the code from `main` before each check |
+| `tastediary-results` | `/usr/local/bin/` | Prints what the last check found. GitHub's key can do nothing but this |
+
+- **To check now,** run `sudo systemctl start tastediary-check` there, and follow it with `journalctl -fu tastediary-check`. Then start **UK places** by hand within a week.
+- **If the server has nothing new,** the monthly run opens the websites from GitHub instead, and opens an issue. A run by hand only does that with `open_on_github`.
+- Its address, its host key and GitHub's key to it are secrets of the `websites` environment, which only `main` can use.
+- On 28 December 2026, 84 of 149 websites around Boston worked from there, and 82 from GitHub.
+- Oracle may take back a free server that stays idle. Nothing is lost then, because everything on it can be made again from these files.
 
 ### The trial
 

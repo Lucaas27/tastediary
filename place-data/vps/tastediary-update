@@ -1,0 +1,14 @@
+#!/bin/bash
+# Brings the website checker up to date with TasteDiary's main branch. The service runs it before each check.
+# Nothing from the download runs here: only the sealed service runs it.
+set -euo pipefail
+home=/opt/tastediary-check
+new=$(mktemp -d "$home/new.XXXXXX"); trap 'rm -rf "$new"' EXIT
+curl -fsSL --retry 3 --max-time 120 https://codeload.github.com/Lucaas27/tastediary/tar.gz/refs/heads/main |
+  tar xz -C "$new" --strip-components=1 --no-same-owner --wildcards '*/place-data/package*.json' '*/place-data/src/*' '*/app/package.json' '*/app/src/*.ts'
+cd "$new/place-data"
+PATH=/opt/node-24/bin:$PATH npm ci --omit=dev --ignore-scripts --no-audit --no-fund --silent
+chmod -R go-w,a+rX "$new"
+rm -rf "$home/place-data" "$home/app"
+mv "$new/place-data" "$new/app" "$home/"
+restorecon -R "$home" || true

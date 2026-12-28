@@ -1,0 +1,3 @@
+#!/bin/sh
+# The only thing GitHub's key can do: read what the last check found.
+exec cat /var/lib/tastediary-check/looks.ndjson

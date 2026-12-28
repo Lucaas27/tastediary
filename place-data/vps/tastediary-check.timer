@@ -1,0 +1,9 @@
+[Unit]
+Description=Open the websites of TasteDiary's places once a month, the night before GitHub publishes
+
+[Timer]
+OnCalendar=*-*-27 20:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
