@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { kinds, oldKindOf, toAddress, toFood, toKind, toRow } from "../src/place.ts";
 import { place } from "./fixtures.ts";
@@ -77,16 +76,18 @@ test("puts the links tenth, with nothing known before them as null", () => {
   assert.equal(toRow(place(), {}).length, 7);
 });
 
-// Once app/src/exact-kind.ts is there, compare its pairs with `oldKindOf` here.
-test("writes only kinds that every version of the app knows", async () => {
-  const app = await readFile(new URL("../../app/src/places.ts", import.meta.url), "utf8");
-  const known: string[] = JSON.parse(/export const kinds = (\[.*?\])/s.exec(app)![1]!);
+test("writes only kinds that every version of the app knows, in the app's own pairs", async () => {
+  // By its address, so that checking the types here doesn't read the whole app.
+  const address = new URL("../../app/src/exact-kind.ts", import.meta.url).href;
+  const { written } = (await import(address)) as {
+    written: (kind: string) => { kind?: string; exactKind: string };
+  };
   const first = ["Coffee", "Restaurant", "Pub or bar", "Bakery", "Takeaway"];
-  const written = [...new Set(kinds.map((kind) => oldKindOf[kind] ?? kind))];
-  assert.deepEqual(written.toSorted(), first.toSorted());
+  const inRows = kinds.map((kind) => oldKindOf[kind] ?? kind);
+  assert.deepEqual([...new Set(inRows)].toSorted(), first.toSorted());
   assert.deepEqual(
-    known.filter((kind) => !kinds.includes(kind)),
-    [],
+    kinds.map((kind) => written(kind).kind),
+    inRows,
   );
 });
 

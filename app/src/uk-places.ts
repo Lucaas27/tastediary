@@ -1,7 +1,10 @@
 import { placesAddress } from "./server";
 import { Paths } from "expo-file-system";
 import { deleteDatabaseSync, openDatabaseSync, type SQLiteDatabase } from "expo-sqlite";
-import { kinds, type Kind, type PlaceInfo } from "./places";
+import { correctKinds, mustWait, squaresUnsure } from "./correct-kinds";
+import { readKind } from "./exact-kind";
+import type { Kind, PlaceInfo } from "./places";
+import { readSetting, saveSetting } from "./settings";
 import { squaresAround, type PlaceRow, type Position, type SquareFile } from "./squares";
 import { noticeTooOld, saysVersion } from "./version";
 
@@ -133,10 +136,46 @@ async function saveSquare(name: string, version: string) {
       [name, version, JSON.stringify(file.places)],
     );
     opened.delete(name);
+    correct(file.places);
     return false;
   } catch (error) {
     // The copy from before, if there is one, stays.
     return error instanceof NoSignal;
+  }
+}
+
+/** The search goes on without it, such as when the diary couldn't be opened. */
+function correct(rows: PlaceRow[]) {
+  try {
+    correctKinds(rows);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+let correcting = false;
+/**
+ * Once after the update, corrects saved places by the squares that were here already. One square at a
+ * time, because reading a city's takes a moment.
+ */
+export async function correctByOldSquares() {
+  if (correcting || readSetting("kinds-corrected") || mustWait()) return;
+  correcting = true;
+  try {
+    for (const name of squaresUnsure()) {
+      const [saved] = db.getAllSync<{ places: string }>(
+        "SELECT places FROM squares WHERE name = ?",
+        [name],
+      );
+      if (!saved) continue;
+      correct(JSON.parse(saved.places) as PlaceRow[]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    saveSetting("kinds-corrected", "yes");
+  } catch (error) {
+    console.error(error);
+  } finally {
+    correcting = false;
   }
 }
 
@@ -399,10 +438,11 @@ export function ukPlacesWithin(
 ): UkPlace[] {
   const middle = { longitude: (west + east) / 2, latitude: (south + north) / 2 };
   return openSquares(squaresAround(middle))
-    .filter(({ row: [, , itsKind, , longitude, latitude, confidence] }) => {
+    .filter(({ row }) => {
+      const [, , , , longitude, latitude, confidence] = row;
       const isInside =
         longitude >= west && longitude <= east && latitude >= south && latitude <= north;
-      const isWanted = kind === undefined || toKind(itsKind) === kind;
+      const isWanted = kind === undefined || kindOf(row) === kind;
       return isInside && isWanted && confidence >= sureEnough;
     })
     .sort((a, b) => b.row[6] - a.row[6])
@@ -424,12 +464,12 @@ export function recentUkPlace(id: string): UkPlace | undefined {
 }
 
 export function placeOf(row: PlaceRow, near: Position): UkPlace {
-  const [overtureId, name, kind, address, longitude, latitude] = row;
+  const [overtureId, name, , address, longitude, latitude] = row;
   const position = { longitude, latitude };
   return {
     overtureId,
     name,
-    kind: toKind(kind),
+    kind: kindOf(row),
     address: address || undefined,
     position,
     metresAway: metresBetween(near, position),
@@ -437,4 +477,5 @@ export function placeOf(row: PlaceRow, near: Position): UkPlace {
 }
 
 /** A kind added after this version of the app shouldn't break it. */
-const toKind = (kind: string): Kind => kinds.find((known) => known === kind) ?? "Restaurant";
+const kindOf = ([, , kind, , , , , , exactKind]: PlaceRow): Kind =>
+  readKind({ kind, exactKind }) ?? "Restaurant";

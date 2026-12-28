@@ -243,3 +243,32 @@ it("sends the key only with photos from our own server", async () => {
     /\/lists\/us\/people\/sam\/visits\/a\/photos\/p\.jpg$/,
   );
 });
+
+it("shows the exact kind of a place in a list", async () => {
+  const at = (kind: string, exactKind?: unknown) => ({
+    ...entry("a"),
+    body: { ...entry("a").body, place: { name: "Test Place", kind, exactKind } },
+  });
+  answers["GET /lists/us/entries"] = () =>
+    Response.json({
+      entries: [
+        at("Bakery", "Sweets and desserts"),
+        at("Coffee", "Drinks"),
+        at("Restaurant", "Drinks"),
+        at("Bakery", 7),
+        at("Bakery"),
+      ],
+      more: false,
+      asOf: 9,
+    });
+  await act(refreshLists);
+  await act(() => refreshListContent("us"));
+  const { result } = await renderHook(() => useListContent("us"));
+  expect(result.current?.entries.map(({ place: { kind } }) => kind)).toEqual([
+    "Sweets and desserts",
+    "Drinks",
+    "Restaurant",
+    "Bakery",
+    "Bakery",
+  ]);
+});

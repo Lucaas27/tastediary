@@ -8,6 +8,7 @@ import { refreshLists } from "../src/lists";
 import { reloadPlaces, saveVisit } from "../src/places";
 import { refreshSharing } from "../src/sharing";
 import { signOutAndClear } from "../src/sync";
+import { readTopThree } from "../src/top-three";
 import { isFoundBy, isInCode } from "../src/table-people";
 
 /** A stand-in for our server. Each answer is worked out when it is asked for. */
@@ -253,6 +254,19 @@ describe("someone's top three", () => {
     expect(JSON.stringify(db.getAllSync("SELECT * FROM answers"))).not.toContain("Test Noodles");
     await open("/person/tom");
     expect(await screen.findByRole("header", { name: "Top places" })).toBeOnTheScreen();
+  });
+
+  it("has the exact kind of each", async () => {
+    answers["GET /people/ana/top-three"] = () =>
+      Response.json({
+        places: [
+          { ...best("a", "Test Sweets", 9), kind: "Bakery", exactKind: "Sweets and desserts" },
+          { ...best("b", "Test Buns", 8), kind: "Bakery", exactKind: 7 },
+        ],
+      });
+    await signedIn();
+    const kinds = (await readTopThree("ana")).map(({ kind }) => kind);
+    expect(kinds).toEqual(["Sweets and desserts", "Bakery"]);
   });
 
   it("leaves no gap from an older server, or for someone who shows none", async () => {

@@ -169,6 +169,8 @@ const kindNames: Record<Kind, string> = {
   Restaurant: "restaurants",
   "Pub or bar": "pubs and bars",
   Bakery: "bakeries",
+  "Sweets and desserts": "sweets and desserts",
+  Drinks: "juice and bubble tea",
   Takeaway: "takeaways",
 };
 

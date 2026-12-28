@@ -276,6 +276,7 @@ it("deletes the answers to a question it no longer asks, and nothing else", () =
   for (const row of before.flat()) delete row.would_go_back;
   // A later step adds this, and asks for everything again.
   for (const row of before[0]!) Object.assign(row, { shared_with: "[]", joins: null });
+  for (const row of before[1]!) row.kind_checked = 0;
   before.at(-1)![0]!.seen = 0;
   jest.isolateModules(() => {
     openWith(old);
@@ -414,4 +415,43 @@ describe("a step that fails", () => {
       expect(database.prepare("SELECT name FROM dishes").all()).toEqual([{ name: "Ramen" }]);
     }
   });
+});
+
+it("takes in the exact kind of a place, which an earlier version passed on, and asks again", () => {
+  const old = justBefore("ADD COLUMN kind_checked");
+  const said = (exactKind: unknown, more: object = {}) =>
+    JSON.stringify({ mood: "happy", place: { cuisine: "Test", exactKind }, ...more });
+  old.exec(`INSERT INTO places (id, name, kind) VALUES ('a', 'Test Sweets', 'Bakery'),
+      ('b', 'Test Bakery', 'Bakery'), ('c', 'Test Grill', 'Restaurant'), ('d', 'Test Juice', 'Coffee'),
+      ('e', 'Test Café', 'Coffee'), ('f', 'Test Buns', 'Bakery');
+    INSERT INTO visits (id, place_id, visited_on, score, changed_at, unknown) VALUES
+      ('a1', 'a', '2026-01-01', 7, 1, '${said("Bakery")}'),
+      ('a2', 'a', '2026-01-02', 7, 2, '${said("Sweets and desserts")}'),
+      ('b1', 'b', '2026-01-02', 7, 2, '${said("Bakery")}'),
+      ('c1', 'c', '2026-01-02', 7, 2, '${said("Sweets and desserts")}'),
+      ('e1', 'e', '2026-01-02', 7, 2, '{}'),
+      ('f1', 'f', '2026-01-02', 7, 2, '${said(7)}');
+    INSERT INTO wants (place_id, changed_at, unknown) VALUES ('d', 1, '${said("Drinks")}');
+    INSERT INTO account_here VALUES (1, 'sam', 7);`);
+  jest.isolateModules(() => {
+    openWith(old);
+    expect((require("../src/db") as typeof Database).startProblem()).toBeUndefined();
+  });
+  const kinds = old.prepare("SELECT id, kind, kind_checked AS sure FROM places ORDER BY id").all();
+  expect(kinds).toEqual([
+    { id: "a", kind: "Sweets and desserts", sure: 1 },
+    { id: "b", kind: "Bakery", sure: 1 },
+    { id: "c", kind: "Restaurant", sure: 0 },
+    { id: "d", kind: "Drinks", sure: 1 },
+    { id: "e", kind: "Coffee", sure: 0 },
+    { id: "f", kind: "Bakery", sure: 0 },
+  ]);
+  const left = '{"mood":"happy","place":{"cuisine":"Test"}}';
+  expect(old.prepare("SELECT unknown FROM visits WHERE id = 'a2'").all()).toEqual([
+    { unknown: left },
+  ]);
+  expect(old.prepare("SELECT unknown FROM wants").all()).toEqual([{ unknown: left }]);
+  expect(old.prepare("SELECT seen FROM account_here").all()).toEqual([{ seen: 0 }]);
+  // Nothing counts as changed, so nothing is sent for it.
+  expect(old.prepare("SELECT * FROM unsent").all()).toEqual([]);
 });

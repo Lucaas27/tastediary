@@ -11,7 +11,16 @@ import {
 } from "./account";
 import { isFlagged } from "./flagged";
 import { db } from "./db";
-import { isListOf, isPlace, isRecord, isVisit, type SavedPlace, type SavedVisit } from "./records";
+import {
+  isListOf,
+  isPlace,
+  isRecord,
+  isVisit,
+  type SavedVisit,
+  type SharedPlace,
+  sharedPlace,
+} from "./records";
+import { written } from "./exact-kind";
 import type { Kind } from "./places";
 import { serverAddress } from "./server";
 import type { Town } from "./towns";
@@ -61,7 +70,7 @@ export type SharedEntry = {
   personId: string;
   /** In whole seconds since 1970, like every time here. Zero for someone outside a public list. */
   addedAt: number;
-  place: Omit<SavedPlace, "id" | "createdAt">;
+  place: SharedPlace;
   /**
    * Missing for a place to try. Its note is there only if its author shares it. For someone outside a
    * public list, `visitedOn` is only the month, such as 2026-12.
@@ -387,7 +396,8 @@ export type FoundList = {
 export async function findPublicLists(town: Town, kind?: Kind) {
   const { latitude, longitude, km } = town;
   const near = { latitude, longitude, km };
-  const { lists, more } = (await ask("POST", "/public/lists/search", { ...near, kind })) as {
+  const wanted = { ...near, ...(kind && written(kind)) };
+  const { lists, more } = (await ask("POST", "/public/lists/search", wanted)) as {
     lists: RawFound[];
     more: boolean;
   };
@@ -499,12 +509,11 @@ function entryFrom({ body, kind, ...raw }: RawEntry): SharedEntry | undefined {
   // The server leaves these out, and the checks for a diary expect them.
   const place = { ...body.place, id: "shared", createdAt: "shared" };
   if (!isPlace(place)) return undefined;
-  const { id: _, createdAt: __, ...shared } = place;
   const entry = {
     id: raw.id,
     personId: raw.personId,
     addedAt: raw.addedAt,
-    place: shared,
+    place: sharedPlace(place),
     photosWait: raw.photosWait,
     hiddenPhotos: raw.hiddenPhotos,
     comments: raw.comments,

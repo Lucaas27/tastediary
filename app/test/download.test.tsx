@@ -365,3 +365,11 @@ it("says so when the file can't be made", async () => {
   expect(jest.mocked(Alert.alert).mock.lastCall![0]).toBe("Download failed");
   expect(screen.getByRole("button", { name: "Download my diary" })).toBeEnabled();
 });
+
+it("says the exact kind of a place, beside the one that older versions know", async () => {
+  saveVisit({ place: { ...cafe, kind: "Drinks" }, score: 8 });
+  const { page, data } = await download();
+  expect(data.places).toMatchObject([{ kind: "Coffee", exactKind: "Drinks" }]);
+  expect(page).toContain("Drinks · 1 Example St");
+  expect(page).not.toContain("Coffee");
+});

@@ -17,6 +17,7 @@ type Setting =
   | "taste"
   | "taste-asked"
   | "having"
+  | "kinds-corrected"
   | "learned-dishes"
   | "surprise-server"
   | "surprise-alerts"

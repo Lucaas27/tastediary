@@ -217,6 +217,14 @@ describe("a meal", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
+  it("shows the exact kind of its place", async () => {
+    const shop = { name: "Test Sweets", kind: "Bakery", exactKind: "Sweets and desserts" };
+    meals = [meal("one", {}, { place: shop })];
+    await act(refreshMeals);
+    await openMeal();
+    expect(await screen.findByText("Sweets and desserts")).toBeOnTheScreen();
+  });
+
   it("goes from the phone when sharing stops", async () => {
     meals = [meal("one")];
     await act(refreshMeals);

@@ -28,6 +28,13 @@ const kindsSaid: [RegExp, Kind][] = [
   [/\b(?:coffees?|cafes?|coffee shop|flat whites?|lattes?|cappuccinos?|espressos?)\b/, "Coffee"],
   [/\b(?:bakery|bakeries|cakes?|pastry|pastries|croissants?)\b/, "Bakery"],
   [/\b(?:takeaways?|take away|take out|takeout)\b/, "Takeaway"],
+  // After "chocolate cake", which a bakery has.
+  [
+    /\b(?:sweets|sweet shops?|something sweet|(?<!hot )chocolates?|fudge|candy|doughnuts?|donuts?)\b/,
+    "Sweets and desserts",
+  ],
+  // Before "bar", because of a juice bar. "A drink" is at a pub or bar, as most people mean it.
+  [/\b(?:juices?|smoothies?|bubble teas?|boba)\b/, "Drinks"],
   [/\b(?:pubs?|bars?|pints?|beers?|cocktails?|drinks?)\b/, "Pub or bar"],
   [/\b(?:restaurants?)\b/, "Restaurant"],
 ];
@@ -40,6 +47,8 @@ function fancySaid(text: string): Fancy | undefined {
   const isWanted = (part: string, at: number) => !no.test(part.split(" ").slice(0, at).join(" "));
   for (const part of parts) {
     const food = foodsSaid(part).find(({ at }) => isWanted(part, at));
+    // The kind of place stands in for this food wherever one is picked.
+    if (food?.food === "desserts") return { kind: "Sweets and desserts" };
     if (food) return { food: food.food };
   }
   for (const part of parts) {

@@ -3,7 +3,8 @@ import { useSyncExternalStore } from "react";
 import { AccountProblem, call, readAccount, send, whenAccountChanges } from "./account";
 import { noteCluesSent } from "./clues";
 import { whenOpen } from "./db";
-import { type Kind, kinds, type PlaceInfo } from "./places";
+import { readKind, written } from "./exact-kind";
+import type { PlaceInfo } from "./places";
 import { isListOf, isRecord } from "./records";
 import { serverAddress } from "./server";
 import { forgetSetting, readSetting, saveSetting } from "./settings";
@@ -15,7 +16,7 @@ import { ukMoment } from "./uk-time";
 // The place is the secret. Its name may be on the form and nowhere else: not in the diary's line, the
 // message, an alert or a log. So nothing here writes an error down that could hold what someone typed.
 
-export type SurprisePlace = Omit<PlaceInfo, "kind"> & { kind?: string };
+export type SurprisePlace = Omit<PlaceInfo, "kind"> & { kind?: string; exactKind?: unknown };
 export type Surprise = {
   guest: string;
   place: SurprisePlace;
@@ -62,14 +63,14 @@ export const isDayAndTime = (on: unknown, at: unknown) =>
   !Number.isNaN(ukMoment(on, at));
 
 /** A place as the rest of the app knows it. One of a kind that a newer version knows is a restaurant. */
-export const placeOf = ({ kind, ...place }: SurprisePlace): PlaceInfo => ({
+export const placeOf = ({ kind, exactKind, ...place }: SurprisePlace): PlaceInfo => ({
   ...place,
-  kind: kinds.includes(kind as Kind) ? (kind as Kind) : "Restaurant",
+  kind: readKind({ kind, exactKind }) ?? "Restaurant",
 });
 /** Only what says which place it is. A saved one also holds its visits and notes. */
 export const onlyPlace = ({ name, kind, address, overtureId, position }: PlaceInfo) => ({
   name,
-  kind,
+  ...written(kind),
   address,
   overtureId,
   position,

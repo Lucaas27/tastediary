@@ -5,6 +5,7 @@ import type * as SecureStore from "expo-secure-store";
 import { Alert } from "react-native";
 import type * as Account from "../src/account";
 import type * as Database from "../src/db";
+import { readKind } from "../src/exact-kind";
 import type * as Outbox from "../src/outbox";
 import type * as Photos from "../src/photos";
 import type * as Places from "../src/places";
@@ -1700,5 +1701,138 @@ describe("lists", () => {
     await phone.sync();
     expect([...server.rows.values()].map(({ body }) => body.lists)).toEqual([[], []]);
     expect([...server.rows.values()].filter(({ body }) => body.noteShared)).toEqual([]);
+  });
+});
+
+describe("the exact kind of a place", () => {
+  const juice = { ...cafe, name: "Test Juice", kind: "Drinks" as const };
+  const sweets = {
+    ...cafe,
+    name: "Test Sweets",
+    kind: "Sweets and desserts" as const,
+    overtureId: "made-up-2",
+  };
+  const rows = () => [...server.rows.values()];
+  const kindIn = (phone: Phone) => phone.readRecords().places.map((place) => readKind(place));
+  const placeId = (phone: Phone) => phone.readRecords().places[0]!.id;
+  /** What another phone sends, later than everything so far. */
+  function send(place: object, isLater = true) {
+    const [row] = rows();
+    const seq = Math.max(...rows().map((one) => one.seq)) + 1;
+    row!.body = { ...row!.body, place: { ...row!.body.place, ...place } };
+    Object.assign(row!, { seq, changedAt: row!.changedAt + (isLater ? 1000 : 0) });
+  }
+  /** Two phones of one person, with a sweet shop on both. */
+  async function bothWithSweets() {
+    const [one, two] = [newPhone("sam"), newPhone("sam")];
+    one.saveVisit({ place: sweets, score: 7 });
+    await one.sync();
+    await two.sync();
+    expect(kindIn(two)).toEqual(["Sweets and desserts"]);
+    return [one, two] as const;
+  }
+
+  it("goes beside one that every version can read", async () => {
+    const one = newPhone("sam");
+    for (const kind of one.kinds) {
+      one.saveVisit({ place: { name: `Test ${kind}`, kind }, score: 7 });
+    }
+    one.saveVisit({ place: juice, score: 7 });
+    one.saveWant(sweets);
+    await one.sync();
+    const places = rows().map(({ body }) => body.place);
+    expect(places).toHaveLength(9);
+    // Written out, because this is what the versions before knew.
+    const old = ["Coffee", "Restaurant", "Pub or bar", "Bakery", "Takeaway"];
+    for (const { kind } of places) expect(old).toContain(kind);
+    expect(places).toContainEqual(
+      expect.objectContaining({ name: "Test Juice", kind: "Coffee", exactKind: "Drinks" }),
+    );
+    const two = newPhone("sam");
+    await two.sync();
+    expect(kindIn(two).sort()).toEqual(
+      [...one.kinds, "Drinks", "Sweets and desserts"].sort() as string[],
+    );
+  });
+
+  it("gives way when an older phone picks another kind", async () => {
+    const [one, two] = await bothWithSweets();
+    // It passes on what it doesn't know, as it was.
+    send({ kind: "Restaurant" });
+    await one.sync();
+    await two.sync();
+    expect(kindIn(one)).toEqual(["Restaurant"]);
+    expect(kindIn(two)).toEqual(["Restaurant"]);
+  });
+
+  it("stays Bakery everywhere once a newer phone changes it back", async () => {
+    const [one, two] = await bothWithSweets();
+    two.changeKind(placeId(two), "Bakery");
+    await two.sync();
+    await one.sync();
+    expect(rows()[0]!.body.place).toMatchObject({ kind: "Bakery", exactKind: "Bakery" });
+    const three = newPhone("sam");
+    await three.sync();
+    for (const phone of [one, two, three]) {
+      expect(kindIn(phone)).toEqual(["Bakery"]);
+      expect(phone.db.getAllSync("SELECT kind_checked FROM places")).toEqual([{ kind_checked: 1 }]);
+      await phone.sync();
+    }
+    expect(kindIn(one)).toEqual(["Bakery"]);
+  });
+
+  it("isn't undone by an older phone that never heard of it", async () => {
+    const [one] = await bothWithSweets();
+    send({ kind: "Bakery", exactKind: undefined });
+    await one.sync();
+    expect(kindIn(one)).toEqual(["Sweets and desserts"]);
+  });
+
+  it("is learned from any visit, even one from before the last change", async () => {
+    const one = newPhone("sam");
+    one.saveVisit({ place: { ...sweets, kind: "Bakery" }, score: 7 });
+    await one.sync();
+    // Nobody is sure yet, so it says only what it knows.
+    expect(rows()[0]!.body.place).not.toHaveProperty("exactKind");
+    one.saveVisit({ place: { ...sweets, kind: "Bakery" }, score: 8 });
+    send({ exactKind: "Sweets and desserts" }, false);
+    await one.sync();
+    expect(kindIn(one)).toEqual(["Sweets and desserts"]);
+  });
+
+  it("is passed over when it makes no sense, and the visit still shows", async () => {
+    const one = newPhone("sam");
+    one.saveVisit({ place: { ...sweets, kind: "Bakery" }, score: 7 });
+    await one.sync();
+    for (const exactKind of [7, "x".repeat(5000), "Brewery", "Drinks", null, {}]) {
+      send({ exactKind });
+      const phone = newPhone("sam");
+      await phone.sync();
+      expect(kindIn(phone)).toEqual(["Bakery"]);
+      expect(visits(phone)).toHaveLength(1);
+      expect(phone.readStatus().unread.visits).toBe(0);
+    }
+  });
+
+  it("from a newer version is passed on until someone here picks another", async () => {
+    const one = newPhone("sam");
+    one.saveVisit({ place: pub, score: 7 });
+    await one.sync();
+    send({ exactKind: "Brewery" });
+    await one.sync();
+    change(one, visits(one)[0]!.id, 9);
+    await one.sync();
+    expect(rows()[0]!.body).toMatchObject({ score: 9, place: { exactKind: "Brewery" } });
+    one.changeKind(placeId(one), "Restaurant");
+    await one.sync();
+    expect(rows()[0]!.body.place).toMatchObject({ kind: "Restaurant", exactKind: "Restaurant" });
+  });
+
+  it("is kept as chosen when someone picks it for a new place", async () => {
+    const one = newPhone("sam");
+    one.saveVisit({ place: { ...sweets, kind: "Bakery", isKindChosen: true }, score: 7 });
+    await one.sync();
+    expect(rows()[0]!.body.place).toMatchObject({ kind: "Bakery", exactKind: "Bakery" });
+    expect(rows()[0]!.body.place).not.toHaveProperty("isKindChosen");
   });
 });

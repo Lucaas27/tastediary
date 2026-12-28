@@ -87,6 +87,11 @@ export function sharedIn(
   return [...found.values()];
 }
 
+/** Picked, this kind of place is also any place for desserts, whatever kind that is. */
+const sweetKind: Kind = "Sweets and desserts";
+const isOfKind = (place: PlaceInfo, food: Food | undefined, picked: Kind) =>
+  place.kind === picked || (picked === sweetKind && food === "desserts");
+
 /** A kind that someone likes, and what to call it: "ramen", when that is what they have. */
 type Liked = { fancy: Fancy; isLove: boolean; words: string };
 
@@ -256,7 +261,9 @@ function clashFinder(neverEats: string[]) {
     if (clashes === undefined) {
       const centre = centreOf(fancy);
       clashes =
-        ("food" in fancy && named.some((food) => isIn(fancy.food, food))) ||
+        ("food" in fancy
+          ? named.some((food) => isIn(fancy.food, food))
+          : fancy.kind === sweetKind && named.includes("desserts")) ||
         (centre !== undefined && find(centre) !== undefined);
       known.set(key, clashes);
     }
@@ -316,7 +323,8 @@ export function findIdeas(asked: Asked): Idea[] {
   const isFancied = (one: Found, fancy: Fancy) => {
     const picked = asked.fancy;
     if (!picked) return true;
-    if ("kind" in picked) return one.place.kind === picked.kind;
+    if ("kind" in picked)
+      return isOfKind(one.place, "food" in fancy ? fancy.food : undefined, picked.kind);
     if ("food" in fancy) return isIn(fancy.food, picked.food);
     const isForMeals = fancy.kind === "Restaurant" || fancy.kind === "Takeaway";
     return isForMeals && hasDish(one, picked.food);
@@ -508,13 +516,15 @@ function unscored(
     const food = foodAt(place, inFiles);
     const fancy: Fancy = food ? { food } : { kind: place.kind };
     const isPicked =
-      !picked || ("kind" in picked ? place.kind === picked.kind : food && isIn(food, picked.food));
+      !picked ||
+      ("kind" in picked ? isOfKind(place, food, picked.kind) : food && isIn(food, picked.food));
     if (!isPicked || clashes(fancy)) continue;
     const under = food && widerThan(food);
     const likes =
       (food && liked.get(keyOf({ food }))) ||
       (under && liked.get(keyOf({ food: under }))) ||
-      liked.get(keyOf({ kind: place.kind }));
+      liked.get(keyOf({ kind: place.kind })) ||
+      (picked && liked.get(keyOf(picked)));
     if (!likes) continue;
     const idea: Idea = {
       key: wantKey(place),
@@ -623,7 +633,8 @@ export function fanciesHere({
   }
   const isLiked = (food: Food) => Number(likes.has(keyOf({ food })));
   const foods = [...count]
-    .filter(([food]) => !clashes({ food }))
+    // The kind of place says the same.
+    .filter(([food]) => food !== "desserts" && !clashes({ food }))
     .sort(([a, manyA], [b, manyB]) => isLiked(b) - isLiked(a) || manyB - manyA)
     .map(([food]): Fancy => ({ food }));
   const [first, ...others] = kinds.map((kind: Kind): Fancy => ({ kind }));

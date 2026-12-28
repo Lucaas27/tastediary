@@ -158,6 +158,23 @@ const migrations = [
     WHERE json_type(unknown, '$.joins') = 'object';
   UPDATE visits SET unknown = json_remove(unknown, '$.joins');
   UPDATE account_here SET seen = 0;`,
+  // Whether a place's kind is known for sure. An older app, and older place files, called a sweet shop
+  // "Bakery" and a juice bar "Coffee". What a newer version said of it, before this one could read it,
+  // moves out of `unknown`: whatever the last thing changed there says. The pairs are as in exact-kind.ts.
+  `ALTER TABLE places ADD COLUMN kind_checked INTEGER NOT NULL DEFAULT 0
+    CHECK (kind_checked IN (0, 1));
+  UPDATE places SET kind = said.exact, kind_checked = 1
+    FROM (SELECT place_id, exact, max(changed_at) FROM (
+        SELECT place_id, changed_at, json_extract(unknown, '$.place.exactKind') AS exact FROM visits
+        UNION ALL
+        SELECT place_id, changed_at, json_extract(unknown, '$.place.exactKind') FROM wants)
+      WHERE exact IS NOT NULL GROUP BY place_id) AS said
+    WHERE said.place_id = places.id AND (said.exact = places.kind
+      OR (places.kind = 'Bakery' AND said.exact = 'Sweets and desserts')
+      OR (places.kind = 'Coffee' AND said.exact = 'Drinks'));
+  UPDATE visits SET unknown = json_remove(unknown, '$.place.exactKind');
+  UPDATE wants SET unknown = json_remove(unknown, '$.place.exactKind');
+  UPDATE account_here SET seen = 0;`,
 ];
 
 /** The server takes no visit or place to try that names more. */

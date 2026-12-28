@@ -104,8 +104,17 @@ const kindsNamed: [RegExp, Kind][] = [
   ],
   [/\b(?:restaurants?)\b/, "Restaurant"],
 ];
+/** Whole phrases, read before any food in them. "Bubble tea" alone is something that they had. */
+const kindPhrases: [RegExp, Kind][] = [
+  [
+    /\b(?:sweets? and desserts?|(?:sweets?|candy|chocolate|fudge|desserts?|doughnut|donut) (?:shops?|places?|parlours?))\b/,
+    "Sweets and desserts",
+  ],
+  [/\b(?:juice|smoothie|bubble tea) (?:bars?|shops?|places?)\b/, "Drinks"],
+];
 const kindWords =
-  "coffee coffees cafe cafes bakery bakeries takeaway takeaways pub pubs bar bars restaurant restaurants";
+  "coffee coffees cafe cafes bakery bakeries takeaway takeaways pub pubs bar bars restaurant restaurants " +
+  "sweet sweets juice smoothie smoothies";
 
 /** What people call a kind of food, where its name alone doesn't say it. Keyed as `singles` has it. */
 const alsoCalled = new Map<string, { food?: Food; label: string; words?: string[] }>([
@@ -577,7 +586,7 @@ function takeAsks(one: Reading) {
     one.match(/\bhow much(?: money)?\b/, () => true);
   }
   one.match(
-    /\bhow (?:many (?:different )?places|many (?:restaurants|pubs|cafes|bakeries|bars))\b/,
+    /\bhow (?:many (?:different )?places|many (?:restaurants|pubs|cafes|bakeries|bars|(?:sweet|dessert|juice|smoothie|bubble tea) (?:shops|bars)))\b/,
     (found, at) => {
       if (one.asks !== "visits") return false;
       one.asks = "places";
@@ -643,6 +652,8 @@ function takeDates(one: Reading, today: string) {
 
 function takeFood(one: Reading) {
   const { names, words } = one;
+  for (const [rule, kind] of kindPhrases)
+    one.match(rule, () => ({ type: "kind", label: kind, kind }));
   /** Several words that are one thing: "fish and chips", or a dish in the diary. */
   for (let from = 0; from < words.length; from += 1) {
     for (let count = 4; count > 1; count -= 1) {

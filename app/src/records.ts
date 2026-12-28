@@ -1,11 +1,11 @@
 import { type DishRating, type Rating, ratingOf, ratings } from "./dish-ratings";
 import { db, fromLists, mostLists, toLists } from "./db";
+import { isExact, isLater, readKind, written } from "./exact-kind";
 import { plainName } from "./names";
 import { maxPhotos } from "./photos";
 import {
   type Joins,
   type Kind,
-  kinds,
   readDishRatings,
   type SharedWith,
   toJoins,
@@ -17,12 +17,19 @@ import { isWebLink } from "./web-link";
 export type SavedPlace = {
   id: string;
   name: string;
+  /** One that every version of the app knows. `readKind` in exact-kind.ts says which it really is. */
   kind: Kind;
+  /**
+   * Missing while nobody knows for sure: an older app and older place files say "Bakery" of a sweet shop.
+   */
+  exactKind?: Kind;
   overtureId?: string;
   address?: string;
   position?: { longitude: number; latitude: number };
   createdAt: string;
 };
+/** Someone else's place, with the kind that this phone shows. */
+export type SharedPlace = Omit<SavedPlace, "id" | "createdAt" | "exactKind">;
 export type SavedVisit = {
   id: string;
   placeId: string;
@@ -67,6 +74,7 @@ const knownInPlace: Record<keyof SavedPlace, true> = {
   id: true,
   name: true,
   kind: true,
+  exactKind: true,
   overtureId: true,
   address: true,
   position: true,
@@ -102,8 +110,11 @@ const without = (body: object, known: object) =>
 export const unknownIn = (kind: "visit" | "want", body: { place: object }) =>
   JSON.stringify({
     ...without(body, kind === "visit" ? knownInVisit : knownInWant),
-    place: without(body.place, knownInPlace),
+    place: { ...without(body.place, knownInPlace), ...laterKind(body.place) },
   });
+/** One that only a newer version knows is passed on too, until someone here chooses another. */
+const laterKind = ({ exactKind }: { exactKind?: unknown }) =>
+  isLater(exactKind) ? { exactKind } : {};
 
 /** Puts that back. What this version knows wins, wherever it says something. */
 export function withUnknown<Body extends VisitBody | WantBody>(body: Body, column: string): Body {
@@ -138,6 +149,7 @@ export function readRecords() {
         id: string;
         name: string;
         kind: Kind;
+        kind_checked: number;
         overture_id: string | null;
         address: string | null;
         longitude: number | null;
@@ -147,7 +159,9 @@ export function readRecords() {
       .map((row): SavedPlace => ({
         id: row.id,
         name: row.name,
-        kind: row.kind,
+        ...written(row.kind),
+        // Said for sure, "Bakery" would stop every phone from finding out that it is a sweet shop.
+        exactKind: row.kind_checked === 1 ? row.kind : undefined,
         overtureId: row.overture_id ?? undefined,
         address: row.address ?? undefined,
         position:
@@ -240,22 +254,18 @@ export function placeFinder() {
         "UPDATE places SET longitude = ?, latitude = ? WHERE id = ? AND longitude IS NULL",
         [longitude, latitude, id],
       );
-      // Its kind can be changed later. The last thing changed there knows best, in any order.
-      db.runSync(
-        `UPDATE places SET kind = ?1 WHERE id = ?2 AND ?3 >= (SELECT coalesce(max(changed_at), 0)
-           FROM (SELECT changed_at FROM visits WHERE place_id = ?2
-             UNION ALL SELECT changed_at FROM wants WHERE place_id = ?2))`,
-        [place.kind, id, changedAt],
-      );
+      takeKind(id, place, changedAt);
       return id;
     }
     db.runSync(
-      `INSERT INTO places (id, name, kind, overture_id, address, longitude, latitude, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO places (id, name, kind, kind_checked, overture_id, address, longitude,
+         latitude, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         place.id,
         place.name,
-        place.kind,
+        readKind(place)!,
+        Number(isExact(place)),
         place.overtureId ?? null,
         place.address ?? null,
         longitude,
@@ -267,6 +277,33 @@ export function placeFinder() {
     return place.id;
   };
   return { find, findOrAdd };
+}
+
+/**
+ * Gives a place here the kind that a visit or a want from the account says, which was changed at that
+ * time. The last thing changed there knows best, in any order. Two exceptions, because an older app says
+ * "Bakery" of a sweet shop: that doesn't undo one we are sure of, and becoming sure needs no later change.
+ */
+function takeKind(id: string, place: SavedPlace, changedAt: number) {
+  const [mine] = db.getAllSync<{ kind: Kind; kind_checked: number; latest: number }>(
+    `SELECT kind, kind_checked, (SELECT coalesce(max(changed_at), 0)
+       FROM (SELECT changed_at FROM visits WHERE place_id = ?1
+         UNION ALL SELECT changed_at FROM wants WHERE place_id = ?1)) AS latest
+     FROM places WHERE id = ?1`,
+    [id],
+  );
+  if (!mine) return;
+  const isSure = isExact(place);
+  const wasSure = mine.kind_checked === 1;
+  const isSameToOlder = written(mine.kind).kind === place.kind;
+  if (isSameToOlder && wasSure && !isSure && !isLater(place.exactKind)) return;
+  const isNews = isSameToOlder && isSure && !wasSure;
+  if (changedAt < mine.latest && !isNews) return;
+  db.runSync("UPDATE places SET kind = ?, kind_checked = ? WHERE id = ?", [
+    readKind(place)!,
+    Number(isSure),
+    id,
+  ]);
 }
 
 /** Writes a visit and everything in it. */
@@ -358,11 +395,16 @@ export const isPlace = (value: unknown): value is SavedPlace =>
   isRecord(value) &&
   isId(value.id) &&
   isText(value.name) &&
-  kinds.includes(value.kind as Kind) &&
+  readKind(value) !== undefined &&
   isMissingOr(value.overtureId, isText) &&
   isMissingOr(value.address, isText) &&
   isMissingOr(value.position, isPosition) &&
   isText(value.createdAt);
+/** One from outside that `isPlace` let through, without what only its owner's diary needs. */
+export function sharedPlace(place: SavedPlace): SharedPlace {
+  const { id: _, createdAt: __, exactKind: ___, ...shared } = place;
+  return { ...shared, kind: readKind(place)! };
+}
 export const isVisit = (value: unknown): value is SavedVisit =>
   isRecord(value) &&
   isId(value.id) &&

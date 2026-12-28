@@ -1,5 +1,6 @@
 import { type Rating, ratingOf, ratingWords } from "./dish-ratings";
 import type { Download } from "./download";
+import { readKind } from "./exact-kind";
 import type { Audience } from "./lists";
 import { countOf, listed, toDate, toPounds } from "./places";
 
@@ -43,7 +44,7 @@ export function diaryPage({ madeOn, places, visits, wants, lists }: Download) {
   const about = (placeId: string) => {
     const place = placeOf.get(placeId);
     return `<h3>${safe(place?.name ?? "")}</h3>
-<p class="quiet">${safe([place?.kind, place?.address].filter(Boolean).join(" · "))}</p>`;
+<p class="quiet">${safe([place && readKind(place), place?.address].filter(Boolean).join(" · "))}</p>`;
   };
   const inPage = visits.reduce((sum, { photos }) => sum + photos.length, 0);
   const missing = visits.reduce((sum, { photosMissing }) => sum + photosMissing, 0);

@@ -19,6 +19,9 @@ import {
   readPlanned,
   refreshPlanned,
   type Surprise,
+  isSurprisePlace,
+  onlyPlace,
+  placeOf,
 } from "../src/surprises";
 import { deleteEverything, signOutAndClear } from "../src/sync";
 import { daysAfter, timeName, ukClock, ukMoment, ukToday } from "../src/uk-time";
@@ -266,6 +269,15 @@ describe("ready-made clues", () => {
   });
 });
 
+it("sends the exact kind beside one that every version knows, and reads it back", () => {
+  const sent = onlyPlace({ ...place, kind: "Drinks" });
+  expect(sent).toEqual({ ...place, kind: "Coffee", exactKind: "Drinks" });
+  expect(placeOf(sent)).toEqual({ ...place, kind: "Drinks" });
+  expect(isSurprisePlace({ ...sent, exactKind: 7 })).toBe(true);
+  expect(placeOf({ ...sent, exactKind: 7 }).kind).toBe("Coffee");
+  expect(placeOf({ ...sent, kind: "Something later" }).kind).toBe("Restaurant");
+});
+
 describe("planning one", () => {
   it("goes from a place to try to a link, and never says the place", async () => {
     await signInAsSam();
@@ -299,7 +311,7 @@ describe("planning one", () => {
       extra: "You can drink what’s left",
     });
     // As visits send a place, and nothing else that this phone knows about it.
-    expect(kept!.place).toEqual(place);
+    expect(kept!.place).toEqual({ ...place, exactKind: "Restaurant" });
     const { message } = share.mock.calls[0][0];
     expect(message).toMatch(new RegExp(`^Ana, dinner is a secret.*/surprise#${code}$`));
     expect(message).not.toMatch(secretWords);

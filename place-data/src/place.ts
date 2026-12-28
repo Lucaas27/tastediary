@@ -50,8 +50,7 @@ export const kinds = [...new Set([...Object.values(kindOf), anythingElse])];
  * A kind that versions of the app before 2027 don't know, and the old one that a row says in its place.
  * Those versions would show an unknown kind as "Restaurant".
  *
- * The app keeps the same pairs in `app/src/exact-kind.ts` once it knows these kinds. Whoever adds that
- * file compares the two in `test/place.test.ts`.
+ * The app keeps the same pairs in `app/src/exact-kind.ts`. `test/place.test.ts` compares the two.
  */
 export const oldKindOf: Record<string, string> = {
   "Sweets and desserts": "Bakery",

@@ -242,7 +242,7 @@ export default function LogVisitScreen() {
       onKind={(kind) =>
         known
           ? setNewKind({ id: known.id, kind })
-          : setChoice({ step: "found", place: { ...place, kind } })
+          : setChoice({ step: "found", place: { ...place, kind, isKindChosen: true } })
       }
       onChangePlace={
         joins
