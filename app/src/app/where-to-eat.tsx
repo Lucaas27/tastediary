@@ -56,7 +56,7 @@ export default function WhereToEatScreen() {
   const { lists } = useLists();
   const agreed = useSharing().people;
   const { area, why, nearYou, choose, say } = useEatArea();
-  const { rows, scores, isReady } = useEatPlaces(area);
+  const { rows, isReady } = useEatPlaces(area);
   const averages = useAverages(area?.town);
   const [picked, setPicked] = useState<string[]>([]);
   const [fancy, setFancy] = useState<Fancy>();
@@ -87,11 +87,10 @@ export default function WhereToEatScreen() {
         shared,
         averages,
         diaryNames: new Map(agreed.map(({ id, names: all }) => [id, all])),
-        publicScores: scores,
         rows,
         taste,
       },
-    [area, isReady, places, wants, shared, averages, agreed, scores, rows, taste],
+    [area, isReady, places, wants, shared, averages, agreed, rows, taste],
   );
   // The tap shows at once, and the ideas follow.
   const lookedFor = useDeferredValue(fancy);
@@ -159,7 +158,10 @@ export default function WhereToEatScreen() {
     [router, names],
   );
   const showsDistance = area !== undefined && !area.name && !area.isRough;
-  const isFromPublic = shown.length > 0 && shown.every(({ score }) => score?.from === "public");
+  const hasScores = shown.some(({ score }) => score !== undefined);
+  const none = !me
+    ? eatWords.noneWithoutAccount
+    : eatWords[isDiaryEmpty && !fancy ? "noneYet" : "none"];
 
   return (
     <View style={{ flex: 1, backgroundColor: colours.background }}>
@@ -228,14 +230,14 @@ export default function WhereToEatScreen() {
               </Text>
             ) : null}
             {!ideas ? <Loading text={eatWords.looking} /> : null}
-            {isDiaryEmpty && isFromPublic ? (
+            {isDiaryEmpty && hasScores ? (
               <Text size={15} colour={colours.muted} style={styles.line}>
                 {eatWords.empty}
               </Text>
             ) : null}
             {ideas?.length === 0 ? (
               <Text accessibilityLiveRegion="polite" colour={colours.muted} style={styles.line}>
-                {me ? eatWords.none : eatWords.noneWithoutAccount}
+                {none}
               </Text>
             ) : null}
           </View>

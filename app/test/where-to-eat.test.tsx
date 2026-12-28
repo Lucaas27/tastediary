@@ -7,7 +7,6 @@ import {
   type Asked,
   fanciesHere,
   findIdeas,
-  type PublicScores,
   type Shared,
   sharedIn,
   sharersIn,
@@ -77,12 +76,6 @@ const row = (name: string, metres: number, food?: Food, kind: Kind = "Restaurant
   0.9,
   food,
 ];
-const open = (scores: [string, number, number, number][], more = false): PublicScores => ({
-  places: scores.map(([name, metres, score, people]) => ({ ...info(name, metres), score, people })),
-  more,
-  middle: here,
-  metres: 5000,
-});
 const names: Record<string, string> = { ana: "Ana", sam: "Sam", tom: "Tom" };
 const ideas = (asked: Partial<Asked>) =>
   findIdeas({
@@ -117,18 +110,20 @@ describe("the order", () => {
           shares("ana", "Hers", 500, 8.2),
         ],
         wants: [want("Hers", 500), want("Wanted", 100)],
-        publicScores: open([
-          ["Theirs", 400, 10, 5],
-          ["Open", 200, 8.8, 6],
-        ]),
       }),
     ).toEqual([
-      "Open 8.8: The average from 6 people in public lists.",
       "Theirs 8.5: Ana gave it 9 and Sam gave it 8.",
       "Hers 8.2: Ana gave it 8.2, and you want to try it.",
       "Mine 8: You gave it 8.",
       "Wanted -: You want to try it.",
     ]);
+  });
+
+  it("says how many people you share with gave it a score, when they are too many to name", () => {
+    const shared = ["ana", "sam", "tom", "pri"].map((who, at) =>
+      shares(who, "Theirs", 400, 6 + at),
+    );
+    expect(lines({ shared })).toEqual(["Theirs 7.5: The average from 4 people you share with."]);
   });
 
   it("puts places that nobody scored after them, and then kinds they like", () => {
@@ -137,12 +132,11 @@ describe("the order", () => {
         places: [been("Mine", 300, [visit(7)]), ...ramenFan],
         wants: [want("Wanted", 100)],
         rows: [row("Noodle Yard", 600, "ramen"), row("Grill", 10, "greek")],
-        publicScores: open([]),
       }),
     ).toEqual([
       "Mine 7: You gave it 7.",
       "Wanted -: You want to try it.",
-      "Noodle Yard -: You like ramen. No TasteDiary scores yet.",
+      "Noodle Yard -: You like ramen. We don’t know of a score yet.",
     ]);
   });
 
@@ -150,13 +144,8 @@ describe("the order", () => {
     const places = [9.9, 9.8, 9.7, 9.6, 9.5].map((score, at) =>
       been(`Mine ${at}`, 300, [visit(score)]),
     );
-    const found = ideas({
-      places,
-      publicScores: open([
-        ["Low", 100, 7, 3],
-        ["High", 200, 8, 3],
-      ]),
-    });
+    const shared = [shares("ana", "Low", 100, 7), shares("ana", "High", 200, 8)];
+    const found = ideas({ places, shared });
     expect(found.map(({ place }) => place.name)).toEqual([
       "Mine 0",
       "Mine 1",
@@ -179,21 +168,9 @@ describe("the order", () => {
   });
 });
 
-it("takes a place's details from the place files, not from the answer", () => {
-  const [place] = open([["Bl*** Swan", 5000, 9, 4]]).places;
-  const rows = [row("Black Swan", 200)];
-  const publicScores = {
-    ...open([]),
-    places: [{ ...place!, overtureId: rows[0]![0], address: undefined }],
-  };
-  expect(ideas({ rows, publicScores })).toMatchObject([
-    { place: { name: "Black Swan", address: "1 Black Swan Road, Leeds" }, score: { value: 9 } },
-  ]);
-});
-
 describe("what is never an idea", () => {
   it("is a place with a low score, from any of them", () => {
-    const rows = ["Mine", "Hers", "Open", "Sorry"].map((name) => row(name, 300, "ramen"));
+    const rows = ["Mine", "Hers", "Sorry"].map((name) => row(name, 300, "ramen"));
     expect(
       lines({
         places: [
@@ -204,10 +181,6 @@ describe("what is never an idea", () => {
         ],
         shared: [shares("ana", "Hers", 300, 5), shares("ana", "Mine", 300, 10)],
         wants: [want("Hers", 300)],
-        publicScores: open([
-          ["Open", 300, 5.5, 9],
-          ["Hers", 300, 9, 9],
-        ]),
         rows,
       }),
     ).toEqual([]);
@@ -229,17 +202,17 @@ describe("what is never an idea", () => {
   it("is a kind of food that they never eat", () => {
     const asked = {
       taste: { loves: ["steak"], notKeen: [], neverEats: ["meat", "fish", "shellfish"] },
-      publicScores: open([
-        ["Oak Steakhouse", 100, 9, 4],
-        ["Thai Corner", 100, 8, 4],
-        ["Burger Barn", 100, 7, 4],
-      ]),
+      shared: [
+        shares("ana", "Oak Steakhouse", 100, 9),
+        shares("ana", "Thai Corner", 100, 8),
+        shares("ana", "Burger Barn", 100, 7),
+      ],
       rows: [row("Rump", 100, "steak")],
     };
     expect(ideas(asked).map(({ place }) => place.name)).toEqual(["Thai Corner", "Burger Barn"]);
-    expect(
-      fanciesHere({ here, metres: 3000, places: [], wants: [], shared: [], ...asked }),
-    ).not.toContainEqual({ food: "steak" });
+    expect(fanciesHere({ here, metres: 3000, places: [], wants: [], ...asked })).not.toContainEqual(
+      { food: "steak" },
+    );
   });
 
   it("is too far away, or has no place on the map", () => {
@@ -250,8 +223,7 @@ describe("what is never an idea", () => {
 
 describe("what someone likes", () => {
   const noodles = [row("Noodle Yard", 600, "ramen")];
-  const likes = (asked: Partial<Asked>) =>
-    lines({ rows: noodles, publicScores: open([]), ...asked });
+  const likes = (asked: Partial<Asked>) => lines({ rows: noodles, ...asked });
 
   it("takes more than one visit, and more good ones than bad", () => {
     expect(likes({ places: ramenFan.slice(0, 1) })).toEqual([]);
@@ -265,7 +237,7 @@ describe("what someone likes", () => {
 
   it("counts a loved dish, and what they said themselves", () => {
     const loved = { dishes: ["Ramen"], dishRatings: [{ dish: "Ramen", rating: "loved" as const }] };
-    const love = "Noodle Yard -: You love ramen. No TasteDiary scores yet.";
+    const love = "Noodle Yard -: You love ramen. We don’t know of a score yet.";
     expect(likes({ places: [been("Broth", 9000, [visit(7, loved), visit(7, loved)])] })).toEqual([
       love,
     ]);
@@ -275,21 +247,15 @@ describe("what someone likes", () => {
     ).toEqual([]);
   });
 
-  it("never says that nobody has reviewed it when we can't know", () => {
-    const line = "Noodle Yard -: You like ramen. We don’t know of a TasteDiary score yet.";
-    expect(likes({ places: ramenFan, publicScores: undefined })).toEqual([line]);
-    expect(likes({ places: ramenFan, publicScores: open([], true) })).toEqual([line]);
-  });
-
   it("isn't needed for a kind they picked", () => {
     expect(likes({ fancy: { food: "ramen" } })).toEqual([
-      "Noodle Yard -: No TasteDiary scores yet.",
+      "Noodle Yard -: We don’t know of a score yet.",
     ]);
     expect(likes({ fancy: { food: "thai" } })).toEqual([]);
   });
 
   it("calls it what they had or said", () => {
-    const line = (words: string) => `Noodle Yard -: You ${words}. No TasteDiary scores yet.`;
+    const line = (words: string) => `Noodle Yard -: You ${words}. We don’t know of a score yet.`;
     expect(likes({ taste: { loves: ["Noodles"], notKeen: [], neverEats: [] } })).toEqual([
       line("love noodles"),
     ]);
@@ -334,7 +300,7 @@ describe("what someone likes", () => {
   it("copes with a food that this version doesn't know", () => {
     const odd: PlaceRow = [...row("Odd Place", 100)];
     odd[7] = "klingon";
-    expect(ideas({ rows: [odd], publicScores: open([["Odd Place", 100, 9, 3]]) })).toMatchObject([
+    expect(ideas({ rows: [odd], shared: [shares("ana", "Odd Place", 100, 9)] })).toMatchObject([
       { fancy: { kind: "Restaurant" } },
     ]);
   });
@@ -402,11 +368,10 @@ describe("a group", () => {
           ate("sam", "Pizza bianca"),
         ],
         rows: [row("Pizza Place", 10, "pizza"), row("Noodle Yard", 600, "ramen")],
-        publicScores: open([]),
       }),
     ).toEqual([
-      "Noodle Yard -: You all like ramen. No TasteDiary scores yet.",
-      "Pizza Place -: Sam likes pizza. No TasteDiary scores yet.",
+      "Noodle Yard -: You all like ramen. We don’t know of a score yet.",
+      "Pizza Place -: Sam likes pizza. We don’t know of a score yet.",
     ]);
   });
 });
@@ -491,7 +456,7 @@ describe("scores that someone shares", () => {
         eating: ["ana"],
         averages: [gave("ana", "Two", 9), gave("ana", "Three", 9)],
       }),
-    ).toEqual(["One -: Ana likes ramen and noodles. We don’t know of a TasteDiary score yet."]);
+    ).toEqual(["One -: Ana likes ramen and noodles. We don’t know of a score yet."]);
   });
 });
 

@@ -17,13 +17,15 @@ export const eatWords = {
   more: "Show more places",
   looking: "Looking for places…",
   empty:
-    "Your diary is empty, so these come from public lists. They get more personal as you log visits.",
+    "Your diary is empty, so these scores come from people you share with. Ideas get more personal as you log visits.",
   opening: "We don’t know opening times. Check in Maps before you go.",
   noLocation: (town: string) => `Location is off, so these are around ${town}.`,
   notFound: (town: string) => `We couldn’t find you, so these are around ${town}.`,
   none: "Nothing to suggest here yet. Try another area or kind of place.",
+  noneYet:
+    "Nothing to suggest here yet. Log visits or pick a kind of place. You also see scores from people you share with.",
   noneWithoutAccount:
-    "Nothing to suggest here yet. Log visits or pick a kind of place. With an account, you also see scores from public lists.",
+    "Nothing to suggest here yet. Log visits or pick a kind of place. With an account, you also see scores from people you share with.",
 };
 export const whoWords = {
   title: "Who’s eating?",
@@ -67,9 +69,8 @@ function sinceWords(lastVisit: string, today: string) {
 const inSentence = (dish: string) =>
   /^\p{Lu}\p{Ll}/u.test(dish) ? dish.charAt(0).toLocaleLowerCase("en-GB") + dish.slice(1) : dish;
 
-const nobodyYet = "No TasteDiary scores yet.";
-/** When there may be scores that this phone hasn't heard of. */
-const noneKnown = "We don’t know of a TasteDiary score yet.";
+/** Someone may have given it one that this phone hasn't heard of. */
+const noScore = "We don’t know of a score yet.";
 /** More names than this in one sentence are hard to follow. */
 const mostNamed = 3;
 
@@ -81,9 +82,6 @@ export function reasonFor(idea: Idea, nameOf: (id: string) => string, today: str
   const isGroup = newFor.length > 0 || wantedBy.some((who) => who !== "you");
 
   if (score) {
-    if (score.from === "public") {
-      return `The average from ${score.people} people in public lists${wantedTail(wantedBy, names)}.`;
-    }
     const gave =
       score.by.length > mostNamed
         ? score.from === "sharers"
@@ -103,12 +101,11 @@ export function reasonFor(idea: Idea, nameOf: (id: string) => string, today: str
     const verb = wantedBy.length === 1 && only !== "you" ? "wants" : "want";
     return `${capital(names(wantedBy))} ${wantedBy.length === 2 ? "both " : ""}${verb} to try it.`;
   }
-  const scores = idea.knowsPublic ? nobodyYet : noneKnown;
   const who = likes?.who ?? [];
   // One that is only of the kind they picked.
-  if (!likes || who.length === 0) return scores;
+  if (!likes || who.length === 0) return noScore;
   const verb = `${likes.isLove ? "love" : "like"}${who.length === 1 && who[0] !== "you" ? "s" : ""}`;
-  return `${likersOf(who, idea.eaters, names)} ${verb} ${likes.words}. ${scores}`;
+  return `${likersOf(who, idea.eaters, names)} ${verb} ${likes.words}. ${noScore}`;
 }
 
 const wantedTail = (wantedBy: Who[], names: (all: Who[]) => string) =>
