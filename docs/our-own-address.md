@@ -13,7 +13,7 @@ Cloudflare keeps the address of each request on our own domain for up to 31 days
 | `/places/*` | The area someone looks at | Refused. Only on `workers.dev` |
 | `GET /public/lists?latitude=…` | The town they search | Refused. `POST /public/lists/search` |
 | `GET /public/dishes?place=…` | The real place they are logging | Refused. `POST /public/dishes` |
-| `POST /public/places/scores` | Nothing. The town is in the body | Allowed |
+| `POST /public/places/scores`, which only older versions of the app use | Nothing. The town is in the body | Allowed |
 | `/invitations/CODE`, `/invitations/CODE/join` | A code that lets someone in | Refused. `POST /invitations/look` and `/invitations/join` |
 | `/join#CODE` | Nothing. The code never leaves the phone | Allowed |
 | `/together#CODE` | Nothing. The code never leaves the phone | Allowed |
