@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { callNumber, openApp } from "../link";
+import { callNumber, openApp, openPage } from "../link";
 import { type PlaceLink, placeLinks } from "../place-links";
 import type { PlaceInfo } from "../places";
 import { useTheme } from "../theme";
@@ -30,7 +30,7 @@ function rowsOf(links: PlaceLink[], width: number, fontScale: number) {
   return fits ? [links] : [links.slice(0, 2), links.slice(2)].filter((row) => row.length > 0);
 }
 
-/** Opens a place's menu, website, phone and social page, outside the app. Nothing at all without any. */
+/** Opens a place's menu and website over the app, and its phone and social page outside it. Nothing at all without any. */
 export function PlaceLinks({
   place,
   isShort = false,
@@ -66,7 +66,7 @@ export function PlaceLinks({
             <Pressable
               key={link.name}
               accessibilityRole="link"
-              accessibilityLabel={`${link.name}, ${leaves[link.name]}`}
+              accessibilityLabel={`${link.name}, ${whereTo[link.name]}`}
               onPress={() => void open(link)}
               style={({ pressed }) => [
                 styles.button,
@@ -86,19 +86,22 @@ export function PlaceLinks({
   );
 }
 
-const leaves: Record<PlaceLink["name"], string> = {
-  Menu: "leaves the app for your browser",
-  Website: "leaves the app for your browser",
+const whereTo: Record<PlaceLink["name"], string> = {
+  Menu: "opens over the app",
+  Website: "opens over the app",
   Call: "leaves the app for your phone",
   Instagram: "leaves the app for Instagram",
   Facebook: "leaves the app for Facebook",
 };
 
-/** Never in a page over the app: these are strangers' links, and some have no https. */
-const open = ({ name, to }: PlaceLink) =>
-  name === "Call"
-    ? callNumber(to)
-    : openApp(to, name === "Menu" || name === "Website" ? `The ${name.toLowerCase()}` : name);
+/**
+ * Pages open in the iPhone's own page over the app, which shows the site's name and tells us nothing about
+ * them. The others open where someone can call, or is signed in.
+ */
+const open = ({ name, to }: PlaceLink) => {
+  if (name === "Call") return callNumber(to);
+  return name === "Menu" || name === "Website" ? openPage(to) : openApp(to, name);
+};
 
 const icons = { Menu: BookOpenText, Website: Globe, Call: Phone };
 /** Drawn like the others. The icon library has none of other companies. */

@@ -375,7 +375,7 @@ describe("what a chosen place's own links open", () => {
     ] as PlaceRow;
   const links = () =>
     screen
-      .queryAllByRole("link", { name: /leaves the app/ })
+      .queryAllByRole("link", { name: /leaves the app|opens over the app/ })
       .map((link) => String(link.props.accessibilityLabel).split(",")[0]);
   const here = (name: string) => place(name, spot.longitude, spot.latitude);
   const tapOther = (name: string) =>

@@ -66,7 +66,7 @@ const shown = () =>
   screen
     .queryAllByRole("link")
     .map((link) => String(link.props.accessibilityLabel))
-    .filter((label) => label.includes("leaves the app"))
+    .filter((label) => /leaves the app|opens over the app/.test(label))
     .map((label) => label.split(",")[0]);
 const press = (name: RegExp) => fireEvent.press(screen.getByRole("link", { name }));
 
@@ -150,18 +150,22 @@ it.each([
 describe("a button", () => {
   const save = pages["a place to try"];
 
-  it("opens outside the app, and never in a page over it", async () => {
+  it("opens a page over the app, and a call or a social page outside it", async () => {
     await filesSay(["http://example.com/a", menu, phone, "@example"]);
     await open(save);
     await press(/^Menu/);
-    expect(opened).toHaveBeenLastCalledWith("http://example.com/menu.pdf");
+    expect(openBrowserAsync).toHaveBeenLastCalledWith(
+      "http://example.com/menu.pdf",
+      expect.anything(),
+    );
     await press(/^Website/);
-    expect(opened).toHaveBeenLastCalledWith("http://example.com/a");
+    expect(openBrowserAsync).toHaveBeenLastCalledWith("http://example.com/a", expect.anything());
+    expect(opened).not.toHaveBeenCalled();
     await press(/^Call/);
     expect(opened).toHaveBeenLastCalledWith("tel:+441610000000");
     await press(/^Instagram/);
     expect(opened).toHaveBeenLastCalledWith("https://www.instagram.com/example");
-    expect(openBrowserAsync).not.toHaveBeenCalled();
+    expect(openBrowserAsync).toHaveBeenCalledTimes(2);
   });
 
   // A simulated iPhone showed that opening the number can seem to work there, and do nothing.
@@ -186,10 +190,10 @@ describe("a button", () => {
   it("says so when a page can't be opened", async () => {
     await filesSay(everything);
     await open(save);
-    opened.mockRejectedValue(new Error("no browser"));
+    jest.mocked(openBrowserAsync).mockRejectedValueOnce(new Error("no browser"));
     const alert = jest.spyOn(Alert, "alert").mockImplementation();
     await press(/^Website/);
-    expect(alert).toHaveBeenCalledWith("That didn’t work", expect.stringContaining("The website"));
+    expect(alert).toHaveBeenCalledWith("That didn’t work", expect.stringContaining("The page"));
   });
 });
 
@@ -297,8 +301,7 @@ describe("a place that someone else wrote down, or that the app suggests", () =>
     expect(shown()).toEqual(all);
     expect(asked.filter((path) => path.startsWith("/places"))).toEqual([]);
     await press(/^Website/);
-    expect(opened).toHaveBeenCalledWith("https://example.com/");
-    expect(openBrowserAsync).not.toHaveBeenCalled();
+    expect(openBrowserAsync).toHaveBeenCalledWith("https://example.com/", expect.anything());
   });
 
   it.each(theirs)("shows nothing in %s without known links", async (_page, url) => {
