@@ -315,7 +315,7 @@ async function profileOf(db: D1Database, personId: string) {
 				`SELECT name, photo, code, ${whyPhotosWait("people.id")} AS wait, ${hiddenFace} AS hidden, ${flaggedPhotos} AS flagged,
 					(SELECT iif(for_good, 'banned', 'suspended') FROM suspensions
 						WHERE person_id = people.id) AS suspended,
-					rules_version IS ?2 AS accepted, ${isNew} AS isNew
+					rules_version IS ?2 AS accepted, ${isNew} AS isNew, top_three
 				FROM people WHERE id = ?1`,
 			)
 			.bind(personId, rulesVersion),
@@ -339,6 +339,8 @@ async function profileOf(db: D1Database, personId: string) {
 		flaggedPhotos: typeof person?.flagged === "string" ? readRows(person.flagged) : [],
 		// Whether we stopped them from sharing, and if it is for good.
 		suspended: person?.suspended ?? null,
+		// Whether others see their three best places. Null until the app tells them. See `top-three.ts`.
+		topThree: typeof person?.top_three === "number" ? person.top_three === 1 : null,
 		signIns: signIns?.results.map(({ provider }) => provider) ?? [],
 		// The rules they still have to accept. A new account can't be used until they do.
 		rules: person?.accepted ? null : { version: rulesVersion, isNew: person?.isNew === 1 },
