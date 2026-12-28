@@ -1,5 +1,11 @@
 # What's new in TasteDiary
 
+## 1.45.0 (2026-12-28)
+
+### New
+
+- Share the meals you had together with the people you eat with
+
 ## 1.44.0 (2026-12-27)
 
 ### New
