@@ -284,14 +284,14 @@ describe("the page", () => {
     expect(screen.getByLabelText("You go back most to Corner Cup, 5 visits")).toBeOnTheScreen();
     expect(screen.getByLabelText("You go out most to Coffee places, 5 visits")).toBeOnTheScreen();
     expect(screen.getByLabelText("Most often with Sam, 5 visits")).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: `Your ${lastYear} table` })).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: `Your ${lastYear} plates` })).toBeOnTheScreen();
     expect(screen.getByText("5 visits to 1 place.")).toBeOnTheScreen();
     expect(screen.getByText("1 town, 1 place")).toBeOnTheScreen();
 
     await press("All time");
     expect(screen.getByText("You give 7.5 on average")).toBeOnTheScreen();
     expect(screen.getByLabelText("Places, 2")).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "Your table" })).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Your plates" })).toBeOnTheScreen();
     expect(screen.getByText("2 towns, 2 places")).toBeOnTheScreen();
   });
 

@@ -94,7 +94,7 @@ export default function WithScreen() {
               name={name}
               text={
                 sharer
-                  ? [sharesMeals(sharer) ? "Sharing meals" : "Sharing scores", count]
+                  ? [sharesMeals(sharer) ? "At your table" : "Sharing scores", count]
                       .filter(Boolean)
                       .join(". ")
                   : count
@@ -107,11 +107,12 @@ export default function WithScreen() {
                   {`Does ${name} use TasteDiary?`}
                 </Text>
                 <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
-                  When one of you tags the other in a visit, you both see that meal. You also see
-                  each other’s average score for every place. You only agree once.
+                  When one of you tags the other in a visit, you both see it. You also see each
+                  other’s average score for every place. You both agree first, and only once.
                 </Text>
                 <Button
-                  label={`Share meals with ${name}`}
+                  label="Add to your table"
+                  accessibilityLabel={`Add ${name} to your table`}
                   onPress={() =>
                     isSignedIn
                       ? setIsAsking(true)
@@ -135,7 +136,7 @@ export default function WithScreen() {
             ) : null}
             {rows.length > 0 ? (
               <Text accessibilityRole="header" weight={600} size={20} style={styles.title}>
-                {sharer && sharesMeals(sharer) ? "Meals together" : `Your visits with ${name}`}
+                {sharer && sharesMeals(sharer) ? "Visits together" : `Your visits with ${name}`}
               </Text>
             ) : null}
           </>
@@ -175,19 +176,20 @@ function MealsToo({
   if (meals.mine)
     return (
       <Text colour={colours.muted} style={styles.waiting}>
-        {`You said yes to sharing meals. ${name} hasn’t yet.`}
+        {`You said yes to sharing a table. ${name} hasn’t yet.`}
       </Text>
     );
   return (
     <View style={[styles.card, { backgroundColor: colours.card }]}>
       <Text accessibilityRole="header" weight={600} size={17}>
-        {meals.theirs ? `${name} wants to share meals with you` : "Share meals too?"}
+        {meals.theirs ? `${name} wants to share a table with you` : "Share a table too?"}
       </Text>
       <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
-        When one of you tags the other in a visit, you both see that meal.
+        When one of you tags the other in a visit, you both see it.
       </Text>
       <Button
-        label={meals.theirs ? "See what you’d share" : `Share meals with ${name}`}
+        label={meals.theirs ? "See what you’d share" : "Add to your table"}
+        accessibilityLabel={meals.theirs ? undefined : `Add ${name} to your table`}
         onPress={() => router.push({ pathname: "/together", params: { from: id } })}
         style={{ borderRadius: 18, marginTop: 6 }}
       />
@@ -209,7 +211,7 @@ function Earlier({ sharer, name, entries }: { sharer: Sharer; name: string; entr
         style={({ pressed }) => [styles.names, { opacity: pressed ? 0.8 : 1 }]}
       >
         <Text weight={600} colour={colours.accent} style={{ flex: 1, lineHeight: 24 }}>
-          {`Share ${countOf(earlier.length, "earlier meal")} with ${name}?`}
+          {`Share ${countOf(earlier.length, "earlier visit")} with ${name}?`}
         </Text>
         <ChevronRight size={20} color={colours.accent} />
       </Pressable>
@@ -254,12 +256,12 @@ function Names({ sharer, name }: { sharer: Sharer; name: string }) {
 }
 
 function useStop(sharer: Sharer, name: string) {
-  const what = sharesMeals(sharer) ? "meals" : "scores";
+  const what = sharesMeals(sharer) ? "a table" : "scores";
   const confirm = useConfirm();
   const { busy, problem, run } = useWork();
   const ends =
-    what === "meals"
-      ? "meals and scores any more, except what each of you added to someone else’s meal"
+    what === "a table"
+      ? "visits and scores any more, except in lists you share and what each of you added to someone else’s visit"
       : "scores any more";
   const ask = () =>
     confirm(

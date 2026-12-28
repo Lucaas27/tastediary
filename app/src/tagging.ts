@@ -63,7 +63,7 @@ export function seenWords({
 }) {
   if (isPart) {
     const more = names.length > 0 ? `, and so will ${upToThree(names)}` : "";
-    return `Everyone at this meal will see it${more}.`;
+    return `Everyone who was there will see it${more}.`;
   }
   if (names.length === 0) return undefined;
   const rest =
@@ -72,7 +72,7 @@ export function seenWords({
       : others.length === 1
         ? ` Only you see ${others[0]}’s name.`
         : " Only you see the other names.";
-  return `${upToThree(names)} will see this meal.${rest}`;
+  return `${upToThree(names)} will see this visit.${rest}`;
 }
 
 /** Whether someone you share meals with sees this visit by now. */

@@ -59,7 +59,9 @@ function Card({
         <Face name={name} photo={facePhoto(from)} size={44} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text weight={600} size={17}>
-            {`${name} wants to share ${what} with you`}
+            {what === "meals"
+              ? `${name} wants to share a table with you`
+              : `${name} wants to share scores with you`}
           </Text>
           {shared ? (
             <Text size={15} colour={colours.muted}>

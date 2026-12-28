@@ -24,8 +24,8 @@ const pages: Array<Words> = [
 	},
 	{
 		path: "together",
-		title: "You’re invited to share scores in TasteDiary",
-		what: "Open the app to see who invited you and what you would both see, then say yes or no. It needs the newest version. The link works for one person, once, within 14 days.",
+		title: "You’re invited to share a table in TasteDiary",
+		what: "At each other’s table, you see visits you were both at and each other’s scores. Open the app to see who invited you and what you would both see, then say yes or no. It needs the newest version. The link works for one person, once, within 14 days.",
 	},
 ];
 

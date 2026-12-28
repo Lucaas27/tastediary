@@ -97,7 +97,7 @@ function TooSoon({ visits, height }: { visits: number; height: number }) {
             : `${words[left]} more visit${left === 1 ? "" : "s"} to go`}
         </Text>
         <Text colour={colours.muted} style={{ textAlign: "center", lineHeight: 24 }}>
-          Then you’ll see the dishes you love, where you keep going back, and your table for the
+          Then you’ll see the dishes you love, where you keep going back, and your plates for the
           year.
         </Text>
         <Button

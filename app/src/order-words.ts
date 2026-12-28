@@ -153,6 +153,6 @@ export const havingWords = {
     const named = dishes.length > 2 ? [...dishes.slice(0, 2), `${dishes.length - 2} more`] : dishes;
     return `Having ${listed(named)}${place ? ` at ${place}` : ""}. Tap to log it when you’re done.`;
   },
-  ask: (place?: string) => `How was ${place ?? "your meal"}? Tap to log your visit`,
+  ask: (place?: string) => `How was ${place ?? "it"}? Tap to log your visit`,
   hide: "Don’t ask again",
 };

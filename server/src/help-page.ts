@@ -122,9 +122,9 @@ ${choices}
 <li><strong>Take one visit out:</strong> open the visit in your diary, untick the list, and save.</li>
 <li><strong>Leave someone else’s list:</strong> open it, tap People, then Leave list. Your visits and comments leave with you. The visits stay in your diary.</li>
 <li><strong>Stay in a public list, but hidden:</strong> open it, tap People, and switch off “Show mine to everyone”. The people in the list still see you.</li>
-<li><strong>Stop sharing meals with someone:</strong> tap their name on a visit, then Stop sharing. You stop seeing each other’s meals and scores at once.</li>
-<li><strong>Take one meal back:</strong> open the visit in your diary, take their name off it, and save.</li>
-<li><strong>If someone added you to a meal and you weren’t there:</strong> open it and tap “I wasn’t there”. It goes, and they can’t add you to it again.</li>
+<li><strong>Take someone off your table:</strong> tap their name on a visit, then Stop sharing. You leave each other’s table, and stop seeing the visits and scores you shared there, at once.</li>
+<li><strong>Take one visit back from someone at your table:</strong> open the visit in your diary, take their name off it, and save.</li>
+<li><strong>If someone added you to a visit and you weren’t there:</strong> open it and tap “I wasn’t there”. It goes, and they can’t add you to it again.</li>
 </ul>
 <p>Someone may have seen or saved something before you stopped sharing it.</p>
 
@@ -166,7 +166,7 @@ ${choices}
 <h2>For parents and other adults</h2>
 <ul>
 <li>TasteDiary is a diary of places to eat and drink. It’s for people of 13 and over. We don’t check ages.</li>
-<li>A diary is private until its owner puts a visit in a list they share, or adds someone they share meals with to it. There are no private messages, but people can comment on what is in a shared list.</li>
+<li>A diary is private until its owner puts a visit in a list they share, or adds someone at their table to it. Someone is at their table only once both have said yes. There are no private messages, but people can comment on what is in a shared list.</li>
 <li>Look together at who is in each list, and whether it’s public. Public lists show a name, a photo, and the places someone has been.</li>
 <li>If a child under 13 has an account, write to us and we’ll delete it.</li>
 <li>You can report something for a child by writing to us. Say which list it’s in and who posted it. Please don’t send us sexual pictures of a child: tell the police instead.</li>

@@ -354,7 +354,7 @@ it("says that someone added to a meal, when their visit joins one", async () => 
 	const sharedWith = [{ id: sam.id, name: "Sam", agreement: tag.agreement }];
 	const visitedOn = new Date().toISOString().slice(0, 10);
 	await save(ana, "a1", { ...hers, visitedOn, sharedWith });
-	expect(sent).toEqual(["Ana added to a meal with you"]);
+	expect(sent).toEqual(["Ana added to a visit with you"]);
 });
 
 it("gives a meal of 20 people, each with photos and dishes, without reading too much", async () => {

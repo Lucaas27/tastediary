@@ -201,7 +201,7 @@ function Agree({
   const [alike, setAlike] = useState<Person[]>();
   /** Who you shared with before the first yes here. */
   const before = useRef<Sharer[]>(undefined);
-  const what = meals ? "meals" : "scores";
+  const what = meals ? "a table" : "scores";
 
   const yes = async (names: string[]) => {
     let id: string;
@@ -257,7 +257,7 @@ function Agree({
     );
   return (
     <MessagePage
-      title={isMine ? `Share meals with ${name}` : `${name} wants to share ${what} with you`}
+      title={isMine ? `Add ${name} to your table` : `${name} wants to share ${what} with you`}
       problem={problem}
       seat={<Face name={name} photo={person && facePhoto(person)} size={84} />}
       no={{ label: "Not now", onPress: close }}
@@ -270,7 +270,7 @@ function Agree({
             <View style={styles.line}>
               <Check size={20} color={colours.accent} />
               <Text style={styles.words}>
-                The meals you tag each other in: the place, day, score, dishes and how they were,
+                The visits you tag each other in: the place, day, score, dishes and how they were,
                 photos, and who was there
               </Text>
             </View>
@@ -296,7 +296,7 @@ function Agree({
           </View>
           <Text colour={colours.muted}>
             {meals
-              ? "Everyone tagged in a meal sees it. You can stop at any time."
+              ? "Everyone tagged in a visit sees it. You can stop at any time."
               : "Places you added by hand aren’t shared. You can stop at any time."}
           </Text>
         </View>

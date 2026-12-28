@@ -89,7 +89,7 @@ async function openSaved(people: string[], more: object = {}) {
 it("shows a new visit to those on it who share meals, and says so before it is saved", async () => {
   await openNew("Ana", "Tom", "Grandma", "Kim");
   expect(
-    screen.getByText("Ana and Tom will see this meal. Only you see the other names."),
+    screen.getByText("Ana and Tom will see this visit. Only you see the other names."),
   ).toBeOnTheScreen();
   await press("Save visit");
   expect(saved().people).toEqual(["Ana", "Tom", "Grandma", "Kim"]);
@@ -98,13 +98,13 @@ it("shows a new visit to those on it who share meals, and says so before it is s
 
 it("says it while picking people too, and says nothing new when nobody shares meals", async () => {
   await openNew("Grandma");
-  expect(screen.queryByText(/will see this meal/)).toBeNull();
+  expect(screen.queryByText(/will see this visit/)).toBeNull();
   await press(/^With,/);
   expect(screen.getByText("Only you can see these names.")).toBeOnTheScreen();
   await fireEvent.changeText(screen.getByLabelText("Find or add a name"), "Annie");
   await press(/^Add “Annie”|^Ana,/);
   expect(
-    screen.getAllByText("Ana will see this meal. Only you see Grandma’s name.").length,
+    screen.getAllByText("Ana will see this visit. Only you see Grandma’s name.").length,
   ).toBeGreaterThan(0);
 });
 
@@ -113,16 +113,16 @@ it("stops showing it to someone who is taken off", async () => {
   await press(/^With,/);
   await press("Remove Ana");
   await press("Done");
-  expect(screen.getByText("Tom will see this meal.")).toBeOnTheScreen();
+  expect(screen.getByText("Tom will see this visit.")).toBeOnTheScreen();
   await press("Save changes");
   expect(saved().sharedWith).toEqual([tag("Tom", tom)]);
 });
 
 it("never shares an earlier meal because something else about it changed", async () => {
   await openSaved(["Ana"]);
-  expect(screen.queryByText(/will see this meal/)).toBeNull();
+  expect(screen.queryByText(/will see this visit/)).toBeNull();
   await pick("Tom");
-  expect(screen.getByText("Tom will see this meal. Only you see Ana’s name.")).toBeOnTheScreen();
+  expect(screen.getByText("Tom will see this visit. Only you see Ana’s name.")).toBeOnTheScreen();
   await press("Save changes");
   expect(saved().sharedWith).toEqual([tag("Tom", tom)]);
 });
@@ -159,14 +159,14 @@ describe("earlier meals", () => {
     cafe(8, "2026-04-02", { tagged: [tag("Ana")] });
     db.runSync("DELETE FROM unsent");
     await onPage();
-    await press("Share 3 earlier meals with Ana?");
+    await press("Share 3 earlier visits with Ana?");
     expect(
       screen.getAllByRole("checkbox").every((one) => !one.props.accessibilityState.checked),
     ).toBe(true);
     expect(screen.getAllByRole("checkbox")).toHaveLength(3);
-    expect(screen.getByRole("button", { name: "Pick meals to share" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Pick visits to share" })).toBeDisabled();
     await fireEvent.press(box(/5 January/));
-    await press("Share 1 meal");
+    await press("Share 1 visit");
     const shared = Object.fromEntries(
       readRecords().visits.map(({ visitedOn, sharedWith }) => [visitedOn, sharedWith]),
     );
@@ -179,7 +179,7 @@ describe("earlier meals", () => {
     // The account hears of that one, and of no other.
     expect(db.getAllSync("SELECT id FROM unsent")).toHaveLength(1);
     expect(
-      await screen.findByRole("button", { name: "Share 2 earlier meals with Ana?" }),
+      await screen.findByRole("button", { name: "Share 2 earlier visits with Ana?" }),
     ).toBeOnTheScreen();
   });
 
@@ -187,10 +187,10 @@ describe("earlier meals", () => {
     for (let day = 1; day <= 60; day += 1)
       cafe(7, new Date(Date.UTC(2025, 0, day)).toISOString().slice(0, 10));
     await onPage();
-    await press("Share 60 earlier meals with Ana?");
+    await press("Share 60 earlier visits with Ana?");
     expect(screen.getAllByRole("checkbox")).toHaveLength(50);
     await press("Pick all");
-    await press("Share 60 meals");
+    await press("Share 60 visits");
     expect(readRecords().visits.every(({ sharedWith }) => sharedWith?.length === 1)).toBe(true);
     expect(screen.queryByRole("button", { name: /earlier meal/ })).toBeNull();
   });
@@ -198,9 +198,9 @@ describe("earlier meals", () => {
   it("are offered again after two people stopped and agreed again", async () => {
     cafe(7, "2026-03-02", { tagged: [{ ...tag("Ana"), agreement: "old" }] });
     await onPage();
-    await press("Share 1 earlier meal with Ana?");
+    await press("Share 1 earlier visit with Ana?");
     await press("Pick all");
-    await press("Share 1 meal");
+    await press("Share 1 visit");
     expect(readRecords().visits[0]!.sharedWith).toEqual([tag("Ana")]);
   });
 

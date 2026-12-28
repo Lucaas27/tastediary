@@ -103,7 +103,7 @@ export async function tellGuests(env: Cloudflare.Env, personId: string, added: A
 			meal: visit,
 			from: personId,
 			to: guest,
-			did: hasJoined ? "added to a meal with you" : "added a meal with you",
+			did: hasJoined ? "added to a visit with you" : "added a visit with you",
 			opens: { person: personId, visit },
 		});
 	}

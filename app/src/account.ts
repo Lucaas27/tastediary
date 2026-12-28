@@ -366,7 +366,7 @@ const words: Record<string, string> = {
   no_surprise: "This surprise isn’t there any more.",
   no_list: "You can’t open this list. It was deleted or made private, or you’re no longer in it.",
   no_invitation: "This invitation doesn’t work any more. Ask for a new one.",
-  own_invitation: "This is your own invite. Send it to the person you want to share meals with.",
+  own_invitation: "This is your own invite. Send it to the person you want at your table.",
   too_many_people:
     "One of you already shares scores with 20 people, which is the most there’s room for.",
   too_many_invites:

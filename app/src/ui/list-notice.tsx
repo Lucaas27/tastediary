@@ -13,14 +13,14 @@ function whenName(at: number) {
     : day;
 }
 
-/** Why the list, or a meal, can't be brought up to date, and how old what's here is. */
+/** Why the list, or a visit, can't be brought up to date, and how old what's here is. */
 export function ListNotice({
   what = "list",
   problem,
   asOf,
   onRetry,
 }: {
-  what?: "list" | "meal";
+  what?: "list" | "visit";
   problem: string;
   asOf?: number;
   onRetry: () => void;

@@ -16,7 +16,7 @@ const kinds: { kind: keyof Wanted; label: string; about: string }[] = [
   { kind: "invitations", label: "Invitations", about: "Someone asks you into a list" },
   { kind: "comments", label: "Comments", about: "On your visits, or after yours" },
   { kind: "reactions", label: "Reactions", about: "On your visits" },
-  { kind: "meals", label: "Meals with you", about: "Someone adds a meal you were at" },
+  { kind: "meals", label: "Visits with you", about: "Someone adds a visit you were there for" },
 ];
 
 /** Which notifications this phone gets. The iPhone asks for permission at the first one. */
@@ -96,7 +96,7 @@ export default function NotificationsScreen() {
       <SurpriseAlerts isSaid={isOff} />
       <Text size={15} colour={colours.muted} style={{ lineHeight: 21 }}>
         Nothing else, and never adverts. They name the person and the list, not what was said. For a
-        meal, only the person.
+        visit with you, only the person.
       </Text>
     </SettingsPage>
   );

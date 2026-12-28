@@ -201,7 +201,7 @@ export const commands: Record<string, Command> = {
 				? { cannot: "That report isn’t about a visit or a place to try." }
 				: guests !== 0
 					? {
-							will: `Takes this of ${tidy(name)}’s from the app of everyone else at that meal, for good${lists === 0 ? "" : `, and out of ${lists === 1 ? "1 list" : `${lists} lists`}`}. It stays in their diary. The report is closed.${holdFirst(rest)}`,
+							will: `Takes this of ${tidy(name)}’s from the app of everyone else at that visit, for good${lists === 0 ? "" : `, and out of ${lists === 1 ? "1 list" : `${lists} lists`}`}. It stays in their diary. The report is closed.${holdFirst(rest)}`,
 						}
 					: lists === 0
 						? { cannot: "Nobody else sees that any more. Close the report instead." }

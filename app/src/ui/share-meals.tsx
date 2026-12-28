@@ -24,7 +24,7 @@ import { useWork } from "./work";
 /** How often to look for a yes while someone may be scanning the code. */
 const lookEvery = 4000;
 
-/** The ways to ask someone in your diary to share meals. */
+/** The ways to ask someone in your diary to your table. */
 export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () => void }) {
   const { colours } = useTheme();
   const { lists } = useLists();
@@ -62,7 +62,7 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
     run(async () => {
       const link = await inviteOnce();
       await Share.share({
-        message: `Share meals with me in TasteDiary. It needs the newest version: ${link}`,
+        message: `Join my table in TasteDiary, so we both see the visits we were at. It needs the newest version: ${link}`,
       });
     });
   const show = () =>
@@ -85,7 +85,7 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
     );
 
   return (
-    <Sheet title={`Share meals with ${name}`} onClose={onClose}>
+    <Sheet title={`Add ${name} to your table`} onClose={onClose}>
       {problem ? (
         <Text accessibilityRole="alert" weight={600}>
           {problem}

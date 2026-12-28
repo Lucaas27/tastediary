@@ -20,10 +20,10 @@ export function SameMeal({ meal, entry }: { meal: Meal; entry: Entry }) {
   return (
     <View style={[styles.card, { backgroundColor: colours.card }]}>
       <Text accessibilityRole="header" weight={600} size={17}>
-        Same meal?
+        Same visit?
       </Text>
       <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
-        {`You and ${author} both logged ${meal.place.name}, ${dateName(meal.visit.visitedOn)}. As one meal, everyone named there sees your score, your dishes and how they were${note}.`}
+        {`You and ${author} both logged ${meal.place.name}, ${dateName(meal.visit.visitedOn)}. As one visit, everyone named there sees your score, your dishes and how they were${note}.`}
       </Text>
       {problem ? (
         <Text accessibilityRole="alert" weight={600}>
@@ -32,7 +32,7 @@ export function SameMeal({ meal, entry }: { meal: Meal; entry: Entry }) {
       ) : null}
       <View style={styles.answers}>
         <Button
-          label="Yes, one meal"
+          label="Yes, one visit"
           disabled={busy}
           onPress={() => run(async () => joinMeal(entry.visit.id, joinsFor(meal)))}
           style={styles.answer}
