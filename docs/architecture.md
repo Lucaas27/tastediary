@@ -70,6 +70,15 @@ The code is in `app/src/sign-in.ts` and `app/src/account.ts`, and in `server/src
 
 Closing a form with something in it asks first. A new visit is also kept as a draft while it is being written, in `app/src/draft.ts`, because iOS can end the app at any time. The next start offers it, and its photos stay until it is saved or thrown away. There is only ever one. Changes to a saved visit and new places to try aren't kept that way.
 
+### Several past meals
+
+`app/src/app/past-meals.tsx` goes through several meals from one pick of photos ([the decision](adr/2026-12-28-past-meals-are-sorted-by-day-and-place.md)).
+
+1. The diary or the form opens the library and leaves what was picked in `app/src/past-meals.ts`, in memory only.
+2. The screen makes all the small copies, deletes the originals, and sorts the photos into meals.
+3. Each meal has a form of its own (`app/src/ui/past-meal.tsx`), with the same first step (`app/src/ui/which-place.tsx`, which holds voice for both) and the same visit form as any other. Each is saved by itself, so it goes to the account like any visit.
+4. The summary comes at the end. Closing the screen deletes the copies that weren't used, and only then may the iPhone ask about notifications.
+
 ## Logging a visit by voice
 
 The server's part. It has been on since 26 December 2026.
