@@ -225,7 +225,7 @@ The answer about an account code is always an empty 204, whether the code is rig
 
 Someone can say that a name in their diary is an account they share a list with. `linked_names` in the database and `app/src/linked.ts` hold it, only for whoever said it, and it shares nothing. `readNamed` in `app/src/people.ts` joins the visits of one person for showing them. What someone may see never comes from there, only from `sharing`. See [the decision](adr/2026-12-28-a-name-can-stand-for-an-account.md).
 
-The phone alone remembers whom an invite was for (`app/src/invited.ts`), because the server isn't told who gets a link. After a yes it tags that person on the visit that the invite came from. It also remembers who left your table and is still in your lists (`app/src/left-table.ts`). Both go with the other answers when someone signs out.
+The phone alone remembers which visit an invite came from (`app/src/invited.ts`). It gives each invite a random ID, and the server hands that back to its sender with whoever said yes (`invite_id`). The phone then tags that account on the visit. It never goes by the name, because two people can have the same one, and it can change. It also remembers who left your table and is still in your lists (`app/src/left-table.ts`). Both go with the other answers when someone signs out.
 
 ## Sharing meals
 

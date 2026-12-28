@@ -9,6 +9,7 @@
 - **Your table comes first, then lists.** The app invites to a list only from the table. For anyone else there is one invite or request for both. It names the list before the yes, and a no means neither. Agreed on 28 December 2026.
 - That rule is the app's alone. The server still takes a list's own links and invitations, which older apps use. People already in a list stay in it, and nobody is put at a table by being in one. Someone who leaves a table stays in the lists, and the app offers to take them out of your own.
 - An invite works for one person, once, for 14 days. A no to a request lasts 30 days, and whoever asked isn't told.
+- A visit that someone was invited from goes only to the account that said yes to that very invite. The phone knows it by the invite's own random ID, not by a name.
 - `sharesWith` in `server/src/safety.ts` is the one rule for what people see of each other because of this. It includes `areApart`, so a block or a suspension always wins. A block also ends the sharing for good.
 - The server keeps a row for each of the two. Each row holds the names that person uses for the other in their diary, and only that person gets them.
 - Anyone can hide their score for a real place, before they share with anybody. Places added by hand are never shared.
