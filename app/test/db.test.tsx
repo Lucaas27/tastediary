@@ -486,3 +486,22 @@ it("keeps the weekly reminder on for someone with an account who only turned sur
     expect(readSetting("weekly-reminder")).toBeUndefined();
   });
 });
+
+it.each([
+  ["whoever had turned everything off", { notices: "{}" }, "off"],
+  ["whoever left something on", { notices: '{"comments":true}' }, undefined],
+  ["whoever never chose", {}, undefined],
+])(
+  "starts the notification about a month as an earlier choice says: %s",
+  (_, settings, expected) => {
+    const old = justBefore("'weekly-reminder'");
+    for (const [name, value] of Object.entries(settings)) {
+      old.prepare("INSERT INTO settings (name, value) VALUES (?, ?)").run(name, value);
+    }
+    jest.isolateModules(() => {
+      openWith(old);
+      const { readSetting } = require("../src/settings") as typeof Settings;
+      expect(readSetting("monthly-recap")).toBe(expected);
+    });
+  },
+);

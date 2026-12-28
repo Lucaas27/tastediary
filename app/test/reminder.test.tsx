@@ -10,8 +10,9 @@ import { forgetDraft, saveDraft } from "../src/draft";
 import type { Invited } from "../src/invitations";
 import { deleteVisit, reloadPlaces, saveVisit } from "../src/places";
 import { forgetReminder, nextReminders, readWhen, whenName } from "../src/reminder";
+import { turnRecap } from "../src/recap-alerts";
 import { changeWhen, setReminders, turnReminder } from "../src/reminder-alerts";
-import { readSetting, saveSetting } from "../src/settings";
+import { forgetSetting, readSetting, saveSetting } from "../src/settings";
 import { alertsFor } from "../src/surprise-alerts";
 import { signOutAndClear } from "../src/sync";
 
@@ -97,6 +98,7 @@ beforeEach(async () => {
   jest.mocked(Apple.signInAsync).mockResolvedValue({ identityToken: "token" } as never);
   db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
   forgetReminder();
+  forgetSetting("monthly-recap");
   forgetDraft();
   reloadPlaces();
   await setReminders();
@@ -330,8 +332,9 @@ describe("when the iPhone asks", () => {
     expect(requests).not.toContain("PUT /me/device");
   });
 
-  it("isn't for someone who turned the reminder off", async () => {
+  it("isn't for someone who turned the reminder and their month off", async () => {
     await turnReminder(false);
+    await turnRecap(false);
     writeVisit();
     await open("/log");
     await press("Save visit");
@@ -463,6 +466,8 @@ describe("in Settings", () => {
     await open("/notifications");
     expect(await screen.findAllByText(/off for TasteDiary in your iPhone/)).toHaveLength(1);
     await fireEvent(await theSwitch(), "valueChange", false);
+    const theMonth = await screen.findByRole("switch", { name: "Your month" });
+    await fireEvent(theMonth, "valueChange", false);
     await waitFor(() => expect(screen.queryByText(/off for TasteDiary/)).toBeNull());
   });
 });

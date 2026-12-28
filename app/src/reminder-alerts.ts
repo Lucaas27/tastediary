@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { askNow, isAllowed, mayNotify, whenAllowed } from "./notices";
 import { today, watchPlaces } from "./places";
+import { isRecapOn } from "./recap";
 import { isRecord } from "./records";
 import { isReminderOn, lastSaved, nextReminders, readWhen, saveWhen, type When } from "./reminder";
 import { forgetSetting, readSetting, saveSetting } from "./settings";
@@ -99,11 +100,11 @@ export function changeWhen(when: When) {
 }
 
 /**
- * They saved a visit, so from now on there is something to remind them of. See
+ * They saved a visit, so from now on there is something to remind them of, or a month to look back on. See
  * docs/adr/2026-12-28-notifications-start-on.md.
  */
 export async function askAfterSaving() {
-  if (isReminderOn()) await askNow();
+  if (isReminderOn() || isRecapOn()) await askNow();
 }
 
 /**

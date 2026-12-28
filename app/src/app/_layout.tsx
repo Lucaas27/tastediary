@@ -98,6 +98,7 @@ function Screens() {
             contentStyle: { backgroundColor: "transparent" },
           }}
         />
+        <Stack.Screen name="month" />
         <Stack.Screen name="order" options={{ presentation: "modal" }} />
         <Stack.Screen name="where-to-eat" />
         <Stack.Screen name="idea" />

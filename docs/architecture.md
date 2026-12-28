@@ -38,7 +38,7 @@ The live server answers at `tastediary.app` and at a `workers.dev` address. The 
 
 ## What opens by itself
 
-When the app starts it may have several things to say: this version is too old, the rules have to be accepted, the account was suspended, something went wrong last time, a visit was left half-written, or someone tapped the weekly reminder. `app/src/ui/start-questions.ts` shows them in that order, one at a time, and never over a form someone is in, except for the first. Add anything new that opens by itself there. The card after saving a visit (`app/src/ui/saved-card.tsx`) isn't one of these: it answers a tap. It is a layer above the screens, and the iPhone's own questions wait until it has closed.
+When the app starts it may have several things to say: this version is too old, the rules have to be accepted, the account was suspended, something went wrong last time, a visit was left half-written, or someone tapped the weekly reminder or the notification about their month. `app/src/ui/start-questions.ts` shows them in that order, one at a time, and never over a form someone is in, except for the first. Add anything new that opens by itself there. The card after saving a visit (`app/src/ui/saved-card.tsx`) isn't one of these: it answers a tap. It is a layer above the screens, and the iPhone's own questions wait until it has closed.
 
 Something shared from another app opens before all of these, because the person is waiting for it. The rest wait until that screen closes.
 
@@ -287,7 +287,13 @@ The weekly reminder is the phone's own too. `app/src/reminder.ts` works out when
 - No code of ours runs when one arrives, so only the next three are ever set. They are worked out again after every change to the diary, a change in Settings, a yes to the iPhone's question and each time the app opens.
 - Which three they are follows from when a visit was last saved (`created_at`, which the account keeps too) and from `weekly-reminder-since`: when the iPhone first allowed them, or when someone last changed the time or turned it on. Neither moves when the app is only opened, so three in a row really are the last.
 - Each is a day and time on the phone's clock, not a moment, so it still fits in another time zone and after the clocks change.
-- An iPhone keeps 64 waiting alerts for each app, and drops the rest without a word. Surprise dinners take up to 60 and this 3. Each has its own prefix and cancels only its own.
+- An iPhone keeps 64 waiting alerts for each app, and drops the rest without a word. Surprise dinners take up to 60, this 3 and the month 1, so none is left: a new kind needs a place from one of them. Each has its own prefix and cancels only its own.
+
+"Your December is ready" works the same way. `app/src/recap.ts` works out what a month says and which one is next, and `app/src/recap-alerts.ts` sets the one alert.
+
+- Only one is ever set: for this month once it has three visits, or for last month until 11 am on the 1st. It is worked out again at the same moments as the reminder, and its words with it, because they only promise what the page has.
+- The page (`app/src/app/month.tsx`) and the row in Taste work it out again each time, and nothing of it is kept.
+- The picture to share (`app/src/ui/share-month.tsx`) is an ordinary view on the sheet, and `react-native-view-shot` makes a JPEG of it on the phone. Its file goes once the share sheet is done with it, as with "Download my diary". "Save Image" on that sheet needs `NSPhotoLibraryAddUsageDescription` in `app.json`. Without it, iOS closes the app.
 
 ## Writing to us
 

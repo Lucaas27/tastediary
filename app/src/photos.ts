@@ -108,7 +108,7 @@ export function clearOriginals() {
   }
 }
 
-/** Where "Download my diary" waits while it is being shared. */
+/** Where "Download my diary", or the picture of a month, waits while it is being shared. */
 export const downloadFolder = "download";
 export const clearDownload = () => clearCache(downloadFolder);
 
