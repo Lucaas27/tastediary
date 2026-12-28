@@ -1,6 +1,7 @@
 import { placesAddress } from "./server";
 import { Paths } from "expo-file-system";
 import { deleteDatabaseSync, openDatabaseSync, type SQLiteDatabase } from "expo-sqlite";
+import { useSyncExternalStore } from "react";
 import { correctKinds, mustWait, squaresUnsure } from "./correct-kinds";
 import { readKind } from "./exact-kind";
 import type { Kind, PlaceInfo } from "./places";
@@ -27,7 +28,7 @@ const squaresKept = 100;
 //
 // The squares show roughly where someone has been, so they live in the cache folder, which
 // never goes into a backup, and only their order of use is kept, not the time.
-const layout = 1;
+const layout = 2;
 const copyName = "uk-places.db";
 const db = openCopy();
 
@@ -63,6 +64,12 @@ function openAndPrepare(name: string) {
 function prepare(opened: SQLiteDatabase) {
   const [found] = opened.getAllSync<{ user_version: number }>("PRAGMA user_version");
   if (found?.user_version === layout) return;
+  if (found?.user_version === 1) {
+    // The same tables, but maybe squares from before places had links. It asks at once whether there
+    // are newer ones, instead of up to a day later. The old ones stay until those arrive.
+    opened.execSync(`DELETE FROM current; PRAGMA user_version = ${layout};`);
+    return;
+  }
   opened.execSync(`
     DROP TABLE IF EXISTS squares;
     DROP TABLE IF EXISTS current;
@@ -195,6 +202,7 @@ export async function savePlacesAround(
     const saved = versionsOf(names);
     const wanted = names.filter((name) => saved.get(name) !== version);
     failures.push(...(await Promise.all(wanted.map((name) => saveSquare(name, version)))));
+    if (wanted.length > 0) sayArrived();
   }
   db.runSync(`UPDATE squares SET last_used = ${newest} WHERE name IN (${marks(names)})`, names);
   db.runSync(
@@ -204,6 +212,20 @@ export async function savePlacesAround(
   const missing = names.length - versionsOf(names).size;
   return { missing, noSignal: missing > 0 && failures.includes(true) };
 }
+
+let arrivals = 0;
+const waiting = new Set<() => void>();
+function sayArrived() {
+  arrivals++;
+  for (const hear of waiting) hear();
+}
+const listen = (hear: () => void) => {
+  waiting.add(hear);
+  return () => void waiting.delete(hear);
+};
+
+/** Another number each time that squares have come to the phone, for a screen to read them again. */
+export const useArrivals = () => useSyncExternalStore(listen, () => arrivals);
 
 const marks = (values: unknown[]) => values.map(() => "?").join(", ");
 
@@ -467,7 +489,10 @@ export function recentUkPlace(id: string): UkPlace | undefined {
  * The row of a saved place, from the squares around it that are on the phone. It downloads nothing, so
  * our server never hears that someone opened a place.
  */
-export function rowOnPhone({ overtureId, position }: PlaceInfo): PlaceRow | undefined {
+export function rowOnPhone({
+  overtureId,
+  position,
+}: Pick<PlaceInfo, "overtureId" | "position">): PlaceRow | undefined {
   if (!overtureId || !position) return undefined;
   const names = squaresAround(position);
   // SQLite finds the right square, because reading all nine of a city's takes a moment.

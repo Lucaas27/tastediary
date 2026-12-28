@@ -7,6 +7,7 @@ import type { UkPlace } from "../uk-places";
 import { Button } from "./button";
 import type { Around } from "./others-around";
 import { openInMaps } from "./place-actions";
+import { PlaceLinks } from "./place-links";
 import type { Pinned } from "./places-map";
 import { Text } from "./text";
 
@@ -171,6 +172,8 @@ function ChosenPlace({ place }: { place: Pinned | UkPlace }) {
           onPress={() => void openInMaps(place)}
         />
       </View>
+      {/* Last, so that no button moves under a finger when these arrive. */}
+      <PlaceLinks place={place} />
     </>
   );
 }

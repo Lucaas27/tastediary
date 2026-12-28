@@ -1,12 +1,12 @@
-import { useFocusEffect } from "expo-router";
 import { BookOpenText, Globe, Phone } from "lucide-react-native";
-import { useCallback, useState } from "react";
+import { useMemo } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { callNumber, openApp } from "../link";
 import { type PlaceLink, placeLinks } from "../place-links";
 import type { PlaceInfo } from "../places";
 import { useTheme } from "../theme";
+import { useArrivals } from "../uk-places";
 import { growth, Text } from "./text";
 
 const labelSize = 14;
@@ -27,12 +27,22 @@ function rowsOf(links: PlaceLink[], width: number, fontScale: number) {
 export function PlaceLinks({ place }: { place: PlaceInfo }) {
   const { colours } = useTheme();
   const { width, fontScale } = useWindowDimensions();
-  const [links, setLinks] = useState(() => placeLinks(place));
-  // A search or a map may have brought the place's square to the phone since.
-  useFocusEffect(useCallback(() => setLinks(placeLinks(place)), [place]));
+  // A search or a map may bring the place's square to the phone while this shows.
+  const arrivals = useArrivals();
+  const { overtureId, position } = place;
+  const longitude = position?.longitude;
+  const latitude = position?.latitude;
+  // A map makes the same place again each time it moves, and reading a city's square takes a moment.
+  const links = useMemo(
+    () =>
+      arrivals >= 0 && longitude !== undefined && latitude !== undefined
+        ? placeLinks({ overtureId, position: { longitude, latitude } })
+        : [],
+    [arrivals, overtureId, longitude, latitude],
+  );
   if (links.length === 0) return null;
   return (
-    <View testID="place-links" style={{ gap }}>
+    <View testID="place-links" style={{ alignSelf: "stretch", gap }}>
       {rowsOf(links, width, fontScale).map((row) => (
         <View key={row[0]!.name} style={styles.row}>
           {row.map((link) => (

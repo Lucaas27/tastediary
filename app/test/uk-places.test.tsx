@@ -151,6 +151,41 @@ it("moves to a new month's places a day later, and keeps the old ones until then
   expect(names("")).toEqual(["Newly opened"]);
 });
 
+it("asks for the newest places at once after an update, and keeps the old ones until they come", async () => {
+  const { DatabaseSync } = jest.requireActual("node:sqlite");
+  const real = new DatabaseSync(":memory:");
+  const sqlite = jest.requireMock<typeof import("expo-sqlite")>("expo-sqlite");
+  jest.spyOn(sqlite, "openDatabaseSync").mockReturnValue({
+    execSync: (sql: string) => real.exec(sql),
+    runSync: (sql: string, values: string[] = []) => real.prepare(sql).run(...values),
+    getAllSync: (sql: string, values: string[] = []) => real.prepare(sql).all(...values),
+  } as never);
+  const start = () =>
+    jest.isolateModules(() => {
+      phone = require("../src/uk-places");
+    });
+  start();
+  fill(row("From before"));
+  await phone.savePlacesAround(here);
+  // As the version before left it.
+  real.exec("PRAGMA user_version = 1");
+  version = "v2";
+  squares = {};
+  fill(row("With links"));
+  online = false;
+  start();
+  expect(await phone.savePlacesAround(here)).toEqual({ missing: 0, noSignal: false });
+  expect(names("")).toEqual(["From before"]);
+  online = true;
+  await phone.savePlacesAround(here);
+  expect(names("")).toEqual(["With links"]);
+  // Only once: from then on, once a day as before.
+  asked.length = 0;
+  start();
+  await phone.savePlacesAround(here);
+  expect(asked).toEqual([]);
+});
+
 it("asks once for a square that is already on its way, as when the map moves on", async () => {
   const next = { ...here, longitude: here.longitude + 360 / 8192 };
   fill(row("Test Café"), row("Next door", next));
