@@ -1,10 +1,11 @@
 import { useRouter } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { facePhoto, useLists } from "../lists";
 import { answerLater, answerRequest, nameOnPhone, type Request, type Sharer } from "../sharing";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { Face } from "./face";
+import { useProfilePage } from "./profile-link";
 import { Text } from "./text";
 import { useWork } from "./work";
 
@@ -53,10 +54,24 @@ function Card({
   const shared = useLists().lists.find(({ people }) =>
     people.some((one) => one.id === from.id && one.joined),
   );
+  // Someone who isn't in a list with you has nothing to show yet.
+  const page = useProfilePage({ isMeal: true })(from.id);
+  const face = <Face name={name} photo={facePhoto(from)} size={44} />;
   return (
     <View style={[styles.card, { backgroundColor: colours.card }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <Face name={name} photo={facePhoto(from)} size={44} />
+        {page ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${name}’s profile`}
+            onPress={() => router.push(page)}
+            style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+          >
+            {face}
+          </Pressable>
+        ) : (
+          face
+        )}
         <View style={{ flex: 1, gap: 2 }}>
           <Text weight={600} size={17}>
             {what === "meals"

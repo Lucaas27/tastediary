@@ -1,87 +1,67 @@
-import { type Href, useRouter } from "expo-router";
-import type { ReactNode } from "react";
+import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
-import { facePhoto, peopleYouKnow, useLists } from "../lists";
-import { pageOf, useEveryone } from "../people";
-import { nameOnPhone, useSharing } from "../sharing";
+import { facePhoto } from "../lists";
+import { pageOf } from "../people";
+import { countOf } from "../places";
+import { useRequests } from "../sharing";
+import { useTable } from "../table-people";
+import { useTheme } from "../theme";
 import { Face } from "./face";
-import { Initial } from "./initial";
 import { Text } from "./text";
 
-/** Names on your visits only fill what is left of this many. The search finds the rest of those. */
-const mostShown = 12;
+/** As many as fit on one line. The page has the rest. */
+const mostShown = 4;
 
-type Shown = { key: string; name: string; face: ReactNode; href: Href };
-
-/**
- * Everyone you eat with or share something with, each once: those you share scores with, those in your
- * lists, then the names most often on your visits. Undefined when there is nobody.
- */
-export function usePeopleShown() {
-  const { lists } = useLists();
-  const sharers = useSharing().people;
-  const everyone = useEveryone();
-  const accounts: Shown[] = [
-    ...sharers.map((sharer) => ({
-      key: sharer.id,
-      name: nameOnPhone(sharer),
-      face: <Face name={nameOnPhone(sharer)} photo={facePhoto(sharer)} size={56} />,
-      href: pageOf(nameOnPhone(sharer), sharer.id),
-    })),
-    ...peopleYouKnow("", { lists })
-      .filter(({ id }) => !sharers.some((one) => one.id === id))
-      .map((member) => ({
-        key: member.id,
-        name: member.name,
-        face: <Face name={member.name} photo={facePhoto(member)} size={56} />,
-        href: { pathname: "/person/[id]", params: { id: member.id } } as const,
-      })),
-  ];
-  const all = [
-    ...accounts,
-    ...everyone
-      .filter(({ sharer }) => !sharer)
-      .sort((a, b) => b.visits - a.visits)
-      .slice(0, Math.max(0, mostShown - accounts.length))
-      .map(({ name }) => ({
-        key: `name ${name}`,
-        name,
-        face: <Initial name={name} size={56} />,
-        href: pageOf(name),
-      })),
-  ];
-  return all.length > 0 ? all : undefined;
-}
-
-export function PeopleShown({
-  people,
-}: {
-  people: NonNullable<ReturnType<typeof usePeopleShown>>;
-}) {
+/** The people most often with you who are at your table, and whether anyone waits for an answer. */
+export function AtYourTable() {
+  const { colours } = useTheme();
   const router = useRouter();
+  const { atTable } = useTable();
+  const { requests, forMeals } = useRequests();
+  const waiting = requests.length + forMeals.length;
   return (
-    <View style={styles.people}>
-      {people.map(({ key, name, face, href }) => (
+    <>
+      {atTable.length > 0 ? (
+        <View style={styles.people}>
+          {atTable.slice(0, mostShown).map(({ key, name, account }) => (
+            <Pressable
+              key={key}
+              testID="person"
+              accessibilityRole="button"
+              accessibilityLabel={name}
+              accessibilityHint="Opens their page"
+              onPress={() => router.push(pageOf(name, key))}
+              style={({ pressed }) => [styles.person, { opacity: pressed ? 0.8 : 1 }]}
+            >
+              <Face name={name} photo={account && facePhoto(account)} size={56} />
+              <Text size={14} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                {name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <Text colour={colours.muted} style={{ lineHeight: 24 }}>
+          The people you eat with show here, once you’ve both said yes.
+        </Text>
+      )}
+      {waiting > 0 ? (
         <Pressable
-          key={key}
-          testID="person"
           accessibilityRole="button"
-          accessibilityLabel={name}
-          accessibilityHint="Opens their page"
-          onPress={() => router.push(href)}
-          style={({ pressed }) => [styles.person, { opacity: pressed ? 0.8 : 1 }]}
+          onPress={() => router.push("/your-table")}
+          style={styles.waiting}
         >
-          {face}
-          <Text size={14} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-            {name}
+          <Text weight={600} colour={colours.accent}>
+            {`${countOf(waiting, "request")} to answer`}
           </Text>
         </Pressable>
-      ))}
-    </View>
+      ) : null}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   people: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
   person: { width: 64, alignItems: "center", gap: 6 },
+  waiting: { minHeight: 44, justifyContent: "center", marginTop: -6 },
 });

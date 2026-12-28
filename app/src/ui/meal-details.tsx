@@ -1,4 +1,5 @@
-import { UsersRound } from "lucide-react-native";
+import { useRouter } from "expo-router";
+import { ChevronRight, UsersRound } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,6 +15,7 @@ import { FaceStack, MemberFace } from "./member-face";
 import { PhotoViewer } from "./photo-viewer";
 import { RatingMark } from "./rating-mark";
 import { PictureTitle, RimWithSeat, StatusBarOverPicture, usePastPicture } from "./rim";
+import { useProfilePage } from "./profile-link";
 import { MyCup, OtherCup, pairWidth } from "./score-pair";
 import { SharedPhoto, type Shot, sourceOf } from "./shared-photo";
 import { mostDishes } from "./show-more";
@@ -47,8 +49,10 @@ export function MealDetails({
   const insets = useSafeAreaInsets();
   const height = insets.top + 250;
   const { isPast, onScroll } = usePastPicture(height);
+  const router = useRouter();
   const [opened, setOpened] = useState<Shot>();
   const { group, place, parts, others } = whole;
+  const pageFor = useProfilePage(group);
   const only = parts.length === 1 ? parts[0]!.personId : undefined;
   const who = picked ?? only;
   const part = parts.find(({ personId }) => personId === who);
@@ -62,6 +66,7 @@ export function MealDetails({
     ...ids.filter((one) => one === group.me),
     ...ids.filter((one) => one !== group.me),
   ];
+  const page = who ? pageFor(who) : undefined;
   const day = dateName(whole.visitedOn);
   return (
     <>
@@ -97,7 +102,14 @@ export function MealDetails({
                 onAdd={onAdd}
                 addLabel="Add your score"
               />
-              {other ? <OtherCup group={group} other={other} size={cup} /> : null}
+              {other ? (
+                <OtherCup
+                  group={group}
+                  other={other}
+                  size={cup}
+                  onPress={"personId" in other ? () => onPick(other.personId) : undefined}
+                />
+              ) : null}
             </View>
           }
         >
@@ -144,6 +156,18 @@ export function MealDetails({
             </Face>
           ))}
         </ScrollView>
+        {who && page ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(page)}
+            style={({ pressed }) => [styles.name, { opacity: pressed ? 0.8 : 1 }]}
+          >
+            <Text weight={600} size={17} colour={colours.accent} style={{ flexShrink: 1 }}>
+              {`${nameOf(group, who)}’s profile`}
+            </Text>
+            <ChevronRight size={20} color={colours.accent} />
+          </Pressable>
+        ) : null}
         {!who ? (
           <EveryonesDishes whole={whole} />
         ) : part ? (
@@ -314,6 +338,15 @@ function OnesDishes({ part: { visit }, name }: { part: Part; name: string }) {
 
 const styles = StyleSheet.create({
   part: { paddingHorizontal: 20, marginBottom: 24, gap: 10 },
+  name: {
+    minHeight: 44,
+    marginTop: -16,
+    marginBottom: 6,
+    marginHorizontal: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
   faces: { gap: 6, paddingHorizontal: 16, paddingBottom: 24 },
   person: { minWidth: 64, maxWidth: 96, alignItems: "center", gap: 2 },
   ring: { borderWidth: 2, borderRadius: faceSize, padding: 2 },

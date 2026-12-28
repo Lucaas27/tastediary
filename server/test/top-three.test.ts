@@ -136,7 +136,11 @@ it("isn't for the other guests at a meal", async () => {
 	const { sam, ana, tag } = await pair();
 	const tom = await withPlace("Tom");
 	const agreement = await shareMeals(sam, tom);
-	await save(sam, "dinner", visit({ people: ["Ana", "Tom"], sharedWith: [tag, { id: tom.id, name: "Tom", agreement }] }));
+	await save(
+		sam,
+		"dinner",
+		visit({ people: ["Ana", "Tom"], sharedWith: [tag, { id: tom.id, name: "Tom", agreement }] }),
+	);
 	expect(await wereTogether(env.DB, ana.id, tom.id)).toBe(true);
 	expect(await seen(ana, tom)).toEqual([]);
 	expect(await names(sam, tom)).toEqual(["tile"]);

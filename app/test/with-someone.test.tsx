@@ -467,27 +467,33 @@ describe("requests in Lists", () => {
 });
 
 describe("the people on your profile", () => {
-  it("has everyone once: those you share with, those in your lists, then names you write", async () => {
+  it("are only those at your table, with a way to everyone else", async () => {
     visited("Corner Cup", "2026-03-02", ["Ana", "Mum"]);
-    visited("Noodle Arch", "2026-03-01", ["Mum"]);
-    sharing.people = [{ ...ana, ...both }];
+    sharing.people = [
+      { ...ana, ...both },
+      { ...ana, id: "kim", name: "Kim", names: [] },
+    ];
+    sharing.requests = [{ id: "tom", name: "Tom", photo: null, meals: true }];
     await signedIn();
     await open("/profile");
-    expect(await screen.findByRole("header", { name: "People" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Your table" })).toBeOnTheScreen();
     const names = screen.getAllByTestId("person").map((one) => one.props.accessibilityLabel);
-    expect(names).toEqual(["Ana", "Tom", "Mum"]);
-    await press("Tom");
-    expect(screen).toHavePathname("/person/tom");
+    expect(names).toEqual(["Ana"]);
+    await press("1 request to answer");
+    expect(screen).toHavePathname("/your-table");
     await open("/profile");
     await press("Ana");
     expect(screen).toHavePathname("/with");
   });
 
-  it("shows the names in the diary without an account too", async () => {
+  it("says who will be there before anyone is", async () => {
     visited("Corner Cup", "2026-03-02", ["Mum"]);
     await open("/profile");
-    await press("Mum");
-    expect(screen).toHavePathname("/with");
+    expect(
+      await screen.findByText("The people you eat with show here, once you’ve both said yes."),
+    ).toBeOnTheScreen();
+    await press("See everyone you eat with");
+    expect(screen).toHavePathname("/your-table");
   });
 });
 
@@ -527,12 +533,18 @@ describe("hiding a score", () => {
     await press("More about Corner Cup");
     await choose("Hide my score");
     expect(
-      await screen.findByText("People at your table can’t see your average"),
+      await screen.findByText(
+        "The people you share scores with can’t see your average, and it isn’t in your top three",
+      ),
     ).toBeOnTheScreen();
     await press("More about Corner Cup");
     await choose("Show my score");
     await waitFor(() =>
-      expect(screen.queryByText("People at your table can’t see your average")).toBeNull(),
+      expect(
+        screen.queryByText(
+          "The people you share scores with can’t see your average, and it isn’t in your top three",
+        ),
+      ).toBeNull(),
     );
     expect(sent("PUT", "/sharing/hidden")).toEqual([
       { place: "real", hidden: true },

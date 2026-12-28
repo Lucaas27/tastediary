@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { addressToTellApart, photosOf, type Place, usePlaces } from "../places";
 import { useTheme } from "../theme";
+import { useTopThree } from "../top-three";
 import { Drawing } from "./drawing";
 import { Photo } from "./photo";
 import { ScoreCup } from "./score-cup";
@@ -20,22 +22,65 @@ export function Favourites() {
       </Text>
     );
   }
-  // The best one goes in the middle, as soon as there are three.
-  const served = third ? [second!, first, third] : second ? [first, second] : [first];
   return (
     <View style={styles.table}>
-      {served.map((place) => (
-        <Plate key={place.id} place={place} size={place === first ? best : 100} />
+      {served([first, second, third].filter((one) => one !== undefined)).map((place) => (
+        <Mine key={place.id} place={place} size={place === first ? best : 100} />
       ))}
     </View>
   );
 }
 
-function Plate({ place, size }: { place: Place; size: number }) {
-  const { colours } = useTheme();
+/** The best one goes in the middle, as soon as there are three. */
+const served = <T,>([first, second, third]: T[]) =>
+  [third === undefined ? undefined : second, first, third ?? second].filter(
+    (one) => one !== undefined,
+  );
+
+/**
+ * The three best places of someone else, with drawings, because their photos may not be for you. Nothing
+ * while there are none, whatever the reason.
+ */
+export function TopThree({ personId }: { personId?: string }) {
+  const places = useTopThree(personId);
+  if (places.length === 0) return null;
+  return (
+    <View style={{ gap: 14 }}>
+      <Text accessibilityRole="header" weight={600} size={20}>
+        {places.length < 3 ? "Top places" : "Top three places"}
+      </Text>
+      <View style={styles.table}>
+        {served(places).map((place) => {
+          const size = place === places[0] ? best : 100;
+          return (
+            <View
+              key={place.key}
+              accessible
+              accessibilityLabel={[place.name, place.address, `${place.score} out of 10`]
+                .filter(Boolean)
+                .join(", ")}
+              style={[styles.place, { width: size }]}
+            >
+              <Plate name={place.name} address={place.address} score={place.score} size={size}>
+                <Drawing kind={place.kind} style={insideOf(size)} />
+              </Plate>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const insideOf = (size: number) => ({
+  width: size - 14,
+  height: size - 14,
+  borderRadius: size / 2,
+});
+
+function Mine({ place, size }: { place: Place; size: number }) {
   const router = useRouter();
   const [photo] = photosOf(place);
-  const inside = { width: size - 14, height: size - 14, borderRadius: size / 2 };
   return (
     <Pressable
       accessibilityRole="button"
@@ -45,6 +90,34 @@ function Plate({ place, size }: { place: Place; size: number }) {
       onPress={() => router.push({ pathname: "/place/[id]", params: { id: place.id } })}
       style={({ pressed }) => [styles.place, { width: size, opacity: pressed ? 0.8 : 1 }]}
     >
+      <Plate name={place.name} score={place.score} size={size}>
+        {photo ? (
+          <Photo name={photo} kind={place.kind} style={insideOf(size)} />
+        ) : (
+          <Drawing kind={place.kind} style={insideOf(size)} />
+        )}
+      </Plate>
+    </Pressable>
+  );
+}
+
+function Plate({
+  name,
+  address,
+  score,
+  size,
+  children,
+}: {
+  name: string;
+  address?: string;
+  score: number;
+  size: number;
+  /** What is on it. */
+  children: ReactNode;
+}) {
+  const { colours } = useTheme();
+  return (
+    <>
       <View
         style={[
           styles.plate,
@@ -58,25 +131,34 @@ function Plate({ place, size }: { place: Place; size: number }) {
           },
         ]}
       >
-        {photo ? (
-          <Photo name={photo} kind={place.kind} style={inside} />
-        ) : (
-          <Drawing kind={place.kind} style={inside} />
-        )}
+        {children}
         <View style={[styles.cup, { backgroundColor: colours.background }]}>
-          <ScoreCup score={place.score} size={46} />
+          <ScoreCup score={score} size={46} />
         </View>
       </View>
-      <Text
-        weight={600}
-        size={15}
-        numberOfLines={2}
-        maxFontSizeMultiplier={1.3}
-        style={{ textAlign: "center" }}
-      >
-        {place.name}
-      </Text>
-    </Pressable>
+      <View style={{ gap: 2 }}>
+        <Text
+          weight={600}
+          size={15}
+          numberOfLines={2}
+          maxFontSizeMultiplier={1.3}
+          style={{ textAlign: "center" }}
+        >
+          {name}
+        </Text>
+        {address ? (
+          <Text
+            size={13}
+            colour={colours.muted}
+            numberOfLines={2}
+            maxFontSizeMultiplier={1.3}
+            style={{ textAlign: "center" }}
+          >
+            {address}
+          </Text>
+        ) : null}
+      </View>
+    </>
   );
 }
 

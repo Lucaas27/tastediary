@@ -17,6 +17,7 @@ import { useTheme } from "../theme";
 import { Drawing } from "./drawing";
 import { StarButton, useInterested } from "./interested";
 import { FaceStack } from "./member-face";
+import { useCupLink } from "./profile-link";
 import { MyCup, myScoreLabel, OtherCup, otherScoreLabel } from "./score-pair";
 import { SharedPhoto } from "./shared-photo";
 import { Text } from "./text";
@@ -50,6 +51,7 @@ export const SharedPlaceRow = memo(function SharedPlaceRow({
   const { visits, wants } = place;
   const { name, kind, address } = place.place;
   const { mine, other } = cupsOf(place, group.me);
+  const link = useCupLink(group, other);
   const isWant = visits.length === 0;
   const canAdd = !isWant && mine === undefined;
   const comments = entriesOf(place).reduce((sum, entry) => sum + entry.comments.length, 0);
@@ -82,12 +84,13 @@ export const SharedPlaceRow = memo(function SharedPlaceRow({
   ]
     .filter(Boolean)
     .join(", ");
-  const amber = other ? <OtherCup group={group} other={other} size={cup} /> : null;
+  const amber = other ? <OtherCup group={group} other={other} size={cup} isInRow /> : null;
   return (
     <View style={styles.row}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
+        {...link?.row}
         onPress={open}
         style={styles.open}
       >
@@ -149,7 +152,7 @@ export const SharedPlaceRow = memo(function SharedPlaceRow({
       {canAdd ? (
         <View style={styles.cups}>
           <MyCup group={group} size={cup} onAdd={add} addLabel={`I’ve been too, ${name}`} />
-          {/* Opens the place like the rest of the row, which has already said this score. */}
+          {/* An average opens the place like the rest of the row, which has already said this score. */}
           <Pressable
             accessible={false}
             accessibilityElementsHidden

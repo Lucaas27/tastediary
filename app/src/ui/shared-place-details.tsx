@@ -4,6 +4,7 @@ import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   FlatList,
   KeyboardAvoidingView,
+  Pressable,
   ScrollView,
   StyleSheet,
   type TextInput,
@@ -31,6 +32,7 @@ import { ListNotice } from "./list-notice";
 import { MemberFace } from "./member-face";
 import { PhotoViewer } from "./photo-viewer";
 import { PictureTitle, RimWithSeat, StatusBarOverPicture, usePastPicture } from "./rim";
+import { useProfilePage } from "./profile-link";
 import { MyCup, myScoreLabel, OtherCup, otherScoreLabel, pairWidth } from "./score-pair";
 import { SharedPhoto, type Shot, sourceOf } from "./shared-photo";
 import { beenTooLink } from "./shared-place-row";
@@ -161,6 +163,7 @@ export function SharedPlaceDetails({
               shaded={shots.length > 0}
               colour={hasVisits ? colours.accent : colours.highlight}
               seatWidth={other && !group.isPublic ? pairWidth(cup) : undefined}
+              isSeatTapped={other !== undefined}
               seat={
                 hasVisits ? (
                   <View style={{ flexDirection: "row", gap: 2 }}>
@@ -237,6 +240,8 @@ export function SharedPlaceDetails({
 /** Everyone who has been and their own score: you first, then the highest. */
 function Everyone({ group, place }: { group: Group; place: SharedPlace }) {
   const { me } = group;
+  const router = useRouter();
+  const pageFor = useProfilePage(group);
   const scores = [
     ...place.scores.filter(({ personId }) => personId === me),
     ...place.scores.filter(({ personId }) => personId !== me),
@@ -247,24 +252,30 @@ function Everyone({ group, place }: { group: Group; place: SharedPlace }) {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.everyone}
     >
-      {scores.map((one) => (
-        <View
-          key={one.personId}
-          accessible
-          accessibilityLabel={
-            one.personId === me ? myScoreLabel(one.score) : otherScoreLabel(group, one)
-          }
-          style={styles.person}
-        >
-          <MemberFace group={group} personId={one.personId} size={44} />
-          <Text size={14} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-            {nameOf(group, one.personId)}
-          </Text>
-          <Text weight={600} size={18} maxFontSizeMultiplier={1.3}>
-            {one.score}
-          </Text>
-        </View>
-      ))}
+      {scores.map((one) => {
+        const page = pageFor(one.personId);
+        return (
+          <Pressable
+            key={one.personId}
+            accessible
+            accessibilityRole={page ? "button" : undefined}
+            accessibilityLabel={
+              one.personId === me ? myScoreLabel(one.score) : otherScoreLabel(group, one)
+            }
+            accessibilityHint={page ? "Opens their profile" : undefined}
+            onPress={page ? () => router.push(page) : undefined}
+            style={({ pressed }) => [styles.person, { opacity: page && pressed ? 0.8 : 1 }]}
+          >
+            <MemberFace group={group} personId={one.personId} size={44} />
+            <Text size={14} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+              {nameOf(group, one.personId)}
+            </Text>
+            <Text weight={600} size={18} maxFontSizeMultiplier={1.3}>
+              {one.score}
+            </Text>
+          </Pressable>
+        );
+      })}
     </ScrollView>
   );
 }

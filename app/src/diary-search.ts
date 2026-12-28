@@ -35,6 +35,9 @@ function textOf(one: object, fields: () => (string | undefined)[]) {
 /** Whether every word is somewhere in it, in any order. */
 const hasAll = (words: string[], text: string) => words.every((word) => text.includes(word));
 
+/** Whether every word that was typed is in this text. */
+export const hasAllWords = (typed: string, text: string) => hasAll(wordsIn(typed), foldAll(text));
+
 /** The dishes on a visit that you loved and that have a word you typed. */
 export function lovedMatches(text: string, { visit, place }: Entry) {
   const words = wordsIn(text);

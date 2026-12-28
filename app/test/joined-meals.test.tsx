@@ -194,12 +194,28 @@ describe("a meal with everyone's scores", () => {
     expect(screen.getByRole("header", { name: "What everyone had" })).toBeOnTheScreen();
   });
 
-  it("shows the other's own score when only two have one", async () => {
+  it("opens someone's profile from their name after the tap, but not another guest's or yours", async () => {
+    dinner();
+    await open("/meal/ana/one");
+    await press("Kim Lee, not yet");
+    expect(screen.queryByRole("button", { name: /profile$/ })).toBeNull();
+    await press("You, 7 out of 10");
+    expect(screen.queryByRole("button", { name: /profile$/ })).toBeNull();
+    await press("Tom, 3 out of 10");
+    await press("Tom’s profile");
+    expect(screen).toHavePathname("/with");
+  });
+
+  it("shows the other's own score when only two have one, and what they had after a tap on it", async () => {
     log({ joins });
     theirs = [meal()];
     await open("/meal/ana/one");
     expect(await screen.findByLabelText("Your score, 7 out of 10")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Ana’s score, 9 out of 10")).toBeOnTheScreen();
+    await press("Ana’s score, 9 out of 10");
+    expect(screen).toHavePathname("/meal/ana/one");
+    expect(screen.getByRole("button", { name: "Ana, 9 out of 10" })).toBeSelected();
+    await press("Ana’s profile");
+    expect(screen).toHavePathname("/with");
   });
 
   it("opens from your own visit, with what others added, also by the address of their part", async () => {
@@ -226,6 +242,10 @@ describe("a meal with everyone's scores", () => {
     await open("/with?name=Ana");
     expect(await screen.findByLabelText(/Ana’s score, 9/)).toBeOnTheScreen();
     expect(rows()).toHaveLength(1);
+    // Screen readers can't reach the cup in the row.
+    expect(rows()[0]!.props.accessibilityActions).toEqual([
+      { name: "profile", label: "Open Ana’s profile" },
+    ]);
     await fireEvent.press(rows()[0]!);
     expect(screen).toHavePathname("/meal/ana/one");
   });

@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProfile } from "../account";
-import { useLists } from "../lists";
+import { facePhoto, useLists } from "../lists";
 import { refreshMeals } from "../meals";
 import { sameName } from "../names";
 import { sharerCalled, togetherWords, visitsWith } from "../people";
@@ -15,6 +15,8 @@ import { onPicture, useTheme } from "../theme";
 import { Button } from "../ui/button";
 import { useConfirm } from "../ui/confirm";
 import { EarlierSheet } from "../ui/earlier-sheet";
+import { useFaceViewer } from "../ui/face-viewer";
+import { TopThree } from "../ui/favourites";
 import { FoundVisit } from "../ui/found-row";
 import { ListRow } from "../ui/list-row";
 import { MealRow } from "../ui/meal-row";
@@ -60,6 +62,7 @@ export default function WithScreen() {
   // They said yes while this was open. It mustn't come back when the sharing stops.
   if (sharer && isAsking) setIsAsking(false);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const { viewer, ...face } = useFaceViewer(name, sharer && facePhoto(sharer));
   const count = together.length > 0 ? togetherWords(together.length) : undefined;
 
   useFocusEffect(
@@ -100,6 +103,7 @@ export default function WithScreen() {
                   : count
               }
               face={<PersonFace person={{ name, visits: together.length, sharer }} size={76} />}
+              {...face}
             />
             {sharer ? null : (
               <View style={[styles.card, { backgroundColor: colours.card }]}>
@@ -108,7 +112,8 @@ export default function WithScreen() {
                 </Text>
                 <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
                   When one of you tags the other in a visit, you both see it. You also see each
-                  other’s average score for every place. You both agree first, and only once.
+                  other’s average score for every place, and top three places. You both agree first,
+                  and only once.
                 </Text>
                 <Button
                   label="Add to your table"
@@ -127,6 +132,11 @@ export default function WithScreen() {
             ) : null}
             {sharer && sharesMeals(sharer) ? (
               <Earlier sharer={sharer} name={name} entries={together} />
+            ) : null}
+            {sharer ? (
+              <View style={{ marginHorizontal: 20, marginTop: 12 }}>
+                <TopThree personId={sharer.id} />
+              </View>
             ) : null}
             {sharer ? <Names sharer={sharer} name={name} /> : null}
             {same ? (
@@ -154,6 +164,7 @@ export default function WithScreen() {
         </PictureButton>
       </View>
       {sharer ? <More sharer={sharer} name={name} onLeft={goBack} /> : null}
+      {viewer}
       {isAsking && !sharer ? (
         <ShareMealsSheet name={name} onClose={() => setIsAsking(false)} />
       ) : null}
