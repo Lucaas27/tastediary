@@ -44,7 +44,7 @@ const longestPlaceName = 200;
 const longestAddress = 300;
 
 /** Whether the person in `who` is shown to person ?1 in the public list in `lists`. */
-const isShown = `lists.audience = 'public' AND who.joined_at IS NOT NULL
+export const isShown = `lists.audience = 'public' AND who.joined_at IS NOT NULL
 	AND (who.person_id = lists.owner_id OR who.shown = 1)
 	AND NOT ${areApart("?1", "who.person_id")} AND NOT ${areApart("?1", "lists.owner_id")}`;
 

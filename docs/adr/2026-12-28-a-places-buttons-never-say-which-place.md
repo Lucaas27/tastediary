@@ -1,11 +1,15 @@
-# A place's website opens over the app, and showing its buttons downloads nothing
+# A place's website opens over the app, and its buttons never tell us which place it is
 
 ## Decision
 
-- The page of a place shows up to four buttons: Menu, Website, Call and one social link. So do the place chosen on a map, a place in a shared or public list, a visit that someone shared, and an idea from "Where should I eat?". They come from the place's row in the squares that are on the phone, found by its Overture ID.
+- The page of a place shows up to four buttons: Menu, Website, Call and one social link. So do the place chosen on a map, a place in a shared or public list, a visit that someone shared, and an idea from "Where should I eat?". They come from the place's row in the squares that are on the phone, found by its Overture ID. For a list or a shared visit, our server can give them too.
 - **Menu and Website open over TasteDiary,** in the iPhone's own page (`SFSafariViewController`, through `openPage` in `app/src/link.ts`). It shows the site's name, a way to close it and one to open Safari. Changed on 28 December 2026: before, they opened in the person's own browser. Never use a web view of our own for them.
 - **Call goes to the phone, and Instagram and Facebook open outside,** in their own app if it is there, because that is where people are signed in.
 - **Opening a place never downloads its square.** Until a search or a map brings the square to the phone, there are no buttons. They appear as soon as it arrives, also while the place is on the screen.
+- **For a shared list, a public list and shared visits, our server sends the links of all the places in it.** The phone asks after it has the list, and only says which list it is. For shared visits it asks about all of them at once. So we never hear which place someone opens. See `server/src/place-links.ts` and `app/src/shared-links.ts`.
+  - The same people can ask as can read the list, by the same rules.
+  - The links come only from our own place files. An ID and a position in a list were written by a person, so an ID counts only if that exact place is in the file for that position. Made-up ones give nothing.
+  - The phone keeps them in memory only. What is on the phone comes first. If the answer fails, or the server is older, the page is as it was without them.
 - A map brings squares only when it is close enough to tell places apart. Zoomed out, a place in the diary has buttons only if its square is on the phone already.
 - **After the update of 28 December 2026 the phone asks once, at the next search or map, whether there are newer files,** instead of waiting up to a day. The request names no area. Its old squares stay until newer ones arrive.
 - The phone checks each link again before it shows a button: only `http` or `https`, without a name or password before the site, and only digits in a phone number. See `app/src/place-links.ts`.
@@ -23,6 +27,8 @@ Asking for a square when a page opens would tell our server the area of a place 
 ## Rejected
 
 - **A web view of our own.** The app could then read the page and what someone does there, and nothing would show the real address.
+- **Sending the links with the list itself.** Opening place files would make every list slower, and one bad file could stop it.
+- **Asking about the one shared visit that is open.** We would hear which one someone looks at.
 - **Saving the links with the place.** They go out of date, and the monthly check could no longer take a dead one away.
 - **Hiding Call where the phone can't call.** The number is still of use there, to call from another phone.
 
@@ -30,6 +36,18 @@ Asking for a square when a page opens would tell our server the area of a place 
 
 A place saved before the files had links, or in a town that the phone has let go of, has no buttons until someone searches or opens the map close up there.
 
-Lists feel this most. A list from another town has no buttons at all on a phone that never looked at that town. The phone keeps 100 squares, which is about eleven areas of 9 km across. An idea has them nearly always, because finding ideas brings the squares around. One from a list or a score more than about 4 km from the middle can lack them.
+The phone keeps 100 squares, which is about eleven areas of 9 km across. An idea has its buttons nearly always, because finding ideas brings the squares around. One from a list or a score more than about 4 km from the middle can lack them.
+
+The server's free plan gives each request 10 ms to compute, so each opens at most eight squares, and stops at about 100 KB of compressed files. The phone asks again for the rest. We tried it on 28 December 2026 with the live files, in Cloudflare's own program on a Mac with an M4. Cloudflare's machines are slower, and we haven't measured there:
+
+| A list with | Requests | Files read | Longest request |
+|---|---|---|---|
+| 22 places in and around Boston | 1 | 5 | 0.3 ms |
+| 82 around the middle of Manchester | 4 | 16 | 0.7 ms |
+| 199 around the middle of London | 6 | 20 | 1.1 ms |
+
+- **Three squares are too large to open,** at 258 to 367 KB: Soho, Holborn and the City of London, and Shoreditch. Opening Soho alone took 4 to 8 ms on the Mac. Places there have buttons only when the phone has the square. Of the 199 places in London, 123 were in these three. The largest of the others we looked at is 151 KB.
+- **At most 40 squares of a list,** those with the most places first.
+- Small extra files with only links, written by the monthly job, would lift both limits.
 
 A new version of the files reaches a phone within about a day, as `docs/place-data.md` says. Until then links can be missing or old.

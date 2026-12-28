@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { AccountProblem, useProfile } from "../account";
 import { type Group, groupPlaces } from "../list-places";
 import { type PublicList, readPublicList } from "../lists";
+import { hearLinks } from "../shared-links";
 import { wordsFor } from "./work";
 
 /** Someone else's public list, asked for again each time the screen comes into view. */
@@ -13,8 +14,13 @@ export function usePublicList(id: string) {
   const [isGone, setIsGone] = useState(false);
   const load = useCallback(async () => {
     try {
-      setList(await readPublicList(id));
+      const fresh = await readPublicList(id);
+      setList(fresh);
       setProblem(undefined);
+      void hearLinks(
+        `/public/lists/${id}`,
+        fresh.entries.map(({ place }) => place),
+      );
     } catch (error) {
       if (error instanceof AccountProblem && error.reason === "no_list") {
         // What was here is private now, so it goes from the screen too.

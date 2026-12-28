@@ -12,6 +12,7 @@ import Svg, { Path } from "react-native-svg";
 import { callNumber, openApp, openPage } from "../link";
 import { type PlaceLink, placeLinks } from "../place-links";
 import type { PlaceInfo } from "../places";
+import { useHeard } from "../shared-links";
 import { useTheme } from "../theme";
 import { useArrivals } from "../uk-places";
 import { growth, Text } from "./text";
@@ -44,18 +45,19 @@ export function PlaceLinks({
 }) {
   const { colours } = useTheme();
   const { width, fontScale } = useWindowDimensions();
-  // A search or a map may bring the place's square to the phone while this shows.
+  // A search or a map may bring the place's square to the phone while this shows, and the server its links.
   const arrivals = useArrivals();
+  const heard = useHeard();
   const { overtureId, position } = place;
   const longitude = position?.longitude;
   const latitude = position?.latitude;
   // A map makes the same place again each time it moves, and reading a city's square takes a moment.
   const links = useMemo(
     () =>
-      arrivals >= 0 && longitude !== undefined && latitude !== undefined
+      arrivals >= 0 && heard >= 0 && longitude !== undefined && latitude !== undefined
         ? placeLinks({ overtureId, position: { longitude, latitude } })
         : [],
-    [arrivals, overtureId, longitude, latitude],
+    [arrivals, heard, overtureId, longitude, latitude],
   );
   if (links.length === 0) return null;
   return (

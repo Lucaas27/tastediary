@@ -26,6 +26,7 @@ Cloudflare keeps the address of each request on our own domain for up to 31 days
 | `/voice` | That this internet address logged a visit by voice, or asked whether it can. What was said is in the body | Allowed |
 | `/what-to-order` | That this internet address asked what to order, or whether it can. The menu and what someone likes are in the body | Allowed |
 | `/me/devices/ID` | The hash of a device's key, which can't be used to sign in | Allowed |
+| `/lists/ID/place-links?from=…`, `/public/lists/ID/place-links?from=…`, `/meals/place-links?from=…` | That this internet address opened that list, or a shared visit, and roughly over how many parts of the map its places are. `from` is a number and never names a part | Allowed |
 | `/diary/changes?since=…`, `/lists/ID/entries?…`, `/meals?person=…&after=…`, `/meals/mine?after=…`, `?v=…` on photos | A counter, random IDs, or the hash of a photo's name | Allowed |
 
 The private page for reports has a name of its own, `reports.tastediary.app`, and nothing of the app answers there. Its addresses hold the random ID of a report or a photo check, and the name of an action. See [Reports](safety.md#setting-up-the-page).
