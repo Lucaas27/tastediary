@@ -2,7 +2,7 @@
 Description=Open the websites of TasteDiary's places once a month, the night before GitHub publishes
 
 [Timer]
-OnCalendar=*-*-27 20:00:00 UTC
+OnCalendar=*-*-27 02:00:00 Europe/London
 Persistent=true
 
 [Install]

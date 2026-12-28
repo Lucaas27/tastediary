@@ -3,7 +3,7 @@
 ## How it reaches the phone
 
 1. `.github/workflows/places.yml` runs on the 28th of each month, after Overture's monthly release, or by hand from the Actions tab.
-2. The evening before, our own server has opened every website and looked for its menu, without any key of ours. See [the server that opens them](#the-server-that-opens-them). A first job collects what it found, and a second one does the rest.
+2. The day before, our own server has opened every website and looked for its menu, without any key of ours. See [the server that opens them](#the-server-that-opens-them). A first job collects what it found, and a second one does the rest.
 3. `place-data/` reads the UK's food and drink places and writes one compressed file per map square. The squares are standard web map tiles at zoom 13, about 3 km across.
 4. It stops, changing nothing, if the result looks wrong: too few places, places outside the UK, an empty town, kind, food or kind of link, files too big, or a sudden drop. GitHub then opens an issue for Lucas, which closes itself after a run that works.
 5. It uploads everything as a new version, named by date and time, and reads the list back to check that every file arrived.
@@ -74,7 +74,7 @@ A row's tenth value holds up to four links, as `PackedLinks` in `app/src/squares
 
 ### The server that opens them
 
-A small Oracle server in London opens the websites on the 27th at 20:00 UTC, because GitHub's machines are only meant for building and publishing. `place-data/vps/` has its files:
+A small Oracle server in London opens the websites on the 27th at 2 in the morning, UK time, because GitHub's machines are only meant for building and publishing. `place-data/vps/` has its files:
 
 | File | On the server | What it does |
 |---|---|---|

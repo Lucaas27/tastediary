@@ -37,7 +37,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Our own server opened every website the evening before. This only collects what it found. The key can do
+  # Our own server opened every website the day before. This only collects what it found. The key can do
   # nothing else there. See "The server that opens them" in docs/place-data.md.
   collect:
     if: github.ref == 'refs/heads/main' && !inputs.use && !inputs.skip_websites && !inputs.open_on_github
