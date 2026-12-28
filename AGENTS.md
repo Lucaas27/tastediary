@@ -29,6 +29,7 @@ TasteDiary is an iPhone-first app for logging the places you eat and drink. `doc
 - `cd app && npm run ios`: build and open on a simulated iPhone. Expo Go can't run it, because the map needs native code.
 - `cd app && npm run test:main-path` or `npm run test:upgrade`: try the real app on a simulated iPhone of its own, on this Mac and through the queue below. See `docs/testflight.md`.
 - `scripts/one-at-a-time.sh COMMAND`: wait for this Mac's one queue for heavy work, then run the command.
+- `scripts/queue.sh`: show what runs and waits in that queue. On a Mac, a Terminal window shows it by itself while there is work. `QUEUE_WINDOW=no` leaves the window out.
 - `app/simulator/big-diary/run.sh`: measure the app with a very large made-up diary. See `docs/big-diary.md`.
 
 ## Gotchas
