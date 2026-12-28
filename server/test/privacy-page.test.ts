@@ -48,6 +48,8 @@ it.each([
 	"They also see the places to try you put there, and which ones you say you’re interested in. Nobody outside the list sees either.",
 	"An unused invitation link is kept as a scrambled code, works for one person once, and expires after 14 days. A list can have up to 20 unused links.",
 	"<strong>Surprise dinners.</strong> If you plan one, we keep your guest’s name, the place, when and where you’ll meet, your clues and their guesses. Anyone with the link can see these and your name, but the place only from dinner time. The link stops working a week after the dinner, and we delete everything within a day of that.",
+	"<strong>Notifications.</strong> If you say yes when your iPhone asks, a code from Apple that lets us reach your phone. We delete it when you switch them all off in TasteDiary or sign out.",
+	"and delivers notifications if you allow them.",
 	"We keep counts for the current UTC day so one person can send you up to 20 notifications, and everyone together up to 60. Counts from earlier days are deleted.",
 	"The model of each device you’re signed in on, such as iPhone 17, the version of the app on it, and the day it was last used. This lets you see them in Settings and sign them out, and tells us which versions are still in use. We delete it when you sign out, or after a year without use.",
 	"It also tells you when a place you want to try is near. That is worked out on your phone.",

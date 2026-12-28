@@ -25,6 +25,7 @@ import {
 } from "../sharing";
 import { similarNames } from "../similar-names";
 import { useTheme } from "../theme";
+import { noteShared } from "../ui/ask-to-notify";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { MessagePage } from "../ui/message-page";
@@ -234,6 +235,7 @@ function Agree({
       return;
     }
     router.replace(pageOf(names[0] ?? name, id));
+    if (meals) noteShared();
   };
   const say = (names: string[]) => run(() => yes(names));
   // Their own name, so that a visit you add later is with them. Not when it is somebody else's too.

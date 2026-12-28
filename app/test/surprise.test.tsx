@@ -495,7 +495,9 @@ describe("planning one", () => {
     await press("Done");
     await press("Save changes");
     await waitFor(() => expect(kept!.at).toBe("13:30"));
-    expect(asked.filter(({ method }) => method === "PUT")).toHaveLength(1);
+    expect(
+      asked.filter(({ method, path }) => method === "PUT" && path.startsWith("/surprises/")),
+    ).toHaveLength(1);
     expect(linkOf("s1")).toMatch(code);
     await waitFor(() =>
       expect(alerts()).toMatchObject([{ title: "How was yesterday’s surprise?" }]),

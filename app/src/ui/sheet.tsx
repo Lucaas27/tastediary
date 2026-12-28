@@ -16,11 +16,38 @@ type Props = {
   footer?: ReactNode;
 };
 
+/** How many are open. One can open another. */
+let open = 0;
+let waiting: (() => void) | undefined;
+/** Long enough for a sheet to fade, or for the next screen to come in. */
+const settles = 600;
+
+/** Does something once no sheet is open, such as what the iPhone asks by itself. Only the last one waits. */
+export function whenNoSheet(work: () => void) {
+  waiting = work;
+  settle();
+}
+function settle() {
+  setTimeout(() => {
+    if (open > 0 || !waiting) return;
+    const work = waiting;
+    waiting = undefined;
+    work();
+  }, settles);
+}
+
 /** A panel that comes up from the bottom, over a dimmed screen. Tapping outside closes it. */
 export function Sheet(props: Props) {
   const { onClose, onLeave = onClose } = props;
   const pathname = usePathname();
   const under = useRef(pathname);
+  useEffect(() => {
+    open += 1;
+    return () => {
+      open -= 1;
+      settle();
+    };
+  }, []);
   // Something shared from another app, or an invitation link, can open a screen while this is up.
   // It would be hidden behind this.
   useEffect(() => {

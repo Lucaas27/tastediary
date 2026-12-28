@@ -21,6 +21,7 @@ import {
 import { similarNames } from "../similar-names";
 import { type AccountHere, namesToAskWith, useAccounts } from "../table-people";
 import { useTheme } from "../theme";
+import { noteShared } from "./ask-to-notify";
 import { Button } from "./button";
 import { useConfirm } from "./confirm";
 import { Face } from "./face";
@@ -102,6 +103,7 @@ export function ShareMealsSheet({
   /** Only an invite to a name is noted, so any other has no ID. */
   const newId = (to?: string) => (name ? inviteId(to) : undefined);
   const wasInvited = (id: string | undefined, by: "link" | "request", to?: string) => {
+    noteShared();
     if (!name || !id) return;
     noteInvited({ id, name, by, to });
     onInvited?.(id);

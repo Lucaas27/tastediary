@@ -40,6 +40,15 @@ notices.put("/me/device", noStore, signedIn, bodyLimit({ maxSize: 1024 }), async
 	return c.body(null, 204);
 });
 
+/**
+ * Forgets this phone, for one that wants none while its iPhone keeps them off. It says nothing of where Apple
+ * finds it, because we may have that only from someone who said yes to the iPhone's question.
+ */
+notices.delete("/me/device", noStore, signedIn, async (c) => {
+	await c.env.DB.prepare("DELETE FROM devices WHERE key_hash = ?").bind(c.get("keyHash")).run();
+	return c.body(null, 204);
+});
+
 type Device = {
 	token?: unknown;
 	invitations?: unknown;
