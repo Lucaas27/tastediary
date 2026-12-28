@@ -71,6 +71,36 @@ it("gives the three best averages of the whole diary, and nothing about the visi
 	expect(await seen(ana, sam)).toEqual([]);
 });
 
+const at = (overtureId: string, kind: string, exactKind?: unknown) => ({
+	place: { name: `At ${overtureId}`, kind, exactKind, address: "1 High St", overtureId },
+});
+it("says the exact kind of a place, only with the kind it belongs to", async () => {
+	const { sam, ana } = await pair();
+	await show(ana, true);
+	await went(ana, "fudge", 10, at("fudge", "Bakery", "Sweets and desserts"));
+	await went(ana, "loaf", 9, at("loaf", "Bakery"));
+	// An older version of the app changed the kind, and left the rest.
+	await went(ana, "changed", 8, at("changed", "Restaurant", "Sweets and desserts"));
+	const place = { address: "1 High St" };
+	expect(await seen(sam, ana)).toEqual([
+		{
+			...place,
+			overtureId: "fudge",
+			name: "At fudge",
+			kind: "Bakery",
+			exactKind: "Sweets and desserts",
+			score: 10,
+		},
+		{ ...place, overtureId: "loaf", name: "At loaf", kind: "Bakery", score: 9 },
+		{ ...place, overtureId: "changed", name: "At changed", kind: "Restaurant", score: 8 },
+	]);
+	// The newest visit says what it is now.
+	await went(ana, "changed", 8, at("changed", "Bakery", 7));
+	const last = (await seen(sam, ana)).at(-1);
+	expect(last).toMatchObject({ overtureId: "changed", kind: "Bakery" });
+	expect(last).not.toHaveProperty("exactKind");
+});
+
 it("leaves out a place added by hand, a hidden score, a deleted visit and a score that isn't one", async () => {
 	const { sam, ana } = await pair();
 	await show(ana, true);
