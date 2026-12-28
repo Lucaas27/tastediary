@@ -1,7 +1,7 @@
 # Putting the app on an iPhone with TestFlight
 
 1. Merge to `main` and wait for its checks.
-2. Test the real app on a simulated iPhone, as below.
+2. Test the real app on a simulated iPhone, as below. From here until step 3, nobody merges anything into `app/`.
 3. On GitHub, open Actions, TestFlight, **Run workflow** on `main`. Or run `gh workflow run testflight.yml`.
 4. Apple processes the build, usually within half an hour, then it shows in the TestFlight app.
 
@@ -9,12 +9,14 @@ Compiling is the slow part, at about 16 minutes. The build keeps what it compile
 
 ## Before each build
 
-On a Mac, with the latest `main`, in `app/`:
+Finished app changes from everyone go in one build, which is tested once. On a Mac, with the latest `main`, in `app/`:
 
 ```bash
-npm run test:upgrade
-npm run test:main-path
+../scripts/one-at-a-time.sh npm run test:upgrade
+../scripts/one-at-a-time.sh npm run test:main-path
 ```
+
+`one-at-a-time.sh` waits until no other heavy work runs on the Mac, then starts the test.
 
 - **`test:upgrade`** logs a visit with a photo in the last released version, installs this one over it, and checks that everything is still there. Never skip it: a database step that goes wrong on people's phones can't be taken back.
 - **`test:main-path`** starts with an empty app. It logs a visit with a photo, starts the app again, finds the visit, changes it and deletes it.
