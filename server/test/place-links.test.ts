@@ -203,7 +203,7 @@ it("opens a few squares in each request, those with the most places first", asyn
 	const get = vi.spyOn(env.PLACES, "get");
 	const first = await ask(alex, inList(list));
 	expect(first).toEqual({ links: { [idOf(1)]: packed, [idOf(3)]: ["other.example"] }, next: 8 });
-	expect(get).toHaveBeenCalledTimes(9);
+	expect(get).toHaveBeenCalledTimes(10);
 	const opened = [];
 	for (let next: number | undefined = 0; next !== undefined;) {
 		opened.push(next);

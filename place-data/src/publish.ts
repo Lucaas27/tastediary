@@ -94,6 +94,8 @@ async function main() {
   await mkdir(out);
   for (const [square, file] of built.files)
     await writeFile(new URL(`${square}.json.gz`, out), file);
+  await writeFile(new URL("links", out), built.links.lines);
+  await writeFile(new URL("links-index", out), built.links.index);
   await writeFile(new URL("about.json", out), JSON.stringify(built.about, null, 2));
   console.log("Dry run: the files are in place-data/out.");
 }

@@ -1,6 +1,7 @@
 import { foods, squaresAround } from "../../app/src/squares.ts";
 import type { Build, Version } from "./build.ts";
 import type { Links } from "../../app/src/link-format.ts";
+import { sameLinks } from "./links-file.ts";
 import { kinds } from "./place.ts";
 import { towns, uk } from "./uk.ts";
 
@@ -12,7 +13,7 @@ const sum = (numbers: number[]) => numbers.reduce((total, number) => total + num
  * nobody checked, `isChecked` is false: then nobody has looked for menus either.
  */
 export function problems(
-  { about, rows, files }: Build,
+  { about, rows, files, links: linksFile }: Build,
   current?: Version,
   acceptDrop = false,
   isChecked = true,
@@ -46,6 +47,10 @@ export function problems(
   const largest = sizes.reduce((most, size) => Math.max(most, size), 0);
   if (total > 60 * megabyte) found.push(`${Math.round(total / megabyte)} MB in all is too much.`);
   if (largest > megabyte) found.push("The largest square is over 1 MB, too slow on poor signal.");
+
+  if (!sameLinks(linksFile, rows)) {
+    found.push("The links for the server differ from those in the squares.");
+  }
 
   for (const kind of kinds) {
     if (!about.kinds[kind]) found.push(`No places of the kind "${kind}".`);

@@ -7,7 +7,7 @@
 3. `place-data/` reads the UK's food and drink places and writes one compressed file per map square. The squares are standard web map tiles at zoom 13, about 3 km across.
 4. It stops, changing nothing, if the result looks wrong: too few places, places outside the UK, an empty town, kind, food or kind of link, files too big, or a sudden drop. GitHub then opens an issue for Lucas, which closes itself after a run that works.
 5. It uploads everything as a new version, named by date and time, and reads the list back to check that every file arrived.
-6. Last, it switches `current.json` to the new version. Older versions stay in the bucket, about 28 MB each.
+6. Last, it switches `current.json` to the new version. Older versions stay in the bucket, about 61 MB each, or 28 MB from before the [links for the server](#links-for-the-server).
 7. The phone asks the server which version is current at most once a day, then downloads the squares around you. It does the same for the part of the map you look at. It never asks for a square it has, or for one already on its way. `app/src/uk-places.ts` keeps and searches them. A new version therefore reaches a phone within about a day: the server's answer may be kept for an hour, and the phone asks again after 24.
 
 To run it from a computer, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, then use `npm run publish-places` in `place-data/`:
@@ -45,6 +45,15 @@ Takeaways whose names say nothing about food, and cake shops that aren't chains,
 ## Links
 
 A row's tenth value holds up to four links, as `PackedLinks` in `app/src/squares.ts` describes: a website, a menu, a phone number, and one social link, Instagram before Facebook. Missing values at the end of a row are left out, and those in the middle are `null`. Older versions of the app ignore all of it. `app/src/link-format.ts` writes and reads them, for the job and the app alike. The app shows them as [buttons on a place's page](adr/2026-12-28-a-places-buttons-never-say-which-place.md).
+
+### Links for the server
+
+Each version has all of these links once more, in two files that phones never get. Our server reads them for [the places in a list](adr/2026-12-28-a-places-buttons-never-say-which-place.md), because opening whole squares takes it too long.
+
+- `links` has a line for each place with links: its ID, then its tenth value as JSON. The squares are in rows from north to south, and the places in a square are in the order of their IDs. It isn't compressed, so that the server can read a part of it and find a place by halves. About 33 MB.
+- `links-index` says where in `links` each square starts. About 0.1 MB.
+
+`place-data/src/links-file.ts` writes them and says exactly how, and `server/src/links-file.ts` reads them. Change both together, under a new name for the files, because published versions never change. Nothing is published if the links in them differ from those in the squares. Versions from before 29 December 2026 may lack them, and then the server opens the squares.
 
 - **Only ordinary addresses:** `https` or `http`, with a real name, no password and no unusual port, and at most 300 characters. What only says where a click came from, such as `utm_source`, is cut off.
 - **Phone numbers** are British or Irish. Numbers that start with 09 or 070 are left out, because they can cost pounds a minute.

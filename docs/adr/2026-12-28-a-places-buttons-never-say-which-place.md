@@ -8,7 +8,7 @@
 - **Opening a place never downloads its square.** Until a search or a map brings the square to the phone, there are no buttons. They appear as soon as it arrives, also while the place is on the screen.
 - **For a shared list, a public list and shared visits, our server sends the links of all the places in it.** The phone asks after it has the list, and only says which list it is. For shared visits it asks about all of them at once. So we never hear which place someone opens. See `server/src/place-links.ts` and `app/src/shared-links.ts`.
   - The same people can ask as can read the list, by the same rules.
-  - The links come only from our own place files. An ID and a position in a list were written by a person, so an ID counts only if that exact place is in the file for that position. Made-up ones give nothing.
+  - The links come only from our own place files. An ID and a position in a list were written by a person, so an ID counts only if that exact place is in the square of that position. Made-up ones give nothing.
   - The phone keeps them in memory only. What is on the phone comes first. If the answer fails, or the server is older, the page is as it was without them.
 - A map brings squares only when it is close enough to tell places apart. Zoomed out, a place in the diary has buttons only if its square is on the phone already.
 - **After the update of 28 December 2026 the phone asks once, at the next search or map, whether there are newer files,** instead of waiting up to a day. The request names no area. Its old squares stay until newer ones arrive.
@@ -38,16 +38,19 @@ A place saved before the files had links, or in a town that the phone has let go
 
 The phone keeps 100 squares, which is about eleven areas of 9 km across. An idea has its buttons nearly always, because finding ideas brings the squares around. One from a list or a score more than about 4 km from the middle can lack them.
 
-The server's free plan gives each request 10 ms to compute, so each opens at most eight squares, and stops at about 100 KB of compressed files. The phone asks again for the rest. We tried it on 28 December 2026 with the live files, in Cloudflare's own program on a Mac with an M4. Cloudflare's machines are slower, and we haven't measured there:
+The server's free plan gives each request 10 ms to compute. Opening a square in the middle of London takes most of that, so the job also writes all links once more in one file, which the server reads parts of. See [Links for the server](../place-data.md#links-for-the-server). A request reads at most six parts of up to 512 KB and looks for at most 500 places. The phone asks again for the rest, up to 2,000 places in a list. No part of the country is left out.
 
-| A list with | Requests | Files read | Longest request |
-|---|---|---|---|
-| 22 places in and around Boston | 1 | 5 | 0.3 ms |
-| 82 around the middle of Manchester | 4 | 16 | 0.7 ms |
-| 199 around the middle of London | 6 | 20 | 1.1 ms |
+We tried it on 28 December 2026 with the files of a dry run, in Cloudflare's own program on a Mac with an M4. The times leave out signing in and the database. Cloudflare's machines are slower, and we haven't measured there:
 
-- **Three squares are too large to open,** at 258 to 367 KB: Soho, Holborn and the City of London, and Shoreditch. Opening Soho alone took 4 to 8 ms on the Mac. Places there have buttons only when the phone has the square. Of the 199 places in London, 123 were in these three. The largest of the others we looked at is 151 KB.
-- **At most 40 squares of a list,** those with the most places first.
-- Small extra files with only links, written by the monthly job, would lift both limits.
+| A list with | Requests | Reads in all | Read in all | Longest request |
+|---|---|---|---|---|
+| 22 places in and around Boston | 1 | 4 | 0.1 MB | 0.2 ms |
+| 82 around the middle of Manchester | 1 | 5 | 0.5 MB | 0.5 ms |
+| 199 around the middle of London | 1 | 7 | 2 MB | 2.1 ms |
+| 1,000 all over the UK | 17 | 136 | 25 MB | 2.9 ms |
+
+**A version of the place files from before this has no such file.** The server then opens the squares themselves, as it did at first: at most 40 of a list, eight in a request, and none over 200 KB. So places around Soho, Holborn and Shoreditch have buttons only when the phone has their square. This also goes for going back to such a version.
+
+We didn't write one file of links for each square. That would double the uploads of each version, from about 15,000 to 30,000, instead of adding two.
 
 A new version of the files reaches a phone within about a day, as `docs/place-data.md` says. Until then links can be missing or old.

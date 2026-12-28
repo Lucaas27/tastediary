@@ -14,26 +14,30 @@ export async function currentVersion(bucket: Bucket) {
  * Adds a whole new version next to the old ones, reads it back, and only then points at it.
  * If anything fails before the last line, phones carry on with the version they had.
  */
-export async function release({ about, files }: Build, bucket: Bucket) {
+export async function release({ about, files, links }: Build, bucket: Bucket) {
   const inside = folder(about.version);
   // Phones and caches keep a version's files for good, so a version is never written twice.
   if ((await bucket.list(inside)).size > 0) {
     throw new Error(`Version ${about.version} already exists`);
   }
 
-  const waiting = [...files];
+  /** With whether it is compressed. The server reads parts of the two for links, so those can't be. */
+  const all: [name: string, file: Buffer, isCompressed: boolean][] = [
+    ["links", links.lines, false],
+    ["links-index", links.index, false],
+    ...[...files].map(([square, file]) => [`${square}.json`, file, true] as (typeof all)[number]),
+  ];
+  const waiting = [...all];
   const worker = async () => {
     for (let next = waiting.pop(); next; next = waiting.pop()) {
-      await bucket.write(`${inside}${next[0]}.json`, next[1], true);
+      await bucket.write(`${inside}${next[0]}`, next[1], next[2]);
     }
   };
   await Promise.all(Array.from({ length: 40 }, worker));
 
   const stored = await bucket.list(inside);
-  const wrong = [...files].filter(
-    ([square, file]) => stored.get(`${inside}${square}.json`) !== md5(file),
-  );
-  if (wrong.length > 0 || stored.size !== files.size) {
+  const wrong = all.filter(([name, file]) => stored.get(`${inside}${name}`) !== md5(file));
+  if (wrong.length > 0 || stored.size !== all.length) {
     throw new Error(`${wrong.length} files of version ${about.version} didn't arrive intact`);
   }
 
