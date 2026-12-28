@@ -53,18 +53,21 @@ const invalidNames = (c: Context) => c.json({ error: "invalid_names" }, 400);
 const hasRoom = (who: string) =>
 	`(SELECT count(*) FROM sharing AS theirs WHERE theirs.person_id = ${who}) < ${mostPeople}`;
 
-/** Whether a request still counts: nobody has answered, or the no isn't old enough. */
-const stillCounts = `(declined_at IS NULL OR declined_at > unixepoch() - ${noLasts})`;
+/** Whether a request got a no that is over, so that the same person may be asked again. */
+const noIsOver = `declined_at <= unixepoch() - ${noLasts}`;
 
 /** Whether person ?1 can have one more invite or request waiting. Those by code don't say that they are. */
 const canAsk = `(SELECT count(*) FROM sharing_links WHERE person_id = ?1 AND expires_at > unixepoch())
-	+ (SELECT count(*) FROM sharing_requests WHERE person_id = ?1 AND by_code = 0 AND ${stillCounts})
+	+ (SELECT count(*) FROM sharing_requests WHERE person_id = ?1 AND by_code = 0 AND withdrawn = 0)
 	< ${mostWaiting}`;
 
 const openLink = `FROM sharing_links WHERE code_hash = ?1 AND expires_at > unixepoch()
 	AND NOT ${isSuspended("sharing_links.person_id")}`;
 const openRequest =
 	"FROM sharing_requests WHERE person_id = ?1 AND other_id = ?2 AND declined_at IS NULL";
+/** The same, or one that got a no. For whoever sent it that one still waits, until they take it back. */
+const sentRequest =
+	"FROM sharing_requests WHERE person_id = ?1 AND other_id = ?2 AND withdrawn = 0";
 
 /**
  * Makes both rows at once, or neither. `asked` finds the one who asked, by ?1. Person ?2 says yes, and
@@ -243,7 +246,7 @@ sharing.get("/sharing", async (c) => {
 			// One by code isn't, because that would say whose it is.
 			`SELECT people.id, people.name, list_id AS list FROM sharing_requests
 			JOIN people ON people.id = other_id
-			WHERE person_id = ?1 AND ${stillCounts} AND withdrawn = 0 AND by_code = 0
+			WHERE person_id = ?1 AND withdrawn = 0 AND by_code = 0
 				AND NOT ${areApart("?1", "other_id")}
 			ORDER BY sharing_requests.created_at, people.id`,
 			`SELECT count(*) AS links FROM sharing_links
@@ -309,7 +312,7 @@ sharing.delete("/sharing/links", async (c) => {
 		[
 			"DELETE FROM sharing_links WHERE person_id = ?",
 			"DELETE FROM sharing_requests WHERE person_id = ? AND declined_at IS NULL",
-			// Those left got a no. Showing only them would say so.
+			// Those left got a no, which still holds. Whoever asked sees no more of them than of the others.
 			"UPDATE sharing_requests SET withdrawn = 1 WHERE person_id = ?",
 			// Two who share scores may still agree on meals, but not by an invite that was taken back.
 			"UPDATE sharing SET invite_id = NULL WHERE person_id = ? AND agreement IS NULL",
@@ -410,8 +413,10 @@ type Asking = {
  * Person `me` asks `other`. If the other one asked too, that is two times yes. All in one step, so that it
  * also works when both ask at once, and nothing is left waiting between two who share or are blocked by now.
  * One by code doesn't count towards those that may wait, or that number would say that the code was right.
- * Asking again does the same to a request that got a no as to an open one, or the answer would tell of the
- * no. It stays a no, for as long as it would have.
+ *
+ * Whoever asks may never learn of a no. So a request that got one shows and counts like an open one until
+ * they take it back, and asking after that makes it as new. Only the other one's side differs: they aren't
+ * asked again before 30 days after their no. If they ask by themselves, that is their yes.
  */
 async function ask(
 	db: D1Database,
@@ -419,13 +424,20 @@ async function ask(
 	other: string,
 	{ names, meals, list, invite, byCode = false }: Asking,
 ) {
-	const [, , asked] = await db.batch([
+	const [, , , asked] = await db.batch([
 		db
 			.prepare(
-				`DELETE FROM sharing_requests WHERE person_id = ?1 AND other_id = ?2 AND NOT ${stillCounts}`,
+				`DELETE FROM sharing_requests WHERE person_id = ?1 AND other_id = ?2
+					AND withdrawn = 1 AND ${noIsOver}`,
 			)
 			.bind(me, other),
-		db.prepare(shareBoth(openRequest)).bind(other, me, names, meals, invite),
+		db
+			.prepare(
+				`UPDATE sharing_requests SET declined_at = NULL WHERE person_id = ?1 AND other_id = ?2
+					AND ${noIsOver}`,
+			)
+			.bind(me, other),
+		db.prepare(shareBoth(sentRequest)).bind(other, me, names, meals, invite),
 		db
 			.prepare(
 				`INSERT INTO sharing_requests (person_id, other_id, names, meals, list_id, by_code, invite_id)
@@ -434,10 +446,17 @@ async function ask(
 					AND (?6 OR ${canAsk}) AND NOT ${areApart("?1", "?2")}
 					AND NOT EXISTS (SELECT 1 FROM sharing WHERE person_id = ?1 AND other_id = ?2)
 					AND NOT EXISTS (SELECT 1 FROM sharing_requests
-						WHERE person_id = ?2 AND other_id = ?1 AND declined_at IS NULL)
-				ON CONFLICT DO UPDATE SET list_id = coalesce(excluded.list_id, list_id), by_code = min(by_code, excluded.by_code),
-					invite_id = coalesce(invite_id, excluded.invite_id)
-					WHERE (excluded.list_id IS NOT NULL AND list_id IS NOT excluded.list_id)
+						WHERE person_id = ?2 AND other_id = ?1 AND withdrawn = 0)
+				ON CONFLICT DO UPDATE SET
+					names = iif(withdrawn, excluded.names, names),
+					meals = iif(withdrawn, excluded.meals, meals),
+					created_at = iif(withdrawn, unixepoch(), created_at),
+					list_id = iif(withdrawn, excluded.list_id, coalesce(excluded.list_id, list_id)),
+					by_code = iif(withdrawn, excluded.by_code, min(by_code, excluded.by_code)),
+					invite_id = iif(withdrawn, excluded.invite_id, coalesce(invite_id, excluded.invite_id)),
+					withdrawn = 0
+					WHERE withdrawn = 1
+						OR (excluded.list_id IS NOT NULL AND list_id IS NOT excluded.list_id)
 						OR by_code > excluded.by_code
 						OR (invite_id IS NULL AND excluded.invite_id IS NOT NULL)`,
 			)
@@ -474,14 +493,10 @@ sharing.put("/sharing/requests/:person", smallBody, async (c) => {
 	if (asked || (await areSharing(c.env.DB, me, other))) {
 		return c.body(null, 204);
 	}
-	if (await isAskedBy(c, other)) {
+	if (await isAskedBy(c, other, sentRequest)) {
 		return tooManyPeople(c);
 	}
-	const isWaiting = await c.env.DB.prepare(
-		"SELECT 1 FROM sharing_requests WHERE person_id = ? AND other_id = ?",
-	)
-		.bind(me, other)
-		.first();
+	const isWaiting = await c.env.DB.prepare(`SELECT 1 ${sentRequest}`).bind(me, other).first();
 	return isWaiting ? c.json({ error: "asked_already" }, 409) : tooManyInvites(c);
 });
 
@@ -525,8 +540,8 @@ sharing.post("/sharing/codes", notTooOften, smallBody, async (c) => {
 	return c.body(null, 204);
 });
 
-const isAskedBy = (c: Context<SignedIn>, other: string) =>
-	c.env.DB.prepare(`SELECT 1 ${openRequest} AND NOT ${areApart("?1", "?2")}`)
+const isAskedBy = (c: Context<SignedIn>, other: string, request = openRequest) =>
+	c.env.DB.prepare(`SELECT 1 ${request} AND NOT ${areApart("?1", "?2")}`)
 		.bind(other, c.get("personId"))
 		.first();
 
@@ -712,6 +727,6 @@ const areSharing = async (db: D1Database, one: string, other: string) =>
 /** Lets go of invites and answers that are too old to count. The privacy page says how long they stay. */
 export const forgetSharing = (db: D1Database) => [
 	db.prepare("DELETE FROM sharing_links WHERE expires_at <= unixepoch()"),
-	db.prepare(`DELETE FROM sharing_requests WHERE NOT ${stillCounts}`),
+	db.prepare(`DELETE FROM sharing_requests WHERE withdrawn = 1 AND ${noIsOver}`),
 	db.prepare(`DELETE FROM code_tries WHERE day < ${today}`),
 ];
