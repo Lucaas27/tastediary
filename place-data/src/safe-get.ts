@@ -63,8 +63,15 @@ const resolver = new Resolver({ timeout: 4 * seconds, tries: 3 });
 
 export type Lookup = (host: string) => Promise<string[]>;
 
-/** One set of trusted certificates for all: reading them again for each site took most of the time. */
-const secureAgent = new SecureAgent({ keepAlive: false, secureContext: createSecureContext() });
+/**
+ * One set of trusted certificates for all: reading them again for each site took most of the time. It
+ * remembers enough sites to greet each one fully only once, although hundreds are open.
+ */
+const secureAgent = new SecureAgent({
+  keepAlive: false,
+  secureContext: createSecureContext(),
+  maxCachedSessions: 1000,
+});
 
 /** Asks for IPv4 only: GitHub's machines have nothing else. */
 export const lookUp: Lookup = (host) => resolver.resolve4(host);
