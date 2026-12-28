@@ -41,7 +41,7 @@ export function build(
   const rows = new Map<string, PlaceRow[]>();
   const kinds: Record<string, number> = {};
   const foods: Record<string, number> = {};
-  const counted = { website: 0, menu: 0, phone: 0, social: 0 };
+  const counted = { website: 0, menu: 0, instagram: 0 };
   for (const place of found) {
     const links = linksOf(place);
     const row = toRow(place, links);
@@ -53,7 +53,7 @@ export function build(
     const kind = exactKind(row);
     kinds[kind] = (kinds[kind] ?? 0) + 1;
     if (row[7]) foods[row[7]] = (foods[row[7]] ?? 0) + 1;
-    for (const link of ["website", "menu", "phone", "social"] as const) {
+    for (const link of ["website", "menu", "instagram"] as const) {
       if (links[link]) counted[link]++;
     }
   }

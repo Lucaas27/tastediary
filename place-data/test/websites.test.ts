@@ -25,24 +25,24 @@ function after(...looks: (Look | [Look, day: string])[]) {
     const [look, day] = Array.isArray(one) ? one : [one, `2027-0${index + 1}-28`];
     memory = learn(memory, [look], day, asked);
   }
-  return shown({ website: url, phone: "+441610000000" }, memory);
+  return shown({ website: url, instagram }, memory);
 }
-const phone = "+441610000000";
+const instagram = "https://www.instagram.com/example";
 const today = "2027-01-29";
 /** What a check that finished writes. */
 const file = (...lines: string[]) => [`{"day":"2027-01-28"}`, ...lines, `{"done":true}`].join("\n");
 
 test("shows a website that works, and its menu", () => {
-  assert.deepEqual(after(works), { website: "https://example.com/", menu, phone });
+  assert.deepEqual(after(works), { website: "https://example.com/", menu, instagram });
 });
 
 test("shows no website that nobody has looked at", () => {
-  assert.deepEqual(after(), { phone });
+  assert.deepEqual(after(), { instagram });
   assert.equal(after(only("unsure")).website, url);
 });
 
 test("drops a name that no longer exists at once, and shows it again if it comes back", () => {
-  assert.deepEqual(after(works, only("gone")), { phone });
+  assert.deepEqual(after(works, only("gone")), { instagram });
   assert.equal(after(only("gone"), works).menu, menu);
 });
 
@@ -53,7 +53,7 @@ test("drops a website only after it fails on two different days", () => {
     after(works, [only("failed"), "2027-02-28"], [only("failed"), "2027-02-28"]),
     good,
   );
-  assert.deepEqual(after(works, only("failed"), only("failed")), { phone });
+  assert.deepEqual(after(works, only("failed"), only("failed")), { instagram });
   assert.deepEqual(after(works, only("failed"), works, only("failed")), good);
 });
 
@@ -64,7 +64,7 @@ test("keeps a website that only turns programs down, and what we knew", () => {
 
 test("keeps everything when there was no time to look", () => {
   assert.deepEqual(after(works, only("unsure")), after(works));
-  assert.deepEqual(after(only("gone"), only("unsure")), { phone });
+  assert.deepEqual(after(only("gone"), only("unsure")), { instagram });
 });
 
 test("forgets a menu that isn't there any more, and websites no longer in Overture", () => {
@@ -148,4 +148,10 @@ test("shows a chain's menu when its website turns us down, but not when the webs
   assert.deepEqual(looked("refused"), { website, menu: "https://www.zizzi.co.uk/menus" });
   assert.deepEqual(looked("works", menu), { website, menu });
   assert.deepEqual(looked("gone"), {});
+});
+
+test("shows the menu that a website's owner gave us before the one we found", () => {
+  const right = "https://example.com/new-menu";
+  const memory = learn(emptyMemory(), [works], today, asked);
+  assert.equal(shown({ website: url }, memory, { "example.com": { menu: right } }).menu, right);
 });

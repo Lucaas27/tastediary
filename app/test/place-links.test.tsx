@@ -27,6 +27,7 @@ const place: PlaceInfo = {
 };
 const website = "example.com";
 const menu = "/menu.pdf";
+/** Published files still have phone numbers and Facebook pages, which the app no longer shows. */
 const phone = "1610000000";
 const everything = [website, menu, phone, "@example"];
 
@@ -86,9 +87,8 @@ afterEach(() => jest.restoreAllMocks());
 describe.each(Object.entries(pages))("on the page of %s", (_, save) => {
   it.each([
     ["one", [website], ["Website"]],
-    ["two", ["", "", phone, "example"], ["Call", "Facebook"]],
-    ["three", [website, "", phone, "@example"], ["Website", "Call", "Instagram"]],
-    ["four", everything, ["Menu", "Website", "Call", "Instagram"]],
+    ["two", [website, "", "", "@example"], ["Website", "Instagram"]],
+    ["three", everything, ["Menu", "Website", "Instagram"]],
     ["only a menu on another site", ["", "files.example.org/menu"], ["Menu"]],
   ])("shows %s in order", async (_count, links, names) => {
     await filesSay(links);
@@ -100,6 +100,7 @@ describe.each(Object.entries(pages))("on the page of %s", (_, save) => {
     ["nothing", undefined],
     ["something else", { website }],
     ["only empty values", ["", "", "", ""]],
+    ["only a phone number and a Facebook page", ["", "", phone, "example"]],
   ])("has no row when the file holds %s", async (_what, links) => {
     await filesSay(links);
     await open(save);
@@ -130,13 +131,13 @@ it("shows the row once its square has come to the phone", async () => {
   await act(async () => router.push("/credits"));
   await filesSay(everything);
   await act(async () => router.back());
-  expect(shown()).toEqual(["Menu", "Website", "Call", "Instagram"]);
+  expect(shown()).toEqual(["Menu", "Website", "Instagram"]);
 });
 
 it.each([
-  [1, 375, [4]],
-  [2, 375, [2, 2]],
-  [3.1, 440, [2, 2]],
+  [1, 375, [3]],
+  [2, 375, [2, 1]],
+  [3.1, 440, [2, 1]],
 ])("with text %s times as large, on %s points, has rows of %j", async (fontScale, width, sizes) => {
   const before = Dimensions.get("window");
   await filesSay(everything);
@@ -144,7 +145,7 @@ it.each([
   await open(pages["a place to try"]);
   const rows = screen.getByTestId("place-links").children as { children: unknown[] }[];
   expect(rows.map(({ children }) => children.length)).toEqual(sizes);
-  expect(shown()).toEqual(["Menu", "Website", "Call", "Instagram"]);
+  expect(shown()).toEqual(["Menu", "Website", "Instagram"]);
   await screen.unmount();
   Dimensions.set({ window: before });
 });
@@ -152,7 +153,7 @@ it.each([
 describe("a button", () => {
   const save = pages["a place to try"];
 
-  it("opens a page over the app, and a call or a social page outside it", async () => {
+  it("opens a page over the app, and Instagram outside it", async () => {
     await filesSay(["http://example.com/a", menu, phone, "@example"]);
     await open(save);
     await press(/^Menu/);
@@ -163,30 +164,9 @@ describe("a button", () => {
     await press(/^Website/);
     expect(openBrowserAsync).toHaveBeenLastCalledWith("http://example.com/a", expect.anything());
     expect(opened).not.toHaveBeenCalled();
-    await press(/^Call/);
-    expect(opened).toHaveBeenLastCalledWith("tel:+441610000000");
     await press(/^Instagram/);
     expect(opened).toHaveBeenLastCalledWith("https://www.instagram.com/example");
     expect(openBrowserAsync).toHaveBeenCalledTimes(2);
-  });
-
-  // A simulated iPhone showed that opening the number can seem to work there, and do nothing.
-  it.each([
-    ["knows it", false],
-    ["finds out", true],
-  ])("says the number on a phone that can't call and %s", async (_when, saysItCan) => {
-    await filesSay(everything);
-    await open(save);
-    jest.mocked(Linking.canOpenURL).mockResolvedValue(saysItCan);
-    if (saysItCan) opened.mockRejectedValue(new Error("no phone"));
-    const alert = jest.spyOn(Alert, "alert").mockImplementation();
-    await press(/^Call/);
-    expect(opened).toHaveBeenCalledTimes(saysItCan ? 1 : 0);
-    expect(alert).toHaveBeenCalledTimes(1);
-    expect(alert).toHaveBeenCalledWith(
-      "This phone can’t make calls",
-      "The number is +441610000000.",
-    );
   });
 
   it("says so when a page can't be opened", async () => {
@@ -199,7 +179,7 @@ describe("a button", () => {
   });
 });
 
-it("leaves out what isn't an ordinary web page or phone number", async () => {
+it("leaves out what isn't an ordinary web page", async () => {
   const bad = [
     ["javascript:alert(1)", "javascript:alert(1)", "javascript:alert(1)", "@"],
     ["bank.example@evil.example", "user:secret@evil.example/menu", "161;ext=1", "@a b"],
@@ -221,13 +201,13 @@ it("leaves out what isn't an ordinary web page or phone number", async () => {
 it("still shows the good ones beside a bad one", async () => {
   await filesSay(["bank.example@evil.example", "files.example.org/menu", phone, "@a b"]);
   await open(pages["a place to try"]);
-  expect(shown()).toEqual(["Menu", "Call"]);
+  expect(shown()).toEqual(["Menu"]);
 });
 
 describe("a place that someone else wrote down, or that the app suggests", () => {
   const seconds = Math.floor(Date.now() / 1000);
   const person = (id: string, name: string) => ({ id, name, photo: null, joined: true });
-  const all = ["Menu", "Website", "Call", "Instagram"];
+  const all = ["Menu", "Website", "Instagram"];
   let asked: string[];
   /** What a newer server says about links, by its address. */
   let known: Record<string, unknown> = {};
@@ -375,7 +355,7 @@ describe("a place that someone else wrote down, or that the app suggests", () =>
     });
 
     it.each([
-      ["a short number", ["", "", "999"]],
+      ["only a phone number and a Facebook page", ["", "", phone, "example"]],
       ["a pretended site", ["bank.com@other.com"]],
       ["something else", "https://example.com"],
     ])("shows nothing for %s that the server sends", async (_what, links) => {
@@ -393,7 +373,7 @@ describe("a place that someone else wrote down, or that the app suggests", () =>
       await act(() => hearLinks("/lists/us", [entry]));
       await act(() => hearLinks("/lists/us", [entry]));
       expect(linkCalls()).toHaveLength(2);
-      expect(placeLinks(entry)).toHaveLength(4);
+      expect(placeLinks(entry)).toHaveLength(3);
       await act(() => hearLinks("/lists/us", [entry, { ...entry, overtureId: "another" }]));
       expect(linkCalls()).toHaveLength(4);
       await act(signOutAndClear);

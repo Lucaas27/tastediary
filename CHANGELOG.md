@@ -1,5 +1,12 @@
 # What's new in TasteDiary
 
+## 1.49.1 (2026-12-28)
+
+### Fixed
+
+- See new menus and websites of places within hours instead of a day
+- Remove the Call and Facebook buttons from places
+
 ## 1.49.0 (2026-12-28)
 
 ### New
