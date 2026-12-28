@@ -42,7 +42,8 @@ export function Credits({ onClose }: { onClose: () => void }) {
         </Text>
         <Text>
           TasteDiary changed this data: it kept only UK food and drink places, shortened their
-          addresses and sorted them into its own kinds.
+          addresses, sorted them into its own kinds, left out websites that no longer work and added
+          links to menus.
         </Text>
         <CreditLink
           label="Overture’s list of sources"

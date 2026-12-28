@@ -463,6 +463,23 @@ export function recentUkPlace(id: string): UkPlace | undefined {
   return place && placeOf(place.row, { longitude: place.row[4], latitude: place.row[5] });
 }
 
+/**
+ * The row of a saved place, from the squares around it that are on the phone. It downloads nothing, so
+ * our server never hears that someone opened a place.
+ */
+export function rowOnPhone({ overtureId, position }: PlaceInfo): PlaceRow | undefined {
+  if (!overtureId || !position) return undefined;
+  const names = squaresAround(position);
+  // SQLite finds the right square, because reading all nine of a city's takes a moment.
+  const saved = db.getAllSync<{ places: string }>(
+    `SELECT places FROM squares WHERE name IN (${marks(names)}) AND instr(places, ?) > 0`,
+    [...names, JSON.stringify(overtureId)],
+  );
+  return saved
+    .flatMap(({ places }) => JSON.parse(places) as PlaceRow[])
+    .find(([id]) => id === overtureId);
+}
+
 export function placeOf(row: PlaceRow, near: Position): UkPlace {
   const [overtureId, name, , address, longitude, latitude] = row;
   const position = { longitude, latitude };

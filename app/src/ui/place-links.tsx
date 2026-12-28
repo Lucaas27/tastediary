@@ -1,0 +1,99 @@
+import { useFocusEffect } from "expo-router";
+import { BookOpenText, Globe, Phone } from "lucide-react-native";
+import { useCallback, useState } from "react";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { callNumber, openApp } from "../link";
+import { type PlaceLink, placeLinks } from "../place-links";
+import type { PlaceInfo } from "../places";
+import { useTheme } from "../theme";
+import { growth, Text } from "./text";
+
+const labelSize = 15;
+/** Room for "Instagram", so that four fit beside each other on the smallest iPhone. */
+const narrowest = 76;
+
+/** Opens a place's menu, website, phone and social page, outside the app. Nothing at all without any. */
+export function PlaceLinks({ place }: { place: PlaceInfo }) {
+  const { colours } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const [links, setLinks] = useState(() => placeLinks(place));
+  // A search or a map may have brought the place's square to the phone since.
+  useFocusEffect(useCallback(() => setLinks(placeLinks(place)), [place]));
+  if (links.length === 0) return null;
+  const minWidth = narrowest * Math.max(1, Math.min(fontScale, growth(labelSize)));
+  return (
+    <View testID="place-links" style={styles.row}>
+      {links.map((link) => (
+        <Pressable
+          key={link.name}
+          accessibilityRole="link"
+          accessibilityLabel={`${link.name}, ${leaves[link.name]}`}
+          onPress={() => void open(link)}
+          style={({ pressed }) => [
+            styles.button,
+            { minWidth, backgroundColor: colours.card, opacity: pressed ? 0.8 : 1 },
+          ]}
+        >
+          <Icon name={link.name} colour={colours.accent} />
+          <Text weight={600} size={labelSize} numberOfLines={1}>
+            {link.name}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const leaves: Record<PlaceLink["name"], string> = {
+  Menu: "leaves the app for your browser",
+  Website: "leaves the app for your browser",
+  Call: "leaves the app for your phone",
+  Instagram: "leaves the app for Instagram",
+  Facebook: "leaves the app for Facebook",
+};
+
+/** Never in a page over the app: these are strangers' links, and some have no https. */
+const open = ({ name, to }: PlaceLink) =>
+  name === "Call"
+    ? callNumber(to)
+    : openApp(to, name === "Menu" || name === "Website" ? `The ${name.toLowerCase()}` : name);
+
+const icons = { Menu: BookOpenText, Website: Globe, Call: Phone };
+/** Drawn like the others. The icon library has none of other companies. */
+const drawn = {
+  Instagram:
+    "M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zM16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37zM17.5 6.5h.01",
+  Facebook: "M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z",
+};
+
+function Icon({ name, colour }: { name: PlaceLink["name"]; colour: string }) {
+  if (name === "Instagram" || name === "Facebook") {
+    return (
+      <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
+        <Path
+          d={drawn[name]}
+          stroke={colour}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    );
+  }
+  const Known = icons[name];
+  return <Known size={21} color={colour} />;
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  button: {
+    flex: 1,
+    minHeight: 68,
+    paddingVertical: 10,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+  },
+});

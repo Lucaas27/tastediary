@@ -44,7 +44,7 @@ Takeaways whose names say nothing about food, and cake shops that aren't chains,
 
 ## Links
 
-A row's tenth value holds up to four links, as `PackedLinks` in `app/src/squares.ts` describes: a website, a menu, a phone number, and one social link, Instagram before Facebook. Missing values at the end of a row are left out, and those in the middle are `null`. Older versions of the app ignore all of it.
+A row's tenth value holds up to four links, as `PackedLinks` in `app/src/squares.ts` describes: a website, a menu, a phone number, and one social link, Instagram before Facebook. Missing values at the end of a row are left out, and those in the middle are `null`. Older versions of the app ignore all of it. `app/src/link-format.ts` writes and reads them, for the job and the app alike. The app shows them as [buttons on a place's page](adr/2026-12-28-a-places-links-open-outside-the-app.md).
 
 - **Only ordinary addresses:** `https` or `http`, with a real name, no password and no unusual port, and at most 300 characters. What only says where a click came from, such as `utm_source`, is cut off.
 - **Phone numbers** are British or Irish. Numbers that start with 09 or 070 are left out, because they can cost pounds a minute.

@@ -20,6 +20,7 @@ import { DishesHad } from "../../ui/dishes-had";
 import { OwnPhotos } from "../../ui/own-photos";
 import { Photo } from "../../ui/photo";
 import { actionsHeight, PlaceActions } from "../../ui/place-actions";
+import { PlaceLinks } from "../../ui/place-links";
 import {
   PictureButton,
   RimWithSeat,
@@ -136,6 +137,7 @@ function PlaceDetails({ place }: { place: Place }) {
           </Text>
         ) : null}
         <View style={styles.body}>
+          <PlaceLinks place={place} />
           <DishesHad place={place} />
           <PlanSurprise placeId={place.id} />
           <View>

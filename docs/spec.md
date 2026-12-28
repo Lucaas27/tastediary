@@ -74,6 +74,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 
 - Photos, score, address, small map and a button that opens Google Maps, or Apple Maps on a phone without it.
 - Your first and last visit.
+- **Menu, Website, Call** and one social link, Instagram before Facebook, in one row of buttons. Only what we know shows, and without any there is no row. A place added by hand has none. A page of a place to try has the same row. They open in your own browser, phone or app, never over TasteDiary, and the menu itself is never saved. A phone that can't call shows the number.
 - **Order again** and **Not again**: your dishes there as small tags, by your latest rating of each, with "3×" for one you had more than once. Each starts with five, and "+2 more" opens the rest in the same place.
 - **See all 14 dishes** opens every dish you had there, loved ones first, with your earlier ratings. It shows only when some dish isn't in the tags. Until you rate something, it is all there is.
 - Each visit shows its dishes side by side, with a symbol for the rating. It starts with four, and "+4 more" opens the rest. Someone else's visit in a list does the same, without ratings. "More" never hides just one dish.
@@ -226,7 +227,7 @@ What your diary says about you. The phone works it out from your own visits, and
 - Signing out takes your diary off that phone and leaves it in your account. If something hasn't been saved yet, the app says so first.
 - Delete your account from inside the app. It erases your visits and photos from the account and the phone, for good.
 - One switch in Settings chooses between dark and light. It starts dark, and the phone remembers the choice.
-- **The app never sends you out of it for a web page.** The Terms and Conditions, the privacy policy and the pages behind the credits open over it. Only what you ask to open elsewhere does, such as a place in your maps app or an update in TestFlight.
+- **The app never sends you out of it for a web page.** The Terms and Conditions, the privacy policy and the pages behind the credits open over it. Only what you ask to open elsewhere does, such as a place in your maps app, its website or an update in TestFlight.
 
 ### Location
 

@@ -20,3 +20,9 @@ export const closePage = () =>
 /** Hands over to another app that someone asked for, such as a map, and says so if it can't. */
 export const openApp = (address: string, what: string) =>
   Linking.openURL(address).catch(() => cannotOpen(what));
+
+/** The iPhone asks before it calls. One that can't call says the number, to use on another phone. */
+export const callNumber = (number: string) =>
+  Linking.openURL(`tel:${number}`).catch(() =>
+    Alert.alert("This phone can’t make calls", `The number is ${number}.`),
+  );
