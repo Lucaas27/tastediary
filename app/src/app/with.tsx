@@ -8,6 +8,7 @@ import { facePhoto, useLists } from "../lists";
 import { refreshMeals } from "../meals";
 import { sameName } from "../names";
 import { useInvited } from "../invited";
+import { useLeft } from "../left-table";
 import { linkNames } from "../linked";
 import { sharerCalled, togetherWords, useNamed, visitsWith } from "../people";
 import { countOf, type Entry, listed, useEntries } from "../places";
@@ -20,6 +21,7 @@ import { EarlierSheet } from "../ui/earlier-sheet";
 import { useFaceViewer } from "../ui/face-viewer";
 import { TopThree } from "../ui/favourites";
 import { FoundVisit } from "../ui/found-row";
+import { LeftCard } from "../ui/left-card";
 import { ListRow } from "../ui/list-row";
 import { MealRow } from "../ui/meal-row";
 import { NamesSheet } from "../ui/names-sheet";
@@ -64,6 +66,10 @@ export default function WithScreen() {
     : (together[0]?.visit.people.find((one) => sameName(one, asked)) ?? asked).trim();
   const [isAsking, setIsAsking] = useState(false);
   const invited = useInvited()(name);
+  // By now they may be only a name here, so whoever this page was about counts too.
+  const [lastId, setLastId] = useState(sharer?.id);
+  if (sharer && sharer.id !== lastId) setLastId(sharer.id);
+  const left = useLeft().find((one) => one.id === (id ?? lastId));
   // They said yes while this was open. It mustn't come back when the sharing stops.
   const isSharing = sharer !== undefined && !sharer.isLinked;
   if (isSharing && isAsking) setIsAsking(false);
@@ -111,6 +117,11 @@ export default function WithScreen() {
               face={<PersonFace person={{ name, visits: together.length, sharer }} size={76} />}
               {...face}
             />
+            {left ? (
+              <View style={{ marginHorizontal: 20, marginTop: 20 }}>
+                <LeftCard {...left} />
+              </View>
+            ) : null}
             {isSharing ? null : (
               <View style={[styles.card, { backgroundColor: colours.card }]}>
                 <Text accessibilityRole="header" weight={600} size={17}>

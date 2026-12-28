@@ -395,7 +395,7 @@ describe("making a list public", () => {
     await open("/share/new");
     await fireEvent.changeText(screen.getByLabelText("Name"), "Pubs");
     await fireEvent.press(screen.getByRole("radio", { name: /^Public/ }));
-    await press("Invite someone with a link");
+    await press("Invite someone who isn’t at your table");
     expect(question()).toMatch(/^Make “Pubs” public\?/);
     expect(sent("PUT")).toEqual([]);
   });

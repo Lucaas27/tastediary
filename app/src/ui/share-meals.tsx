@@ -5,7 +5,7 @@ import { AccessibilityInfo, Pressable, Share, StyleSheet, View } from "react-nat
 import { codeIn } from "../account-code";
 import { noteInvited, takeBackInvites } from "../invited";
 import { linkedNames, linkNames } from "../linked";
-import { type Audience, facePhoto } from "../lists";
+import { type Audience, facePhoto, useLists } from "../lists";
 import { eachName, sameName } from "../names";
 import { useEveryone } from "../people";
 import {
@@ -65,8 +65,10 @@ export function ShareMealsSheet({
   const [invite, setInvite] = useState<{ link: string; isForList: boolean; links: number }>();
 
   // For a name, only those that could be them: whoever you said they are, or anyone you haven't named.
+  const isIn = useLists().lists.find(({ id }) => id === list?.id)?.people ?? [];
   const left = accounts.filter(
     ({ account, names, isSharer }) =>
+      !isIn.some(({ id }) => id === account.id) &&
       (!isSharer ||
         readSharing().people.some((one) => one.id === account.id && !sharesMeals(one))) &&
       (!name || names.length === 0 || names.some((one) => sameName(one, name))),

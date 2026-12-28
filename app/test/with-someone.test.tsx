@@ -498,11 +498,11 @@ describe("the people on your profile", () => {
 });
 
 it("can invite someone you share meals with to a list, without another list together", async () => {
-  sharing.people = [{ ...ana, id: "kim", name: "Kim Lee", names: ["Kim"] }];
+  sharing.people = [{ ...ana, ...both, id: "kim", name: "Kim Lee", names: ["Kim"] }];
   answers["PUT /lists/ramen/people/kim"] = done;
   await signedIn();
   await open("/share/ramen");
-  await press("Invite Kim Lee");
+  await press("Invite Kim");
   await waitFor(() => expect(sent("PUT", "/lists/ramen/people/kim")).toHaveLength(1));
 });
 

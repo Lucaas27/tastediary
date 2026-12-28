@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProfile } from "../account";
+import { useLeft } from "../left-table";
 import { facePhoto } from "../lists";
 import { useInvited } from "../invited";
 import { pageOf, useEveryone } from "../people";
@@ -23,6 +24,7 @@ import { Face } from "../ui/face";
 import { useFreshLists } from "../ui/fresh-lists";
 import { Initial } from "../ui/initial";
 import { MyCodeSheet } from "../ui/my-code";
+import { LeftCard } from "../ui/left-card";
 import { ListNotice } from "../ui/list-notice";
 import { Marked } from "../ui/marked";
 import { MealsCard, RequestCard } from "../ui/request-card";
@@ -47,6 +49,7 @@ export default function YourTableScreen() {
   const [inviting, setInviting] = useState<{ name?: string; code?: string }>();
   const [isShowingCode, setIsShowingCode] = useState(false);
   const inviteState = useInvited();
+  const left = useLeft();
   const isAlone = groups.atTable.length === 0;
   const isEmpty = isAlone && requests.length + forMeals.length === 0;
 
@@ -150,6 +153,7 @@ export default function YourTableScreen() {
                 {notAsked}
               </Text>
             ) : null}
+            {typed ? null : left.map((one) => <LeftCard key={one.id} {...one} />)}
             {waiting.map((one) =>
               "names" in one ? (
                 <MealsCard key={one.id} from={one} />

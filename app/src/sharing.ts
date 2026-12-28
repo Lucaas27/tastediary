@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { AccountProblem, call } from "./account";
+import { noteLeft, settleLeft } from "./left-table";
 import { linkedNames, linkNames, listenForLinks } from "./linked";
 import {
   ask,
@@ -224,7 +225,22 @@ export async function refreshSharing() {
   tidyScores();
   tidyMeals();
   hearLinks(answer.linked);
+  noteWhoLeft(before.people);
   await nameNewSharers(before.people);
+}
+
+/** For offering to take them out of your lists. */
+function noteWhoLeft(before: Sharer[]) {
+  const now = readSharing()
+    .people.filter(sharesMeals)
+    .map(({ id }) => id);
+  settleLeft(now);
+  noteLeft(
+    before
+      .filter(sharesMeals)
+      .map(({ id }) => id)
+      .filter((id) => !now.includes(id)),
+  );
 }
 
 /** Whoever says yes is known by the names that you already said are theirs, on the server too. */
@@ -408,6 +424,7 @@ export function forgetSharer(personId: string) {
     requests: others(sharing.requests),
     asked: others(sharing.asked),
   } satisfies Sharing);
+  noteWhoLeft(sharing.people);
   tidyScores();
   tidyMeals();
 }

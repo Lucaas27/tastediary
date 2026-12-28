@@ -8,6 +8,7 @@ import { db } from "../src/db";
 import { refreshListContent, refreshLists } from "../src/lists";
 import { saveVisit } from "../src/places";
 import { readSetting } from "../src/settings";
+import { refreshSharing } from "../src/sharing";
 import { signOutAndClear } from "../src/sync";
 
 // Its stand-in in tests gives nothing.
@@ -27,6 +28,7 @@ type List = {
 let profile: Profile;
 let lists: List[];
 let invitations: { id: string; name: string; from: string | null }[];
+let sharing: Record<string, unknown>;
 let answers: Record<string, () => Response>;
 let asked: { method: string; path: string; body: unknown }[];
 
@@ -54,6 +56,7 @@ beforeEach(() => {
   profile = { id: "alex", name: "Alex", photo: null, signIns: ["apple"] };
   lists = [];
   invitations = [];
+  sharing = { people: [], requests: [], asked: [], links: 0, hidden: [], linked: [] };
   asked = [];
   answers = {
     "POST /sign-in/code": () => Response.json({ code: "one-time" }),
@@ -63,6 +66,7 @@ beforeEach(() => {
     "GET /diary/changes?since=0": () => Response.json({ changes: [], next: 0, more: false }),
     "POST /sign-out": done,
     "GET /lists": () => Response.json({ lists, invitations }),
+    "GET /sharing": () => Response.json(sharing),
     "POST /invitations/look": () => Response.json({ name: "Lisbon", from: "Priya" }),
   };
   jest.spyOn(globalThis, "fetch").mockImplementation(async (address, options) => {
@@ -86,11 +90,27 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
+/** Puts people at your table. */
+const atTable = (...people: ReturnType<typeof member>[]) =>
+  act(async () => {
+    sharing.people = people.map(({ id, name }) => ({
+      id,
+      name,
+      photo: null,
+      names: [],
+      meals: { mine: true, theirs: true },
+      agreement: "key",
+    }));
+    await refreshSharing();
+  });
 const signedIn = () => act(async () => void (await signIn("apple")));
 const open = (initialUrl: string) => renderRouter("./src/app", { initialUrl });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const tab = (name: string) => screen.getByRole("tab", { name });
 const press = (name: string | RegExp) => fireEvent.press(button(name));
+/** Beside a sheet, which hides it from screen readers. The page under it has a "Close" of its own. */
+const closeSheet = () =>
+  fireEvent.press(screen.getAllByLabelText("Close", { includeHiddenElements: true }).at(-1)!);
 const sent = (method: string, path: string) =>
   asked.filter((one) => one.method === method && one.path === path);
 /** Checks what a question says, then says yes to it. */
@@ -170,7 +190,7 @@ describe("your lists", () => {
     await open("/lists");
     await press("Log a visit");
     expect(screen).toHavePathname("/log");
-    await press("Close");
+    await closeSheet();
     expect(screen).toHavePathname("/lists");
   });
 
@@ -331,8 +351,9 @@ describe("making a list", () => {
     lists = [listOf("lisbon", "Lisbon", { ownerId: "tom", people: [tom, alex] })];
     await signedIn();
     await act(refreshLists);
+    await atTable(tom);
     await open("/share/new");
-    await press("Invite someone with a link");
+    await press("Invite someone who isn’t at your table");
     expect(await screen.findByRole("alert")).toHaveTextContent(/Give the list a name first/);
     expect(asked.filter(({ path }) => /^\/lists\/./.test(path))).toEqual([]);
 
@@ -349,14 +370,17 @@ describe("making a list", () => {
       lists[1]!.people = [alex, { ...tom, joined: false }];
       return done();
     };
-    answers[`POST ${path}/links`] = () => Response.json({ code });
+    answers["POST /sharing/links"] = () => Response.json({ code, list: id });
     await press("Invite Tom");
     expect(await screen.findByLabelText("Tom, Invited, hasn’t answered yet")).toBeOnTheScreen();
-    await press("Invite someone with a link");
+    await press("Invite someone who isn’t at your table");
+    await fireEvent.press(await screen.findByRole("button", { name: "Send a link" }));
     await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(1));
     expect(jest.mocked(Share.share).mock.lastCall?.[0]).toMatchObject({
-      message: expect.stringMatching(/“Us”/),
+      message: expect.stringMatching(/my table and my list “Us”/),
     });
+    expect(sent("POST", "/sharing/links")[0]?.body).toEqual({ names: [], meals: true, list: id });
+    await closeSheet();
     // Once lost and once made. Neither invitation made another.
     expect(sent("PUT", path)).toHaveLength(2);
     await press("Save");
@@ -402,7 +426,11 @@ describe("sharing your own list", () => {
     expect(screen.getByLabelText(/^Jo,/)).toBeOnTheScreen();
   });
 
-  it("invites someone from another list with one tap", async () => {
+  it("invites someone at your table with one tap, and nobody who is only in another list", async () => {
+    await open("/share/us");
+    expect(screen.queryByText("At your table")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Invite Tom" })).toBeNull();
+    await atTable(tom, sam);
     await open("/share/us");
     expect(screen.queryByRole("button", { name: "Invite Sam" })).toBeNull();
     answers["PUT /lists/us/people/tom"] = () => {
@@ -411,33 +439,60 @@ describe("sharing your own list", () => {
     };
     await press("Invite Tom");
     expect(await screen.findByLabelText("Tom, Invited, hasn’t answered yet")).toBeOnTheScreen();
-    expect(screen.queryByText("People you know")).toBeNull();
+    expect(screen.queryByText("At your table")).toBeNull();
   });
 
-  it("opens the share sheet with a new link, and says why when it can't", async () => {
+  it("asks someone in another list to your table and this list at once", async () => {
+    answers["PUT /sharing/requests/tom"] = () => {
+      sharing.asked = [{ id: "tom", name: "Tom", list: "us" }];
+      return done();
+    };
     await open("/share/us");
-    answers["POST /lists/us/links"] = () => refused("no_list");
-    await press("Invite someone with a link");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/deleted or made private/);
-    expect(Share.share).not.toHaveBeenCalled();
-    answers["POST /lists/us/links"] = () => Response.json({ code });
-    await press("Invite someone with a link");
+    await press("Invite someone who isn’t at your table");
+    expect(await screen.findByText(/one yes for both.*You both agree first/)).toBeOnTheScreen();
+    // Sam is in the list already.
+    expect(screen.queryByRole("button", { name: "Ask Sam" })).toBeNull();
+    await press("Ask Tom");
+    expect(await screen.findByText("Asked")).toBeOnTheScreen();
+    expect(sent("PUT", "/sharing/requests/tom")[0]?.body).toEqual({
+      names: ["Tom"],
+      meals: true,
+      list: "us",
+    });
+    expect(sent("PUT", "/lists/us/people/tom")).toEqual([]);
+    await closeSheet();
+    expect(await screen.findByText(/^Tom was asked to your table and this list/)).toBeOnTheScreen();
+  });
+
+  it("asks by a code for both, and only names the list when the server knows of it", async () => {
+    answers["POST /sharing/codes"] = done;
+    await open("/share/us");
+    await press("Invite someone who isn’t at your table");
+    await press("They have TasteDiary");
+    await fireEvent.changeText(screen.getByLabelText("Their account code"), "K7F2-9QD4");
+    await press("Send request");
+    expect(await screen.findByText(/^If that code is right/)).toBeOnTheScreen();
+    expect(sent("POST", "/sharing/codes")[0]?.body).toEqual({
+      code: "K7F2-9QD4",
+      names: [],
+      meals: true,
+      list: "us",
+    });
+    await press("Done");
+    // A server from before this makes an invite to the table alone.
+    answers["POST /sharing/links"] = () => Response.json({ code });
+    await press("Invite someone who isn’t at your table");
+    await press("Send a link");
     await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(1));
     expect(jest.mocked(Share.share).mock.lastCall?.[0]).toEqual({
-      message: expect.stringMatching(new RegExp(`“Us”.* https://[^ ]+/join#${code}$`)),
+      message: expect.stringMatching(new RegExp(`^Join my table in .*/together#${code}$`)),
     });
   });
 
   it("stops the links nobody has used, only once sure", async () => {
+    lists[0]!.links = 2;
+    await act(refreshLists);
     await open("/share/us");
-    expect(screen.queryByRole("button", { name: "Stop unused links" })).toBeNull();
-    answers["POST /lists/us/links"] = () => {
-      lists[0]!.links = (lists[0]!.links ?? 0) + 1;
-      return Response.json({ code });
-    };
-    await press("Invite someone with a link");
-    expect(await screen.findByText("1 link hasn’t been used yet.")).toBeOnTheScreen();
-    await press("Invite someone with a link");
     expect(await screen.findByText("2 links haven’t been used yet.")).toBeOnTheScreen();
     answers["DELETE /lists/us/links"] = () => {
       lists[0]!.links = 0;
@@ -450,6 +505,39 @@ describe("sharing your own list", () => {
       expect(screen.queryByRole("button", { name: "Stop unused links" })).toBeNull(),
     );
     expect(sent("DELETE", "/lists/us/links")).toHaveLength(1);
+  });
+
+  it("offers to take someone who left your table out of your lists, and asks once", async () => {
+    await atTable(sam, tom);
+    await atTable();
+    await open("/your-table");
+    expect(
+      await screen.findByText(
+        "They’re still in your list “Us”, so you see what each of you puts there.",
+      ),
+    ).toBeOnTheScreen();
+    // Tom is only in a list of his own.
+    expect(screen.queryByText(/^Tom isn’t at your table/)).toBeNull();
+    answers["DELETE /lists/us/people/sam"] = () => {
+      lists[0]!.people = [alex, jo];
+      return done();
+    };
+    await press("Take Sam out of “Us”");
+    expect(sent("DELETE", "/lists/us/people/sam")).toEqual([]);
+    await agree(/Take Sam out of “Us”\?.*visits stay in their diary/);
+    await waitFor(() => expect(screen.queryByText(/^Sam isn’t at your table/)).toBeNull());
+    expect(sent("DELETE", "/lists/us/people/sam")).toHaveLength(1);
+  });
+
+  it("keeps someone who left your table in your lists when you say so", async () => {
+    await atTable(sam);
+    await atTable();
+    await open("/your-table");
+    await fireEvent.press(await screen.findByRole("button", { name: "Keep Sam in “Us”" }));
+    await waitFor(() => expect(screen.queryByText(/^Sam isn’t at your table/)).toBeNull());
+    await act(refreshSharing);
+    expect(screen.queryByText(/^Sam isn’t at your table/)).toBeNull();
+    expect(asked.filter(({ method }) => method === "DELETE")).toEqual([]);
   });
 
   it("offers no more invitations when the list is full", async () => {
@@ -494,8 +582,9 @@ describe("sharing your own list", () => {
       lists[0] = listOf("us", "Us");
       return done();
     };
-    answers["POST /lists/us/links"] = () => Response.json({ code });
-    await press("Invite someone with a link");
+    answers["POST /sharing/links"] = () => Response.json({ code, list: "us" });
+    await press("Invite someone who isn’t at your table");
+    await fireEvent.press(await screen.findByRole("button", { name: "Send a link" }));
     await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(1));
     expect(sent("PUT", "/lists/us").map(({ body }) => body)).toEqual([
       { name: "Us", audience: "people" },

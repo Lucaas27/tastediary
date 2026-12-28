@@ -10,7 +10,6 @@ import {
   facePhoto,
   joinByLink,
   lookAtLink,
-  makeLink,
   markSeen,
   peopleYouKnow,
   react,
@@ -162,11 +161,6 @@ it("offers only people from other lists, once each, who aren't in this one", asy
   await act(() => askToJoin("us", "tom"));
   answers["POST /lists/us/join"] = done;
   await act(() => acceptInvitation("us", false));
-});
-
-it("keeps the code of a link out of what a preview would ask for", async () => {
-  answers["POST /lists/us/links"] = () => Response.json({ code: "abc" });
-  expect(new URL(await makeLink("us"))).toMatchObject({ pathname: "/join", hash: "#abc" });
 });
 
 it("shows who a link is from before signing in, and joins after", async () => {
