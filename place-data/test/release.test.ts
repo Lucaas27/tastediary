@@ -35,6 +35,8 @@ test("switches phones over last, and keeps the version before", async () => {
   assert.equal(written.at(-1), "current.json");
   assert.equal((await currentVersion(bucket))?.version, "2027-01-23-1015");
   assert.ok(files.has("versions/2026-12-23-1015/about.json"));
+  assert.deepEqual(files.get("versions/2027-01-23-1015/links"), second.links.lines);
+  assert.deepEqual(files.get("versions/2027-01-23-1015/links-index"), second.links.index);
 
   await pointAt("2026-12-23-1015", bucket);
   assert.equal((await currentVersion(bucket))?.release, "r1");
@@ -63,6 +65,18 @@ test("leaves phones on the old version when a file arrives damaged", async () =>
   await assert.rejects(release(second, damaging), /didn't arrive intact/);
   assert.equal((await currentVersion(bucket))?.release, "r1");
   await assert.rejects(pointAt("2027-01-23-1015", bucket), /no complete version/);
+});
+
+test("leaves phones on the old version when only the links for the server are damaged", async () => {
+  const { bucket } = fakeBucket();
+  await release(first, bucket);
+  const damaging: Bucket = {
+    ...bucket,
+    write: (key, body, compressed) =>
+      bucket.write(key, key.endsWith("links-index") ? body.subarray(1) : body, compressed),
+  };
+  await assert.rejects(release(second, damaging), /didn't arrive intact/);
+  assert.equal((await currentVersion(bucket))?.release, "r1");
 });
 
 test("never writes over a version", async () => {

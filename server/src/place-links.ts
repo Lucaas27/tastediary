@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer";
 import { Hono } from "hono";
 import { fieldsOf, inList } from "./list-entries.ts";
+import { openIndex, readLinks } from "./links-file.ts";
+import type { Links } from "./links-file.ts";
 import { mayOpen } from "./lists.ts";
 import { notTooManyLinks } from "./not-too-often.ts";
 import { isShown, shownVisits } from "./public-lists.ts";
@@ -13,15 +15,21 @@ import type { SignedIn } from "./signed-in.ts";
 // shows. They come from our own place files, never from what a person wrote. See
 // docs/adr/2026-12-28-a-places-buttons-never-say-which-place.md.
 //
-// The free plan gives each request 10 ms to compute, and opening files takes nearly all of it. So each
-// request opens a few, and says where the next one should start.
+// The free plan gives each request 10 ms to compute. So each request does a part, and says where the next
+// one should start.
+
+/** Of one list. Far more than people put in one by hand. */
+const mostPlaces = 2000;
+
+// For versions of the place files from before the links had a file of their own. See links-file.ts. The
+// limits below are only for those, because there each square has to be opened.
 
 /** Of one list, those with the most places first. A town is one to five, and inner London about 20. */
 const mostSquares = 40;
 const mostInRequest = 8;
 /** Of compressed files, in one request. It takes about 2 ms on a Mac. */
 const enoughBytes = 100 * 1024;
-/** Only three squares in the UK are larger, all in the middle of London. They are left out. */
+/** Only three squares in the UK are larger, all in the middle of London. Places there show what the phone has. */
 const largestFile = 200 * 1024;
 
 export const placeLinks = new Hono<SignedIn>();
@@ -29,6 +37,11 @@ export const placeLinks = new Hono<SignedIn>();
 const place = `diary.body ->> '$.place.overtureId' AS id,
 	diary.body ->> '$.place.position.longitude' AS longitude,
 	diary.body ->> '$.place.position.latitude' AS latitude`;
+/**
+ * Always the same one, so that the next request goes on where this one stopped. Places without an ID come
+ * last, so that they don't use up the limit.
+ */
+const inOrder = `ORDER BY id DESC, longitude, latitude LIMIT ${mostPlaces}`;
 
 /** Whatever a phone sent as the place of a visit. */
 type Row = { id: unknown; longitude: unknown; latitude: unknown };
@@ -37,7 +50,7 @@ placeLinks.get("/lists/:list/place-links", noStore, signedIn, notTooManyLinks, a
 	const bound = [c.get("personId"), c.req.param("list")];
 	const [list, rows] = await c.env.DB.batch<Row>([
 		c.env.DB.prepare(`SELECT 1 FROM lists WHERE id = ?2 AND ${mayOpen}`).bind(...bound),
-		c.env.DB.prepare(`SELECT DISTINCT ${place} ${inList}`).bind(...bound),
+		c.env.DB.prepare(`SELECT DISTINCT ${place} ${inList} ${inOrder}`).bind(...bound),
 	]);
 	return list?.results.length
 		? c.json(await linksOf(c.env.PLACES, rows?.results ?? [], c.req.query("from")))
@@ -51,7 +64,9 @@ placeLinks.get("/public/lists/:list/place-links", noStore, signedIn, notTooManyL
 			`SELECT 1 FROM lists JOIN list_people AS who ON who.list_id = lists.id
 			WHERE ${isShown} AND lists.id = ?2 LIMIT 1`,
 		).bind(...bound),
-		c.env.DB.prepare(`SELECT DISTINCT ${place} ${shownVisits} AND lists.id = ?2`).bind(...bound),
+		c.env.DB.prepare(`SELECT DISTINCT ${place} ${shownVisits} AND lists.id = ?2 ${inOrder}`).bind(
+			...bound,
+		),
 	]);
 	return list?.results.length
 		? c.json(await linksOf(c.env.PLACES, rows?.results ?? [], c.req.query("from")))
@@ -63,41 +78,59 @@ placeLinks.get("/meals/place-links", noStore, signedIn, notTooManyLinks, async (
 	const { results } = await c.env.DB.prepare(
 		`SELECT DISTINCT ${place} FROM meal_people AS tag
 		JOIN diary ON diary.person_id = tag.person_id AND diary.id = tag.visit_id
-		WHERE tag.other_id = ?1 AND ${maySeeMeal}`,
+		WHERE tag.other_id = ?1 AND ${maySeeMeal} ${inOrder}`,
 	)
 		.bind(c.get("personId"))
 		.all<Row>();
 	return c.json(await linksOf(c.env.PLACES, results, c.req.query("from")));
 });
 
-/** The phone knows how to read them. See app/src/link-format.ts. */
-type Links = Array<unknown>;
 const answer = (links: Map<string, Links>, next?: number) => ({
 	links: Object.fromEntries(links),
 	next,
 });
 
 /**
- * The links of these places by ID, as their rows in the place files hold them, from square number `from`
- * on. `next` is where to go on. A number says nothing about where anyone is, unlike a square's name.
+ * The links of these places by ID, as the place files hold them, from number `from` on. `next` is where to
+ * go on. A number says nothing about where anyone is, unlike a square's name.
  */
 async function linksOf(bucket: R2Bucket, rows: Array<Row>, from = "0") {
-	const links = new Map<string, Links>();
 	const squares = squaresOf(rows);
-	let next = /^\d{1,2}$/.test(from) ? Number(from) : squares.length;
-	if (next >= squares.length) {
-		return answer(links);
-	}
-	const version = await currentVersion(bucket);
+	const places = [...squares]
+		.flatMap(([square, ids]) => [...ids].map((id) => ({ square, id })))
+		.toSorted((a, b) => a.square - b.square);
+	const start = /^\d{1,4}$/.test(from) ? Number(from) : places.length;
+	const version = start < places.length ? await currentVersion(bucket) : undefined;
 	if (!version) {
-		return answer(links);
+		return answer(new Map());
 	}
+	const folder = `versions/${version}`;
+	const index = await openIndex(bucket, folder);
+	if (!index) {
+		return fromSquares(bucket, folder, squares, start);
+	}
+	const { links, next } = await readLinks(bucket, folder, index, places, start);
+	return answer(links, next < places.length ? next : undefined);
+}
+
+/** The same from the squares themselves. Here a number counts squares. */
+async function fromSquares(
+	bucket: R2Bucket,
+	folder: string,
+	all: Map<number, Set<string>>,
+	from: number,
+) {
+	const links = new Map<string, Links>();
+	const squares = [...all]
+		.toSorted(([a, one], [b, other]) => other.size - one.size || a - b)
+		.slice(0, mostSquares);
+	let next = from;
 	const end = Math.min(squares.length, next + mostInRequest);
 	// One at a time, so that only one is in memory.
 	for (let bytes = 0; next < end; next += 1) {
-		const [name, ids] = squares[next] ?? ["", new Set<string>()];
+		const [square, ids] = squares[next] ?? [0, new Set<string>()];
 		try {
-			const file = await bucket.get(`versions/${version}/${name}.json`);
+			const file = await bucket.get(`${folder}/${nameOf(square)}.json`);
 			if (!file) {
 				continue;
 			}
@@ -132,7 +165,7 @@ const idLength = 36;
 
 /** The squares that these places are in, with the IDs to look for in each. People sent both. */
 function squaresOf(rows: Array<Row>) {
-	const squares = new Map<string, Set<string>>();
+	const squares = new Map<number, Set<string>>();
 	for (const { id, longitude, latitude } of rows) {
 		if (
 			typeof id === "string" &&
@@ -146,19 +179,21 @@ function squaresOf(rows: Array<Row>) {
 			squares.set(square, (squares.get(square) ?? new Set()).add(id));
 		}
 	}
-	return [...squares]
-		.toSorted(([a, one], [b, other]) => other.size - one.size || (a < b ? -1 : 1))
-		.slice(0, mostSquares);
+	return squares;
 }
 
-/** As `squareAt` in app/src/squares.ts, which names the files. */
+const across = 8192;
+
+/** As `squareAt` in app/src/squares.ts, but as the number that the links file has for it. */
 function squareAt(longitude: number, latitude: number) {
-	const across = 8192;
 	const angle = (latitude * Math.PI) / 180;
 	const column = Math.floor(((longitude + 180) / 360) * across);
 	const row = Math.floor(((1 - Math.asinh(Math.tan(angle)) / Math.PI) / 2) * across);
-	return `${column}-${row}`;
+	return row * across + column;
 }
+
+/** What the file of a square is called. */
+const nameOf = (square: number) => `${square % across}-${Math.floor(square / across)}`;
 
 /**
  * The links of these places in a compressed file. Making text and objects of a whole file takes twice as

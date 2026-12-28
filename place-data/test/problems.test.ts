@@ -60,10 +60,17 @@ test("stops a build that is far too small, or missing part of the country", () =
 test("stops a place outside the UK or listed twice", () => {
   const twice = toRow(place());
   const paris = toRow(place({ longitude: 2.35, latitude: 48.85 }));
-  const bad = { ...good, rows: new Map(good.rows).set("bad", [twice, twice, paris]) };
+  const bad = { ...good, rows: new Map(good.rows).set("0-0", [twice, twice, paris]) };
   const found = problems(bad).join("\n");
   assert.match(found, /1 places are outside the UK/);
   assert.match(found, /appear twice/);
+});
+
+test("stops a build whose links for the server differ from those in the squares", () => {
+  const lines = Buffer.from(good.links.lines);
+  lines.write("X", lines.length - 5);
+  const found = problems({ ...good, links: { ...good.links, lines } });
+  assert.deepEqual(found, ["The links for the server differ from those in the squares."]);
 });
 
 test("stops a sudden drop unless it is accepted", () => {
