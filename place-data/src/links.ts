@@ -1,4 +1,4 @@
-import type { Links } from "./link-format.ts";
+import type { Links } from "../../app/src/link-format.ts";
 import type { OverturePlace } from "./place.ts";
 
 /** Names in an address that only say where a click came from. */

@@ -1,5 +1,5 @@
 import type { Bucket } from "./bucket.ts";
-import type { Links } from "./link-format.ts";
+import type { Links } from "../../app/src/link-format.ts";
 import { webAddress } from "./links.ts";
 import { samePage } from "./look.ts";
 

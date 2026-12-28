@@ -1,6 +1,6 @@
 import { foods, squaresAround } from "../../app/src/squares.ts";
 import type { Build, Version } from "./build.ts";
-import type { Links } from "./link-format.ts";
+import type { Links } from "../../app/src/link-format.ts";
 import { kinds } from "./place.ts";
 import { towns, uk } from "./uk.ts";
 

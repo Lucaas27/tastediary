@@ -20,7 +20,7 @@ flowchart LR
 - **The website** at `tastediary.app` comes from the same server. Its pictures, font and video are in `server/public/site/`. See [the decision](adr/2026-12-27-the-website-comes-from-the-same-server.md).
 - **The place-data job** turns Overture's data into small files, once a month. Before that, it opens each place's website, without any key, to leave out dead ones and find menus.
 
-Each is its own npm project, and so is `release/`, which works out the app's version. The app and the job share one file, `app/src/squares.ts`, which defines the map squares and the layout of a place file.
+Each is its own npm project, and so is `release/`, which works out the app's version. The app and the job share `app/src/squares.ts`, which defines the map squares and the layout of a place file, and `app/src/link-format.ts`, which writes and reads the links in it.
 
 ## The addresses
 
