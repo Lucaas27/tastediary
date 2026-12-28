@@ -289,6 +289,19 @@ describe("someone's top three", () => {
     );
   });
 
+  it("says beside the switch that a change wasn't saved, and goes back", async () => {
+    await signedIn();
+    await open("/settings");
+    const settings = await screen.findByLabelText("Show my top three places");
+    answers["PUT /me/top-three"] = () => {
+      throw new Error("no signal");
+    };
+    await fireEvent(settings, "valueChange", false);
+    expect(await screen.findAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(/no connection/);
+    expect(screen.getByLabelText("Show my top three places").props.value).toBe(true);
+  });
+
   it("offers nothing that an older server doesn't know", async () => {
     topThree = undefined;
     sharing.requests = [someone("tom", "Tom", { meals: true })];
