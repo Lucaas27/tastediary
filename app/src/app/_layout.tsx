@@ -20,6 +20,7 @@ import { useSurpriseAlerts } from "../surprise-alerts";
 import { startSync } from "../sync";
 import { ThemeProvider, useTheme } from "../theme";
 import { BrokenApp, BrokenScreen, CannotStart } from "../ui/broken";
+import { SavedCard } from "../ui/saved-card";
 import { StartQuestions } from "../ui/start-questions";
 
 // A link straight to another screen still gets the list behind it.
@@ -109,6 +110,7 @@ function Screens() {
         <Stack.Screen name="planned/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="credits" options={{ presentation: "modal" }} />
       </Stack>
+      <SavedCard />
       <StartQuestions />
     </>
   );

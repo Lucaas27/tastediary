@@ -61,4 +61,12 @@ appId: com.tastediary.app
 - extendedWaitUntil:
     notVisible: Save visit
     timeout: 30000
+# The card about the visit that was just saved.
+- extendedWaitUntil:
+    visible: "8 out of 10. Visit 1 in your diary. Test Cafe"
+    timeout: 30000
+- tapOn: Done
+- extendedWaitUntil:
+    notVisible: Done
+    timeout: 30000
 - assertVisible: ".*Test Cafe.*"

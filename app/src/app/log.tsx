@@ -3,6 +3,7 @@ import { X } from "lucide-react-native";
 import { useCallback, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { showSaved } from "../after-saving";
 import { draftFrom, type Start, startOf } from "../draft";
 import { forgetHaving, formFor, readHaving } from "../having";
 import { dishesHad, learnFromVisit } from "../learned-dishes";
@@ -186,9 +187,10 @@ export default function LogVisitScreen() {
   const saved = useRef(false);
   const save = () => {
     if (saved.current || draft.missing || !chosen.place || draft.score === undefined) return;
+    let id: string;
     try {
       if (newKind && newKind.id === chosen.saved?.id) changeKind(newKind.id, newKind.kind);
-      const id = saveVisit({
+      id = saveVisit({
         ...draft.details,
         // By hand, the pin may be new even when the place isn't.
         place: choice.step === "saved" ? { id: choice.id } : chosen.place,
@@ -211,6 +213,7 @@ export default function LogVisitScreen() {
     forget();
     leave();
     close();
+    showSaved(id);
   };
 
   if (!chosen.place || choice.step === "search" || choice.step === "hand") {

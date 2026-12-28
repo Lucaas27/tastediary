@@ -50,6 +50,20 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - If the signal drops, the visit is kept on the phone and tried again later. Nothing shows for the first three days, because it nearly always mends itself. After that, a card on the profile says that it isn't backed up yet.
 - An account holds up to 10,000 visits and places to try, and 5,000 photos. When it is full, the diary still works on the phone, and a card on the profile says what isn't backed up. One person can put up to 500 of them in a list.
 
+#### After saving
+
+- **A card** comes up from the bottom, over the screen the form returns to. It shows the visit's first photo, or the drawing for its kind of place, a cup that fills up with the score, one line, and the place with the first dish. Done or a tap outside closes it. It comes only after a new visit, never after changing one.
+- **The line is one fact, and always true.** The rarest wins, in this order:
+  1. "Your 100th visit": the 10th, 25th, 50th, and then every 50th.
+  2. "Your highest score this year": above every other visit of this year, with at least five of those.
+  3. "Your 10th meal with Sam": the same numbers as for visits.
+  4. "Your first visit in Leeds": only for a UK town, when the place is within it and every other place in the diary has a position.
+  5. Otherwise "Visit 43 in your diary".
+- A visit written down after later ones is never a round number, because it wasn't the hundredth. The other facts hold in any order.
+- A score below 5 says only "Saved to your diary".
+- It rewards keeping a diary, never eating out more: no streaks, no points and no reminders. The phone works it out by itself, and nothing is sent or kept.
+- With Reduce Motion on, the cup is simply full.
+
 #### From photos
 
 - **Change area,** above the list of places, opens a map where you are, if you allow location, even when the list is near your photos or another town. It shows your own places and the real ones around. Tap one and **Choose this place** fills it in, with your photos still on the visit. Or type a town, a postcode or a place's name, or move the map, and **Look for places here** lists what is around its middle.

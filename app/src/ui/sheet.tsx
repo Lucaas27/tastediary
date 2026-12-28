@@ -16,6 +16,9 @@ type Props = {
   footer?: ReactNode;
 };
 
+/** Over the screen behind a sheet. */
+export const dimmed = "rgba(8, 10, 18, 0.62)";
+
 /** How many are open. One can open another. */
 let open = 0;
 let waiting: (() => void) | undefined;
@@ -36,18 +39,21 @@ function settle() {
   }, settles);
 }
 
+/** Counts something as an open sheet, until what this gives is called. */
+export function holdQuestions() {
+  open += 1;
+  return () => {
+    open -= 1;
+    settle();
+  };
+}
+
 /** A panel that comes up from the bottom, over a dimmed screen. Tapping outside closes it. */
 export function Sheet(props: Props) {
   const { onClose, onLeave = onClose } = props;
   const pathname = usePathname();
   const under = useRef(pathname);
-  useEffect(() => {
-    open += 1;
-    return () => {
-      open -= 1;
-      settle();
-    };
-  }, []);
+  useEffect(holdQuestions, []);
   // Something shared from another app, or an invitation link, can open a screen while this is up.
   // It would be hidden behind this.
   useEffect(() => {
@@ -73,7 +79,7 @@ function Panel({ title, about, onClose, children, footer }: Props) {
         accessibilityRole="button"
         accessibilityLabel="Close"
         onPress={onClose}
-        style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(8, 10, 18, 0.62)" }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: dimmed }]}
       />
       <View
         accessibilityViewIsModal
