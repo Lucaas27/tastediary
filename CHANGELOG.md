@@ -1,5 +1,25 @@
 # What's new in TasteDiary
 
+## 1.47.0 (2026-12-28)
+
+### New
+
+- Open a place’s menu, website, phone or social page from its own page
+- Ask for sweets, juice or bubble tea by name
+- Give sweet shops and juice bars their own kinds
+- See on a place you want to try what people you share with gave it
+- Invite someone to your table and a list with one yes, and take out who left your table
+- Invite someone to your table from a visit, by their account code or a link
+- Say that a name in your diary is someone in your lists, and undo it
+- See everyone at your table on one page, and open a profile from any face
+- Say your table instead of sharing meals, and visit instead of meal
+- See scores only from people you share with in Where should I eat
+
+### Fixed
+
+- Share a visit only with the person who said yes to the invite you sent from it
+- Say beside the top three switch when it couldn't be saved
+
 ## 1.46.0 (2026-12-28)
 
 ### New
