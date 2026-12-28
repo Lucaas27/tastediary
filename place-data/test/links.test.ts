@@ -116,3 +116,16 @@ test("prefers Instagram, and never shows a Facebook page as a website", () => {
   });
   assert.deepEqual(linksOf(none), {});
 });
+
+test("does what the owner of a website asked", () => {
+  const place = {
+    ...none,
+    websites: ["https://www.example.com/town"],
+    phones: ["+441610000000"],
+    socials: ["https://www.instagram.com/example"],
+  };
+  assert.deepEqual(linksOf(place, { "example.com": "no links" }), {});
+  const right = "https://example.org/";
+  assert.equal(linksOf(place, { "example.com": { website: right } }).website, right);
+  assert.equal(linksOf(place, { "ample.com": "no links" }).website, "https://www.example.com/town");
+});
