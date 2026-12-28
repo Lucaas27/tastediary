@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { AccountProblem, readAccount, showTopThree, useProfile } from "../account";
 import { facePhoto } from "../lists";
+import { linkedNames } from "../linked";
 import { eachName, sameName } from "../names";
-import { pageOf, sharerCalled } from "../people";
+import { pageOf, readNamed, sharerCalled } from "../people";
 import { type Person, usePeople } from "../places";
 import { saveSetting } from "../settings";
 import {
@@ -228,7 +229,7 @@ function Agree({
   const ownName = () =>
     name === "Someone" ||
     everyone.some((one) => sameName(one.name, name)) ||
-    sharerCalled(name, readSharing().people)
+    sharerCalled(name, readNamed())
       ? []
       : [name];
   const agree = () =>
@@ -237,7 +238,10 @@ function Agree({
       // A phone that has just signed in doesn't know yet who shares already.
       await refreshSharing();
       before.current ??= readSharing().people;
-      const taken = readSharing().people;
+      // They said whose names these are before.
+      const linked = person ? linkedNames(person.id) : [];
+      if (linked.length > 0) return yes(linked);
+      const taken = readNamed();
       const found = similarNames(
         name,
         everyone.filter((one) => !sharerCalled(one.name, taken)),

@@ -1,5 +1,6 @@
 import { ask, hidePerson, refreshLists } from "./lists";
 import { hideFromMeals } from "./meals";
+import { forgetLink } from "./linked";
 import { forgetSharer, refreshSharing } from "./sharing";
 
 // Reporting and blocking. The server decides what someone sees afterwards, in every list. See
@@ -46,6 +47,7 @@ export async function leaveBehind(personId: string) {
   hidePerson(personId);
   hideFromMeals(personId);
   forgetSharer(personId);
+  forgetLink(personId);
   // They are blocked by now, so this mustn't look as if it had failed.
   await Promise.all([refreshLists(), refreshSharing()]).catch((error: unknown) =>
     console.error(error),

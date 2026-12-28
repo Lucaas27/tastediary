@@ -5,9 +5,8 @@ import { answerWords, askLabel, askWords, closeLine, notesLine } from "../ask-wo
 import { answerTo, type Close } from "../diary-answer";
 import { type Question, without } from "../diary-question";
 import { eachName, sameName } from "../names";
-import { calledNow, useEveryone } from "../people";
+import { calledNow, useEveryone, useNamed } from "../people";
 import { type Entry, toPounds } from "../places";
-import { useSharing } from "../sharing";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { FoundVisit } from "./found-row";
@@ -34,7 +33,7 @@ export function DiaryAnswer({
   onChange: (question?: Question) => void;
 }) {
   const { colours } = useTheme();
-  const { people } = useSharing();
+  const people = useNamed();
   const answer = useMemo(() => answerTo(question, entries, people), [question, entries, people]);
   const { title, more } = answerWords(question, answer);
   const isPrice = question.asks === "spent" || question.asks === "spent on average";

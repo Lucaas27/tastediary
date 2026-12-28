@@ -2,9 +2,8 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable } from "react-native";
 import { eachName, sameName } from "../names";
-import { calledNow, pageOf, useEveryone } from "../people";
+import { calledNow, pageOf, useEveryone, useNamed } from "../people";
 import { listed } from "../places";
-import { useSharing } from "../sharing";
 import { useTheme } from "../theme";
 import { PersonRow } from "./person-row";
 import { Sheet } from "./sheet";
@@ -15,7 +14,7 @@ export function WhoWith({ people }: { people: string[] }) {
   const { colours } = useTheme();
   const router = useRouter();
   const [isAsking, setIsAsking] = useState(false);
-  const sharers = useSharing().people;
+  const sharers = useNamed();
   const names = eachName(people.map((name) => calledNow(name, sharers)));
   const close = () => setIsAsking(false);
   return (

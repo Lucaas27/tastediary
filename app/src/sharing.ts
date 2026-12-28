@@ -1,7 +1,8 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { AccountProblem, call } from "./account";
-import { ask, keep, type Member, recall, subscribe } from "./lists";
-import { plainName, sameName } from "./names";
+import { linkedNames, linkNames, listenForLinks } from "./linked";
+import { ask, type Audience, keep, type Member, recall, subscribe } from "./lists";
+import { eachName, plainName, sameName } from "./names";
 import { serverAddress } from "./server";
 import type { Average } from "./where-to-eat";
 
@@ -18,15 +19,19 @@ export type Sharer = Account & {
   meals?: { mine: boolean; theirs: boolean };
   /** The key that a tag needs, once both said yes. See `SharedWith` in places.ts. */
   agreement?: string | null;
+  /** Only you said that the names are theirs, and you share neither a table nor scores. See `linked.ts`. */
+  isLinked?: boolean;
 };
+/** A list that an invite or request is for too. */
+export type ForList = { name: string; audience: Audience };
 /** Someone who asks to share scores with you, and meals too unless their app is from before those. */
-export type Request = Account & { meals?: boolean };
+export type Request = Account & { meals?: boolean; list?: ForList };
 export type Sharing = {
   people: Sharer[];
   /** They asked you, and wait for an answer. */
   requests: Request[];
   /** You asked them. */
-  asked: { id: string; name: string }[];
+  asked: { id: string; name: string; list?: string }[];
   /** Invites that nobody has used. */
   links: number;
   /** The Overture IDs of places whose score you keep to yourself. */
@@ -185,10 +190,12 @@ let settled = 0;
 export async function refreshSharing() {
   const mine = ++asked;
   tidyScores();
+  const hearLinks = listenForLinks();
   const answer = (await ask("GET", path)) as Omit<Sharing, "people" | "requests" | "asked"> & {
     people: Raw<Sharer>[];
     requests: Raw<Request>[];
-    asked: Raw<{ id: string; name: string }>[];
+    asked: Raw<Sharing["asked"][number]>[];
+    linked?: { id: string; names: string[] }[];
   };
   if (mine < settled) return;
   settled = mine;
@@ -199,7 +206,7 @@ export async function refreshSharing() {
       before.people,
     ),
     requests: answer.requests.map((one) => named<Request>(one)),
-    asked: answer.asked.map((one) => named<{ id: string; name: string }>(one)),
+    asked: answer.asked.map((one) => named<Sharing["asked"][number]>(one)),
     links: answer.links,
     hidden: answer.hidden,
   };
@@ -207,7 +214,21 @@ export async function refreshSharing() {
   if (JSON.stringify(next) !== JSON.stringify(before)) keep(path, next);
   tidyScores();
   tidyMeals();
+  hearLinks(answer.linked);
+  await nameNewSharers(before.people);
 }
+
+/** Whoever says yes is known by the names that you already said are theirs, on the server too. */
+async function nameNewSharers(before: Sharer[]) {
+  for (const { id, names } of readSharing().people) {
+    if (before.some((one) => one.id === id)) continue;
+    const all = eachName([...names, ...linkedNames(id)]).slice(0, mostNames);
+    // The next page to open asks again, and their page can change it.
+    if (all.length > names.length) await setNames(id, all).catch(() => undefined);
+  }
+}
+/** The server keeps no more names for one person. */
+const mostNames = 20;
 
 /**
  * Two people can't both be Ana in one diary. Whoever had the name on this phone keeps it, or else the
@@ -301,7 +322,11 @@ export const answerRequest = (id: string, yes?: { names: string[]; meals: boolea
 /** Says yes to meals with someone you share scores with. It starts once both have. */
 export const agreeToMeals = (id: string) => change("PUT", `/people/${id}/meals`);
 
-export const setNames = (id: string, names: string[]) => change("PUT", `/people/${id}`, { names });
+export async function setNames(id: string, names: string[]) {
+  await change("PUT", `/people/${id}`, { names });
+  // For when they no longer share. Otherwise a name that you took off would come back then.
+  if (linkedNames(id).length > 0) linkNames(id, names);
+}
 
 /** Ends it for both. */
 export async function stopSharing(id: string) {

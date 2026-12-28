@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { hasAllWords } from "./diary-search";
+import { linkedNames } from "./linked";
 import { type Member, peopleYouKnow, useLists } from "./lists";
 import { sameName } from "./names";
-import { type Known, namesOf, togetherWords, useEveryone } from "./people";
+import { type Known, namesOf, togetherWords, useEveryone, useNamed } from "./people";
 import { countOf } from "./places";
 import {
   type Account,
@@ -51,6 +52,9 @@ export function groupPeople(
       sharer,
     }))
     .sort(byVisits);
+  /** Those in a list with you whom you said a name in your diary is. */
+  const linked = (id: string) =>
+    everyone.find(({ sharer }) => sharer?.isLinked && sharer.id === id);
   const listsOf = (id: string) => members.find(({ member }) => member.id === id)?.lists;
   const fromSharer = ({ name, visits, sharer }: (typeof sharers)[number]): TablePerson => {
     const lists = listsOf(sharer.id);
@@ -80,12 +84,15 @@ export function groupPeople(
       ...others.filter(({ sharer }) => listsOf(sharer.id)).map(fromSharer),
       ...members
         .filter(({ member }) => !sharing.people.some(({ id }) => id === member.id))
-        .map(({ member, lists }) => ({
+        .map(({ member, lists }) => ({ member, lists, known: linked(member.id) }))
+        .sort((a, b) => (b.known?.visits ?? 0) - (a.known?.visits ?? 0))
+        .map(({ member, lists, known }) => ({
           key: member.id,
-          name: member.name,
-          otherNames: [],
+          name: known?.name ?? member.name,
+          otherNames: known ? [...namesOf(known), member.name] : [],
           account: member,
-          about: inLists(lists),
+          sharer: known?.sharer,
+          about: [known && togetherWords(known.visits), inLists(lists)].filter(Boolean).join(". "),
           ask: sharing.asked.some(({ id }) => id === member.id)
             ? ("asked" as const)
             : ("add" as const),
@@ -107,7 +114,7 @@ export function groupPeople(
   };
 }
 
-const inLists = ([first, ...more]: string[]) =>
+export const inLists = ([first, ...more]: string[]) =>
   `In ${first}${more.length > 0 ? ` and ${countOf(more.length, "more list", "more lists")}` : ""}`;
 
 export function useTable() {
@@ -134,9 +141,64 @@ export function useTable() {
   }, [lists, sharing, everyone, requests, forMeals]);
 }
 
-/** What to call someone in your diary once they say yes: their own name, unless it is somebody's already. */
-export const namesToAskWith = (name: string, everyone: Known[]) =>
-  everyone.some((one) => namesOf(one).some((other) => sameName(other, name))) ? [] : [name];
+/** Someone whose account this phone knows, for saying who was at a visit. */
+export type AccountHere = {
+  account: Account;
+  /** Set once you share a table or scores. Before that, `linkNames` says what you call them. */
+  isSharer: boolean;
+  /** What you call them in your diary by now. */
+  names: string[];
+  /** How you know them, such as "In Sunday lunches". */
+  about: string;
+};
+
+/** Everyone at your table, who shares scores or is in a list with you. */
+export function useAccounts(): AccountHere[] {
+  const { lists } = useLists();
+  const { people } = useSharing();
+  const named = useNamed();
+  return useMemo(() => {
+    const listsOf = (id: string) =>
+      lists
+        .filter((list) => list.people.some((one) => one.id === id && one.joined))
+        .map(({ name }) => name);
+    const from = (account: Account, isSharer: boolean, first?: string): AccountHere => {
+      const all = listsOf(account.id);
+      return {
+        account,
+        isSharer,
+        names: named.find(({ id }) => id === account.id)?.names ?? [],
+        about: [first, all.length > 0 && inLists(all)].filter(Boolean).join(". "),
+      };
+    };
+    return [
+      ...people.map((one) =>
+        from(one, true, sharesMeals(one) ? "At your table" : "You share scores"),
+      ),
+      ...peopleYouKnow("", { lists })
+        .filter(({ id }) => !people.some((one) => one.id === id))
+        .map((one) => from(one, false)),
+    ];
+  }, [lists, people, named]);
+}
+
+/** A name for someone in your diary that isn't somebody else's: their own, or that with part of their code. */
+export function nameFor({ name, code }: Account, isTaken: (name: string) => boolean) {
+  if (!isTaken(name)) return name;
+  const told = code ? `${name} (${code.slice(0, 4)})` : undefined;
+  if (told && !isTaken(told)) return told;
+  for (let number = 2; ; number += 1) if (!isTaken(`${name} ${number}`)) return `${name} ${number}`;
+}
+
+/**
+ * What to call someone in your diary once they say yes: as you said before, or their own name, unless it is
+ * somebody's already.
+ */
+export function namesToAskWith({ id, name }: Pick<Account, "id" | "name">, everyone: Known[]) {
+  const linked = linkedNames(id);
+  if (linked.length > 0) return linked;
+  return everyone.some((one) => namesOf(one).some((other) => sameName(other, name))) ? [] : [name];
+}
 
 /** A code as people may type it: with or without the dash, in any case. */
 const plainCode = (text: string) => text.replace(/[\s-]/g, "").toUpperCase();

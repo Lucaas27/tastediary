@@ -13,8 +13,7 @@ import {
   tasteOf,
   yearsOf,
 } from "../../taste";
-import { pageOf } from "../../people";
-import { useSharing } from "../../sharing";
+import { pageOf, useNamed } from "../../people";
 import { useTheme } from "../../theme";
 import { Button } from "../../ui/button";
 import { Drawing } from "../../ui/drawing";
@@ -117,7 +116,7 @@ function YourTaste({ entries, height }: { entries: Entry[]; height: number }) {
   // A year whose last visit was just deleted is gone.
   const period =
     picked === "all" || (picked && years.includes(picked)) ? picked : firstPeriod(entries);
-  const { people } = useSharing();
+  const people = useNamed();
   const taste = useMemo(() => tasteOf(entries, period, people), [entries, period, people]);
   return (
     <>

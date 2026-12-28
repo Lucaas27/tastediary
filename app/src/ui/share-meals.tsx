@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Pressable, Share, StyleSheet, View } from "react-native";
+import { linkedNames, linkNames } from "../linked";
 import { facePhoto, peopleYouKnow, useLists } from "../lists";
+import { eachName } from "../names";
 import { useEveryone } from "../people";
 import { countOf } from "../places";
 import {
@@ -145,10 +147,9 @@ export function ShareMealsSheet({ name, onClose }: { name?: string; onClose: () 
                     disabled={busy}
                     onPress={() =>
                       run(async () => {
-                        await askToShare(
-                          person.id,
-                          name ? [name] : namesToAskWith(person.name, everyone),
-                        );
+                        // Asking under this name says that it is theirs.
+                        if (name) linkNames(person.id, eachName([...linkedNames(person.id), name]));
+                        await askToShare(person.id, namesToAskWith(person, everyone));
                         AccessibilityInfo.announceForAccessibility(`Asked ${person.name}`);
                       })
                     }

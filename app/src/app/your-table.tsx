@@ -85,7 +85,7 @@ export default function YourTableScreen() {
           text: "Ask",
           onPress: () =>
             run(async () => {
-              await askToShare(account.id, namesToAskWith(person.name, everyone));
+              await askToShare(account.id, namesToAskWith(account, everyone));
               AccessibilityInfo.announceForAccessibility(`Asked ${person.name}`);
             }),
         },
