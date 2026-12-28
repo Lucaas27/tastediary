@@ -12,7 +12,7 @@
   - The links come only from our own place files. An ID and a position in a list were written by a person, so an ID counts only if that exact place is in the square of that position. Made-up ones give nothing.
   - The phone keeps them in memory only. What is on the phone comes first. If the answer fails, or the server is older, the page is as it was without them.
 - A map brings squares only when it is close enough to tell places apart. Zoomed out, a place in the diary has buttons only if its square is on the phone already.
-- **After the update of 28 December 2026 the phone asks once, at the next search or map, whether there are newer files,** instead of waiting up to a day. The request names no area. Its old squares stay until newer ones arrive.
+- **After the update of 28 December 2026 the phone asks once, at the next search or map, whether there are newer files,** instead of waiting. The request names no area. Its old squares stay until newer ones arrive.
 - The phone checks each link again before it shows a button: only `http` or `https`, without a name or password before the site. See `app/src/place-links.ts`.
 - No link is saved with a visit or in an account, and none comes from what someone else wrote in a list. Their entry only says which place it is.
 - The pages of a surprise dinner have no buttons. The guest may be holding the phone.
@@ -53,4 +53,4 @@ We tried it on 28 December 2026 with the files of a dry run, in Cloudflare's own
 
 We didn't write one file of links for each square. That would double the uploads of each version, from about 15,000 to 30,000, instead of adding two.
 
-A new version of the files reaches a phone within about a day, as `docs/place-data.md` says. Until then links can be missing or old.
+A new version of the files reaches a phone within about two hours of use, as `docs/place-data.md` says. Until then links can be missing or old.
