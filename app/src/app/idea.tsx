@@ -7,6 +7,7 @@ import { type OpenedIdea, readIdea } from "../idea-opened";
 import { onPicture, useTheme } from "../theme";
 import { KindPicture } from "../ui/kind-picture";
 import { actionsHeight, PlaceActions } from "../ui/place-actions";
+import { PlaceLinks } from "../ui/place-links";
 import {
   PictureButton,
   PictureTitle,
@@ -50,6 +51,7 @@ function IdeaPage({ idea: { place, score, shared }, reason }: OpenedIdea) {
         </RimWithSeat>
         <View style={{ alignItems: "center", gap: 14, paddingHorizontal: 20, paddingTop: 8 }}>
           <Text style={{ textAlign: "center", lineHeight: 23 }}>{reason}</Text>
+          <PlaceLinks place={place} />
           <WantToTry place={place} />
         </View>
       </ScrollView>

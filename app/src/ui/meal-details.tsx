@@ -13,6 +13,7 @@ import { averageAt, cupsAt, dishesAtMeal, type SharedDish, type WholeMeal } from
 import { KindPicture } from "./kind-picture";
 import { FaceStack, MemberFace } from "./member-face";
 import { PhotoViewer } from "./photo-viewer";
+import { PlaceLinks } from "./place-links";
 import { RatingMark } from "./rating-mark";
 import { PictureTitle, RimWithSeat, StatusBarOverPicture, usePastPicture } from "./rim";
 import { useProfilePage } from "./profile-link";
@@ -121,6 +122,7 @@ export function MealDetails({
         </RimWithSeat>
         <View style={{ height: 16 }} />
         {notice}
+        <PlaceLinks place={place} style={styles.links} />
         <View style={[styles.part, { marginBottom: 12 }]}>
           <Text accessibilityRole="header" weight={600} size={20}>
             Who was there
@@ -337,6 +339,7 @@ function OnesDishes({ part: { visit }, name }: { part: Part; name: string }) {
 }
 
 const styles = StyleSheet.create({
+  links: { marginHorizontal: 20, marginBottom: 24 },
   part: { paddingHorizontal: 20, marginBottom: 24, gap: 10 },
   name: {
     minHeight: 44,

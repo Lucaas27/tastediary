@@ -1,11 +1,18 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import * as Apple from "expo-apple-authentication";
 import { openBrowserAsync } from "expo-web-browser";
 import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
 import { Alert, Dimensions, Linking } from "react-native";
+import { signIn } from "../src/account";
 import { db } from "../src/db";
+import { openIdea } from "../src/idea-opened";
+import { refreshLists } from "../src/lists";
+import { refreshMeals } from "../src/meals";
 import { type PlaceInfo, reloadPlaces, saveVisit, saveWant } from "../src/places";
+import { refreshSharing } from "../src/sharing";
 import { type PlaceRow, squareAt } from "../src/squares";
+import { signOutAndClear } from "../src/sync";
 import { savePlacesAround } from "../src/uk-places";
 
 const position = { longitude: -2.2374, latitude: 53.4809 };
@@ -209,4 +216,119 @@ it("still shows the good ones beside a bad one", async () => {
   await filesSay(["bank.example@evil.example", "files.example.org/menu", phone, "@a b"]);
   await open(pages["a place to try"]);
   expect(shown()).toEqual(["Menu", "Call"]);
+});
+
+describe("a place that someone else wrote down, or that the app suggests", () => {
+  const seconds = Math.floor(Date.now() / 1000);
+  const person = (id: string, name: string) => ({ id, name, photo: null, joined: true });
+  const all = ["Menu", "Website", "Call", "Instagram"];
+  let asked: string[];
+
+  /** Signed in as Alex, who shares a list and meals with Ana. She put this place in both. */
+  async function shares(one: PlaceInfo) {
+    const people = [person("alex", "Alex"), person("ana", "Ana")];
+    const part = { visitedOn: "2026-12-12", score: 9, dishes: [], dishRatings: [], photos: [] };
+    const entry = { personId: "ana", addedAt: 5, comments: [], reactions: [] };
+    const visit = { ...entry, id: "one", kind: "visit", body: { place: one, ...part } };
+    const wanted = { ...one, name: "Test Wish", overtureId: one.overtureId && "another" };
+    const want = { ...entry, id: "two", kind: "want", body: { place: wanted } };
+    const list = { id: "us", name: "Us", audience: "people", ownerId: "ana", news: 0, people };
+    const both = { meals: { mine: true, theirs: true }, agreement: "key" };
+    const ana = { id: "ana", name: "Ana", code: null, photo: null, names: ["Ana"], ...both };
+    const answers: Record<string, unknown> = {
+      "/sign-in/code": { code: "one-time" },
+      "/sign-in": {
+        key: "secret-key",
+        profile: { id: "alex", name: "Alex", photo: null, signIns: ["apple"] },
+      },
+      "/lists": { lists: [list], invitations: [] },
+      "/lists/us/entries": { entries: [visit, want], more: false, asOf: seconds },
+      "/public/lists/flat": {
+        id: "flat",
+        name: "Flat whites",
+        ownerId: "ana",
+        people: [people[1]],
+        entries: [visit, want],
+        more: false,
+        asOf: seconds,
+      },
+      "/sharing": { people: [ana], requests: [], asked: [], links: 0, hidden: [] },
+      "/meals": {
+        meals: [{ ...visit, guests: [person("alex", "Alex")], others: 0, parts: [] }],
+        more: false,
+      },
+      "/meals/mine": { meals: [], more: false },
+    };
+    asked = [];
+    jest.spyOn(globalThis, "fetch").mockImplementation(async (address) => {
+      const path = String(address).replace(/^https:\/\/[^/]+/, "");
+      asked.push(path);
+      if (path === "/sign-out") return new Response(null, { status: 204 });
+      if (!(path in answers)) throw new Error("no signal");
+      return Response.json(answers[path]);
+    });
+    jest.mocked(Apple.signInAsync).mockResolvedValue({ identityToken: "token" } as never);
+    await act(async () => {
+      await signIn("apple");
+      await Promise.all([refreshLists(), refreshSharing()]);
+      await refreshMeals();
+    });
+  }
+  afterEach(async () => {
+    await act(signOutAndClear);
+  });
+
+  const key = (one: PlaceInfo) =>
+    encodeURIComponent(one.overtureId ? `place:${one.overtureId}` : "ana/one");
+  const theirs: [page: string, url: (one: PlaceInfo) => string][] = [
+    ["a shared list", (one) => `/list/us/place/${key(one)}`],
+    ["a public list", (one) => `/public/flat/place/${key(one)}`],
+    ["a meal that someone shared", () => "/meal/ana/one"],
+  ];
+  const show = async (initialUrl: string, name = "Test Cafe") => {
+    await renderRouter("./src/app", { initialUrl });
+    expect((await screen.findAllByText(name)).length).toBeGreaterThan(0);
+  };
+
+  it.each(theirs)("shows what a place in %s has, and downloads nothing", async (_page, url) => {
+    await filesSay(everything);
+    await shares(place);
+    await show(url(place));
+    expect(shown()).toEqual(all);
+    expect(asked.filter((path) => path.startsWith("/places"))).toEqual([]);
+    await press(/^Website/);
+    expect(opened).toHaveBeenCalledWith("https://example.com/");
+    expect(openBrowserAsync).not.toHaveBeenCalled();
+  });
+
+  it.each(theirs)("shows nothing in %s without known links", async (_page, url) => {
+    await filesSay();
+    await shares(place);
+    await show(url(place));
+    expect(shown()).toEqual([]);
+    expect(screen.queryByTestId("place-links")).toBeNull();
+  });
+
+  it.each(theirs)("shows nothing in %s for one added by hand", async (_page, url) => {
+    await filesSay(everything);
+    const byHand = { ...place, overtureId: undefined };
+    await shares(byHand);
+    await show(url(byHand));
+    expect(shown()).toEqual([]);
+  });
+
+  it.each(["/list/us", "/public/flat"])("shows for a place to try in %s too", async (list) => {
+    await filesSay(everything);
+    await shares(place);
+    await show(`${list}/place/${encodeURIComponent("place:another")}`, "Test Wish");
+    expect(shown()).toEqual(["Website"]);
+  });
+
+  it("shows for an idea that isn't in the diary", async () => {
+    await filesSay(everything);
+    const idea = { place, shared: [], metres: 100 };
+    openIdea({ idea, reason: "It is near you." } as never);
+    await show("/idea");
+    expect(shown()).toEqual(all);
+  });
 });

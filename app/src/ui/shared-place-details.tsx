@@ -31,6 +31,7 @@ import { KindPicture } from "./kind-picture";
 import { ListNotice } from "./list-notice";
 import { MemberFace } from "./member-face";
 import { PhotoViewer } from "./photo-viewer";
+import { PlaceLinks } from "./place-links";
 import { PictureTitle, RimWithSeat, StatusBarOverPicture, usePastPicture } from "./rim";
 import { useProfilePage } from "./profile-link";
 import { MyCup, myScoreLabel, OtherCup, otherScoreLabel, pairWidth } from "./score-pair";
@@ -191,6 +192,7 @@ export function SharedPlaceDetails({
             </RimWithSeat>
             <View style={{ height: 16 }} />
             {problem ? <ListNotice problem={problem} asOf={group.asOf} onRetry={onRetry} /> : null}
+            <PlaceLinks place={place.place} style={styles.links} />
             {group.isPublic ? (
               <View style={{ alignItems: "center", marginBottom: 14 }}>
                 <WantToTry place={place.place} />
@@ -281,6 +283,7 @@ function Everyone({ group, place }: { group: Group; place: SharedPlace }) {
 }
 
 const styles = StyleSheet.create({
+  links: { marginHorizontal: 20, marginBottom: 16 },
   everyone: {
     flexGrow: 1,
     justifyContent: "space-around",

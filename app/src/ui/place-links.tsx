@@ -1,6 +1,13 @@
 import { BookOpenText, Globe, Phone } from "lucide-react-native";
 import { useMemo } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  Pressable,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewStyle,
+  useWindowDimensions,
+} from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { callNumber, openApp } from "../link";
 import { type PlaceLink, placeLinks } from "../place-links";
@@ -27,10 +34,13 @@ function rowsOf(links: PlaceLink[], width: number, fontScale: number) {
 export function PlaceLinks({
   place,
   isShort = false,
+  style,
 }: {
   place: PlaceInfo;
   /** For under a map, where there is less room. */
   isShort?: boolean;
+  /** Room around the row, which goes too when there is nothing to show. */
+  style?: StyleProp<ViewStyle>;
 }) {
   const { colours } = useTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -49,7 +59,7 @@ export function PlaceLinks({
   );
   if (links.length === 0) return null;
   return (
-    <View testID="place-links" style={{ alignSelf: "stretch", gap }}>
+    <View testID="place-links" style={[{ alignSelf: "stretch", gap }, style]}>
       {rowsOf(links, width, fontScale).map((row) => (
         <View key={row[0]!.name} style={styles.row}>
           {row.map((link) => (
