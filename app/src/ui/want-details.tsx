@@ -1,5 +1,6 @@
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { type KnownScore, useKnownScores } from "../known-scores";
 import { putWantInList, removeWant, type Want } from "../places";
 import { useTheme } from "../theme";
 import { KindPicture } from "./kind-picture";
@@ -7,6 +8,7 @@ import { KindTitle } from "./kind-title";
 import { ListTicks } from "./list-ticks";
 import { actionsHeight, PlaceActions } from "./place-actions";
 import { SawThis } from "./saw-this";
+import { ScoreCup } from "./score-cup";
 import { RimWithSeat, StatusBarOverPicture, usePastPicture } from "./rim";
 import { PlanSurprise } from "./surprise-lines";
 import { Text } from "./text";
@@ -18,6 +20,8 @@ export function WantDetails({ want, onRemoved }: { want: Want; onRemoved: () => 
   const insets = useSafeAreaInsets();
   const height = insets.top + 310;
   const { isPast, onScroll } = usePastPicture(height);
+
+  const known = useKnownScores(want);
 
   const remove = () => {
     try {
@@ -66,6 +70,7 @@ export function WantDetails({ want, onRemoved }: { want: Want; onRemoved: () => 
             On your want to try list
           </Text>
           {want.note ? <Text style={{ textAlign: "center" }}>{want.note}</Text> : null}
+          {known ? <KnownScoreRow {...known} /> : null}
           {want.link ? <SawThis link={want.link} /> : null}
           <ListTicks of="want" ticked={want.lists} onTick={tick} />
           <PlanSurprise placeId={want.id} />
@@ -81,7 +86,30 @@ export function WantDetails({ want, onRemoved }: { want: Want; onRemoved: () => 
   );
 }
 
+/** In amber, because it isn't yours. */
+function KnownScoreRow({ score, words, about }: KnownScore) {
+  const { colours } = useTheme();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${words}. ${about}`}
+      style={[styles.known, { backgroundColor: colours.card }]}
+    >
+      <ScoreCup score={score} size={52} tone="highlight" label={null} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text weight={600} size={17}>
+          {words}
+        </Text>
+        <Text size={14} colour={colours.muted} style={{ lineHeight: 20 }}>
+          {about}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  known: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 20 },
   body: { paddingHorizontal: 20, paddingTop: 8, gap: 16 },
   remove: { minHeight: 44, justifyContent: "center", alignSelf: "center" },
 });

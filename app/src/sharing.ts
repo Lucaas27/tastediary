@@ -130,6 +130,9 @@ export async function refreshAverages({ latitude, longitude, km }: Around) {
   tidyScores({ ...readScores(), [town]: { at: Date.now(), people } });
 }
 
+/** When the averages around a town last came, or 0. */
+export const scoresHeardAt = (town: Around) => readScores()[townKey(town)]?.at ?? 0;
+
 /** The averages around a town that this phone has. */
 export function useAverages(town: Around | undefined): Average[] {
   const scores = useSyncExternalStore(subscribe, readScores);
