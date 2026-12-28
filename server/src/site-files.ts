@@ -24,7 +24,7 @@ export const siteFiles = {
 	"table-720.webp": "/site/table-720.46363781.webp",
 	"two-360.webp": "/site/two-360.2ed3de90.webp",
 	"two-720.webp": "/site/two-720.9103c87f.webp",
-	"where-360.webp": "/site/where-360.42672d87.webp",
-	"where-720.webp": "/site/where-720.68f49a63.webp",
+	"where-360.webp": "/site/where-360.157d9231.webp",
+	"where-720.webp": "/site/where-720.bacb0d6b.webp",
 } as const;
 export type SiteFile = keyof typeof siteFiles;
