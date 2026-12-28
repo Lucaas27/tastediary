@@ -26,6 +26,7 @@ import { readRecords } from "../src/records";
 import { forgetSetting, readSetting, saveSetting } from "../src/settings";
 import { squareAt } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
+import { downloadWords } from "../src/voice-words";
 
 const { orderFrom } = jest.requireActual<{
   orderFrom: (body: unknown) => unknown;
@@ -120,7 +121,13 @@ const likes: MyTaste = {
 beforeEach(async () => {
   db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
   reloadPlaces();
-  for (const name of ["order", "order-server", "taste-asked", "nearby-hidden"] as const) {
+  for (const name of [
+    "order",
+    "order-server",
+    "taste-asked",
+    "taste-tapped",
+    "nearby-hidden",
+  ] as const) {
     forgetSetting(name);
   }
   forgetTaste();
@@ -362,6 +369,84 @@ describe("the taste", () => {
     await first();
     expect(await button("Curry")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: checkWords.sayMore })).toBeNull();
+  });
+
+  it("never asks to say it again once someone would rather tap", async () => {
+    await first();
+    await press(tasteWords.tap);
+    // Nothing was said yet, so there is nothing to check.
+    expect(await screen.findByText(tasteWords.title)).toBeOnTheScreen();
+    expect(screen.queryByText(tasteWords.about)).toBeNull();
+    expect(screen.queryByRole("button", { name: checkWords.sayMore })).toBeNull();
+    await press(tasteWords.skip);
+    await press(`${eachTimeWords.add} taste`);
+    expect(await button("Curry")).toBeOnTheScreen();
+    expect(await button(tasteWords.say)).toBeOnTheScreen();
+    expect(screen.queryByText(tasteWords.about)).toBeNull();
+    await screen.unmount();
+
+    await renderRouter("./src/app", { initialUrl: "/my-taste" });
+    expect(await button("Curry")).toBeOnTheScreen();
+    expect(screen.queryByText(tasteWords.about)).toBeNull();
+    // Also after they said something, and after their taste is gone.
+    await hear("I love ramen");
+    await press(checkWords.yes);
+    await act(forgetTaste);
+    await screen.unmount();
+    await renderRouter("./src/app", { initialUrl: "/my-taste" });
+    expect(await button("Curry")).toBeOnTheScreen();
+    expect(screen.queryByText(tasteWords.about)).toBeNull();
+  });
+
+  it("asks to say it again after a skip without that choice", async () => {
+    await first();
+    await press(tasteWords.skip);
+    await press(`${eachTimeWords.add} taste`);
+    expect(await screen.findByText(tasteWords.about)).toBeOnTheScreen();
+  });
+
+  it("listens at once from the choices, and goes back to them with nothing lost", async () => {
+    saveSetting("taste-tapped", "yes");
+    await first();
+    await press("Pizza");
+    expect(screen.queryByRole("button", { name: tasteWords.say })).toBeNull();
+    await press(checkWords.sayMore);
+    await waitFor(() => expect(mockListener.startAsync).toHaveBeenCalledTimes(1));
+    // What to talk about is behind the panel.
+    await screen.findByText(tasteWords.about, { includeHiddenElements: true });
+    await press("Cancel");
+    expect(await button("Pizza")).toBeSelected();
+    expect(screen.queryByText(tasteWords.about)).toBeNull();
+
+    // The cross, once it has stopped listening.
+    await press(checkWords.sayMore);
+    await button("Done");
+    await act(async () => mockHandlers.get("stopped")?.({ why: "interrupted" }));
+    await fireEvent.press(screen.getByLabelText("Close", { includeHiddenElements: true }));
+    expect(await button("Pizza")).toBeSelected();
+    await press(checkWords.yes);
+    expect(await screen.findByText("Loves pizza.")).toBeOnTheScreen();
+  });
+
+  it("stays on the choices when the microphone is off, or the language must download", async () => {
+    jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    saveSetting("taste-tapped", "yes");
+    await first();
+    await press("Pizza");
+    mockListener.startAsync.mockResolvedValueOnce("denied");
+    await press(checkWords.sayMore);
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+    expect(await button("Pizza")).toBeSelected();
+
+    mockListener.stateAsync.mockResolvedValue({ canListen: true, needsDownload: true });
+    await press(checkWords.sayMore);
+    expect(await screen.findByText(downloadWords.title)).toBeOnTheScreen();
+  });
+
+  it("forgets that someone would rather tap when they sign out", async () => {
+    saveSetting("taste-tapped", "yes");
+    await act(signOutAndClear);
+    expect(readSetting("taste-tapped")).toBeUndefined();
   });
 
   it("is deleted from Settings, and goes when someone signs out", async () => {

@@ -676,6 +676,7 @@ function clearDiary() {
   turnVoice(false);
   turnOrder(false);
   forgetSetting("taste-asked");
+  forgetSetting("taste-tapped");
   forgetTaste();
   forgetHaving();
   forgetInvited();

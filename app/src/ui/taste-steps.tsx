@@ -2,6 +2,7 @@ import { Mic } from "lucide-react-native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
+  isEmpty,
   mostInList,
   longestFood,
   type MyTaste,
@@ -13,6 +14,7 @@ import {
 import { sameName } from "../names";
 import { checkWords, tasteWords } from "../order-words";
 import { capital, listed } from "../places";
+import { readSetting, saveSetting } from "../settings";
 import { foods } from "../taste-foods";
 import { sortTaste } from "../taste-said";
 import { useTheme } from "../theme";
@@ -41,27 +43,30 @@ const union = (a: string[], b: string[]) => [...a, ...b.filter((food) => !has(a,
 
 /**
  * Says or taps what someone likes, and then "Is this right?". Nothing is kept until they tap Continue.
+ * It starts by asking them to say it, until they have a taste or once chose to tap.
  */
 export function TasteSteps({
-  taste = noTaste,
-  start,
+  taste,
   isFirst = false,
   onDone,
   onClose,
   onDelete,
 }: {
   taste?: MyTaste;
-  start: "say" | "check";
   /** The first time it can be skipped, which goes on to the next step. */
   isFirst?: boolean;
   onDone: (taste: MyTaste) => void;
   onClose: () => void;
   onDelete?: () => void;
 }) {
-  const [step, setStep] = useState(start);
-  const [chosen, setChosen] = useState(taste);
+  const [step, setStep] = useState<"say" | "check">(() =>
+    taste || readSetting("taste-tapped") ? "check" : "say",
+  );
+  const [chosen, setChosen] = useState(taste ?? noTaste);
   /** Every food that has been chosen, so that one stays where it is after another tap. */
-  const [seen, setSeen] = useState(taste);
+  const [seen, setSeen] = useState(chosen);
+  /** Whether there is something to check: a taste they had, or what they just said. */
+  const [hasTold, setHasTold] = useState(taste !== undefined);
   const [isUnsorted, setIsUnsorted] = useState(false);
   const [more, setMore] = useState<TasteList>();
 
@@ -84,20 +89,25 @@ export function TasteSteps({
   const voice = useListening(expected, (heard) => {
     const said = sortTaste(heard);
     setIsUnsorted(Object.values(said).every((list) => list.length === 0));
+    setHasTold(true);
     choose(withMore(chosen, said));
     setStep("check");
   });
 
   if (voice.canListen === undefined) return null;
-  if (step === "say" && voice.canListen) {
+  const download = voice.needsDownload ? (
+    <DownloadSheet onDone={voice.listen} onClose={voice.cancel} />
+  ) : null;
+  // From the choices it shows only while it listens, and then goes back to them.
+  if (voice.canListen && (step === "say" || voice.isOpen)) {
     const soFar = withMore(chosen, sortTaste([voice.words]));
     return (
       <>
         <OrderPage
           title={tasteWords.title}
           about={tasteWords.about}
-          skip={isFirst && start === "say" && chosen === taste ? tasteWords.skip : undefined}
-          onClose={chosen === taste && start === "say" ? onClose : () => setStep("check")}
+          skip={isFirst && step === "say" ? tasteWords.skip : undefined}
+          onClose={step === "say" ? onClose : voice.cancel}
           footer={
             <>
               <Button
@@ -106,7 +116,13 @@ export function TasteSteps({
                 onPress={voice.start}
                 style={{ borderRadius: 18 }}
               />
-              <LinkButton label={tasteWords.tap} onPress={() => setStep("check")} />
+              <LinkButton
+                label={tasteWords.tap}
+                onPress={() => {
+                  saveSetting("taste-tapped", "yes");
+                  setStep("check");
+                }}
+              />
             </>
           }
           panel={voice.isOpen ? <VoicePanel voice={voice} /> : undefined}
@@ -117,9 +133,7 @@ export function TasteSteps({
             ))}
           </View>
         </OrderPage>
-        {voice.needsDownload ? (
-          <DownloadSheet onDone={voice.listen} onClose={voice.cancel} />
-        ) : null}
+        {download}
       </>
     );
   }
@@ -127,7 +141,7 @@ export function TasteSteps({
   return (
     <>
       <OrderPage
-        title={voice.canListen ? checkWords.title : tasteWords.title}
+        title={voice.canListen && hasTold ? checkWords.title : tasteWords.title}
         about={isUnsorted ? tasteWords.unsorted : undefined}
         skip={isFirst ? tasteWords.skip : undefined}
         onClose={onClose}
@@ -142,12 +156,12 @@ export function TasteSteps({
               style={{ borderRadius: 18 }}
             />
             {voice.canListen ? (
-              <LinkButton
-                label={checkWords.sayMore}
-                onPress={() => {
-                  setStep("say");
-                  voice.start();
-                }}
+              <Button
+                label={hasTold || !isEmpty(chosen) ? checkWords.sayMore : tasteWords.say}
+                icon={Mic}
+                tone="soft"
+                onPress={voice.start}
+                style={{ borderRadius: 18, marginTop: 6 }}
               />
             ) : null}
           </>
@@ -176,6 +190,7 @@ export function TasteSteps({
           onClose={() => setMore(undefined)}
         />
       ) : null}
+      {download}
     </>
   );
 }
