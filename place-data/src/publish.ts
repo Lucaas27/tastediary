@@ -108,10 +108,10 @@ async function websitesOf(places: OverturePlace[], bucket?: Bucket): Promise<Mem
   const asked = new Set(places.flatMap((place) => linksOf(place).website ?? []));
   // The check can fail or be skipped. Places still go out, with the last good links.
   const text = options.websites ? await readFile(options.websites, "utf8").catch(() => "") : "";
-  const looks = readLooks(text, asked);
-  const wrong = whatIsWrong(looks);
+  const today = new Date().toISOString().slice(0, 10);
+  const { day = today, looks = [], wrong = whatIsWrong(looks) } = readLooks(text, asked, today);
   if (wrong && options.websites) unchecked = `The check of websites went wrong: ${wrong}`;
-  return learn(before, wrong ? [] : looks, new Date().toISOString().slice(0, 10), asked);
+  return learn(before, wrong ? [] : looks, day, asked);
 }
 
 /** The version that phones have now, asked as a phone does. A dry run compares with it. */

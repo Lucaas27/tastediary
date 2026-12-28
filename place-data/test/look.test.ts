@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
-import { gzipSync } from "node:zlib";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { looker } from "../src/look.ts";
 import { getOnce, isPublic, NoPage, publicAddressOf, type Answer } from "../src/safe-get.ts";
 
@@ -86,9 +88,11 @@ test("stays out where robots.txt says so, also after a redirect", async () => {
     "https://example.net/robots.txt": no,
     "https://example.edu/robots.txt": { status: 503 },
   });
-  for (const site of ["com", "org", "edu"]) {
+  for (const site of ["com", "org"]) {
     assert.equal((await lookAt(`https://example.${site}/`)).found, "refused");
   }
+  // In trouble as a whole, which is not the same as turning us down.
+  assert.equal((await lookAt("https://example.edu/")).found, "failed");
   assert.ok(!asked.includes("https://example.com/"));
   assert.ok(!asked.includes("https://example.net/page"));
   assert.ok(!asked.includes("https://example.edu/"));
@@ -117,7 +121,7 @@ test("never opens a private network, not even after a redirect", async () => {
     },
     { "inside.example.com": ["10.0.0.7"], "mixed.example.com": ["93.184.216.34", "127.0.0.1"] },
   );
-  assert.equal((await lookAt("https://example.com/")).found, "unsafe");
+  assert.equal((await lookAt("https://example.com/")).found, "failed");
   assert.equal((await lookAt("https://mixed.example.com/")).found, "unsafe");
   assert.equal((await lookAt("https://example.org/")).found, "failed");
   assert.ok(!asked.some((url) => url.includes("inside") || url.includes("169.254")));
@@ -167,6 +171,59 @@ test("tells a name that no longer exists from one that has trouble", async () =>
   assert.equal(await trouble("ENODATA"), "failed");
 });
 
+test("blames a website only for its own name", async () => {
+  const gone = async (host: string) => {
+    if (host === "example.com") return ["93.184.216.34"];
+    throw Object.assign(new Error("gone"), { code: "ENOTFOUND" });
+  };
+  const get = async (): Promise<Answer> => ({ body: "", ...to("https://nobody.example/") });
+  const { lookAt } = looker({ gap: 0, lookUp: gone, get });
+  assert.equal((await lookAt("https://example.com/")).found, "failed");
+  assert.equal((await lookAt("https://nobody.example/")).found, "gone");
+});
+
+test("says when a menu is there but couldn't be opened", async () => {
+  const pages: Pages = { "https://example.com/": `<a href="/menu">Menu</a>` };
+  const look = async (menu: Partial<Answer>) =>
+    web({ ...pages, "https://example.com/menu": menu }).lookAt("https://example.com/");
+  assert.equal((await look({ status: 503 })).isMenuUnsure, true);
+  assert.equal((await look({ status: 404 })).isMenuUnsure, undefined);
+});
+
+test("goes on after a page that breaks our own code", async () => {
+  const { lookAt } = looker({
+    gap: 0,
+    lookUp: async () => ["93.184.216.34"],
+    get: async () => {
+      throw new RangeError("our mistake");
+    },
+  });
+  assert.equal((await lookAt("https://example.com/")).found, "unsure");
+});
+
+test("doesn't keep the pages it has read", async () => {
+  const kept: WeakRef<Answer>[] = [];
+  const looks = looker({
+    gap: 0,
+    lookUp: async () => ["93.184.216.34"],
+    get: async () => {
+      const answer: Answer = { status: 200, headers: {}, body: "Hello" };
+      kept.push(new WeakRef(answer));
+      return answer;
+    },
+  });
+  await looks.lookAt("https://example.com/");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  setFlagsFromString("--expose-gc");
+  (runInNewContext("gc") as () => void)();
+  assert.ok(kept.length > 0);
+  assert.deepEqual(
+    kept.filter((one) => one.deref()),
+    [],
+  );
+  assert.ok(looks);
+});
+
 /** A real server on this computer, to try the real request on. */
 async function serve(t: TestContext, answer: RequestListener) {
   const server = createServer(answer);
@@ -204,4 +261,26 @@ test("doesn't download a file, and fails quietly without an answer", async (t) =
   assert.equal((await getOnce(pdf, "127.0.0.1")).body, "");
   const hangsUp = await serve(t, (request) => request.socket.destroy());
   await assert.rejects(getOnce(hangsUp, "127.0.0.1"), { trouble: "failed" });
+});
+
+test("stops unpacking once it has enough", async (t) => {
+  const packed = brotliCompressSync(Buffer.alloc(300 * 1024 * 1024), {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 1 },
+  });
+  const url = await serve(t, (_request, response) => {
+    response.writeHead(200, { "Content-Type": "text/html", "Content-Encoding": "br" });
+    response.end(packed);
+  });
+  const before = process.memoryUsage().rss;
+  await getOnce(url, "127.0.0.1");
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.ok(process.memoryUsage().rss - before < 100 * 1024 * 1024);
+});
+
+test("survives a packing that doesn't exist", async (t) => {
+  const url = await serve(t, (_request, response) => {
+    response.writeHead(200, { "Content-Type": "text/html", "Content-Encoding": "constructor" });
+    response.end("Hello");
+  });
+  assert.equal((await getOnce(url, "127.0.0.1")).body, "Hello");
 });

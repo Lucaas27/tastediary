@@ -1,8 +1,8 @@
 import { Resolver } from "node:dns/promises";
-import { request as plainRequest } from "node:http";
+import { request as plainRequest, type IncomingMessage } from "node:http";
 import { Agent as SecureAgent, request as secureRequest } from "node:https";
 import { BlockList } from "node:net";
-import type { Readable } from "node:stream";
+import type { Readable, Transform } from "node:stream";
 import { createSecureContext } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { webAddress } from "./links.ts";
@@ -94,7 +94,46 @@ export type Answer = {
  */
 export function getOnce(url: string, address: string): Promise<Answer> {
   return new Promise((resolve, reject) => {
-    const fail = (why: string) => reject(new NoPage("failed", why));
+    let body: Readable | undefined;
+    let isOver = false;
+    /** Stops reading and unpacking at once: a small answer can unpack into gigabytes. */
+    const end = (tell: () => void) => {
+      if (isOver) return;
+      isOver = true;
+      clearTimeout(limit);
+      tell();
+      asked.destroy();
+      body?.destroy();
+    };
+    const fail = (why: string, trouble: Trouble = "failed") =>
+      end(() => reject(new NoPage(trouble, why)));
+
+    const read = (response: IncomingMessage) => {
+      const { statusCode: status = 0, headers } = response;
+      const finish = (text: string) => end(() => resolve({ status, headers, body: text }));
+      const isText = /^\s*(text\/|application\/(xhtml|json|xml))/i.test(
+        headers["content-type"] ?? "text/html",
+      );
+      const isRedirect = status >= 300 && status < 400;
+      if (!isText || isRedirect) return finish("");
+      const chunks: Buffer[] = [];
+      let size = 0;
+      const text = () => new TextDecoder().decode(Buffer.concat(chunks).subarray(0, mostBytes));
+      // Half a page still says that the site works.
+      const stopped = () => (size > 0 ? finish(text()) : fail("broken answer"));
+      response.on("error", stopped);
+      response.on("aborted", stopped);
+      body = unpacked(response, headers["content-encoding"]);
+      body.on("error", stopped);
+      body.on("data", (chunk: Buffer) => {
+        if (isOver) return;
+        chunks.push(chunk);
+        size += chunk.length;
+        if (size >= mostBytes) finish(text());
+      });
+      body.on("end", () => finish(text()));
+    };
+
     const isSecure = url.startsWith("https:");
     const send = isSecure ? secureRequest : plainRequest;
     const asked = send(
@@ -116,55 +155,33 @@ export function getOnce(url: string, address: string): Promise<Answer> {
         timeout: silence,
       },
       (response) => {
-        const { statusCode: status = 0, headers } = response;
-        const finish = (body: string) => {
-          clearTimeout(limit);
-          resolve({ status, headers, body });
-          asked.destroy();
-        };
-        const isText = /^\s*(text\/|application\/(xhtml|json|xml))/i.test(
-          headers["content-type"] ?? "text/html",
-        );
-        const isRedirect = status >= 300 && status < 400;
-        if (!isText || isRedirect) return finish("");
-        const body = unpacked(response, headers["content-encoding"]);
-        const chunks: Buffer[] = [];
-        let size = 0;
-        const text = () => new TextDecoder().decode(Buffer.concat(chunks).subarray(0, mostBytes));
-        body.on("data", (chunk: Buffer) => {
-          chunks.push(chunk);
-          size += chunk.length;
-          if (size >= mostBytes) finish(text());
-        });
-        body.on("end", () => finish(text()));
-        // Half a page still says that the site works.
-        const stopped = () => (size > 0 ? finish(text()) : fail("broken answer"));
-        body.on("error", stopped);
-        response.on("error", stopped);
-        response.on("aborted", stopped);
+        // An error thrown in here would end the whole program.
+        try {
+          read(response);
+        } catch {
+          fail("broken answer");
+        }
       },
     );
-    const limit = setTimeout(() => {
-      fail("too slow");
-      asked.destroy();
-    }, wholeRequest);
-    asked.on("timeout", () => {
-      fail("no answer");
-      asked.destroy();
-    });
+    const limit = setTimeout(() => fail("too slow"), wholeRequest);
+    asked.on("timeout", () => fail("no answer"));
     asked.on("error", (error: NodeJS.ErrnoException) => {
-      clearTimeout(limit);
       const why = error.code ?? "no connection";
-      reject(new NoPage(phonesCope.test(why) ? "refused" : "failed", why));
+      fail(why, phonesCope.test(why) ? "refused" : "failed");
     });
     asked.end();
   });
 }
 
+/** A `Map`, because the name of the packing comes from a stranger. */
+const unpackers = new Map<string, () => Transform>([
+  ["gzip", createGunzip],
+  ["br", createBrotliDecompress],
+  ["deflate", createInflate],
+]);
+
 function unpacked(response: Readable, encoding = ""): Readable {
-  const by = { gzip: createGunzip, br: createBrotliDecompress, deflate: createInflate }[
-    encoding.trim().toLowerCase()
-  ];
+  const by = unpackers.get(encoding.trim().toLowerCase());
   return by ? response.pipe(by()) : response;
 }
 

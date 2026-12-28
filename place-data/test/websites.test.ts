@@ -28,6 +28,9 @@ function after(...looks: (Look | [Look, day: string])[]) {
   return shown({ website: url, phone: "+441610000000" }, memory);
 }
 const phone = "+441610000000";
+const today = "2027-01-29";
+/** What a check that finished writes. */
+const file = (...lines: string[]) => [`{"day":"2027-01-28"}`, ...lines, `{"done":true}`].join("\n");
 
 test("shows a website that works, and its menu", () => {
   assert.deepEqual(after(works), { website: "https://example.com/", menu, phone });
@@ -94,9 +97,30 @@ test("believes only what a check could have found", () => {
     JSON.stringify({ url, found: "works", to: "https://elsewhere.example/", menu: "javascript:x" }),
     `{"url":"${url}","fou`,
   ];
-  assert.deepEqual(readLooks(lines.join("\n"), asked), [{ url, found: "works" }]);
-  const twice = [only("failed"), works].map((look) => JSON.stringify(look)).join("\n");
-  assert.deepEqual(readLooks(twice, asked), [works]);
+  assert.deepEqual(readLooks(file(...lines), asked, today).looks, [{ url, found: "works" }]);
+  const twice = file(JSON.stringify(only("failed")), JSON.stringify(works));
+  assert.deepEqual(readLooks(twice, asked, today), { day: "2027-01-28", looks: [works] });
+});
+
+test("believes only a check that finished, in the last week", () => {
+  const line = JSON.stringify(works);
+  assert.match(readLooks("", asked, today).wrong!, /didn't start/);
+  assert.match(readLooks(`{"day":"2027-01-28"}\n${line}`, asked, today).wrong!, /didn't finish/);
+  for (const day of ["2027-01-10", "2027-02-01", "soon"]) {
+    const old = file(line).replace("2027-01-28", day);
+    assert.match(readLooks(old, asked, today).wrong!, /didn't start/, day);
+  }
+});
+
+test("counts a check only once, however often it is published", () => {
+  const once = learn(emptyMemory(), [only("failed")], "2027-01-28", asked);
+  assert.equal(learn(once, [only("failed")], "2027-01-28", asked)[url]!.isDead, undefined);
+  assert.equal(learn(once, [only("failed")], "2027-01-20", asked)[url]!.isDead, undefined);
+  assert.equal(learn(once, [only("failed")], "2027-02-28", asked)[url]!.isDead, true);
+});
+
+test("keeps a menu that couldn't be opened this time", () => {
+  assert.equal(after(works, { url, found: "works", isMenuUnsure: true }).menu, menu);
 });
 
 test("notices that the check itself went wrong", () => {

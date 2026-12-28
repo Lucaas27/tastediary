@@ -64,3 +64,12 @@ test("copes with a broken page", () => {
   assert.deepEqual(found(`<a href="/menu">Menu<a href="//">x<div`), [`${site}menu`]);
   assert.deepEqual(found(""), []);
 });
+
+test("copes with pages made to break it, quickly", () => {
+  const started = Date.now();
+  const many = JSON.stringify({ menu: Array.from({ length: 250_000 }, () => "a") });
+  found(`<script type="application/ld+json">${many}</script>`);
+  found("<b>".repeat(150_000) + "</i>".repeat(150_000));
+  found(`<a href="/x">${"menu ".repeat(200_000)}`);
+  assert.ok(Date.now() - started < 3000);
+});

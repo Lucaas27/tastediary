@@ -5,7 +5,7 @@ import { hostOf, linksOf, siteOf } from "./links.ts";
 import { looker, realWeb } from "./look.ts";
 import { latestRelease, ukFoodAndDrink } from "./overture.ts";
 import { NoPage } from "./safe-get.ts";
-import type { Look } from "./websites.ts";
+import { firstLine, lastLine, type Look } from "./websites.ts";
 
 // Opens the website of every place and writes what it found, one look on each line. It reads pages that
 // strangers wrote, so it must never run where there is a key. `publish.ts` reads the file later.
@@ -54,6 +54,7 @@ const bySite = Map.groupBy(websites, siteOf);
 console.log(`${places.length} places, ${websites.length} websites on ${bySite.size} sites`);
 
 const file = createWriteStream(options.to);
+file.write(`${firstLine(new Date(started).toISOString().slice(0, 10))}\n`);
 const counts: Record<string, number> = {};
 const reasons: Record<string, number> = {};
 let menus = 0;
@@ -66,13 +67,14 @@ function write(look: Look) {
 
 // First the names, all of them, which is quick. A website that we have no time to open is at least known
 // to exist.
-const { lookAt, addressOf, machineOf } = looker(realWeb);
+const first = looker(realWeb);
+const { addressOf } = first;
 const exists = (host: string) =>
   addressOf(host).then(
     () => true,
     () => false,
   );
-const byMachine = new Map<string, string[]>();
+const machines = new Map<string, string>();
 await each([...bySite], 100, async ([site, urls]) => {
   let machine: string | undefined;
   for (const [host, those] of Map.groupBy(urls, hostOf)) {
@@ -91,10 +93,7 @@ await each([...bySite], 100, async ([site, urls]) => {
       bySite.set(site, left);
     }
   }
-  if (!machine) return;
-  const others = byMachine.get(machine);
-  if (others) others.push(site);
-  else byMachine.set(machine, [site]);
+  if (machine) machines.set(site, machine);
 });
 console.log(`Looked up every name in ${since(started)}`, counts);
 
@@ -105,17 +104,21 @@ const shuffled = <T>(list: T[]) =>
     .map((one) => ({ one, at: Math.random() }))
     .toSorted((a, b) => a.at - b.at)
     .map(({ one }) => one);
-const lanes: string[][] = [];
-for (const [address, sites] of byMachine) {
-  const most = Math.min(8, 2 + Math.floor(sites.length / 100));
-  machineOf(address).most = most;
-  const mine: string[][] = Array.from({ length: Math.min(most, sites.length) }, () => []);
-  for (const [index, site] of shuffled(sites).entries()) mine[index % mine.length]!.push(site);
-  lanes.push(...mine);
+function lanesOf(urls: string[], { machineOf }: typeof first) {
+  const lanes: string[][] = [];
+  const ofMachine = Map.groupBy(Map.groupBy(urls, siteOf), ([site]) => machines.get(site)!);
+  for (const [address, sites] of ofMachine) {
+    const most = Math.min(8, 2 + Math.floor(sites.length / 100));
+    machineOf(address).most = most;
+    const mine: string[][] = Array.from({ length: Math.min(most, sites.length) }, () => []);
+    for (const [index, [, those]] of shuffled(sites).entries()) {
+      mine[index % mine.length]!.push(...those);
+    }
+    lanes.push(...mine);
+  }
+  // The longest first, or the last ones would keep everyone waiting.
+  return shuffled(lanes).toSorted((a, b) => Number(b.length > 50) - Number(a.length > 50));
 }
-// The longest first, or the last ones would keep everyone waiting.
-const work = ([...lane]: string[]) => lane.reduce((sum, site) => sum + bySite.get(site)!.length, 0);
-const inOrder = shuffled(lanes).toSorted((a, b) => Number(work(b) > 50) - Number(work(a) > 50));
 
 const again: string[] = [];
 let unopened = 0;
@@ -123,27 +126,26 @@ let done = 0;
 const reporting = setInterval(() => {
   console.log(`${since(started)}: opened ${done}`, counts, { menus });
 }, minute);
-await each(inOrder, atOnce, async (lane) => {
-  for (const site of lane) {
-    for (const url of bySite.get(site)!) {
-      if (Date.now() > deadline) {
-        unopened++;
-        write({ url, found: "unsure", why: "no time" });
-        continue;
-      }
-      const look = await lookAt(url);
-      done++;
-      if (look.found === "failed") again.push(url);
-      else write(look);
+const toOpen = [...machines.keys()].flatMap((site) => bySite.get(site)!);
+await each(lanesOf(toOpen, first), atOnce, async (lane) => {
+  for (const url of lane) {
+    if (Date.now() > deadline) {
+      unopened++;
+      write({ url, found: "unsure", why: "no time" });
+      continue;
     }
+    const look = await first.lookAt(url);
+    done++;
+    if (look.found === "failed") again.push(url);
+    else write(look);
   }
 });
 
 // Once more for each failure, now that some time has passed.
 console.log(`${since(started)}: trying ${again.length} failures again`);
 const second = looker(realWeb);
-await each([...Map.groupBy(shuffled(again), siteOf).values()], atOnce, async (urls) => {
-  for (const url of urls) {
+await each(lanesOf(again, second), atOnce, async (lane) => {
+  for (const url of lane) {
     write(
       Date.now() > deadline + 15 * minute
         ? { url, found: "unsure", why: "no time" }
@@ -152,7 +154,7 @@ await each([...Map.groupBy(shuffled(again), siteOf).values()], atOnce, async (ur
   }
 });
 clearInterval(reporting);
-file.end();
+file.end(`${lastLine}\n`);
 await finished(file);
 
 const often = Object.entries(reasons)

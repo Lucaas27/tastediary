@@ -54,7 +54,7 @@ jobs:
       - run: npm ci
       - name: Open every website once
         run: npm run check-websites -- --to looks.ndjson --minutes 180
-      # Also after a failure: whatever it found still counts.
+      # Also after a failure, to see what went wrong. The next job only uses a check that finished.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -78,8 +78,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: place-data/package-lock.json
+          # No cache: the job that opens strangers' pages could have put something in it.
+          package-manager-cache: false
       - run: npm ci
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.websites.result != 'skipped'

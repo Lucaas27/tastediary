@@ -66,12 +66,19 @@ export function looker(web: Web) {
     const before = sites.get(site);
     const mine = (async () => {
       if (before) {
-        await before.catch(() => {});
+        await before;
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
       return work();
     })();
-    sites.set(site, mine);
+    // Only that it ended. Keeping each answer would fill the memory with a page of every site.
+    sites.set(
+      site,
+      mine.then(
+        () => {},
+        () => {},
+      ),
+    );
     return mine;
   }
 
@@ -97,7 +104,11 @@ export function looker(web: Web) {
         continue;
       }
       // No rules means that everything is allowed. A server in trouble hasn't said, so we stay out.
-      if (answer.status >= 500 || answer.status === 429) return nothing;
+      if (answer.status === 429) return nothing;
+      if (answer.status >= 500) {
+        if (answer.headers["cf-mitigated"]) return nothing;
+        throw new NoPage("failed", `${answer.status} for robots.txt`);
+      }
       return answer.status === 200 ? readRobots(answer.body) : everything;
     }
     return everything;
@@ -123,17 +134,30 @@ export function looker(web: Web) {
     throw new NoPage("failed", "too many redirects");
   }
 
-  async function menuOf(html: string, url: string) {
+  async function menuOf(html: string, url: string): Promise<Pick<Look, "menu" | "isMenuUnsure">> {
+    let isMenuUnsure = false;
     for (const address of menuLinks(readPage(html, url), url)) {
-      const opened = await open(address).catch(() => undefined);
-      if (!opened || opened.answer.status !== 200) continue;
+      const opened = await open(address).catch((error: unknown) => {
+        if (error instanceof NoPage) return error.trouble;
+        throw error;
+      });
+      if (typeof opened !== "object") {
+        // Turned down or in trouble today. A name that doesn't exist has no menu tomorrow either.
+        if (opened !== "gone" && opened !== "unsafe") isMenuUnsure = true;
+        continue;
+      }
+      const { status } = opened.answer;
+      if (status !== 200) {
+        if (status >= 500 || refusals.has(status)) isMenuUnsure = true;
+        continue;
+      }
       const type = String(opened.answer.headers["content-type"] ?? "text/html");
       if (!/^\s*(text\/html|application\/(xhtml|pdf)|image\/)/i.test(type)) continue;
       // Sites often send an old link to their front page.
       if (isFrontPage(opened.url) || opened.url === url) continue;
-      return address;
+      return { menu: address };
     }
-    return undefined;
+    return isMenuUnsure ? { isMenuUnsure } : {};
   }
 
   async function lookAt(url: string): Promise<Look> {
@@ -143,13 +167,20 @@ export function looker(web: Web) {
       const { status, headers, body } = opened.answer;
       if (refusals.has(status) || headers["cf-mitigated"]) return { url, found: "refused" };
       if (status !== 200) return { url, found: "failed", why: String(status) };
-      const menu = isSameName(url, opened.url) ? await menuOf(body, opened.url) : undefined;
+      const menu = isSameName(url, opened.url) ? await menuOf(body, opened.url) : {};
       const to = samePage(url, opened.url) ? opened.url : undefined;
-      return { url, found: "works", ...(to && to !== url && { to }), ...(menu && { menu }) };
+      return { url, found: "works", ...(to && to !== url && { to }), ...menu };
     } catch (error) {
-      if (!(error instanceof NoPage)) throw error;
+      // A page that breaks our own code must not end the look at all the others.
+      if (!(error instanceof NoPage)) return { url, found: "unsure", why: `our mistake: ${error}` };
       const { trouble, message } = error;
-      return { url, found: trouble, why: message };
+      if (trouble !== "gone" && trouble !== "unsafe") return { url, found: trouble, why: message };
+      // Only a website's own name can end it at once, not one that it leads to.
+      const found = await addressOf(hostOf(url)).then(
+        () => "failed" as const,
+        () => trouble,
+      );
+      return { url, found, why: message };
     }
   }
 

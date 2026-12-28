@@ -56,13 +56,13 @@ A row's tenth value holds up to four links, as `PackedLinks` in `app/src/squares
 
 | What it finds | What happens |
 |---|---|
-| A page | Shown, with its menu if there is one |
-| Its name no longer exists, or leads to a private address | Gone at once |
-| An error or no answer, twice in one run | Stays, until it also fails on another day |
+| A page | Shown, with its menu if there is one. A menu that was there but couldn't be opened stays as it was |
+| Its own name no longer exists, or leads to a private address | Gone at once |
+| An error or no answer, twice in one run, also for its `robots.txt` or for a site it leads to | Stays, until a check on a later day fails too |
 | It turns programs down, or its `robots.txt` says no | Stays, with the last menu we knew |
 | No time to open it | Stays as it was. A new one is shown, because its name exists |
 
-- If more than 45% fail, the check itself is broken. The places then go out with the last good links, and the job fails, so that an issue opens. On the first run there are no links to keep, so nothing is published.
+- If more than 45% fail, or the check didn't come to its end, or it is more than a week old, it counts for nothing. The places then go out with the last good links, and the job fails, so that an issue opens. On the first run there are no links to keep, so nothing is published.
 - It has at most 200 sites open at once, one page at a time on each. From one machine it opens 2 at once, or up to 8 where hundreds of sites share it, as at Wix.
 - `menuLinks` in `place-data/src/menu-link.ts` picks the menu. It leaves out drinks, children's and Christmas menus, bookings, buttons, and other sites unless the link is a PDF called a menu. It opens the menu once to see that it is there. If the website now leads to another name, it saves no menu, because that is often another business.
 - It stops after 180 minutes. It opens websites in a random order, so a run that ends early leaves out different ones each month.
@@ -83,7 +83,7 @@ On 28 December 2026, from one Mac, with 30 sites open at once:
 | Places with a menu | 58 (14%) | 1,687 (16%) |
 | Time | 1.9 minutes | 16.4 minutes |
 
-- **Menus:** of 50 random ones, 47 were right (94%), with the rules nearly as they are now. The other three were a zip file, which is now left out, an empty page and a placeholder. We judged them by their title and words, not by eye. The counts in the table are from slightly looser rules.
+- **Menus:** of 50 random ones, 47 were right (94%), with the rules nearly as they are now. The other three were a zip file, which is now left out, an empty page and a placeholder. We judged them by their title and words, not by eye. The counts in the table are from slightly looser rules: Boston again, with the rules as they are now, gave 43 menus instead of 51. What went were menus for drinks and children, and links to a front page. Expect about as large a fall in Manchester.
 - **All of the UK:** about 199,000 websites. At 200 at once that should take about an hour and a half. It hasn't been tried.
 
 ## Kinds of food

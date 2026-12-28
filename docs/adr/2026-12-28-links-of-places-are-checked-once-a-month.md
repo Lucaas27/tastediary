@@ -6,7 +6,7 @@
 - **A website goes in only once somebody looked at it.** The monthly job opens each one, and looks for a link to a menu on that page. It keeps the link, never the menu.
 - **A website goes when its name no longer exists, or after it fails on two different days.** One that only turns programs down stays.
 - What we know about each website is in `websites.json` in the `places` bucket, beside the versions. Only the job can read it.
-- **The check is a job of its own, on a machine that never gets a key.** The next job reads what it found as if a stranger wrote it, and downloads it outside the folder with our code.
+- **The check is a job of its own, on a machine that never gets a key.** The next job reads what it found as if a stranger wrote it, and downloads it outside the folder with our code. The two share no cache, and a check that didn't finish counts for nothing.
 - If the check fails or runs out of time, the places still go out with the last good links.
 - The check is polite: it follows `robots.txt`, opens one page at a time on each site, with a second between them, and says that it is a program. It doesn't say whose.
 

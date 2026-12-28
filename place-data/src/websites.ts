@@ -16,6 +16,8 @@ export type Look = {
   /** The same page with https, or with or without "www.". */
   to?: string;
   menu?: string;
+  /** There is a link to a menu, but it couldn't be opened this time. */
+  isMenuUnsure?: true;
   /** For the log. */
   why?: string;
 };
@@ -49,15 +51,33 @@ export const remember = (memory: Memory, bucket: Bucket) =>
 /** More than this can't be the websites: something is wrong with the check, or with its network. */
 const mostTrouble = 0.45;
 
+/** The first line of a check says on which day it started, and the last one that it came to its end. */
+export const firstLine = (day: string) => JSON.stringify({ day });
+export const lastLine = JSON.stringify({ done: true });
+
+type Check =
+  | { day: string; looks: Look[]; wrong?: undefined }
+  | { wrong: string; day?: undefined; looks?: undefined };
+
 /** Reads what the check wrote, one look on each line, and leaves out what isn't as it should be. */
-export function readLooks(text: string, asked: Set<string>): Look[] {
+export function readLooks(text: string, asked: Set<string>, today: string): Check {
+  const lines = text.trimEnd().split("\n");
+  const day = dayIn(lines[0]!);
+  const weekAgo = new Date(Date.parse(today) - 7 * 86_400_000).toISOString().slice(0, 10);
+  if (!day || day > today || day < weekAgo) return { wrong: "It didn't start in the last week." };
+  if (lines.at(-1) !== lastLine) return { wrong: "It didn't finish." };
   const looks = new Map<string, Look>();
-  for (const line of text.split("\n")) {
+  for (const line of lines) {
     const look = readLook(line);
     // The last line about a website counts: failures are tried again.
     if (look && asked.has(look.url)) looks.set(look.url, look);
   }
-  return [...looks.values()];
+  return { day, looks: [...looks.values()] };
+}
+
+function dayIn(line: string) {
+  const day = /^\{"day":"(\d{4}-\d\d-\d\d)"\}$/.exec(line)?.[1];
+  return day && !Number.isNaN(Date.parse(day)) ? day : undefined;
 }
 
 function readLook(line: string): Look | undefined {
@@ -67,7 +87,7 @@ function readLook(line: string): Look | undefined {
   } catch {
     return undefined;
   }
-  const { url, found, to, menu } = said ?? {};
+  const { url, found, to, menu, isMenuUnsure } = said ?? {};
   if (typeof url !== "string" || !isFound(found)) return undefined;
   const better = typeof to === "string" ? webAddress(to) : undefined;
   const food = typeof menu === "string" ? webAddress(menu) : undefined;
@@ -76,6 +96,7 @@ function readLook(line: string): Look | undefined {
     found,
     ...(better && samePage(url, better) && { to: better }),
     ...(food && { menu: food }),
+    ...(isMenuUnsure === true && { isMenuUnsure }),
   };
 }
 
@@ -98,10 +119,11 @@ export function learn(memory: Memory, looks: Look[], day: string, asked: Set<str
   return next;
 }
 
-function after(known: Known, { found, to, menu }: Look, day: string): Known {
+function after(known: Known, { found, to, menu, isMenuUnsure }: Look, day: string): Known {
   const { failed, isDead, ...good } = known;
   switch (found) {
     case "works":
+      menu ??= isMenuUnsure && known.menu;
       return { ...(to && { to }), ...(menu && { menu }) };
     case "refused":
       return good;
@@ -111,8 +133,9 @@ function after(known: Known, { found, to, menu }: Look, day: string): Known {
     case "unsafe":
       return { ...known, isDead: true };
     case "failed":
-      // One bad day isn't enough. A website that was dead stays dead until it works.
-      return isDead || (failed && failed !== day)
+      // One bad day isn't enough, and the same check can be published twice. A website that was dead stays
+      // dead until it works.
+      return isDead || (failed && day > failed)
         ? { ...known, isDead: true }
         : { ...good, failed: failed ?? day };
   }

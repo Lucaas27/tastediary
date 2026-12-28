@@ -13,6 +13,11 @@ export type Page = {
 };
 
 const mostLinks = 1500;
+const mostToldMenus = 20;
+// A page can be made to take forever. These are far beyond what an honest one needs.
+const mostOpenTags = 500;
+const mostTime = 500;
+const pieceLength = 16 * 1024;
 
 export function readPage(html: string, from: string): Page {
   const page: Page = { title: "", links: [], toldMenus: [], prices: 0 };
@@ -20,6 +25,7 @@ export function readPage(html: string, from: string): Page {
   let link: { address: string; texts: string[]; label: string } | undefined;
   let inside: "title" | "data" | "code" | undefined;
   let data = "";
+  let openTags = 0;
   const close = () => {
     if (link && page.links.length < mostLinks) {
       const says = tidy(link.texts.join(" ")) || tidy(link.label);
@@ -29,6 +35,7 @@ export function readPage(html: string, from: string): Page {
   };
   const parser = new Parser({
     onopentag(name, attributes) {
+      openTags++;
       if (name === "a") {
         close();
         const address = webAddress(attributes.href, base);
@@ -54,18 +61,36 @@ export function readPage(html: string, from: string): Page {
       }
     },
     onclosetag(name) {
+      openTags--;
       if (name === "a") close();
       else if (name === "script" && inside === "data") {
-        page.toldMenus.push(...menusIn(data).flatMap((text) => webAddress(text, base) ?? []));
+        for (const text of menusIn(data)) {
+          const address = webAddress(text, base);
+          if (address && page.toldMenus.length < mostToldMenus) page.toldMenus.push(address);
+        }
       }
       if (["title", "script", "style", "svg"].includes(name)) inside = undefined;
     },
   });
-  parser.write(html);
+  const started = Date.now();
+  for (const piece of pieces(html)) {
+    parser.write(piece);
+    if (openTags > mostOpenTags || Date.now() - started > mostTime) break;
+  }
   parser.end();
   close();
   page.title = tidy(page.title);
   return page;
+}
+
+/** Cut before a tag, so that no word is cut in two. */
+function* pieces(html: string) {
+  for (let from = 0; from < html.length;) {
+    const next = html.indexOf("<", from + pieceLength);
+    const to = next === -1 ? html.length : next;
+    yield html.slice(from, to);
+    from = to;
+  }
 }
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -74,10 +99,11 @@ const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
 function menusIn(json: string) {
   const found: string[] = [];
   const look = (value: unknown, depth: number) => {
-    if (typeof value !== "object" || value === null || depth > 8 || found.length > 20) return;
+    if (typeof value !== "object" || value === null || depth > 8) return;
     for (const [key, inner] of Object.entries(value)) {
+      if (found.length >= mostToldMenus) return;
       if (key === "hasMenu" || key === "menu") {
-        for (const one of Array.isArray(inner) ? inner : [inner]) {
+        for (const one of Array.isArray(inner) ? inner.slice(0, mostToldMenus) : [inner]) {
           if (typeof one === "string") found.push(one);
           else if (typeof one?.url === "string") found.push(one.url);
         }
