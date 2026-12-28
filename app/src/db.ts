@@ -188,6 +188,10 @@ const migrations = [
       OR (EXISTS (SELECT 1 FROM settings WHERE name = 'surprise-alerts' AND value = 'off')
         AND NOT EXISTS (SELECT 1 FROM settings WHERE name = 'notices')
         AND NOT EXISTS (SELECT 1 FROM account_here));`,
+  // The notification about each month starts on too, but not for someone whose weekly reminder is off. By
+  // now that is whoever the step above turned it off for, or someone who said no to it themselves.
+  `INSERT OR IGNORE INTO settings (name, value) SELECT 'monthly-recap', 'off'
+    WHERE EXISTS (SELECT 1 FROM settings WHERE name = 'weekly-reminder' AND value = 'off');`,
 ];
 
 /** The server takes no visit or place to try that names more. */

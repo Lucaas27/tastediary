@@ -13,6 +13,8 @@ import {
   type Wanted,
 } from "../notices";
 import { useInvited } from "../invitations";
+import { isRecapOn } from "../recap";
+import { turnRecap } from "../recap-alerts";
 import { isReminderOn, readWhen, whenName } from "../reminder";
 import { changeWhen, turnReminder } from "../reminder-alerts";
 import { areAlertsOn, turnAlerts } from "../surprise-alerts";
@@ -39,6 +41,7 @@ export default function NotificationsScreen() {
   const { busy, problem, run } = useWork();
   const [wanted, setWanted] = useState(readWanted);
   const [isReminded, setIsReminded] = useState(isReminderOn);
+  const [hasMonths, setHasMonths] = useState(isRecapOn);
   /** Undefined until the iPhone says. */
   const [allowed, setAllowed] = useState<Allowed>();
 
@@ -81,15 +84,27 @@ export default function NotificationsScreen() {
         setAllowed(await readAllowed());
       }
     });
-  const remind = (on: boolean) => {
-    setIsReminded(on);
-    void turnReminder(on)
-      .then(async () => setAllowed(await readAllowed()))
-      .catch(quietly);
-  };
+  /** For one that this phone sets by itself. */
+  const turned = (work: Promise<void>) =>
+    void work.then(async () => setAllowed(await readAllowed())).catch(quietly);
+  const bySelf = (
+    <SetByPhone
+      isReminded={isReminded}
+      onReminded={(on) => {
+        setIsReminded(on);
+        turned(turnReminder(on));
+      }}
+      hasMonths={hasMonths}
+      onMonths={(on) => {
+        setHasMonths(on);
+        turned(turnRecap(on));
+      }}
+    />
+  );
   // Not while the iPhone is still asking.
   const isWaiting =
-    !busy && (isReminded || (me !== undefined && Object.values(wanted).includes(true)));
+    !busy &&
+    (isReminded || hasMonths || (me !== undefined && Object.values(wanted).includes(true)));
   const isOff = isWaiting && allowed === "no";
   const permission = isOff ? (
     <AreOff />
@@ -106,7 +121,7 @@ export default function NotificationsScreen() {
       <SettingsPage title="Notifications" backTo="/settings">
         <ListsNeedAccount />
         {permission}
-        <WeeklyReminder on={isReminded} onChange={remind} />
+        {bySelf}
         <SurpriseAlerts isSaid={isOff} />
       </SettingsPage>
     );
@@ -131,7 +146,7 @@ export default function NotificationsScreen() {
           />
         ))}
       </SettingsGroup>
-      <WeeklyReminder on={isReminded} onChange={remind} />
+      {bySelf}
       <SurpriseAlerts isSaid={isOff} />
       <Text size={15} colour={colours.muted} style={{ lineHeight: 21 }}>
         Nothing else, and never adverts. They name the person and the list, not what was said. For a
@@ -206,8 +221,18 @@ function Choice({
   );
 }
 
-/** This phone sets it for itself, so it needs no account. */
-function WeeklyReminder({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+/** The weekly reminder and the month. This phone sets them for itself, so they need no account. */
+function SetByPhone({
+  isReminded,
+  onReminded,
+  hasMonths,
+  onMonths,
+}: {
+  isReminded: boolean;
+  onReminded: (on: boolean) => void;
+  hasMonths: boolean;
+  onMonths: (on: boolean) => void;
+}) {
   const [when, setWhen] = useState(readWhen);
   const [isChoosing, setIsChoosing] = useState(false);
   return (
@@ -216,12 +241,18 @@ function WeeklyReminder({ on, onChange }: { on: boolean; onChange: (on: boolean)
         <Choice
           label="Weekly reminder"
           about="Only in a week when you logged nothing"
-          on={on}
-          onChange={onChange}
+          on={isReminded}
+          onChange={onReminded}
         />
-        {on ? (
+        {isReminded ? (
           <ValueRow label="When" value={whenName(when)} onPress={() => setIsChoosing(true)} />
         ) : null}
+        <Choice
+          label="Your month"
+          about="On the 1st, after a month with 3 visits or more"
+          on={hasMonths}
+          onChange={onMonths}
+        />
       </SettingsGroup>
       {isChoosing ? (
         <WhenSheet

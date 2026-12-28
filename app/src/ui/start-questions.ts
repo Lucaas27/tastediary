@@ -6,6 +6,9 @@ import { forgetDraft, readDraft, startOf } from "../draft";
 import { isOpeningShared, useSharedFromOtherApps } from "../from-other-apps";
 import { forgetLastError, takeLastError } from "../last-error";
 import { clearLeftoverPhotos } from "../photos";
+import { readEntries } from "../places";
+import { hasRecap } from "../recap";
+import { useRecapAlert } from "../recap-alerts";
 import { useReminder } from "../reminder-alerts";
 import { asksForRules } from "../rules";
 import { useTheme } from "../theme";
@@ -15,7 +18,7 @@ import { suspensions } from "./suspension";
 // What opens by itself, mostly when the app starts. Something shared from another app goes first, and
 // the rest wait until its screen has closed. They go one at a time, so that nothing piles up, in this
 // order: a version that is too old, the rules, a suspension, what went wrong last time, the visit that
-// was being written, and the question of the weekly reminder, for someone who tapped it.
+// was being written, and what someone tapped: the question of the weekly reminder, or their month.
 
 /** Someone is in the middle of something here, so the next one waits until they are done. */
 const busyScreens =
@@ -53,6 +56,7 @@ export function StartQuestions() {
   // Before the effect below, because someone is waiting for it.
   useSharedFromOtherApps();
   const [isReminderTapped, setIsReminderTapped] = useReminder();
+  const [tappedMonth, setTappedMonth] = useRecapAlert();
   const suspended = useProfile()?.suspended ?? undefined;
   /** What they were told already. After that, their profile says so. */
   const told = useRef(suspended);
@@ -148,7 +152,15 @@ export function StartQuestions() {
 
     if (isReminderTapped) {
       setIsReminderTapped(false);
-      open({ pathname: "/reminder" });
+      return open({ pathname: "/reminder" });
+    }
+
+    if (tappedMonth) {
+      setTappedMonth(undefined);
+      // Its visits may be gone since, and then there is nothing to show.
+      if (hasRecap(readEntries(), tappedMonth)) {
+        open({ pathname: "/month", params: { month: tappedMonth } });
+      }
     }
   }, [
     answer,
@@ -159,7 +171,9 @@ export function StartQuestions() {
     path,
     router,
     setIsReminderTapped,
+    setTappedMonth,
     suspended,
+    tappedMonth,
     wasSignedIn,
   ]);
   return null;

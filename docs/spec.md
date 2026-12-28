@@ -229,11 +229,14 @@ Take someone to dinner without saying where. Hidden until it is switched on.
 
 ### 5. Taste
 
-What your diary says about you. The phone works it out from your own visits, and only you see it.
+What your diary says about you. The phone works it out from your own visits, and only you see it, unless you share the picture of a month.
 
 - It needs five visits. Before that, the page says how many are to go.
 - It opens on the latest year with at least five visits. With visits in more than one year, you can pick another, or all time.
 - **At the top:** the score you give on average, how many visits, and how many places were new to you.
+- **Your month:** the row at the top, "Your December", opens the latest month that is over and had at least three visits. It is there before the fifth visit too, and never on the diary. A quiet month gets nothing, and the one before stays.
+  - Your best visit leads, with its photo and score. Below are how many visits and new places, and up to three facts: a dish you loved, the places that were new to you, and who was with you most, if they were there more than once. What isn't true is left out.
+  - **Share December** first shows a picture: up to four photos, the counts, the best score and its place. It never has the names of people, notes or prices. A place added by hand isn't named in it, because it may be called after someone. The phone makes the picture, and nothing is sent until you choose where.
 - **Dishes you love:** up to three you marked as loved, those you had most often first. How often shows from the second time. A dish you have since rated lower isn't one of them. It is hidden while there are none.
 - **Your habits:** the place you go back to most, the kind of place you go out to most, and who is with you most often. Tap a name to open that person's page.
 - **Your 2026 plates:** a round plate with your best photo for each of the eight places you went to most, bigger the more you went. Its rim shows the kind of place. Places with as many visits go by score. Tap a plate to see the place below. With more than eight, a button opens a page with all of them.
@@ -254,6 +257,7 @@ What your diary says about you. The phone works it out from your own visits, and
   - After three in a row with nothing saved, it stops until the next visit. Choosing another time, or turning it off and on, starts it again too.
   - The phone sets it by itself, with or without an account, and our server hears nothing of it. A visit saved on another phone counts once this one has opened and heard of it.
   - It is there to help you remember, never to make you eat out more: no streaks, no points, and nothing about it in the diary.
+- **Your month** says "Your December is ready" on the 1st at 11 am, only after a month with at least three visits. It has its own switch in Settings, and a tap opens [that month](#5-taste). It names no place, dish or person, because it shows on a locked phone. The phone sets it by itself, with or without an account, and our server hears nothing of it.
 - An account opens with the one that made it, Apple or Google. Using the other one makes a new account. Accounts are never joined by matching email addresses. We don't store your email address.
 - Signing in is offered on first opening and from the profile button, and "Not now" is always there. Without an account the app works as before, but only on that phone, and it says so.
 - Once you're signed in, visits, places to try and photos save to your account by themselves. Logging never waits for a signal: what couldn't be sent is sent later. Signing out warns you if anything is still waiting.

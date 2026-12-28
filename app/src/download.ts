@@ -38,16 +38,19 @@ export function photosNotHere() {
 }
 
 /** Puts the whole diary in one file, and opens the share sheet with it. */
-export async function shareDiary() {
+export const shareDiary = () => shareFile(`TasteDiary ${today()}.zip`, writeDiary);
+
+/** Opens the share sheet with a file that `write` makes, and deletes the file once it isn't needed. */
+export async function shareFile(name: string, write: (file: File) => Promise<void>) {
   clearTimeout(clearing);
   clearDownload();
-  const zip = new File(Paths.cache, downloadFolder, `TasteDiary ${today()}.zip`);
+  const file = new File(Paths.cache, downloadFolder, name);
   let isShared = false;
   try {
-    await writeDiary(zip);
+    await write(file);
     // Signing out meanwhile took it away with the diary.
-    if (!zip.exists) return;
-    const { action } = await Share.share({ url: zip.uri });
+    if (!file.exists) return;
+    const { action } = await Share.share({ url: file.uri });
     isShared = action === Share.sharedAction;
   } finally {
     if (isShared) clearing = setTimeout(clearDownload, keptFor);

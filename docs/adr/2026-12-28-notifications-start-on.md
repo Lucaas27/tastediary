@@ -4,9 +4,10 @@
 
 - Every kind of notification counts as on for whoever never chose. Whoever chose keeps exactly that, also when all are off. If what the phone kept is damaged, all are off, because it may have held a no. Lucas chose this.
 - The iPhone asks for permission only once ever, so the app waits for a reason. The first is a saved visit: it asks once whatever shows about that visit is closed, with an account or without. From then on there is a diary to remind them of. Someone who already had visits, and was never asked, is asked after the next one. Lucas chose this too, later the same day.
-- It also asks right after someone shares for the first time: they said yes to a table or a list, invited someone, or asked someone. That is for whoever turned the weekly reminder off, or shares before logging anything.
+- It also asks right after someone shares for the first time: they said yes to a table or a list, invited someone, or asked someone. That is for whoever turned the weekly reminder and their month off, or shares before logging anything.
 - It also asks when someone opens "Your table" with somebody at it, or a list with other people in it. That reaches people who shared before they had this version. An accepted list invitation leads to that same page.
 - **The weekly reminder** starts on as well, with a switch of its own and no message about it in the diary. For someone who had turned every notification off before it existed, it starts off. So it does if what they chose is damaged, or if they had no account and had turned off surprise dinners, the only switch they could see.
+- **The notification about each month** starts on in the same way, with its own switch, and off for whoever the weekly reminder started off for. The iPhone's question after a saved visit is for either of the two, so it is asked unless both are off.
 - It never asks at the first start or at sign-in, nor over a sheet of ours or the iPhone's own share sheet. `whenNoSheet` in `app/src/ui/sheet.tsx` waits until they are closed.
 - After a no, the app never asks again. The page in Settings then says that the iPhone keeps them off, with a button to its settings. Before the question, the page says that the iPhone hasn't asked, with a button to do it now.
 - Nothing about notifications reaches our server before the iPhone allows them. A choice made before that stays on the phone.

@@ -62,6 +62,9 @@ jest.mock("expo-web-browser", () => ({
   dismissBrowser: jest.fn(async () => ({ type: "dismiss" })),
 }));
 
+// Only a phone can take a picture of what it shows.
+jest.mock("react-native-view-shot", () => ({ captureRef: jest.fn(), releaseCapture: jest.fn() }));
+
 // Until a test says otherwise, no other app has shared anything.
 jest.mock("expo-sharing", () => ({
   getSharedPayloads: jest.fn(() => []),
