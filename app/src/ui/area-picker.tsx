@@ -68,7 +68,7 @@ function Picker({ start, onArea, onPlace, onClose }: Props) {
   const [showCredits, setShowCredits] = useState(false);
   const { colours, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const saved = [...usePlaces(), ...useWants()];
   const pinned = saved.filter(hasPosition).filter((place) => !kind || place.kind === kind);
   const around = useOthers(bounds, kind);
@@ -101,15 +101,19 @@ function Picker({ start, onArea, onPlace, onClose }: Props) {
           <Text accessibilityRole="header" weight={700} size={24}>
             Find it on the map
           </Text>
-          <Text accessibilityLiveRegion="polite" size={15} colour={colours.muted}>
-            {failed
-              ? "You can still search the list."
-              : hint(around.state, others.length > 0, kind)}
-          </Text>
+          {/* With large text, a small iPhone needs this room for the chosen place. */}
+          {chosen && fontScale > 1.5 ? null : (
+            <Text accessibilityLiveRegion="polite" size={15} colour={colours.muted}>
+              {failed
+                ? "You can still search the list."
+                : hint(around.state, others.length > 0, kind)}
+            </Text>
+          )}
         </View>
         <RoundButton label="Close the map" icon={X} onPress={onClose} />
       </View>
-      <View style={{ flex: 1 }}>
+      {/* Never lower than its own buttons, which would cover the chosen place. */}
+      <View style={{ flex: 1, minHeight: 170 }}>
         <PlacesMap
           places={pinned}
           inView={bounds ? pinned.filter((place) => isWithin(place, bounds)) : pinned}
@@ -160,7 +164,8 @@ function Picker({ start, onArea, onPlace, onClose }: Props) {
           <>
             {/* Scrolls when the text is large, so that the map and both buttons keep their room. */}
             <ScrollView
-              style={{ flexGrow: 0, maxHeight: height * 0.3 }}
+              key={"id" in chosen ? chosen.id : chosen.overtureId}
+              style={{ flexGrow: 0, flexShrink: 1, maxHeight: height * 0.3 }}
               contentContainerStyle={{ gap: 12 }}
             >
               <View accessibilityLiveRegion="polite" style={styles.chosen}>
@@ -239,6 +244,6 @@ function hint(around: Around, hasOthers: boolean, kind: Kind | undefined) {
 const styles = StyleSheet.create({
   header: { flexDirection: "row", gap: 12, paddingHorizontal: 20, paddingBottom: 14 },
   search: { position: "absolute", top: 12, left: 16 },
-  foot: { paddingHorizontal: 20, paddingTop: 14, gap: 12 },
+  foot: { flexShrink: 1, paddingHorizontal: 20, paddingTop: 14, gap: 12 },
   chosen: { flexDirection: "row", alignItems: "center", gap: 14 },
 });
