@@ -1,7 +1,7 @@
 import type { CameraRef } from "@maplibre/maplibre-react-native";
 import { Search, X } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { Modal, StatusBar, StyleSheet, View } from "react-native";
+import { Modal, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Area } from "../areas";
 import {
@@ -24,6 +24,7 @@ import { KindFilter } from "./kind-filter";
 import { MapSearch } from "./map-search";
 import { moveTime } from "./motion";
 import { type Around, useOthers } from "./others-around";
+import { PlaceLinks } from "./place-links";
 import { hasPosition, isWithin, type Pinned, PlacesMap } from "./places-map";
 import { ScoreCup } from "./score-cup";
 import { Text } from "./text";
@@ -67,6 +68,7 @@ function Picker({ start, onArea, onPlace, onClose }: Props) {
   const [showCredits, setShowCredits] = useState(false);
   const { colours, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height, fontScale } = useWindowDimensions();
   const saved = [...usePlaces(), ...useWants()];
   const pinned = saved.filter(hasPosition).filter((place) => !kind || place.kind === kind);
   const around = useOthers(bounds, kind);
@@ -99,15 +101,19 @@ function Picker({ start, onArea, onPlace, onClose }: Props) {
           <Text accessibilityRole="header" weight={700} size={24}>
             Find it on the map
           </Text>
-          <Text accessibilityLiveRegion="polite" size={15} colour={colours.muted}>
-            {failed
-              ? "You can still search the list."
-              : hint(around.state, others.length > 0, kind)}
-          </Text>
+          {/* With large text, a small iPhone needs this room for the chosen place. */}
+          {chosen && fontScale > 1.5 ? null : (
+            <Text accessibilityLiveRegion="polite" size={15} colour={colours.muted}>
+              {failed
+                ? "You can still search the list."
+                : hint(around.state, others.length > 0, kind)}
+            </Text>
+          )}
         </View>
         <RoundButton label="Close the map" icon={X} onPress={onClose} />
       </View>
-      <View style={{ flex: 1 }}>
+      {/* Never lower than its own buttons, which would cover the chosen place. */}
+      <View style={{ flex: 1, minHeight: 170 }}>
         <PlacesMap
           places={pinned}
           inView={bounds ? pinned.filter((place) => isWithin(place, bounds)) : pinned}
@@ -156,21 +162,29 @@ function Picker({ start, onArea, onPlace, onClose }: Props) {
       <View style={[styles.foot, { paddingBottom: insets.bottom + 8 }]}>
         {chosen ? (
           <>
-            <View accessibilityLiveRegion="polite" style={styles.chosen}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text weight={600} size={20}>
-                  {chosen.name}
-                </Text>
-                <Text size={15} colour={colours.muted}>
-                  {[chosen.kind, chosen.address].filter(Boolean).join(", ")}
-                </Text>
+            {/* Scrolls when the text is large, so that the map and both buttons keep their room. */}
+            <ScrollView
+              key={"id" in chosen ? chosen.id : chosen.overtureId}
+              style={{ flexGrow: 0, flexShrink: 1, maxHeight: height * 0.3 }}
+              contentContainerStyle={{ gap: 12 }}
+            >
+              <View accessibilityLiveRegion="polite" style={styles.chosen}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text weight={600} size={20}>
+                    {chosen.name}
+                  </Text>
+                  <Text size={15} colour={colours.muted}>
+                    {[chosen.kind, chosen.address].filter(Boolean).join(", ")}
+                  </Text>
+                </View>
+                {!("id" in chosen) ? null : "score" in chosen ? (
+                  <ScoreCup score={chosen.score} size={44} />
+                ) : (
+                  <WantMark size={40} />
+                )}
               </View>
-              {!("id" in chosen) ? null : "score" in chosen ? (
-                <ScoreCup score={chosen.score} size={44} />
-              ) : (
-                <WantMark size={40} />
-              )}
-            </View>
+              <PlaceLinks place={chosen} isShort />
+            </ScrollView>
             <Button label="Choose this place" onPress={() => pick(chosen)} />
           </>
         ) : null}
@@ -230,6 +244,6 @@ function hint(around: Around, hasOthers: boolean, kind: Kind | undefined) {
 const styles = StyleSheet.create({
   header: { flexDirection: "row", gap: 12, paddingHorizontal: 20, paddingBottom: 14 },
   search: { position: "absolute", top: 12, left: 16 },
-  foot: { paddingHorizontal: 20, paddingTop: 14, gap: 12 },
+  foot: { flexShrink: 1, paddingHorizontal: 20, paddingTop: 14, gap: 12 },
   chosen: { flexDirection: "row", alignItems: "center", gap: 14 },
 });

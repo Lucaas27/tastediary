@@ -7,6 +7,7 @@ import type { UkPlace } from "../uk-places";
 import { Button } from "./button";
 import type { Around } from "./others-around";
 import { openInMaps } from "./place-actions";
+import { PlaceLinks } from "./place-links";
 import type { Pinned } from "./places-map";
 import { Text } from "./text";
 
@@ -126,6 +127,8 @@ function ChosenPlace({ place }: { place: Pinned | UkPlace }) {
           {[place.kind, place.address].filter(Boolean).join(", ")}
         </Text>
       </View>
+      {/* Before the other buttons, or a small iPhone would hide them below its edge. */}
+      <PlaceLinks place={place} isShort />
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 }}>
         {"id" in place ? (
           <Button

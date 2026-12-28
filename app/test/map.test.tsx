@@ -356,6 +356,108 @@ describe("places that aren't on your lists", () => {
   });
 });
 
+describe("what a chosen place's own links open", () => {
+  const spot = { longitude: -3.19, latitude: 55.95 };
+  const everything = ["example.com", "/menu.pdf", "1610000000", "@example"];
+  const all = ["Menu", "Website", "Call", "Instagram"];
+  const row = (name: string, links?: unknown) =>
+    [
+      `made-up-${name}`,
+      name,
+      "Coffee",
+      `${name} St`,
+      spot.longitude,
+      spot.latitude,
+      0.9,
+      null,
+      null,
+      links,
+    ] as PlaceRow;
+  const links = () =>
+    screen
+      .queryAllByRole("link", { name: /leaves the app/ })
+      .map((link) => String(link.props.accessibilityLabel).split(",")[0]);
+  const here = (name: string) => place(name, spot.longitude, spot.latitude);
+  const tapOther = (name: string) =>
+    fireEvent(screen.getByTestId("source-others"), "press", {
+      nativeEvent: { features: [{ properties: { overtureId: `made-up-${name}` } }] },
+    });
+  const zoomIn = () => showArea(-3.2, 55.94, -3.18, 55.96);
+
+  let places: PlaceRow[];
+  let days = 0;
+  let arrive: () => void;
+  /** Until it is called, the square is on its way. */
+  let signal: Promise<void>;
+  beforeEach(() => {
+    places = [row("Crumb", everything), row("Plain")];
+    signal = Promise.resolve();
+    // Each test has a new version of the files, on another day.
+    const now = Date.now() + ++days * 48 * 60 * 60 * 1000;
+    jest.spyOn(Date, "now").mockReturnValue(now);
+    jest.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const isCurrent = String(url).endsWith("/current");
+      if (!isCurrent) await signal;
+      const isHere = String(url).endsWith(`/${squareAt(spot)}`);
+      const answer = isCurrent ? { version: `links-${days}` } : { places: isHere ? places : [] };
+      return { ok: true, json: async () => JSON.parse(JSON.stringify(answer)) } as Response;
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("shows for a place that isn't in the diary, and nothing for one without any", async () => {
+    await openMap();
+    await zoomIn();
+    await act(async () => undefined);
+    await tapOther("Crumb");
+    expect(links()).toEqual(all);
+    await tapOther("Plain");
+    expect(screen.getByRole("button", { name: "Log a visit here" })).toBeOnTheScreen();
+    expect(links()).toEqual([]);
+  });
+
+  it.each([
+    ["a place in the diary", () => void saveVisit({ place: here("Crumb"), score: 9 })],
+    ["a place to try", () => void saveWant(here("Crumb"))],
+  ])("shows for %s, as soon as its square arrives", async (_kind, save) => {
+    save();
+    signal = new Promise((resolve) => {
+      arrive = resolve;
+    });
+    // What the phone has from the test before is old, and this place had no links then.
+    places = [row("Crumb")];
+    arrive();
+    await openMap();
+    await zoomIn();
+    await act(async () => undefined);
+    expect(links()).toEqual([]);
+
+    days++;
+    // The router's tests have a clock of their own from here on.
+    jest.setSystemTime(Date.now() + 48 * 60 * 60 * 1000);
+    places = [row("Crumb", everything)];
+    signal = new Promise((resolve) => {
+      arrive = resolve;
+    });
+    await showArea(-3.201, 55.94, -3.181, 55.96);
+    expect(links()).toEqual([]);
+    await act(async () => arrive());
+    await waitFor(() => expect(links()).toEqual(all));
+  });
+
+  it("shows on the map that a place is chosen from", async () => {
+    await renderRouter("./src/app", { initialUrl: "/log" });
+    await press("Change area");
+    await fireEvent(screen.getByTestId("map"), "onRegionDidChange", {
+      nativeEvent: { bounds: [-3.2, 55.94, -3.18, 55.96], center: [-3.19, 55.95] },
+    });
+    await act(async () => undefined);
+    await tapOther("Crumb");
+    expect(screen.getByRole("button", { name: "Choose this place" })).toBeOnTheScreen();
+    expect(links()).toEqual(all);
+  });
+});
+
 it("has no button to go to you when location isn't allowed", async () => {
   await openMap();
   expect(screen.queryByRole("button", { name: "Go to my location" })).toBeNull();
