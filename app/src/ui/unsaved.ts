@@ -10,7 +10,13 @@ import { useConfirm } from "./confirm";
  */
 export function useAskBeforeClosing(
   hasWork: boolean,
-  { title, text, onThrow }: { title: string; text: string; onThrow?: () => void },
+  {
+    title,
+    text,
+    action = "Discard",
+    keep = "Keep editing",
+    onThrow,
+  }: { title: string; text: string; action?: string; keep?: string; onThrow?: () => void },
 ) {
   const confirm = useConfirm();
   const [isLeaving, setIsLeaving] = useState(false);
@@ -18,13 +24,13 @@ export function useAskBeforeClosing(
     confirm(
       title,
       text,
-      "Discard",
+      action,
       () => {
         onThrow?.();
         setIsLeaving(true);
         repeat();
       },
-      "Keep editing",
+      keep,
     ),
   );
   return () => {

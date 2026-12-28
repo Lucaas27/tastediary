@@ -31,6 +31,7 @@ import { useHaving } from "../../having";
 import { useVisitLine } from "../../people";
 import { type Nearby, useNearbyWants } from "../../nearby";
 import { onPicture, useTheme } from "../../theme";
+import { ChoosePastMeals } from "../../ui/choose-past-meals";
 import { DiaryMap } from "../../ui/diary-map";
 import { Button, RoundButton } from "../../ui/button";
 import { EntryRow } from "../../ui/entry-row";
@@ -335,9 +336,7 @@ function Diary({
               Heard about somewhere good? Add it here so you don’t forget.
             </Text>
           ) : latest ? undefined : (
-            <Text colour={colours.muted} style={styles.empty}>
-              Log that visit and it starts your diary.
-            </Text>
+            <ChoosePastMeals />
           )
         }
       />

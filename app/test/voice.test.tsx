@@ -477,6 +477,135 @@ describe("speaking on the form", () => {
   });
 });
 
+describe("one of several past meals", () => {
+  /** Opens two meals from two days, both near the places here, on the first step of the first. */
+  const openMeals = async () => {
+    await openLog();
+    await screen.findByText("Kiln House");
+    const assets = ["2025:12:12", "2025:03:02"].map((day, index) => {
+      const file = new File(Paths.cache, "ImagePicker", `voice-meal-${index}.heic`);
+      file.create({ intermediates: true, overwrite: true });
+      const exif = {
+        DateTimeOriginal: `${day} 19:42:10`,
+        GPSLatitude: here.latitude,
+        GPSLatitudeRef: "N",
+        GPSLongitude: Math.abs(here.longitude),
+        GPSLongitudeRef: here.longitude < 0 ? "W" : "E",
+      };
+      return { uri: file.uri, width: 4000, height: 3000, exif };
+    });
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
+      canceled: false,
+      assets,
+    });
+    await press("From photos");
+    await screen.findByLabelText("Meal 1 of 2");
+    await screen.findByText("Places near your photos");
+  };
+
+  it("has no microphone beside the photos, and one on the form that fills in only that meal", async () => {
+    read = () => Response.json({ ...answer, score: 9, note: "ask for the corner table" });
+    await openMeals();
+    isGone(/Say it instead/);
+    await press(/^Kiln House/);
+    await speak("A nine. Ask for the corner table");
+    await waitFor(() => expect(note()).toBe("Ask for the corner table"));
+    // The only name that goes along is that of the place they chose.
+    expect(sent().map(({ body }) => (body as { places: string[] }).places)).toEqual([
+      ["Kiln House"],
+    ]);
+    expect(JSON.stringify(sent())).not.toContain(String(here.latitude));
+    expect(readRecords().visits).toEqual([]);
+    await press("Save and next");
+    await screen.findByLabelText("Meal 2 of 2");
+    await press(/^Momo Shack/);
+    expect(note()).toBe("");
+    expect(await button("Pick a score to save")).toBeOnTheScreen();
+    expect(readRecords().visits).toEqual([
+      expect.objectContaining({ score: 9, visitedOn: "2025-12-12" }),
+    ]);
+  });
+
+  it("stops listening when the meal is skipped, and drops an answer that comes later", async () => {
+    let reply: (response: Response) => void = () => undefined;
+    read = () =>
+      new Promise((resolve) => {
+        reply = resolve;
+      });
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    await openMeals();
+    await press(/^Kiln House/);
+    await speak("Lovely, a nine");
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    mockListener.cancelAsync.mockClear();
+    await press("Skip this meal");
+    // What they said counts as something written.
+    expect(alert.mock.lastCall?.[0]).toBe("Skip this meal?");
+    await act(async () =>
+      alert.mock.lastCall?.[2]?.find(({ text }) => text === "Skip")?.onPress?.(),
+    );
+    await screen.findByLabelText("Meal 2 of 2");
+    expect(mockListener.cancelAsync).toHaveBeenCalled();
+    await act(async () => reply(Response.json({ ...answer, score: 9, note: "too late" })));
+    await press(/^Momo Shack/);
+    expect(note()).toBe("");
+    expect(await button("Pick a score to save")).toBeOnTheScreen();
+  });
+
+  describe("while it listens", () => {
+    /** Ends listening with a tap elsewhere, because the panel covers the buttons. */
+    const listenAndTapElsewhere = async () => {
+      await openMeals();
+      await press(/^Kiln House/);
+      await press("7");
+      await press("Add or change by voice");
+      await screen.findByText(panelWords.listening);
+      await fireEvent.press(screen.getByTestId("stop-listening", { includeHiddenElements: true }));
+      expect(mockListener.stopAsync).toHaveBeenCalled();
+      await press("Cancel");
+      mockListener.cancelAsync.mockClear();
+    };
+
+    it("lets go of the microphone when the meal is saved", async () => {
+      await listenAndTapElsewhere();
+      await press("Save and next");
+      await screen.findByLabelText("Meal 2 of 2");
+      expect(mockListener.cancelAsync).toHaveBeenCalled();
+      expect(sent()).toEqual([]);
+    });
+
+    it("lets go of it when they stop halfway", async () => {
+      const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+      await listenAndTapElsewhere();
+      await press("Close");
+      await act(async () =>
+        alert.mock.lastCall?.[2]?.find(({ text }) => text === "Stop")?.onPress?.(),
+      );
+      await waitFor(() => expect(mockListener.cancelAsync).toHaveBeenCalled());
+      expect(screen.queryByLabelText("Meal 1 of 2")).toBeNull();
+      expect(sent()).toEqual([]);
+    });
+  });
+
+  it("learns from a dish that was corrected", async () => {
+    read = () =>
+      Response.json({ ...answer, score: 8, dishes: [{ name: "bheri", rating: "loved" }] });
+    await openMeals();
+    await press(/^Kiln House/);
+    await speak("The bheri was gorgeous, an eight");
+    await button("Bheri, Loved it");
+    await press("Remove Bheri");
+    await press("Add a dish");
+    await fireEvent.changeText(screen.getByLabelText("Dish"), "Bhindi");
+    await press("Add “Bhindi”");
+    await press("Loved it");
+    await press("Done");
+    await press("Save and next");
+    await screen.findByLabelText("Meal 2 of 2");
+    expect(readLearned()).toEqual([{ heard: "Bheri", meant: "Bhindi", isSure: false }]);
+  });
+});
+
 describe("learning from corrections", () => {
   const curry = (...dishes: { name: string; rating: string | null }[]) => {
     read = () => Response.json({ ...answer, score: 8, dishes });

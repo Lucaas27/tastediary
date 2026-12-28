@@ -174,7 +174,7 @@ export function PlaceSearch({
 
       {near ? (
         <View style={styles.area}>
-          <Text size={15} colour={colours.muted} style={{ flex: 1 }}>
+          <Text size={15} colour={colours.muted} style={styles.areaName}>
             {waiting ? "Or choose where to look" : `Places ${near}`}
           </Text>
           {location === "on" && area.around !== "you" ? (
@@ -373,7 +373,9 @@ export function TextButton({
 
 const styles = StyleSheet.create({
   card: { padding: 18, gap: 14, borderRadius: 24 },
-  area: { flexDirection: "row", alignItems: "center", gap: 16 },
+  area: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16 },
+  // With large text, the buttons go to a line of their own instead of squeezing the words out.
+  areaName: { flex: 1, minWidth: "45%" },
   option: {
     minHeight: 56,
     paddingVertical: 6,
