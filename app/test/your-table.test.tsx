@@ -16,6 +16,7 @@ let answers: Record<string, () => Response>;
 let asked: { method: string; path: string; body: unknown }[];
 let sharing: Record<string, unknown>;
 let topThree: boolean | null | undefined;
+let topThreeChosen: boolean | undefined;
 const done = () => new Response(null, { status: 204 });
 const both = { meals: { mine: true, theirs: true }, agreement: "key" };
 const someone = (id: string, name: string, more: object = {}) => ({
@@ -65,8 +66,16 @@ beforeEach(() => {
   reloadPlaces();
   asked = [];
   topThree = true;
+  topThreeChosen = true;
   sharing = { people: [], requests: [], asked: [], links: 0, hidden: [] };
-  const profile = () => ({ id: "alex", name: "Alex", photo: null, signIns: ["apple"], topThree });
+  const profile = () => ({
+    id: "alex",
+    name: "Alex",
+    photo: null,
+    signIns: ["apple"],
+    topThree,
+    topThreeChosen,
+  });
   answers = {
     "POST /sign-in/code": () => Response.json({ code: "one-time" }),
     "POST /sign-in": () => Response.json({ key: "secret-key", profile: profile() }),
@@ -284,23 +293,56 @@ describe("someone's top three", () => {
     expect(screen.queryByText(/^Top/)).toBeNull();
   });
 
-  it("asks before yours show, once", async () => {
-    topThree = null;
+  const note = "Your table can see your top three places";
+  const switchIn = async () => {
+    await open("/settings");
+    return screen.findByLabelText("Show my top three places");
+  };
+
+  it("says once that yours show, to someone with a table who never chose", async () => {
+    topThreeChosen = false;
+    sharing.people = [{ ...ana, ...both }];
     await signedIn();
     await open("/profile");
-    expect(
-      await screen.findByRole("header", { name: "Show your top three places?" }),
-    ).toBeOnTheScreen();
-    await press("Keep them private");
-    await waitFor(() => expect(screen.queryByText("Show your top three places?")).toBeNull());
-    expect(sent("PUT", "/me/top-three")).toEqual([{ shown: false }]);
-    await open("/settings");
-    const settings = await screen.findByLabelText("Show my top three places");
-    expect(settings.props.value).toBe(false);
-    await fireEvent(settings, "valueChange", true);
+    expect(await screen.findByRole("header", { name: note })).toBeOnTheScreen();
+    await press("Got it");
+    await waitFor(() => expect(screen.queryByText(note)).toBeNull());
+    expect(sent("PUT", "/me/top-three")).toEqual([{ told: true }]);
+    const settings = await switchIn();
+    expect(settings.props.value).toBe(true);
+    expect(screen.getByText("On your profile, for people at your table.")).toBeOnTheScreen();
+    await fireEvent(settings, "valueChange", false);
     await waitFor(() =>
-      expect(sent("PUT", "/me/top-three")).toEqual([{ shown: false }, { shown: true }]),
+      expect(sent("PUT", "/me/top-three")).toEqual([{ told: true }, { shown: false }]),
     );
+  });
+
+  it.each([
+    ["in a list with others, but alone at the table", []],
+    ["with someone who shares only scores", [ana]],
+    [
+      "with someone who hasn't said yes to a table",
+      [{ ...ana, meals: { mine: true, theirs: false } }],
+    ],
+  ])("says nothing of it to someone %s", async (_, atTable) => {
+    topThreeChosen = false;
+    sharing.people = atTable;
+    await signedIn();
+    await open("/profile");
+    await waitFor(() => expect(sent("GET", "/sharing")).not.toHaveLength(0));
+    await screen.findByRole("header", { name: "Your table" });
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it("counts what an older app kept as on, without a note until the server answers", async () => {
+    topThree = null;
+    topThreeChosen = undefined;
+    sharing.people = [{ ...ana, ...both }];
+    await signedIn();
+    await open("/profile");
+    await screen.findByRole("header", { name: "Your table" });
+    expect(screen.queryByText(note)).toBeNull();
+    expect((await switchIn()).props.value).toBe(true);
   });
 
   it("says beside the switch that a change wasn't saved, and goes back", async () => {
@@ -318,11 +360,13 @@ describe("someone's top three", () => {
 
   it("offers nothing that an older server doesn't know", async () => {
     topThree = undefined;
+    topThreeChosen = undefined;
+    sharing.people = [{ ...ana, ...both }];
     sharing.requests = [someone("tom", "Tom", { meals: true })];
     await signedIn();
     await open("/profile");
     await screen.findByRole("header", { name: "Your table" });
-    expect(screen.queryByText("Show your top three places?")).toBeNull();
+    expect(screen.queryByText(note)).toBeNull();
     await open("/settings");
     await screen.findByLabelText("Dark mode");
     expect(screen.queryByLabelText("Show my top three places")).toBeNull();
@@ -332,10 +376,9 @@ describe("someone's top three", () => {
   });
 
   it.each([
-    [null, [{ shown: true }]],
-    [false, []],
-    [true, []],
-  ])("is named before you agree, and a yes keeps a choice of %s", async (choice, changes) => {
+    [true, "Each other’s top three places. You can turn yours off in Settings"],
+    [false, "Each other’s top three places, if they’re on. You turned yours off in Settings"],
+  ])("is named before you agree, and a yes keeps a choice of %s", async (choice, words) => {
     topThree = choice;
     sharing.requests = [someone("tom", "Tom", { meals: true })];
     answers["POST /sharing/requests/tom/yes"] = () => {
@@ -345,10 +388,18 @@ describe("someone's top three", () => {
     };
     await signedIn();
     await open("/together?from=tom");
-    expect(await screen.findByText(/^Each other’s top three places/)).toBeOnTheScreen();
+    expect(await screen.findByText(words)).toBeOnTheScreen();
     await press("Share a table with Tom");
     await waitFor(() => expect(screen).toHavePathname("/with"));
-    expect(sent("PUT", "/me/top-three")).toEqual(changes);
+    expect(sent("PUT", "/me/top-three")).toEqual([]);
+  });
+
+  it("isn't named to someone who is asked for only scores", async () => {
+    sharing.requests = [someone("tom", "Tom")];
+    await signedIn();
+    await open("/together?from=tom");
+    await screen.findByRole("button", { name: "Share scores with Tom" });
+    expect(screen.queryByText(/top three/)).toBeNull();
   });
 });
 

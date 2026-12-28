@@ -243,7 +243,7 @@ People who share scores can agree to share meals too. The server's part is `serv
 
 ## Three best places
 
-`GET /people/:person/top-three` gives the three places someone scored highest, to the people they share something with. `maySeeTopThree` in `server/src/top-three.ts` is the one rule, and the answer is the same empty one whatever the reason. `people.top_three` is null until the app has told someone, and then nobody sees theirs. The app never saves the answer. See [the decision](adr/2026-12-28-three-best-places-on-a-profile.md).
+`GET /people/:person/top-three` gives the three places someone scored highest, to the people at their table. `maySeeTopThree` in `server/src/top-three.ts` is the one rule, and the answer is the same empty one whatever the reason. `people.top_three` is null for someone who never chose, which counts as on. `GET /me` says so in `topThree`, and in `topThreeChosen` whether the app still has to tell them. The app never saves the answer. See [the decision](adr/2026-12-28-three-best-places-on-a-profile.md).
 
 ## Surprise dinners
 

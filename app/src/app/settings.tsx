@@ -136,7 +136,7 @@ export default function SettingsScreen() {
             </View>
           ) : null}
           {profile && profile.topThree !== undefined ? (
-            <TopThreeRow isOn={profile.topThree === true} />
+            <TopThreeRow isOn={profile.topThree !== false} />
           ) : null}
           {canOrder || taste ? (
             <Row label={eachTimeWords.taste} onPress={() => router.push("/my-taste")}>
@@ -370,8 +370,7 @@ function TopThreeRow({ isOn }: { isOn: boolean }) {
       <View style={{ flexShrink: 1, gap: 2 }}>
         <Text weight={500}>Show my top three places</Text>
         <Text size={14} colour={colours.muted} style={{ lineHeight: 20 }}>
-          On your profile, for people at your table, in a list with you, or who you share scores
-          with.
+          On your profile, for people at your table.
         </Text>
         {problem ? (
           <Text accessibilityRole="alert" weight={600} size={14} style={{ lineHeight: 20 }}>

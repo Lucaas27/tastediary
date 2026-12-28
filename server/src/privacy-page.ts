@@ -61,7 +61,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 <div class="short">
 <ul>
-<li>Your diary is private unless you put a visit in a list you share, or tag someone at your table. They also see your average for each place. People you share with can also see your top three places, unless you turn that off.</li>
+<li>Your diary is private unless you put a visit in a list you share, or tag someone at your table. They also see your average for each place, and your top three places unless you turn that off.</li>
 <li>There are no ads and no tracking, and we don’t sell what you write.</li>
 <li>We don’t store where you are.</li>
 <li>You can delete your account, and everything in it, in Settings.</li>
@@ -100,7 +100,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 <li><strong>People in a list with you</strong> see your name, photo and account code, the visits you put there, and your comments and reactions. A visit shows its place, day, score, dishes and photos. They also see the places to try you put there, and which ones you say you’re interested in. Nobody outside the list sees either.</li>
 <li><strong>People at your table</strong> see the visits you tag them in: place, day, score, dishes and how you rated them, photos, and who was there. So does everyone else tagged in that visit. If you add how it was to a visit you’re tagged in, everyone named there sees that too. Anyone who isn’t at your table is counted, not named. They also see your name, photo, account code and average score for each place. A new score can show you went there lately. You both agree first, and you can hide a score or stop at any time. Hiding a score doesn’t hide a visit you tagged them in. If you invite someone from a visit, they see that visit once they say yes. If an invite is for a list too, the app says so first, and one yes covers both.</li>
 <li><strong>Anyone who has your account code</strong> can ask to share a table with you. They see nothing about you unless you say yes, and we don’t tell them whether the code was right. If you ask someone by their code, they see your name and account code.</li>
-<li><strong>Your top three places</strong> show on your profile to people in a list with you, people at your table and anyone else you share scores with. They see each place’s name, address and kind, and your average score. These come from your whole diary, so one may be a place you haven’t shared. Places you added by hand and scores you hide are left out. Nobody sees them until the app has told you, and you can turn them off in Settings.</li>
+<li><strong>Your top three places</strong> show on your profile to people at your table, unless you turn that off in Settings. They see each place’s name, address and kind, and your average score. These come from your whole diary, so one may be a place you haven’t shared. Places you added by hand and scores you hide are left out.</li>
 <li><strong>Anyone with an account</strong> can see the same in a public list. They see the month of each visit, not the day. If you joined someone else’s list that is public, your visits show there only if you agree. Your scores there also count in a place’s average, which shows no names and needs at least three people. If you comment or react on a public list, your name and photo show with it. The month you joined shows on your profile in public lists.</li>
 <li><strong>We</strong> look at someone’s entries only to act on a report, fix a problem they ask us about, or if the law requires it.</li>
 </ul>
