@@ -9,7 +9,7 @@ import type { Sharer } from "./sharing";
 /** Before this many visits there is nothing true to say. */
 export const enoughVisits = 5;
 
-/** A year such as "2026", or everything. */
+/** A year such as "2026", a month such as "2026-12", or everything. */
 export type Period = "all" | (string & {});
 
 const yearOf = ({ visit }: Entry) => visit.visitedOn.slice(0, 4);
@@ -60,7 +60,8 @@ const most = <T>(all: T[], of: (one: T) => number) =>
 
 /** `entries` must have the latest first, as the diary does. */
 export function tasteOf(entries: Entry[], period: Period, sharers: Sharer[] = []): Taste {
-  const chosen = period === "all" ? entries : entries.filter((entry) => yearOf(entry) === period);
+  const chosen =
+    period === "all" ? entries : entries.filter(({ visit }) => visit.visitedOn.startsWith(period));
   const byPlace = new Map<string, { place: Place; visits: Visit[] }>();
   const byKind = new Map<Kind, number>();
   for (const { visit, place } of chosen) {

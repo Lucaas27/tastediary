@@ -29,7 +29,8 @@
         ]
       },
       "infoPlist": {
-        "LSApplicationQueriesSchemes": ["comgooglemaps", "tel"]
+        "LSApplicationQueriesSchemes": ["comgooglemaps", "tel"],
+        "NSPhotoLibraryAddUsageDescription": "TasteDiary saves a picture of your month to your photos when you choose Save Image."
       }
     },
     "android": {

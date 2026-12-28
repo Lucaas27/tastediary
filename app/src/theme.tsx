@@ -88,6 +88,13 @@ export function ThemeProvider({
   return <ThemeContext value={theme}>{children}</ThemeContext>;
 }
 
+/** For a picture that leaves the app. It looks the same whichever colours its maker uses. */
+export function AlwaysDark({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  const value = useMemo(() => ({ ...theme, colours: dark, isDark: true }), [theme]);
+  return <ThemeContext value={value}>{children}</ThemeContext>;
+}
+
 export function useTheme() {
   const theme = use(ThemeContext);
   if (!theme) throw new Error("useTheme needs a ThemeProvider above it");

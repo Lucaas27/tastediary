@@ -681,6 +681,7 @@ function clearDiary() {
   forgetHaving();
   forgetInvited();
   forgetReminder();
+  forgetSetting("monthly-recap");
   clearLeftoverPhotos();
   reloadPlaces();
 }

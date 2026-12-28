@@ -18,6 +18,7 @@ import { useTheme } from "../../theme";
 import { Button } from "../../ui/button";
 import { Drawing } from "../../ui/drawing";
 import { kindIcons } from "../../ui/kind-pill";
+import { MonthRow } from "../../ui/month-row";
 import { Photo } from "../../ui/photo";
 import {
   PictureTitle,
@@ -49,7 +50,7 @@ export default function TasteScreen() {
         contentContainerStyle={{ paddingBottom: 40 }}
       >
         {entries.length < enoughVisits ? (
-          <TooSoon visits={entries.length} height={height} />
+          <TooSoon entries={entries} height={height} />
         ) : (
           <YourTaste entries={entries} height={height} />
         )}
@@ -69,7 +70,8 @@ const useBigText = () => useWindowDimensions().fontScale > 1.2;
 
 const words = ["No", "One", "Two", "Three", "Four", "Five"];
 
-function TooSoon({ visits, height }: { visits: number; height: number }) {
+function TooSoon({ entries, height }: { entries: Entry[]; height: number }) {
+  const visits = entries.length;
   const { colours } = useTheme();
   const router = useRouter();
   const left = enoughVisits - visits;
@@ -89,6 +91,7 @@ function TooSoon({ visits, height }: { visits: number; height: number }) {
           text={visits === 0 ? "No visits yet" : `${countOf(visits, "visit")} so far`}
         />
       </RimWithSeat>
+      <MonthRow entries={entries} />
       <View style={styles.soon}>
         <Text accessibilityRole="header" weight={600} size={20} style={{ textAlign: "center" }}>
           {visits === 0
@@ -135,6 +138,7 @@ function YourTaste({ entries, height }: { entries: Entry[]; height: number }) {
       >
         <PictureTitle title="Your taste" text={`You give ${taste.average} on average`} />
       </RimWithSeat>
+      <MonthRow entries={entries} />
       {/* With only one year, all time would say the same. */}
       {years.length > 1 ? (
         <ScrollView
