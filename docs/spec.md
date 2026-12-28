@@ -61,6 +61,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
   4. "Your first visit in Leeds": only for a UK town, when the place is within it and every other place in the diary has a position.
   5. Otherwise "Visit 43 in your diary".
 - **When someone tagged you in it,** the card shows what they gave it in place of the fact, with your cup and theirs side by side: "You liked it more than Sam", "Sam liked it more than you", or "You two agree" when the scores are no more than 1 point apart. With several others the second cup is everyone's average, the line is "You liked it the most", "Everyone liked it more than you", "You all agree" or "Here’s what everyone thought", and each face has their score or "Not yet".
+- **When your taste twin has scored the place,** and it is your first visit there, both cups show in the same way: "You and Ana agree again" or "You and Ana don’t agree", with both scores and on how many places you agree by now. It comes before the facts, at any score, but after what a tag shows.
 - A visit written down after later ones is never a round number, because it wasn't the hundredth. The other facts hold in any order.
 - A score below 5 says only "Saved to your diary".
 - It rewards keeping a diary, never eating out more: no streaks, no points and no reminders. The phone works it out by itself, and nothing is sent or kept.
@@ -238,6 +239,10 @@ What your diary says about you. The phone works it out from your own visits, and
   - Your best visit leads, with its photo and score. Below are how many visits and new places, and up to three facts: a dish you loved, the places that were new to you, and who was with you most, if they were there more than once. What isn't true is left out.
   - **Share December** first shows a picture: up to four photos, the counts, the best score and its place. It never has the names of people, notes or prices. A place added by hand isn't named in it, because it may be called after someone. The phone makes the picture, and nothing is sent until you choose where.
 - **Dishes you love:** up to three you marked as loved, those you had most often first. How often shows from the second time. A dish you have since rated lower isn't one of them. It is hidden while there are none.
+- **Your taste twin:** the person at your table whose scores are closest to yours, with "You agree on 9 of 11 places". It counts the whole diary, whichever year is picked.
+  - You agree when your averages for a place are no more than 1 point apart. It takes five places you’ve both scored, and agreeing on more than half. With three or four, and nobody else, it says "Could it be Ana?" and how many more it takes. With nobody close, there is no row.
+  - A tap opens their page. At its top are up to ten places they loved (8 or more) that you haven’t been to, three at first, and up to three where you don’t agree. If they turned off their top three places, the places they loved aren’t there.
+  - Only you see it, and the other person is never told. Scores that are hidden, or that wait for yours, don’t count.
 - **Your habits:** the place you go back to most, the kind of place you go out to most, and who is with you most often. Tap a name to open that person's page.
 - **Your 2026 plates:** a round plate with your best photo for each of the eight places you went to most, bigger the more you went. Its rim shows the kind of place. Places with as many visits go by score. Tap a plate to see the place below. With more than eight, a button opens a page with all of them.
 - **Where you’ve been:** the whole UK or the whole world, drawn in dots by the app itself, so it needs no signal. The dots light up around each town, with a circle for how many places. Towns too close to tell apart share one. In the world, whole countries light up. Below are the towns or countries with the best place in each, five at first. One opens on the diary's map.
@@ -281,7 +286,7 @@ What your diary says about you. The phone works it out from your own visits, and
 
 - A place's score for one person is the average of that person's visits.
 - A shared list is sorted by the average of its members' scores, so frequent visitors don't count more.
-- The page of a place to try shows one score, from people at your table, who share scores with you or are in a list with you. Up to three are named, and more are an average. Without one, nothing shows. It is never an average of strangers.
+- The page of a place to try shows one score, from people at your table, who share scores with you or are in a list with you. Up to three are named, and more are an average. If your taste twin gave it 8 or more, it shows their score alone: "Your taste twin loved it". Without one, nothing shows. It is never an average of strangers.
 - Logging a visit removes the place from "Want to try".
 - Hidden location details are removed from photos before they leave the phone.
 - The iPhone reads a menu by itself. The photo of it is deleted straight after, and never sent.
