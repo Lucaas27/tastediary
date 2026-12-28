@@ -27,6 +27,7 @@ import {
 import { markSeen } from "../../../lists";
 import { capital, countOf, dateName, today } from "../../../places";
 import { onPicture, useTheme } from "../../../theme";
+import { useAskToNotify } from "../../../ui/ask-to-notify";
 import { Button } from "../../../ui/button";
 import { Choices } from "../../../ui/choices";
 import { KindPicture } from "../../../ui/kind-picture";
@@ -70,6 +71,12 @@ export default function SharedListScreen() {
   const picked = useMemo(() => pickTogether(group, toTry), [group, toTry]);
   const isPair = group.people.length === 2;
   const isMine = group.me !== undefined && group.me === group.ownerId;
+  // Someone who has just said yes to an invitation comes here too.
+  useAskToNotify(
+    list !== undefined &&
+      list.audience !== "me" &&
+      list.people.some((one) => one.joined && one.id !== group.me),
+  );
 
   // Runs after what arrived has been drawn, so that nothing is marked as seen unseen.
   useEffect(() => {

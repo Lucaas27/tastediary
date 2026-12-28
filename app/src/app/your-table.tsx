@@ -19,6 +19,7 @@ import { pageOf, useEveryone } from "../people";
 import { askToShare, nameOnPhone, useRequests } from "../sharing";
 import { isFoundBy, isInCode, namesToAskWith, type TablePerson, useTable } from "../table-people";
 import { useTheme } from "../theme";
+import { noteShared, useAskToNotify } from "../ui/ask-to-notify";
 import { Button, RoundButton } from "../ui/button";
 import { Face } from "../ui/face";
 import { useFreshLists } from "../ui/fresh-lists";
@@ -51,6 +52,7 @@ export default function YourTableScreen() {
   const inviteState = useInvited();
   const left = useLeft();
   const isAlone = groups.atTable.length === 0;
+  useAskToNotify(!isAlone);
   const isEmpty = isAlone && requests.length + forMeals.length === 0;
 
   const waiting = [
@@ -94,6 +96,7 @@ export default function YourTableScreen() {
             run(async () => {
               await askToShare(account.id, namesToAskWith(account, everyone));
               AccessibilityInfo.announceForAccessibility(`Asked ${person.name}`);
+              noteShared();
             }),
         },
       ],

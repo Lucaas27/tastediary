@@ -2,7 +2,7 @@ import { createExecutionContext, createScheduledController } from "cloudflare:te
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import app from "../src/index.ts";
-import { join, person, testEnv } from "./people.ts";
+import { join, person, request, testEnv } from "./people.ts";
 import type { Person } from "./people.ts";
 
 type Sent = {
@@ -87,6 +87,16 @@ it("sends only the kinds a phone wants, and none after signing out", async () =>
 	expect(await hasDevice(alex.token)).toBe(false);
 	await sam.status("PUT", `${visit}/reactions/fire`);
 	expect(sent).toHaveLength(1);
+});
+
+it("forgets only this phone, without hearing where Apple finds it", async () => {
+	const [alex, sam] = [await withPhone("Alex"), await withPhone("Sam")];
+	expect(await alex.status("DELETE", "/me/device")).toBe(204);
+	expect(await hasDevice(alex.token)).toBe(false);
+	expect(await hasDevice(sam.token)).toBe(true);
+	// Nor does it matter when there was none.
+	expect(await alex.status("DELETE", "/me/device")).toBe(204);
+	expect((await request("DELETE", "/me/device")).status).toBe(401);
 });
 
 it("sends nothing from a list that someone can't open while it is private", async () => {

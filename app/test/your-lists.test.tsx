@@ -377,7 +377,7 @@ describe("making a list", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Send a link" }));
     await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(1));
     expect(jest.mocked(Share.share).mock.lastCall?.[0]).toMatchObject({
-      message: expect.stringMatching(/my table and my list “Us”/),
+      message: expect.stringContaining("also join my list “Us”"),
     });
     expect(sent("POST", "/sharing/links")[0]?.body).toEqual({ names: [], meals: true, list: id });
     await closeSheet();
@@ -485,7 +485,18 @@ describe("sharing your own list", () => {
     await press("Send a link");
     await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(1));
     expect(jest.mocked(Share.share).mock.lastCall?.[0]).toEqual({
-      message: expect.stringMatching(new RegExp(`^Join my table in .*/together#${code}$`)),
+      message: expect.stringMatching(
+        new RegExp(`Join my table, .* each other’s scores\\.\n\nhttps:\\S+/together#${code}$`),
+      ),
+    });
+    // This one lets them into both.
+    answers["POST /sharing/links"] = () => Response.json({ code, list: true });
+    await press("Send a link");
+    await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(2));
+    expect(jest.mocked(Share.share).mock.lastCall?.[0]).toEqual({
+      message: expect.stringContaining(
+        "each other’s scores. You’ll also join my list “Us” and see what’s in it.\n\nhttps:",
+      ),
     });
   });
 

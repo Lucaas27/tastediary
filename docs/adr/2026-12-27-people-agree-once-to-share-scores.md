@@ -40,4 +40,4 @@ Two rows instead of one keep each question simple: who does this person share wi
 - The server keeps a no for longer than 30 days while its request isn't taken back.
 - Someone who mistypes a code waits for an answer that never comes. The words say so.
 - An older app that says yes to an invite for both joins only the table. The owner can then add them to the list with one tap.
-- A phone with a version that doesn't know `/together` says that there is no such page. The message and the web page say that it takes the newest version.
+- A phone with a version that doesn't know `/together` says that there is no such page. Neither the message nor the web page says that it takes a newer version, because the words are for people who don't know the app yet. Changed on 28 December 2026.

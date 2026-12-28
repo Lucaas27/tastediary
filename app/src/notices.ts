@@ -19,8 +19,13 @@ export type Wanted = {
 };
 const wantsAny = (wanted: Wanted) => Object.values(wanted).includes(true);
 
+const all: Wanted = { invitations: true, comments: true, reactions: true, meals: true };
+
+/** Everything, until someone chooses. */
 export function readWanted(): Wanted {
-  const saved = parse(readSetting("notices"));
+  const kept = readSetting("notices");
+  if (kept === undefined) return all;
+  const saved = parse(kept);
   const before = {
     invitations: saved.invitations === true,
     comments: saved.comments === true,
@@ -31,8 +36,8 @@ export function readWanted(): Wanted {
   return { ...before, meals: meals === true };
 }
 
-/** Nothing for one that is damaged, so that all are off and can be chosen again. */
-function parse(saved = "{}"): Record<string, unknown> {
+/** Nothing for one that is damaged. It may have held a no, so all are off then and can be chosen again. */
+function parse(saved: string): Record<string, unknown> {
   try {
     const wanted: unknown = JSON.parse(saved);
     return isRecord(wanted) ? wanted : {};
@@ -53,25 +58,34 @@ export async function mayNotify(ask: boolean) {
 
 /** Whether the iPhone lets the app show notifications. */
 export const isAllowed = () => mayNotify(false);
-/** Whether they said no to the iPhone's question, which it asks only once. */
-export async function saidNo() {
+export type Allowed = "yes" | "no" | "not asked";
+/** What they said to the iPhone's question, which it asks only once, or chose in its settings since. */
+export async function readAllowed(): Promise<Allowed> {
   const { granted, canAskAgain } = await Notifications.getPermissionsAsync();
-  return !granted && !canAskAgain;
+  return granted ? "yes" : canAskAgain ? "not asked" : "no";
 }
+export const saidNo = async () => (await readAllowed()) === "no";
 
+/** What the server last heard since the app opened, and from whom. */
+let told: string | undefined;
+const news = (wanted: Wanted) => JSON.stringify([readAccount()?.key, wanted]);
+
+/** Only once the iPhone allows them. The privacy page promises that we have no code for this phone before. */
 async function tellServer(wanted: Wanted) {
   const { data } = await Notifications.getDevicePushTokenAsync();
+  const now = news(wanted);
   await call("PUT", "/me/device", { token: String(data).toLowerCase(), ...wanted });
+  told = now;
 }
 
-/** Says whether it worked. It doesn't if the iPhone keeps the app's notifications off. */
-export async function saveWanted(wanted: Wanted) {
-  if (wantsAny(wanted) && !(await mayNotify(true))) return false;
+/** Keeps what this phone wants. With `ask`, the iPhone asks whether they may show, if it never has. */
+export async function saveWanted(wanted: Wanted, ask: boolean) {
   const me = readAccount()?.key;
-  await tellServer(wanted);
+  if (await mayNotify(ask && wantsAny(wanted))) await tellServer(wanted);
+  // The server may still have a code from before they were turned off in the iPhone's settings.
+  else if (!wantsAny(wanted)) await call("DELETE", "/me/device");
   // Whoever signed out meanwhile must not leave this for the next person.
   if (me && readAccount()?.key === me) saveSetting("notices", JSON.stringify(wanted));
-  return true;
 }
 
 /** Apple can give a phone another address at any time, so the server hears it each time we open. */
@@ -81,6 +95,28 @@ async function refreshDevice() {
   await tellServer(wanted);
 }
 
+let last = Promise.resolve();
+/** One at a time, so that the second knows what the first told. */
+function inTurn(work: () => Promise<void>) {
+  const next = last.then(work);
+  last = next.catch(() => undefined);
+  return next;
+}
+/** For when the iPhone may allow them since. */
+export const tellIfNew = () =>
+  inTurn(async () => {
+    if (told !== news(readWanted())) await refreshDevice();
+  });
+
+/**
+ * The iPhone asks whether they may show, if it never has and this person wants any. Only for when there is
+ * a reason: see docs/adr/2026-12-28-notifications-start-on.md.
+ */
+export async function askToNotify() {
+  if (!readAccount() || !wantsAny(readWanted())) return;
+  if (await mayNotify(true)) await tellIfNew();
+}
+
 let isSignedIn = readAccount() !== undefined;
 whenAccountChanges(() => {
   const wasSignedIn = isSignedIn;
@@ -88,11 +124,13 @@ whenAccountChanges(() => {
   if (isSignedIn || !wasSignedIn) return;
   // The server may not hear that they left, so Apple must stop too.
   forgetSetting("notices");
+  told = undefined;
   Notifications.unregisterForNotificationsAsync().catch(quietly);
   Notifications.dismissAllNotificationsAsync().catch(quietly);
 });
 
-function quietly(error: unknown) {
+/** Nobody waits for these, so only what is wrong in the app itself is worth a word. */
+export function quietly(error: unknown) {
   if (!(error instanceof AccountProblem)) console.error(error);
 }
 
@@ -112,7 +150,7 @@ export function useNotices() {
   const tapped = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
-    refreshDevice().catch(quietly);
+    inTurn(refreshDevice).catch(quietly);
     const arrived = Notifications.addNotificationReceivedListener(() => {
       if (!readAccount()) return;
       refreshLists().catch(quietly);

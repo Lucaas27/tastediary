@@ -1,7 +1,17 @@
 import { useEffect, useState } from "react";
 import { AppState, Linking, StyleSheet, Switch, View } from "react-native";
 import { useProfile } from "../account";
-import { isAllowed, saidNo, readWanted, saveWanted, type Wanted } from "../notices";
+import {
+  type Allowed,
+  askToNotify,
+  quietly,
+  readAllowed,
+  readWanted,
+  saidNo,
+  saveWanted,
+  tellIfNew,
+  type Wanted,
+} from "../notices";
 import { useInvited } from "../invitations";
 import { areAlertsOn, turnAlerts } from "../surprise-alerts";
 import { useIsSurpriseOn, usePlanned } from "../surprises";
@@ -19,25 +29,21 @@ const kinds: { kind: keyof Wanted; label: string; about: string }[] = [
   { kind: "meals", label: "Visits with you", about: "Someone adds a visit you were there for" },
 ];
 
-/** Which notifications this phone gets. The iPhone asks for permission at the first one. */
+/** Which notifications this phone gets. All are on until someone chooses, and the iPhone has the last word. */
 export default function NotificationsScreen() {
   const { colours } = useTheme();
   const me = useProfile()?.id;
   const { busy, problem, run } = useWork();
   const [wanted, setWanted] = useState(readWanted);
   /** Undefined until the iPhone says. */
-  const [allowed, setAllowed] = useState<boolean>();
-  const [isRefused, setRefused] = useState(false);
+  const [allowed, setAllowed] = useState<Allowed>();
 
   useEffect(() => {
     const look = () =>
-      void isAllowed().then(
-        (now) => {
-          setAllowed(now);
-          if (now) setRefused(false);
-        },
-        (error: unknown) => console.error(error),
-      );
+      void readAllowed().then((now) => {
+        setAllowed(now);
+        if (now === "yes") tellIfNew().catch(quietly);
+      }, quietly);
     look();
     // They may come back from the iPhone's settings.
     const back = AppState.addEventListener("change", (state) => {
@@ -52,18 +58,28 @@ export default function NotificationsScreen() {
     // At once, so that the switch doesn't jump back while the server answers.
     setWanted(next);
     run(async () => {
-      let isSaved = false;
       try {
-        isSaved = await saveWanted(next);
-        setRefused(!isSaved);
-        if (isSaved && on) setAllowed(true);
+        // Turning one off is no reason for the iPhone to ask.
+        await saveWanted(next, on);
+      } catch (error) {
+        setWanted(wanted);
+        throw error;
       } finally {
-        if (!isSaved) setWanted(wanted);
+        setAllowed(await readAllowed());
       }
     });
   };
+  const allow = () =>
+    run(async () => {
+      try {
+        await askToNotify();
+      } finally {
+        setAllowed(await readAllowed());
+      }
+    });
   // Not while the iPhone is still asking.
-  const isOff = !busy && (isRefused || (allowed === false && Object.values(wanted).includes(true)));
+  const isWaiting = !busy && Object.values(wanted).includes(true);
+  const isOff = isWaiting && allowed === "no";
 
   if (!me) {
     return (
@@ -81,6 +97,13 @@ export default function NotificationsScreen() {
         </Text>
       ) : null}
       {isOff ? <AreOff /> : null}
+      {isWaiting && allowed === "not asked" ? (
+        <Card
+          words="Your iPhone hasn’t asked you about notifications yet. None arrive until you say yes."
+          action="Allow notifications"
+          onPress={allow}
+        />
+      ) : null}
       <SettingsGroup>
         {kinds.map(({ kind, label, about }) => (
           <Choice
@@ -102,14 +125,31 @@ export default function NotificationsScreen() {
   );
 }
 
-function AreOff() {
+const AreOff = () => (
+  <Card
+    isAlert
+    words="Notifications are off for TasteDiary in your iPhone’s settings."
+    action="Open Settings"
+    onPress={() => void Linking.openSettings()}
+  />
+);
+
+function Card({
+  words,
+  action,
+  isAlert = false,
+  onPress,
+}: {
+  words: string;
+  action: string;
+  isAlert?: boolean;
+  onPress: () => void;
+}) {
   const { colours } = useTheme();
   return (
     <View style={[styles.off, { backgroundColor: colours.card }]}>
-      <Text accessibilityRole="alert">
-        Notifications are off for TasteDiary in your iPhone’s settings.
-      </Text>
-      <Button label="Open Settings" height={44} onPress={() => void Linking.openSettings()} />
+      <Text accessibilityRole={isAlert ? "alert" : undefined}>{words}</Text>
+      <Button label={action} height={44} onPress={onPress} />
     </View>
   );
 }

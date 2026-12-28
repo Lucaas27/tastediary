@@ -105,6 +105,8 @@ it("says what an invite to share scores is, and who can see what", async () => {
 	const { html } = await open("/together");
 	expect(html).toContain("<title>You’re invited to share a table in TasteDiary</title>");
 	expect(html).toContain("The link works for one person, once, within 14 days.");
+	expect(html).toContain("TasteDiary is a diary of the places you eat and drink.");
+	expect(html).not.toContain("version");
 	expect(html).not.toContain("invited to a list");
 	expect((await open()).html).not.toContain("share scores");
 });

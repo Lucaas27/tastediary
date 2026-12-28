@@ -24,6 +24,7 @@ import { leaveBehind } from "../../safety";
 import { nameOnPhone, sharesMeals, useSharing } from "../../sharing";
 import { useTheme } from "../../theme";
 import { AboveKeyboard } from "../../ui/above-keyboard";
+import { noteShared } from "../../ui/ask-to-notify";
 import { Button, RoundButton } from "../../ui/button";
 import { Choice } from "../../ui/choice";
 import { useConfirm } from "../../ui/confirm";
@@ -443,7 +444,12 @@ function People({
                 accessibilityLabel={`Invite ${person.name}`}
                 accessibilityState={{ disabled: busy }}
                 disabled={busy}
-                onPress={() => invite(() => askToJoin(listId, person.id))}
+                onPress={() =>
+                  invite(async () => {
+                    await askToJoin(listId, person.id);
+                    noteShared();
+                  })
+                }
                 style={[styles.knownPerson, { opacity: busy ? 0.5 : 1 }]}
               >
                 <View>
