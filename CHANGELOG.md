@@ -1,5 +1,17 @@
 # What's new in TasteDiary
 
+## 1.48.0 (2026-12-28)
+
+### New
+
+- Notifications start on, and your iPhone asks once you share with someone
+- Your top three places show to your table by default, and Settings can turn that off
+- Open the menu, website, phone or social page of any place you tap on a map
+
+### Fixed
+
+- Invites to your table say what TasteDiary is and what you would both see
+
 ## 1.47.0 (2026-12-28)
 
 ### New
