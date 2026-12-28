@@ -4,7 +4,7 @@ import { renderRouter } from "expo-router/testing-library";
 import { signIn } from "../src/account";
 import { db } from "../src/db";
 import { knownScore } from "../src/known-scores";
-import { refreshListContent, refreshLists } from "../src/lists";
+import { refreshLists } from "../src/lists";
 import { reloadPlaces, saveWant } from "../src/places";
 import { refreshSharing } from "../src/sharing";
 import { signOutAndClear } from "../src/sync";
@@ -76,7 +76,6 @@ const openWant = async () => {
   await act(async () => {
     await signIn("apple");
     await Promise.all([refreshLists(), refreshSharing()]);
-    await refreshListContent("us");
   });
   await act(async () => void saveWant(cafe));
   const [want] = db.getAllSync<{ id: string }>("SELECT place_id AS id FROM wants");

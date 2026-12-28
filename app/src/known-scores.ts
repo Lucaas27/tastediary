@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useProfile } from "./account";
 import { rounded } from "./list-places";
-import { readListContent, useLists } from "./lists";
+import { readListContent, refreshListContent, subscribe, useLists } from "./lists";
 import { countOf, type PlaceInfo, samePlace } from "./places";
 import { refreshAverages, scoresHeardAt, useAverages, useSharing } from "./sharing";
 import { useAccounts } from "./table-people";
@@ -66,13 +66,36 @@ export function useKnownScores(place: PlaceInfo): KnownScore | undefined {
     // Without signal, what the phone has is enough.
     refreshAverages(town).catch((error: unknown) => console.warn(error));
   }, [town, canAsk]);
+  // A list that this phone never opened may have a score too. It is asked for once, and kept.
+  const unread = lists
+    .filter(
+      ({ id, audience, people: all }) =>
+        audience !== "me" && all.length > 1 && !readListContent(id),
+    )
+    .map(({ id }) => id)
+    .join(" ");
+  useEffect(() => {
+    if (!me || !unread) return;
+    for (const id of unread.split(" "))
+      refreshListContent(id).catch((error: unknown) => console.warn(error));
+  }, [me, unread]);
+  /** Each list that this phone has read, with when, so that a new answer counts at once. */
+  const read = useSyncExternalStore(subscribe, () =>
+    lists
+      .flatMap(({ id }) => {
+        const content = readListContent(id);
+        return content ? [`${id}@${content.asOf ?? 0}`] : [];
+      })
+      .join(" "),
+  );
 
   return useMemo(() => {
     if (!me) return undefined;
+    const here = lists.filter(({ id }) => read.includes(`${id}@`));
     const given = new Map<string, Omit<Given, "name">>();
     const inLists = new Map<string, number[]>();
     for (const { personId, place: other, visit } of sharedIn(
-      lists,
+      here,
       sharersIn(lists, me),
       readListContent,
     ))
@@ -88,5 +111,5 @@ export function useKnownScores(place: PlaceInfo): KnownScore | undefined {
         return one ? [{ ...one, name: names[0] ?? account.name }] : [];
       }),
     );
-  }, [me, lists, place, averages, overtureId, accounts]);
+  }, [me, lists, place, averages, overtureId, accounts, read]);
 }

@@ -158,7 +158,8 @@ export function ShareMealsSheet({
       />
     );
   return (
-    <Sheet title={title} about={about} onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
+      <About>{about}</About>
       {problem ? (
         <Text accessibilityRole="alert" weight={600}>
           {problem}
@@ -225,6 +226,12 @@ export function ShareMealsSheet({
   );
 }
 
+/** Scrolls with the rest, because at a large text size it would leave no room for the rest. */
+function About({ children }: { children: string }) {
+  const { colours } = useTheme();
+  return <Text colour={colours.muted}>{children}</Text>;
+}
+
 /** Asks whoever has a code. What it says afterwards is the same for every code. */
 function ByCode({
   title,
@@ -281,7 +288,6 @@ function ByCode({
   return (
     <Sheet
       title={title}
-      about={`Ask ${name ?? "them"} for the code behind the code button on Your table, or in Settings. They’ll see your name and account code.`}
       onClose={onClose}
       footer={
         <Button
@@ -292,6 +298,9 @@ function ByCode({
         />
       }
     >
+      <About>
+        {`Ask ${name ?? "them"} for the code behind the code button on Your table, or in Settings. They’ll see your name and account code.`}
+      </About>
       <Field
         label={name ? `${name}’s account code` : "Their account code"}
         placeholder="For example K7F2-9QD4"
