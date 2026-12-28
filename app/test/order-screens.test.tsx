@@ -121,13 +121,7 @@ const likes: MyTaste = {
 beforeEach(async () => {
   db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
   reloadPlaces();
-  for (const name of [
-    "order",
-    "order-server",
-    "taste-asked",
-    "taste-tapped",
-    "nearby-hidden",
-  ] as const) {
+  for (const name of ["order", "order-server", "nearby-hidden"] as const) {
     forgetSetting(name);
   }
   forgetTaste();
@@ -238,15 +232,15 @@ function logTheDiary() {
   });
 }
 
-/** Signed in, turned on, with a taste and a place, on the page before the menu. */
+/** Signed in, turned on, with a taste and a place, and past the first question to the page before the menu. */
 async function open({ taste = likes }: { taste?: MyTaste } = {}) {
   await signIn("apple");
   logTheDiary();
   saveSetting("order", "on");
   saveSetting("order-server", "on");
-  saveSetting("taste-asked", "yes");
   saveTaste(taste);
   await renderRouter("./src/app", { initialUrl: "/order" });
+  await press(tasteWords.skip);
 }
 async function choosePlace() {
   await press("Choose place");
@@ -308,13 +302,100 @@ describe("the taste", () => {
     await press("Done");
   };
 
-  it("is asked the first time only, and can be skipped", async () => {
+  const again = async (page: "/order" | "/my-taste" = "/order") => {
+    await screen.unmount();
+    await renderRouter("./src/app", { initialUrl: page });
+  };
+
+  it("is asked each time it opens, whatever someone chose before", async () => {
     await first();
     expect(await screen.findByText(tasteWords.about)).toBeOnTheScreen();
+    expect(await button(tasteWords.say)).toBeOnTheScreen();
     await press(tasteWords.skip);
     expect(await screen.findByText(eachTimeWords.fancy)).toBeOnTheScreen();
     expect(readSetting("taste")).toBeUndefined();
-    expect(readSetting("taste-asked")).toBe("yes");
+
+    await again();
+    expect(await screen.findByText(tasteWords.about)).toBeOnTheScreen();
+    await press(tasteWords.tap);
+    // Nothing was said, so there is nothing to check.
+    expect(await screen.findByText(tasteWords.title)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: tasteWords.skip })).toBeNull();
+    await press("Pizza");
+    // The cross goes on, and keeps nothing.
+    await press("Close");
+    expect(await screen.findByText(eachTimeWords.fancy)).toBeOnTheScreen();
+    expect(readSetting("taste")).toBeUndefined();
+
+    await again();
+    expect(await screen.findByText(tasteWords.about)).toBeOnTheScreen();
+    await press(tasteWords.tap);
+    await press("Pizza");
+    await press(checkWords.yes);
+    expect(await screen.findByText("Loves pizza.")).toBeOnTheScreen();
+    await again();
+    expect(await screen.findByText(tasteWords.about)).toBeOnTheScreen();
+  });
+
+  it("shows a taste they have as told, and changes nothing by itself", async () => {
+    saveTaste(likes);
+    const kept = readSetting("taste");
+    await first();
+    expect(await screen.findByText("Crispy things")).toBeOnTheScreen();
+    expect(screen.getByText("Mushrooms")).toBeOnTheScreen();
+    expect(screen.getByText("Pork")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: checkWords.remove })).toBeNull();
+    await press(tasteWords.skip);
+    expect(await screen.findByText(eachTimeWords.fancy)).toBeOnTheScreen();
+    expect(readSetting("taste")).toBe(kept);
+
+    await again();
+    await press(checkWords.sayMore);
+    await act(async () => mockHandlers.get("words")?.({ words: "I love ramen" }));
+    mockListener.stopAsync.mockResolvedValue(["I love ramen"]);
+    await press("Done");
+    expect(await screen.findByText(checkWords.title)).toBeOnTheScreen();
+    expect(await button("Crispy things")).toBeSelected();
+    expect(await button("Ramen")).toBeSelected();
+    expect(readSetting("taste")).toBe(kept);
+    await press(checkWords.yes);
+    expect(readSetting("taste")).toBe(
+      JSON.stringify({ ...likes, loves: ["crispy things", "ramen"] }),
+    );
+  });
+
+  it("comes first from Add, Change and Settings too, with a cross that goes back", async () => {
+    await first();
+    await press(tasteWords.skip);
+    await press(`${eachTimeWords.add} taste`);
+    expect(await screen.findByText(tasteWords.about)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: tasteWords.skip })).toBeNull();
+    await press("Close");
+    expect(await screen.findByText(eachTimeWords.fancy)).toBeOnTheScreen();
+    await act(() => saveTaste(likes));
+    await press(`${eachTimeWords.change} taste`);
+    expect(await screen.findByText("Crispy things")).toBeOnTheScreen();
+
+    await again("/my-taste");
+    expect(await screen.findByText(tasteWords.about)).toBeOnTheScreen();
+    expect(await button("Close")).toBeOnTheScreen();
+    expect(await button(checkWords.remove)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: tasteWords.skip })).toBeNull();
+    await press(tasteWords.tap);
+    expect(await button("Crispy things")).toBeSelected();
+    expect(await button(checkWords.remove)).toBeOnTheScreen();
+  });
+
+  it("isn't asked again after choosing a place, or for another menu", async () => {
+    await open();
+    await scan();
+    await screen.findByText(answerWords.title);
+    expect(screen.queryByText(tasteWords.about)).toBeNull();
+    suggest = () => Response.json({ picks: [], skip: [], leftOut: [] });
+    await press(answerWords.else);
+    await press(wayWords.scan);
+    expect(await screen.findByText(eachTimeWords.fancy)).toBeOnTheScreen();
+    expect(screen.queryByText(tasteWords.about)).toBeNull();
   });
 
   it("is sorted on the phone, and kept only on Continue", async () => {
@@ -369,45 +450,17 @@ describe("the taste", () => {
     await first();
     expect(await button("Curry")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: checkWords.sayMore })).toBeNull();
-  });
-
-  it("never asks to say it again once someone would rather tap", async () => {
-    await first();
-    await press(tasteWords.tap);
-    // Nothing was said yet, so there is nothing to check.
-    expect(await screen.findByText(tasteWords.title)).toBeOnTheScreen();
-    expect(screen.queryByText(tasteWords.about)).toBeNull();
-    expect(screen.queryByRole("button", { name: checkWords.sayMore })).toBeNull();
+    expect(screen.queryByRole("button", { name: tasteWords.say })).toBeNull();
     await press(tasteWords.skip);
-    await press(`${eachTimeWords.add} taste`);
+    expect(await screen.findByText(eachTimeWords.fancy)).toBeOnTheScreen();
+    await again();
     expect(await button("Curry")).toBeOnTheScreen();
-    expect(await button(tasteWords.say)).toBeOnTheScreen();
-    expect(screen.queryByText(tasteWords.about)).toBeNull();
-    await screen.unmount();
-
-    await renderRouter("./src/app", { initialUrl: "/my-taste" });
-    expect(await button("Curry")).toBeOnTheScreen();
-    expect(screen.queryByText(tasteWords.about)).toBeNull();
-    // Also after they said something, and after their taste is gone.
-    await hear("I love ramen");
-    await press(checkWords.yes);
-    await act(forgetTaste);
-    await screen.unmount();
-    await renderRouter("./src/app", { initialUrl: "/my-taste" });
-    expect(await button("Curry")).toBeOnTheScreen();
-    expect(screen.queryByText(tasteWords.about)).toBeNull();
-  });
-
-  it("asks to say it again after a skip without that choice", async () => {
-    await first();
-    await press(tasteWords.skip);
-    await press(`${eachTimeWords.add} taste`);
-    expect(await screen.findByText(tasteWords.about)).toBeOnTheScreen();
+    expect(await button(tasteWords.skip)).toBeOnTheScreen();
   });
 
   it("listens at once from the choices, and goes back to them with nothing lost", async () => {
-    saveSetting("taste-tapped", "yes");
     await first();
+    await press(tasteWords.tap);
     await press("Pizza");
     expect(screen.queryByRole("button", { name: tasteWords.say })).toBeNull();
     await press(checkWords.sayMore);
@@ -430,8 +483,8 @@ describe("the taste", () => {
 
   it("stays on the choices when the microphone is off, or the language must download", async () => {
     jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    saveSetting("taste-tapped", "yes");
     await first();
+    await press(tasteWords.tap);
     await press("Pizza");
     mockListener.startAsync.mockResolvedValueOnce("denied");
     await press(checkWords.sayMore);
@@ -443,10 +496,10 @@ describe("the taste", () => {
     expect(await screen.findByText(downloadWords.title)).toBeOnTheScreen();
   });
 
-  it("forgets that someone would rather tap when they sign out", async () => {
-    saveSetting("taste-tapped", "yes");
+  it("leaves nothing that an older version kept when someone signs out", async () => {
+    saveSetting("taste-asked", "yes");
     await act(signOutAndClear);
-    expect(readSetting("taste-tapped")).toBeUndefined();
+    expect(readSetting("taste-asked")).toBeUndefined();
   });
 
   it("is deleted from Settings, and goes when someone signs out", async () => {
@@ -609,8 +662,8 @@ describe("asking", () => {
   it("wants an account, and a taste, before it reads a menu", async () => {
     saveSetting("order", "on");
     saveSetting("order-server", "on");
-    saveSetting("taste-asked", "yes");
     await renderRouter("./src/app", { initialUrl: "/order" });
+    await press(tasteWords.skip);
     await press(eachTimeWords.library);
     expect(await screen.findByText(problemWords["signed-out"].title)).toBeOnTheScreen();
     await act(async () => void (await signIn("apple")));
@@ -840,6 +893,7 @@ describe("having these", () => {
     await press("Map");
     await act(async () => router.navigate("/lists"));
     await act(async () => router.push("/order"));
+    await press(tasteWords.skip);
     await scan();
     await fireEvent.press(await screen.findByRole("checkbox", { name: /^Onion bhaji/ }));
     await press(answerWords.having);

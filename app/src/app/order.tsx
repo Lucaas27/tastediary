@@ -21,7 +21,6 @@ import { scanWords } from "../order-words";
 import { reasonFor, skipReason } from "../order-reasons";
 import { type Place, type PlaceInfo, samePlace, usePlaces } from "../places";
 import { useSeemHere } from "../seem-here";
-import { readSetting, saveSetting } from "../settings";
 import { EachTime, WhichPlace } from "../ui/order-each-time";
 import { useMenuPhoto } from "../ui/menu-photo";
 import {
@@ -69,9 +68,9 @@ function WhatToOrder() {
   const taste = useMyTaste();
   const places = usePlaces();
   const isSignedIn = useProfile() !== undefined;
-  // Asked once. Whoever skips it finds it on the next page.
-  const [isFirst, setIsFirst] = useState(() => !taste && !readSetting("taste-asked"));
-  const [step, setStep] = useState<Step>(isFirst ? "taste" : "each-time");
+  // Each time it opens, it first asks what they like. Whoever skips that finds it on the next page.
+  const [isOpening, setIsOpening] = useState(true);
+  const [step, setStep] = useState<Step>("taste");
   const seem = useSeemHere(isTurnedOn && step === "each-time");
   const [chosen, setChosen] = useState<PlaceInfo>();
   const place = chosen ?? seem.place;
@@ -196,21 +195,17 @@ function WhatToOrder() {
     return <TurnOnOrder onYes={() => turnOrder(true)} onClose={close} />;
   }
   if (step === "taste") {
-    const leave = () => {
-      saveSetting("taste-asked", "yes");
-      setIsFirst(false);
-    };
     return (
       <TasteSteps
         taste={taste}
-        isFirst={isFirst}
+        canSkip={isOpening}
         onClose={() => {
-          leave();
+          setIsOpening(false);
           // They start again from there, maybe at another place.
           toEachTime();
         }}
         onDone={(next) => {
-          leave();
+          setIsOpening(false);
           setStep(menu ? "problem" : "each-time");
           // Another taste may fit the same menu.
           if (menu) again(next);

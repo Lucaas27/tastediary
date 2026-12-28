@@ -15,8 +15,8 @@ type Setting =
   | "order"
   | "order-server"
   | "taste"
+  /** Only older versions kept this. It still goes when someone signs out. */
   | "taste-asked"
-  | "taste-tapped"
   | "having"
   | "kinds-corrected"
   | "learned-dishes"
