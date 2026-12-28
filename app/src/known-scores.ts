@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useProfile } from "./account";
+import { useHidden, useShownAverages } from "./hidden-scores";
 import { rounded } from "./list-places";
 import { readListContent, refreshListContent, subscribe, useLists } from "./lists";
 import { countOf, type PlaceInfo, samePlace } from "./places";
-import { refreshAverages, scoresHeardAt, useAverages, useSharing } from "./sharing";
+import { refreshAverages, scoresHeardAt, useSharing } from "./sharing";
 import { useAccounts } from "./table-people";
 import { townNear } from "./towns";
 import { sharedIn, sharersIn } from "./where-to-eat";
@@ -59,7 +60,8 @@ export function useKnownScores(place: PlaceInfo): KnownScore | undefined {
     () => (overtureId && position ? townNear(position) : undefined),
     [overtureId, position],
   );
-  const averages = useAverages(town);
+  const averages = useShownAverages(town);
+  const hidden = useHidden();
   const canAsk = me !== undefined && people.length > 0;
   useEffect(() => {
     if (!town || !canAsk || Date.now() - scoresHeardAt(town) < askAgainAfter) return;
@@ -98,18 +100,20 @@ export function useKnownScores(place: PlaceInfo): KnownScore | undefined {
       here,
       sharersIn(lists, me),
       readListContent,
+      hidden,
     ))
-      if (visit && samePlace(other, place))
+      if (visit?.score !== undefined && samePlace(other, place))
         inLists.set(personId, [...(inLists.get(personId) ?? []), visit.score]);
     for (const [id, scores] of inLists) given.set(id, { score: mean(scores), isFromList: true });
     // This counts all their visits, and not only those in a list.
     for (const { personId, overtureId: id, score } of averages)
-      if (id === overtureId) given.set(personId, { score, isFromList: false });
+      if (id === overtureId && score !== undefined)
+        given.set(personId, { score, isFromList: false });
     return knownScore(
       accounts.flatMap(({ account, names }) => {
         const one = given.get(account.id);
         return one ? [{ ...one, name: names[0] ?? account.name }] : [];
       }),
     );
-  }, [me, lists, place, averages, overtureId, accounts, read]);
+  }, [me, lists, place, averages, hidden, overtureId, accounts, read]);
 }

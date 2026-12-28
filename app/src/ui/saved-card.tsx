@@ -11,15 +11,18 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { closeSaved, type Saved, useSaved } from "../after-saving";
+import { closeSaved, type Saved, type Theirs, useSaved } from "../after-saving";
 import { drawings, drawingSize } from "../drawings";
+import { nameOf } from "../list-places";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { Drawing } from "./drawing";
+import { MemberFace } from "./member-face";
 import { mayMove } from "./motion";
 import { Photo } from "./photo";
 import { Rim, saucer } from "./rim";
 import { FillingCup } from "./score-cup";
+import { Badged, badgeSize, myScoreLabel, otherScoreLabel, PlainOtherCup } from "./score-pair";
 import { dimmed, holdQuestions } from "./sheet";
 import { Text } from "./text";
 
@@ -29,6 +32,8 @@ const formCloses = 500;
 /** Where the rim meets the edges of the card, and how large the cup on it is. */
 const rimHeight = 178;
 const cupSize = 104;
+/** Each of two, which have a face at their foot. */
+const pairSize = 84;
 
 /**
  * Comes up after a new visit is saved, over whichever screen the form returns to. It is a layer above
@@ -57,6 +62,7 @@ function Card({ saved }: { saved: Saved }) {
   const words = useRef<ComponentRef<typeof View>>(null);
   const [up] = useState(() => new Animated.Value(mayMove() ? 0 : 1));
   const [full] = useState(() => new Animated.Value(mayMove() ? 0 : 1));
+  const [shown] = useState(() => new Animated.Value(mayMove() ? 0 : 1));
   const [told] = useState(() => new Animated.Value(mayMove() ? 0 : 1));
 
   useEffect(() => {
@@ -74,10 +80,11 @@ function Card({ saved }: { saved: Saved }) {
         useNativeDriver: true,
         isInteraction: false,
       });
-    // It slides up, the cup fills, and then the words come.
+    // It slides up, the cup fills, theirs pops up beside it if there is one, and then the words come.
     const run = Animated.parallel([
       to(up, 380, 0, Easing.bezier(0.2, 0.8, 0.2, 1)),
       to(full, 900, 350, Easing.out(Easing.ease)),
+      to(shown, 450, 900, Easing.out(Easing.back(1.7))),
       to(told, 350, 1050, Easing.ease),
     ]);
     if (mayMove()) run.start();
@@ -90,7 +97,7 @@ function Card({ saved }: { saved: Saved }) {
       run.stop();
       clearTimeout(timer);
     };
-  }, [up, full, told]);
+  }, [up, full, shown, told]);
 
   const isClosing = useRef(false);
   const close = useCallback(() => {
@@ -113,7 +120,9 @@ function Card({ saved }: { saved: Saved }) {
     if (under.current !== pathname) closeSaved();
   }, [pathname]);
 
-  const { score, kind, place, dish, photo } = saved;
+  const { score, kind, place, dish, photo, theirs } = saved;
+  const isAverage = theirs && "people" in theirs.other;
+  const cupHeight = theirs ? pairSize + badgeSize(pairSize) / 2 : cupSize;
   const { bottom } = saucer(width, rimHeight);
   const drawing = { width: 250, height: (250 * drawingSize.height) / drawingSize.width };
   return (
@@ -143,9 +152,15 @@ function Card({ saved }: { saved: Saved }) {
             ref={words}
             accessible
             accessibilityLabel={[
-              `${score} out of 10`,
+              ...(theirs
+                ? [myScoreLabel(score), otherScoreLabel(theirs.group, theirs.other)]
+                : [`${score} out of 10`]),
               saved.words,
               [place, dish].filter(Boolean).join(", "),
+              ...(theirs?.people ?? []).map(
+                (one) =>
+                  `${nameOf(theirs!.group, one.personId)}, ${one.score === undefined ? "not yet" : `${one.score} out of 10`}`,
+              ),
             ].join(". ")}
           >
             <Rim
@@ -161,14 +176,51 @@ function Card({ saved }: { saved: Saved }) {
               }
             />
             <View style={styles.cup}>
-              <FillingCup score={score} size={cupSize} full={full} />
+              {theirs ? (
+                <>
+                  <Badged
+                    size={pairSize}
+                    badge={
+                      theirs.group.me ? (
+                        <MemberFace
+                          plain
+                          group={theirs.group}
+                          personId={theirs.group.me}
+                          size={badgeSize(pairSize)}
+                        />
+                      ) : null
+                    }
+                  >
+                    <FillingCup score={score} size={pairSize} full={full} />
+                  </Badged>
+                  <Animated.View
+                    testID="their cup"
+                    style={{
+                      opacity: shown.interpolate({
+                        inputRange: [0, 0.4],
+                        outputRange: [0, 1],
+                        extrapolate: "clamp",
+                      }),
+                      transform: [
+                        {
+                          scale: shown.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
+                        },
+                      ],
+                    }}
+                  >
+                    <PlainOtherCup {...theirs} size={pairSize} label={null} />
+                  </Animated.View>
+                </>
+              ) : (
+                <FillingCup score={score} size={cupSize} full={full} />
+              )}
             </View>
             <Animated.View
               style={[
                 styles.words,
                 {
                   // Below the cup, which hangs lower than the rim.
-                  marginTop: rimHeight - 30 + cupSize + 14 - (bottom + 2),
+                  marginTop: rimHeight - 30 + cupHeight + 14 - (bottom + 2),
                   opacity: told,
                   transform: [
                     { translateY: told.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
@@ -180,13 +232,42 @@ function Card({ saved }: { saved: Saved }) {
                 {saved.words}
               </Text>
               <Text size={17} colour={colours.muted} style={styles.centred}>
-                {[place, dish].filter(Boolean).join(" · ")}
+                {isAverage
+                  ? `Everyone’s average is ${theirs.other.score}`
+                  : [place, dish].filter(Boolean).join(" · ")}
               </Text>
+              {theirs && theirs.people.length > 0 ? <Others {...theirs} /> : null}
             </Animated.View>
           </View>
         </ScrollView>
         <Button label="Done" onPress={close} height={54} style={styles.done} />
       </Animated.View>
+    </View>
+  );
+}
+
+/** Everyone else at a visit with several people, with what each gave it. */
+function Others({ group, people }: Theirs) {
+  const { colours } = useTheme();
+  return (
+    <View style={styles.others}>
+      {people.map(({ personId, score }) => (
+        <View key={personId} style={styles.person}>
+          <MemberFace group={group} personId={personId} size={48} />
+          <Text weight={600} size={15} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            {nameOf(group, personId)}
+          </Text>
+          <Text
+            weight={score === undefined ? undefined : 600}
+            size={14}
+            colour={score === undefined ? colours.muted : colours.ink}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+          >
+            {score ?? "Not yet"}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -202,7 +283,21 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 30,
   },
   drawing: { alignSelf: "center", marginTop: 6 },
-  cup: { position: "absolute", alignSelf: "center", top: rimHeight - 30 },
+  cup: {
+    position: "absolute",
+    alignSelf: "center",
+    top: rimHeight - 30,
+    flexDirection: "row",
+    gap: 14,
+  },
+  others: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 18,
+    marginTop: 14,
+  },
+  person: { minWidth: 64, maxWidth: 96, alignItems: "center", gap: 3 },
   words: { gap: 6, paddingHorizontal: 24 },
   centred: { textAlign: "center" },
   done: { marginTop: 24, marginHorizontal: 20, borderRadius: 16 },

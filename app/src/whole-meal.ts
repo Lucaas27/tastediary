@@ -31,9 +31,15 @@ export type WholeMeal = {
   /** How many more were there. */
   others: number;
   /** Whoever said how it was: you first, then whose meal it is. */
-  parts: Part[];
+  parts: ShownPart[];
   /** Your own visit, when you said how it was. */
   mine?: Entry;
+  /** Until you say how it was, everyone else's score, ratings and note are left out. See hidden-scores.ts. */
+  isHidden: boolean;
+};
+/** How it was for one person, as far as you may know by now. */
+export type ShownPart = Omit<Part, "visit"> & {
+  visit: Omit<Part["visit"], "score"> & { score?: number };
 };
 
 /** Everything on this phone that says which visits are one meal. */
@@ -57,10 +63,17 @@ const partOf = ({ visit }: Entry, me = ""): Part => ({
   visit: { ...visit, note: visit.noteShared ? visit.note : undefined },
 });
 
+const withoutScore = ({ visit, ...part }: Part): ShownPart => ({
+  ...part,
+  visit: { ...visit, score: undefined, dishRatings: [], note: undefined },
+});
+
 function fromTheirs(meal: Meal, around: Around): WholeMeal {
   const { entries, sharers, asOf, me } = around;
   const mine = entries.find(({ visit }) => isPartOf(visit, meal) && !hasParts(around, visit.id));
   const { personId, id, place, visit, others } = meal;
+  const isHidden = !mine && !loggedApart(meal, around);
+  const parts = [{ personId, id, visit }, ...meal.parts];
   return {
     personId,
     id,
@@ -68,8 +81,9 @@ function fromTheirs(meal: Meal, around: Around): WholeMeal {
     visitedOn: visit.visitedOn,
     group: groupAt(meal, sharers, asOf),
     others,
-    parts: [...(mine ? [partOf(mine, me)] : []), { personId, id, visit }, ...meal.parts],
+    parts: [...(mine ? [partOf(mine, me)] : []), ...(isHidden ? parts.map(withoutScore) : parts)],
     mine,
+    isHidden,
   };
 }
 
@@ -96,6 +110,7 @@ function fromMine(entry: Entry, { mine, sharers, asOf, me = "" }: Around): Whole
     others,
     parts: [partOf(entry, me), ...parts],
     mine: entry,
+    isHidden: false,
   };
 }
 
@@ -120,7 +135,19 @@ export function wholeMeal(which: Which, around: Around): WholeMeal | undefined {
   return theirs && fromTheirs(theirs, around);
 }
 
-const aroundNow = (): Around => ({
+/**
+ * The meal of someone else's that this new visit of yours says your part of, so that by now you may see
+ * what the others gave it. Undefined for any other visit.
+ */
+export function openedBy(entry: Entry, around: Around): WholeMeal | undefined {
+  const joined = wholeOf(entry, around);
+  if (joined) return joined.personId === around.me ? undefined : joined;
+  const apart = around.meals.find((meal) => loggedApart(meal, around) === entry);
+  const whole = apart && wholeMeal(apart, around);
+  return whole && { ...whole, parts: [partOf(entry, around.me), ...whole.parts] };
+}
+
+export const aroundNow = (): Around => ({
   ...mealsNow(),
   entries: readEntries(),
   sharers: readSharing().people,
@@ -139,24 +166,33 @@ export function useAround(): Around {
 
 /** The two cups. As in a list, the second is the average once several others have a score. */
 export function cupsAt({ parts, group }: WholeMeal): Cups {
-  const scores = parts.map(({ personId, visit }) => ({ personId, score: visit.score }));
-  return cupsOf({ scores }, group.me);
+  const scores = scoresIn(parts);
+  const hidden = parts.filter(({ visit }) => visit.score === undefined);
+  return cupsOf({ scores, hidden: hidden.map(({ personId }) => personId) }, group.me);
 }
-export const averageAt = ({ parts }: WholeMeal) =>
-  rounded(parts.reduce((sum, { visit }) => sum + visit.score, 0) / parts.length);
+const scoresIn = (parts: ShownPart[]) =>
+  parts.flatMap(({ personId, visit: { score } }) =>
+    score === undefined ? [] : [{ personId, score }],
+  );
+/** Undefined while the scores are hidden. */
+export function averageAt({ parts }: Pick<WholeMeal, "parts">) {
+  const scores = scoresIn(parts);
+  if (scores.length === 0) return undefined;
+  return rounded(scores.reduce((sum, { score }) => sum + score, 0) / scores.length);
+}
 
 /** What the others gave it, for a line on your own visit. Nothing until one of them said so. */
 export function othersLine({ parts, group }: WholeMeal) {
-  const [first, ...more] = parts.filter(({ personId }) => personId !== group.me);
+  const [first, ...more] = scoresIn(parts).filter(({ personId }) => personId !== group.me);
   if (!first) return undefined;
   if (more.length > 0) return "See how everyone found it";
-  return `${nameOf(group, first.personId)} gave it ${first.visit.score}`;
+  return `${nameOf(group, first.personId)} gave it ${first.score}`;
 }
 
 export type SharedDish = { name: string; who: string[]; loved: number; notAgain: number };
 
 /** Each dish once, with who had it. Those that most people had first, and then the best loved. */
-export function dishesAtMeal(parts: Part[]): SharedDish[] {
+export function dishesAtMeal(parts: ShownPart[]): SharedDish[] {
   const found = new Map<string, SharedDish>();
   for (const { personId, visit } of parts) {
     for (const name of visit.dishes) {

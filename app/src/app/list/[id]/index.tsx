@@ -337,7 +337,7 @@ export default function SharedListScreen() {
 function latestLine(group: Group, place: SharedPlace) {
   const last = place.visits.reduce((a, b) => (b.addedAt > a.addedAt ? b : a));
   const name = nameOf(group, last.personId);
-  const too = place.scores.length > 1 ? " too" : "";
+  const too = place.scores.length + place.hidden.length > 1 ? " too" : "";
   const day = today(new Date(last.addedAt * 1000));
   const line =
     day === today()

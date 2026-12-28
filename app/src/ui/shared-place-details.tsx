@@ -20,6 +20,7 @@ import {
   rounded,
   type SharedPlace,
   shotsOf,
+  whoseCup,
 } from "../list-places";
 import type { SharedEntry } from "../lists";
 import { dateName } from "../places";
@@ -210,7 +211,9 @@ export function SharedPlaceDetails({
               </>
             )}
             {/* With an average, this says who gave what. */}
-            {other && "people" in other ? <Everyone group={group} place={place} /> : null}
+            {other && whoseCup(other) === undefined ? (
+              <Everyone group={group} place={place} />
+            ) : null}
           </>
         }
       />
@@ -248,13 +251,21 @@ function Everyone({ group, place }: { group: Group; place: SharedPlace }) {
     ...place.scores.filter(({ personId }) => personId === me),
     ...place.scores.filter(({ personId }) => personId !== me),
   ].map((one) => ({ ...one, score: rounded(one.score) }));
+  const people = [
+    ...scores.map((one) => ({ ...one, other: one })),
+    ...place.hidden.map((personId) => ({
+      personId,
+      score: "?" as const,
+      other: { hidden: [personId] },
+    })),
+  ];
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.everyone}
     >
-      {scores.map((one) => {
+      {people.map((one) => {
         const page = pageFor(one.personId);
         return (
           <Pressable
@@ -262,7 +273,9 @@ function Everyone({ group, place }: { group: Group; place: SharedPlace }) {
             accessible
             accessibilityRole={page ? "button" : undefined}
             accessibilityLabel={
-              one.personId === me ? myScoreLabel(one.score) : otherScoreLabel(group, one)
+              one.personId === me && one.score !== "?"
+                ? myScoreLabel(one.score)
+                : otherScoreLabel(group, one.other)
             }
             accessibilityHint={page ? "Opens their profile" : undefined}
             onPress={page ? () => router.push(page) : undefined}

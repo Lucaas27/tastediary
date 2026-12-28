@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { AccountProblem, useProfile } from "../account";
+import { useHidden } from "../hidden-scores";
 import { type Group, groupPlaces, type News, newsIn } from "../list-places";
 import {
   readListContent,
@@ -87,7 +88,8 @@ export function useSharedList(listId: string) {
   );
 
   const entries = content?.entries ?? nobody;
-  const places = useMemo(() => groupPlaces(entries), [entries]);
+  const hidden = useHidden();
+  const places = useMemo(() => groupPlaces(entries, hidden), [entries, hidden]);
   const group = useMemo<Group>(() => {
     const people = (list?.people ?? nobody).filter(({ joined }) => joined);
     return {

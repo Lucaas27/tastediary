@@ -240,6 +240,7 @@ People who share scores can agree to share meals too. The server's part is `serv
 3. When the visit is saved, `fileMeals` works out `meal_people` from it. Those who are new hear of it, if the meal was today or in the two days before.
 4. A visit can also say in `joins` that it is part of a meal its author was tagged in. `fileParts` works out `meal_parts` from it.
 5. `GET /meals` gives someone the meals they are tagged in, and `GET /meals/mine` who was at their own, 100 at a time. Both have what others added, in `parts`. `PUT /meals/:person/:visit/not-there` takes them off one, and off what others added to it. The app puts the visits of one meal together in `app/src/whole-meal.ts`.
+6. The app hides what the others gave a meal until you add how it was for you. The server doesn't: it gives the same answer either way. `whole-meal.ts` does it for the meal and `app/src/hidden-scores.ts` for lists, averages and best places ([the decision](adr/2026-12-28-their-score-waits-for-yours.md)).
 
 `maySeeMeal` in `server/src/safety.ts` is the one rule for who sees a meal, its photos and the faces at it, and `maySeePart` for what someone added to one ([the decision](adr/2026-12-28-what-you-add-joins-the-meal.md)). `forGuests` picks what they get.
 
