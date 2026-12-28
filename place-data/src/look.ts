@@ -1,6 +1,14 @@
 import { hostOf, siteOf } from "./links.ts";
-import { isFrontPage, menuLinks } from "./menu-link.ts";
-import { readPage } from "./page.ts";
+import {
+  isFile,
+  isFrontPage,
+  isTriedMenu,
+  looksLikeMenu,
+  menuLinks,
+  menuToTry,
+  type MenuLink,
+} from "./menu-link.ts";
+import { readPage, type Page } from "./page.ts";
 import { everything, nothing, readRobots, type Robots } from "./robots.ts";
 import {
   getOnce,
@@ -36,7 +44,13 @@ export function looker(web: Web) {
 
   function addressOf(host: string) {
     let address = addresses.get(host);
-    if (!address) addresses.set(host, (address = publicAddressOf(host, web.lookUp)));
+    if (!address) {
+      addresses.set(host, (address = publicAddressOf(host, web.lookUp)));
+      // No answer isn't an answer to keep: the next one who asks may get one.
+      address.catch((error: unknown) => {
+        if (error instanceof NoPage && error.trouble === "failed") addresses.delete(host);
+      });
+    }
     return address;
   }
 
@@ -134,30 +148,70 @@ export function looker(web: Web) {
     throw new NoPage("failed", "too many redirects");
   }
 
-  async function menuOf(html: string, url: string): Promise<Pick<Look, "menu" | "isMenuUnsure">> {
+  /** On a group's site, only what is below the place's own page or is a file: the rest is the group's. */
+  async function menuOf(
+    html: string,
+    url: string,
+    isGroups: boolean,
+  ): Promise<Pick<Look, "menu" | "isMenuUnsure">> {
+    const front = readPage(html, url);
+    if (isGroups) {
+      const below = `${url.replace(/[?#].*|\/$/g, "")}/`;
+      const isPlaces = (address: string) => address.startsWith(below) || isFile(address);
+      front.links = front.links.filter(({ address }) => isPlaces(address));
+      front.toldMenus = front.toldMenus.filter(isPlaces);
+    }
+    const links = menuLinks(front, url);
+    if (links.length === 0) {
+      const address = menuToTry(front, url);
+      const menu = address ? await tryMenu(address, front, url) : false;
+      return menu ? { menu } : menu === undefined ? { isMenuUnsure: true } : {};
+    }
     let isMenuUnsure = false;
-    for (const address of menuLinks(readPage(html, url), url)) {
-      const opened = await open(address).catch((error: unknown) => {
-        if (error instanceof NoPage) return error.trouble;
-        throw error;
-      });
-      if (typeof opened !== "object") {
-        // Turned down or in trouble today. A name that doesn't exist has no menu tomorrow either.
-        if (opened !== "gone" && opened !== "unsafe") isMenuUnsure = true;
-        continue;
-      }
-      const { status } = opened.answer;
-      if (status !== 200) {
-        if (status >= 500 || refusals.has(status)) isMenuUnsure = true;
-        continue;
-      }
-      const type = String(opened.answer.headers["content-type"] ?? "text/html");
-      if (!/^\s*(text\/html|application\/(xhtml|pdf)|image\/)/i.test(type)) continue;
-      // Sites often send an old link to their front page.
-      if (isFrontPage(opened.url) || opened.url === url) continue;
-      return { menu: address };
+    for (const link of links) {
+      const isMenu = await opensMenu(link, url, front);
+      if (isMenu) return { menu: link.address };
+      if (isMenu === undefined) isMenuUnsure = true;
     }
     return isMenuUnsure ? { isMenuUnsure } : {};
+  }
+
+  /** The page at an address, `false` when it isn't there, or `undefined` when we couldn't tell this time. */
+  async function openPage(address: string) {
+    const opened = await open(address).catch((error: unknown) => {
+      if (error instanceof NoPage) return error.trouble;
+      throw error;
+    });
+    // Turned down or in trouble today. A name that doesn't exist has no menu tomorrow either.
+    if (typeof opened !== "object")
+      return opened === "gone" || opened === "unsafe" ? false : undefined;
+    const { status } = opened.answer;
+    if (status === 200) return opened;
+    return status >= 500 || refusals.has(status) ? undefined : false;
+  }
+
+  /** `undefined` when we couldn't tell this time. */
+  async function opensMenu(link: MenuLink, from: string, front: Page) {
+    const opened = await openPage(link.address);
+    if (!opened) return opened;
+    const { url, answer } = opened;
+    const type = String(answer.headers["content-type"] ?? "text/html");
+    if (!/^\s*(text\/html|application\/(xhtml|pdf)|image\/)/i.test(type)) return false;
+    // Sites often send an old link to their front page.
+    if (url === from || (isFrontPage(url) && !isFrontPage(link.address))) return false;
+    if (!/html/i.test(type)) return true;
+    const page = readPage(answer.body, url);
+    // "Error", and nothing else. A long page may only have been cut before its words.
+    if (page.isBare && !page.hasCode && answer.body.length < 10_000) return false;
+    return !link.isGuess || looksLikeMenu(page, link, front);
+  }
+
+  async function tryMenu(address: string, front: Page, from: string) {
+    const opened = await openPage(address);
+    if (!opened) return opened;
+    const page = readPage(opened.answer.body, opened.url);
+    const isHere = siteOf(opened.url) === siteOf(from);
+    return isHere && isTriedMenu(page, opened.url, front) && opened.url;
   }
 
   async function lookAt(url: string): Promise<Look> {
@@ -167,7 +221,9 @@ export function looker(web: Web) {
       const { status, headers, body } = opened.answer;
       if (refusals.has(status) || headers["cf-mitigated"]) return { url, found: "refused" };
       if (status !== 200) return { url, found: "failed", why: String(status) };
-      const menu = isSameName(url, opened.url) ? await menuOf(body, opened.url) : {};
+      const isOwn = isSameName(url, opened.url);
+      const isMine = isOwn || isItsPageOn(url, opened.url);
+      const menu = isMine ? await menuOf(body, opened.url, !isOwn) : {};
       const to = samePage(url, opened.url) ? opened.url : undefined;
       return { url, found: "works", ...(to && to !== url && { to }), ...menu };
     } catch (error) {
@@ -208,7 +264,21 @@ function isSameName(a: string, b: string) {
     one === other ||
     other.endsWith(`.${one}`) ||
     one.endsWith(`.${other}`) ||
-    named(one) === named(other)
+    named(one) === named(other) ||
+    startsAlike(named(one), named(other))
   );
 }
-const named = (site: string) => site.split(".")[0];
+const named = (site: string) => site.split(".")[0]!;
+
+/** "oldbellpub.example" that moved to "oldbell-london.example". */
+function startsAlike(one: string, other: string) {
+  const [a, b] = [one, other].map((name) => name.replace(/^the|-/g, "")) as [string, string];
+  return a.slice(0, 7) === b.slice(0, 7) && Math.min(a.length, b.length) >= 7;
+}
+
+/** "theoldbell.example" that leads to "pubgroup.example/pubs/the-old-bell" is still the same pub. */
+function isItsPageOn(website: string, address: string) {
+  const name = named(siteOf(website)).replace(/-/g, "");
+  const folders = new URL(address).pathname.toLowerCase().split("/");
+  return name.length >= 6 && folders.some((one) => one.replace(/[^a-z0-9]/g, "").includes(name));
+}

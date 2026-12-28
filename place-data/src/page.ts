@@ -10,6 +10,12 @@ export type Page = {
   toldMenus: string[];
   /** How often something that looks like a price is there. */
   prices: number;
+  /** Whether nearly nothing is written on it, and no price. */
+  isBare: boolean;
+  /** Whether a program can add to it. */
+  hasCode: boolean;
+  /** What the program that made it calls this page, such as "Menu/Index", when it says so. */
+  madeBy: string;
 };
 
 const mostLinks = 1500;
@@ -17,10 +23,20 @@ const mostToldMenus = 20;
 // A page can be made to take forever. These are far beyond what an honest one needs.
 const mostOpenTags = 500;
 const mostTime = 500;
+const fewestLetters = 20;
 const pieceLength = 16 * 1024;
 
 export function readPage(html: string, from: string): Page {
-  const page: Page = { title: "", links: [], toldMenus: [], prices: 0 };
+  const page: Page = {
+    title: "",
+    links: [],
+    toldMenus: [],
+    prices: 0,
+    isBare: true,
+    hasCode: false,
+    madeBy: "",
+  };
+  let letters = 0;
   let base = from;
   let link: { address: string; texts: string[]; label: string } | undefined;
   let inside: "title" | "data" | "code" | undefined;
@@ -36,6 +52,7 @@ export function readPage(html: string, from: string): Page {
   const parser = new Parser({
     onopentag(name, attributes) {
       openTags++;
+      if (attributes["data-page"]) page.madeBy ||= nameIn(attributes["data-page"]);
       if (name === "a") {
         close();
         const address = webAddress(attributes.href, base);
@@ -50,12 +67,14 @@ export function readPage(html: string, from: string): Page {
       else if (name === "script") {
         inside = attributes.type === "application/ld+json" ? "data" : "code";
         data = "";
+        page.hasCode = true;
       } else if (name === "style" || name === "svg") inside = "code";
     },
     ontext(text) {
       if (inside === "title") page.title = (page.title + text).slice(0, 300);
       else if (inside === "data") data += text;
       else if (inside !== "code") {
+        if (letters < fewestLetters) letters += tidy(text).length;
         page.prices += text.match(/£\s?\d|\b\d{1,2}\.\d[05]\b/g)?.length ?? 0;
         if (link && link.texts.length < 50) link.texts.push(text);
       }
@@ -80,6 +99,7 @@ export function readPage(html: string, from: string): Page {
   parser.end();
   close();
   page.title = tidy(page.title);
+  page.isBare = letters < fewestLetters && page.prices === 0;
   return page;
 }
 
@@ -94,6 +114,9 @@ function* pieces(html: string) {
 }
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** Inertia, which Laravel sites use, starts its data with the name of the page that the server chose. */
+const nameIn = (data: string) => /^\s*\{"component":"([^"]{1,100})"/.exec(data)?.[1] ?? "";
 
 /** "hasMenu" or "menu" in a page's data for search engines, as https://schema.org/Restaurant has it. */
 function menusIn(json: string) {

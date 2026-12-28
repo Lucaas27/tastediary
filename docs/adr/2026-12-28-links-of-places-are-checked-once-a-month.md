@@ -4,6 +4,7 @@
 
 - A place's row in the place files can hold a website, a menu, a phone number and one social link: Instagram before Facebook. They come tenth and last, after the exact kind. `PackedLinks` in `app/src/squares.ts` says what each value means, and `app/src/link-format.ts` writes and reads them.
 - **A website goes in only once somebody looked at it.** The monthly job opens each one, and looks for a link to a menu on that page. It keeps the link, never the menu.
+- **A wrong menu is worse than none.** A link that doesn't say "menu" counts only if its page shows one. See `docs/place-data.md`.
 - **A website goes when its name no longer exists, or after it fails on two different days.** One that only turns programs down stays.
 - What we know about each website is in `websites.json` in the `places` bucket, beside the versions. Only the job can read it.
 - **The check is a job of its own, on a machine that never gets a key.** The next job reads what it found as if a stranger wrote it, and downloads it outside the folder with our code. The two share no cache, and a check that didn't finish counts for nothing.
@@ -19,10 +20,13 @@ Anyone can put a website in Overture's sources, so the check opens pages that st
 ## What it can't do
 
 - A place that closed and whose name was sold to someone else still has a website that works. We only leave out its menu when the address now leads to another name.
-- Menus that a site shows without a link, or only with a program in the page, aren't found.
+- Menus that a site shows without a link, or only with a program in the page, aren't found. The one exception is a menu at `/menu`, which it tries when a front page has no links at all.
 - The check runs from GitHub's machines in other countries. A website that only answers in the UK looks dead, and goes after two months.
 
 ## Rejected
+
+- **Opening a second page to look for the menu, or running a browser.** In a sample, a second page would have found a menu on about 4% of the websites that work, and a browser on up to 9%. The check already takes two to three hours, and a browser takes many times as long for each page.
+- **A Menu button for a menu on the front page.** It would open the same page as Website.
 
 - **Checking on the phone when someone opens a place.** It would tell each website that someone looked at the place.
 - **Checking on our server.** It has a daily limit that people need, and would keep a record of what someone looked at.

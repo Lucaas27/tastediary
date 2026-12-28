@@ -64,7 +64,12 @@ A row's tenth value holds up to four links, as `PackedLinks` in `app/src/squares
 
 - If more than 45% fail, or the check didn't come to its end, or it is more than a week old, it counts for nothing. The places then go out with the last good links, and the job fails, so that an issue opens. On the first run there are no links to keep, so nothing is published.
 - It has at most 200 sites open at once, one page at a time on each. From one machine it opens 2 at once, or up to 8 where hundreds of sites share it, as at Wix.
-- `menuLinks` in `place-data/src/menu-link.ts` picks the menu. It leaves out drinks, children's and Christmas menus, bookings, buttons, and other sites unless the link is a PDF called a menu. It opens the menu once to see that it is there. If the website now leads to another name, it saves no menu, because that is often another business.
+- A name that gets no answer is asked for once more, more slowly. In the two runs of 28 December, 5% and 7% of websites had a name that timed out on GitHub's machines, and nobody then opened them. On a Mac it was 1 name in 1,000.
+- `menuLinks` in `place-data/src/menu-link.ts` picks the menu, and the check opens it once to see that it is there:
+  - **A link that says "menu"** is enough. It leaves out drinks, children's and Christmas menus, bookings, buttons, and a page with nothing on it but an error.
+  - **Other words are a guess:** "Food", "Eat & drink", "À la carte" or "Order online", and "Menu" on another site. A guess counts only if its page shows at least eight prices, has "menu" in its title or, unless it is an order page, has a link to a menu that the front page hasn't. "Menu" on a site that only shows menus, such as `square.site`, counts too. It opens two guesses at most.
+  - **A front page without links** is drawn by a program. It then tries `/menu`, once. Of 40 such sites in the samples below, 18 answered with a page that wasn't a menu, so the page must say that it is one where the front page doesn't. None of the 40 had one there, so this finds few.
+- If the website leads to another name, that is often another business. It saves a menu only when the two names start with the same seven letters, or when the name is in the address of a page on a group's site. Then only what is below that page, or a file, counts.
 - It stops after 180 minutes. It opens websites in a random order, so a run that ends early leaves out different ones each month.
 
 ### The trial
@@ -85,6 +90,36 @@ On 28 December 2026, from one Mac, with 30 sites open at once:
 
 - **Menus:** of 50 random ones, 47 were right (94%), with the rules nearly as they are now. The other three were a zip file, which is now left out, an empty page and a placeholder. We judged them by their title and words, not by eye. The counts in the table are from slightly looser rules: Boston again, with the rules as they are now, gave 43 menus instead of 51. What went were menus for drinks and children, and links to a front page. Expect about as large a fall in Manchester.
 - **All of the UK:** about 199,000 websites. At 200 at once that should take about an hour and a half. It hasn't been tried.
+
+### Menus we miss
+
+On 28 December 2026 we took 400 random places with a website and no menu, in two samples of 200 from 120 squares all over the UK, and read their pages from a Mac:
+
+| | First 200 | Second 200 |
+|---|---|---|
+| Website works | 114 | 129 |
+| Menus found with the old rules | 15 | 10 |
+| Menus found with the new rules | 24 | 19 |
+
+- The rules were made with the first sample. As they were then, they found 19 in the second, 2 of them wrong. After mending that they find 19 again, and we saw none that is wrong, but the second sample is no longer an independent test.
+- The old rules found 25 that the live files don't have. Probably those websites didn't answer GitHub's machines, or turned them down.
+- Of 50 random places with a menu, 48 links led to one. One led to a page that said only "Error", and one to the children's menu.
+
+What the 243 websites that worked had:
+
+| | Websites | Share |
+|---|---|---|
+| A menu that we now find | 43 | 18% |
+| A menu drawn by a program, or probably | 21 | 9% |
+| A menu on the front page itself | 12 | 5% |
+| A menu one page deeper, often behind the choice of a branch | 9 | 4% |
+| A menu on a site with another name | 7 | 3% |
+| A menu whose own site turns programs down | 3 | 1% |
+| A menu in a picture, or behind an odd link | 3 | 1% |
+| Only a shop or an order page that may be one | 5 | 2% |
+| None that we saw: often another business, a name for sale or a casino | 140 | 58% |
+
+The other 157 can't be judged: 56 turned us down, and 101 were gone or broken. All this was judged from the text of the pages, not by eye.
 
 ## Kinds of food
 
