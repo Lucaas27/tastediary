@@ -24,7 +24,14 @@ function rowsOf(links: PlaceLink[], width: number, fontScale: number) {
 }
 
 /** Opens a place's menu, website, phone and social page, outside the app. Nothing at all without any. */
-export function PlaceLinks({ place }: { place: PlaceInfo }) {
+export function PlaceLinks({
+  place,
+  isShort = false,
+}: {
+  place: PlaceInfo;
+  /** For under a map, where there is less room. */
+  isShort?: boolean;
+}) {
   const { colours } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   // A search or a map may bring the place's square to the phone while this shows.
@@ -53,6 +60,7 @@ export function PlaceLinks({ place }: { place: PlaceInfo }) {
               onPress={() => void open(link)}
               style={({ pressed }) => [
                 styles.button,
+                isShort && styles.short,
                 { backgroundColor: colours.card, opacity: pressed ? 0.8 : 1 },
               ]}
             >
@@ -119,4 +127,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 5,
   },
+  short: { minHeight: 52, paddingVertical: 6, borderRadius: 16, gap: 3 },
 });

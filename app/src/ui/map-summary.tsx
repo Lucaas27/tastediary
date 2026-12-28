@@ -127,6 +127,8 @@ function ChosenPlace({ place }: { place: Pinned | UkPlace }) {
           {[place.kind, place.address].filter(Boolean).join(", ")}
         </Text>
       </View>
+      {/* Before the other buttons, or a small iPhone would hide them below its edge. */}
+      <PlaceLinks place={place} isShort />
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 }}>
         {"id" in place ? (
           <Button
@@ -172,8 +174,6 @@ function ChosenPlace({ place }: { place: Pinned | UkPlace }) {
           onPress={() => void openInMaps(place)}
         />
       </View>
-      {/* Last, so that no button moves under a finger when these arrive. */}
-      <PlaceLinks place={place} />
     </>
   );
 }

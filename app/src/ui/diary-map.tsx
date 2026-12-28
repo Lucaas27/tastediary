@@ -76,7 +76,7 @@ export function DiaryMap({ start = [] }: { start?: string[] }) {
   const middle = bounds
     ? { longitude: (bounds[0] + bounds[2]) / 2, latitude: (bounds[1] + bounds[3]) / 2 }
     : mapStart();
-  const height = Math.max(260, window.height - insets.bottom - 370);
+  const height = Math.max(260, window.height - insets.bottom - 400);
   const top = insets.top + 116;
   // A small phone has little map left between the buttons and the rim.
   const bottom = Math.min(150, Math.max(70, height - top - 80));
