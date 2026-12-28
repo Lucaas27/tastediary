@@ -1,6 +1,4 @@
 const live = "https://tastediary.app";
-/** The same live server. See docs/our-own-address.md. */
-const liveToo = "https://tastediary.lucasggomees.workers.dev";
 const test = "https://tastediary-staging.lucasggomees.workers.dev";
 
 /**
@@ -17,7 +15,6 @@ export const serverAddress = process.env.EXPO_PUBLIC_SERVER ?? (__DEV__ ? test :
  * Only for the files of UK places, whose addresses name the area someone looks at. It is the same
  * live server, at an address where Cloudflare keeps no such record.
  */
-export const placesAddress = process.env.EXPO_PUBLIC_SERVER ?? (__DEV__ ? test : liveToo);
-
-/** Every address that a link from us can have. */
-export const ourAddresses = [serverAddress, live, liveToo];
+export const placesAddress =
+  process.env.EXPO_PUBLIC_SERVER ??
+  (__DEV__ ? test : "https://tastediary.lucasggomees.workers.dev");

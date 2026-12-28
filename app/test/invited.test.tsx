@@ -8,6 +8,7 @@ import { db } from "../src/db";
 import { invitedWords, inviteId, inviteToVisit, noteInvited } from "../src/invited";
 import { recall, refreshLists } from "../src/lists";
 import { changeVisit, readEntries, reloadPlaces, saveVisit } from "../src/places";
+import { placesAddress, serverAddress } from "../src/server";
 import { refreshSharing, setNames } from "../src/sharing";
 import { signOutAndClear } from "../src/sync";
 import { shareEarlier } from "../src/tagging";
@@ -354,15 +355,16 @@ describe("account codes", () => {
     for (const text of ["K7F2-9QD", "K7F2-9QDL", "K7F2-9QD45", ""])
       expect(codeIn(text)).toBeUndefined();
     expect(scanned("K7F2-9QD4")).toEqual({ code: "K7F2-9QD4" });
-    expect(scanned("https://tastediary.app/together#ab_c-1")).toEqual({ invite: "ab_c-1" });
+    for (const address of [serverAddress, placesAddress])
+      expect(scanned(`${address}/together#ab_c-1`)).toEqual({ invite: "ab_c-1" });
     // Only our own servers make them.
     for (const text of [
       "https://example.com/together#abc",
-      "https://tastediary.app.example.com/together#abc",
-      "https://example.com/tastediary.app/together#abc",
+      `${serverAddress}.example.com/together#abc`,
+      `https://example.com/${serverAddress}/together#abc`,
     ])
       expect(scanned(text)).toBeUndefined();
-    for (const text of ["https://tastediary.app/join#abc", "hello", "http://x.example/together#a"])
+    for (const text of [`${serverAddress}/join#abc`, "hello", "http://x.example/together#a"])
       expect(scanned(text)).toBeUndefined();
   });
 });

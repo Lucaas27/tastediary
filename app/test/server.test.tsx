@@ -6,15 +6,14 @@ afterEach(() => {
   delete process.env.EXPO_PUBLIC_SERVER;
 });
 
-/** Where requests go, as a build for people or for development would have them. */
-function addresses(isDevelopment: boolean) {
+/** The addresses, as a build for people or for development would have them. */
+function addresses(isDevelopment: boolean): typeof import("../src/server") {
   Object.assign(globalThis, { __DEV__: isDevelopment });
   let found: typeof import("../src/server") | undefined;
   jest.isolateModules(() => {
     found = require("../src/server");
   });
-  const { serverAddress, placesAddress } = found!;
-  return { serverAddress, placesAddress };
+  return found!;
 }
 
 const places = "https://tastediary.lucasggomees.workers.dev";
