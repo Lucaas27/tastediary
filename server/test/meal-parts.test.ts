@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { run } from "../safety/commands.ts";
 import type { Step } from "../safety/commands.ts";
+import { holdByItself } from "../src/hold.ts";
 import { pair, save, shareMeals, visit } from "./meal-makers.ts";
 import { flags, look, person } from "./people.ts";
 import type { Person } from "./people.ts";
@@ -17,6 +18,7 @@ type Meal = {
 	guests: Array<{ id: string; name: string | null }>;
 	others: number;
 	parts: Array<Part>;
+	canJoin?: boolean;
 };
 
 beforeEach(async () => {
@@ -183,6 +185,66 @@ it("goes from everyone when its author wasn't there, was suspended, or the meal 
 		const left = "SELECT count(*) AS n FROM diary WHERE id = 'a1' AND body IS NOT NULL";
 		expect(await env.DB.prepare(left).first("n")).toBe(1);
 		await env.DB.prepare("DELETE FROM people").run();
+	}
+});
+
+it("takes someone who wasn't there off what others added to the meal too", async () => {
+	const { sam, ana, tom, hers } = await dinner();
+	const agreement = await shareMeals(ana, tom);
+	const tag = { id: tom.id, name: "Tom", agreement };
+	await save(ana, "a1", { ...hers, people: ["Sam", "Tom"], sharedWith: [tag] });
+	await save(ana, "a2", visit({ people: ["Tom"], sharedWith: [tag] }));
+	expect((await meals(tom)).map(({ id }) => id).toSorted()).toEqual(["a1", "a2", "v1"]);
+	expect(await tom.status("PUT", `/meals/${sam.id}/v1/not-there`)).toBe(204);
+	// The other meal with Ana is another day out.
+	expect((await meals(tom)).map(({ id }) => id)).toEqual(["a2"]);
+	const kept = "SELECT not_there FROM meal_people WHERE visit_id = 'a1' AND other_id = ?";
+	expect(await env.DB.prepare(kept).bind(tom.id).first("not_there")).toBe(1);
+});
+
+it.each(["deleted", "untagged", "not-there"])(
+	"lets others join a visit again once the meal it was part of is %s",
+	async (end) => {
+		const { sam, ana, tag, tomsTag, body, hers } = await dinner();
+		const back = { id: sam.id, name: "Sam", agreement: tag.agreement };
+		await save(ana, "a1", { ...hers, sharedWith: [back] });
+		expect((await meals(sam))[0]?.canJoin).toBe(false);
+		if (end === "deleted") {
+			await save(sam, "v1", null);
+		}
+		if (end === "untagged") {
+			await save(sam, "v1", { ...body, sharedWith: [tomsTag] });
+		}
+		if (end === "not-there") {
+			await ana.status("PUT", `/meals/${sam.id}/v1/not-there`);
+		}
+		expect((await meals(sam))[0]?.canJoin).toBe(true);
+		const joins = { person: ana.id, visit: "a1", agreement: tag.agreement };
+		await save(sam, "v2", visit({ score: 4, joins }));
+		expect(await scores(ana)).toEqual([4]);
+	},
+);
+
+it("says that a visit can't be joined, to someone who can't see the meal it is part of", async () => {
+	const { ana, hers } = await dinner();
+	const eve = await person("Eve");
+	const agreement = await shareMeals(ana, eve);
+	const tag = { id: eve.id, name: "Eve", agreement };
+	await save(ana, "a1", { ...hers, people: ["Sam", "Eve"], sharedWith: [tag] });
+	const [meal] = await meals(eve);
+	expect(meal).toMatchObject({ id: "a1", canJoin: false });
+	expect(JSON.stringify(meal)).not.toContain("v1");
+	await save(eve, "e1", visit({ joins: { person: ana.id, visit: "a1", agreement } }));
+	expect(await filed()).toEqual(["a1 in v1"]);
+});
+
+it("holds a report without reading everyone's meals", async () => {
+	for (const sql of holdByItself) {
+		const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
+			.bind("r1")
+			.all<{ detail: string }>();
+		const scans = results.filter(({ detail }) => /^SCAN (meal_|part\b|there\b)/.test(detail));
+		expect(scans).toEqual([]);
 	}
 });
 

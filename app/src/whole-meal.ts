@@ -1,8 +1,17 @@
-import { useMemo, useSyncExternalStore } from "react";
-import { readAccount } from "./account";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { readAccount, useProfile } from "./account";
 import { type Cups, cupsOf, type Group, nameOf, rounded } from "./list-places";
 import { keep, recall, subscribe } from "./lists";
-import { groupAt, isSame, type Meal, type MealsHere, mealsNow, type Part, useMeals } from "./meals";
+import {
+  groupAt,
+  isSame,
+  type Meal,
+  type MealsHere,
+  mealsNow,
+  type Part,
+  refreshMeals,
+  useMeals,
+} from "./meals";
 import { plainName, sameName } from "./names";
 import { sharerCalled } from "./people";
 import { type Entry, type Joins, readEntries, samePlace, useEntries } from "./places";
@@ -195,15 +204,22 @@ const pairOf = (meal: Which, { visit }: Entry) => `${meal.personId}/${meal.id} $
 export const sayNotSame = (meal: Which, entry: Entry) =>
   keep(notSamePath, [...readNotSame(), pairOf(meal, entry)].slice(-mostKept));
 
+const isAlike = ({ visit, place }: Entry, meal: Meal) =>
+  visit.visitedOn === meal.visit.visitedOn && samePlace(place, meal.place);
+
+/** What you logged that day of a meal that can't be joined, so that nobody is asked for it twice. */
+export const loggedApart = (meal: Meal, { entries }: Around) =>
+  meal.canJoin === false ? entries.find((entry) => isAlike(entry, meal)) : undefined;
+
 /** A visit of yours to the same place that day, which may be the same meal. Someone has to say so. */
 export function maybeSame(meal: Meal, around: Around, notSame: string[]) {
+  if (meal.canJoin === false) return undefined;
   const whole = wholeMeal(meal, around);
   // It is part of another, or you are in it already.
   if (!whole || !isSame(whole, meal) || whole.mine) return undefined;
   return around.entries.find(
     (entry) =>
-      entry.visit.visitedOn === meal.visit.visitedOn &&
-      samePlace(entry.place, meal.place) &&
+      isAlike(entry, meal) &&
       !around.meals.some((other) => isPartOf(entry.visit, other)) &&
       !hasParts(around, entry.visit.id) &&
       !notSame.includes(pairOf(meal, entry)),
@@ -219,8 +235,8 @@ export function firstToAsk(rows: { meal?: Meal }[], around: Around, notSame: str
   return undefined;
 }
 
-export const joinsFor = ({ personId, id, agreement }: Meal): Joins | undefined =>
-  agreement ? { person: personId, visit: id, agreement } : undefined;
+export const joinsFor = ({ personId, id, agreement, canJoin }: Meal): Joins | undefined =>
+  agreement && canJoin !== false ? { person: personId, visit: id, agreement } : undefined;
 
 /** The meal that a form adds to, by what is in its address, while this phone still has it. */
 export function mealAt(meals: Meal[], address: string | undefined) {
@@ -241,12 +257,27 @@ export function namesAt(meal: Meal) {
   });
 }
 
-/** Everyone who sees a visit because it is part of this meal. */
+/**
+ * Everyone who sees a visit because it is part of this meal. Undefined when it is part of none. Another
+ * phone may have joined it, so until the server answers this says that they see it.
+ */
 export function useAtMeal(joins: Joins | undefined) {
   const { meals } = useMeals();
+  const me = useProfile()?.id;
+  const [hasHeard, setHasHeard] = useState(false);
+  const isAsking = me !== undefined && joins !== undefined && !hasHeard;
+  useEffect(() => {
+    // Without signal, it goes on saying so.
+    if (isAsking)
+      refreshMeals().then(
+        () => setHasHeard(true),
+        () => undefined,
+      );
+  }, [isAsking]);
   const meal = meals.find(
     (one) =>
       one.personId === joins?.person && one.id === joins.visit && one.agreement === joins.agreement,
   );
-  return meal && [meal.personId, ...meal.guests.map(({ id }) => id)];
+  if (meal) return [meal.personId, ...meal.guests.map(({ id }) => id)];
+  return isAsking ? [joins.person] : undefined;
 }

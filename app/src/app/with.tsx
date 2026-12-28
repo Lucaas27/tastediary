@@ -257,10 +257,14 @@ function useStop(sharer: Sharer, name: string) {
   const what = sharesMeals(sharer) ? "meals" : "scores";
   const confirm = useConfirm();
   const { busy, problem, run } = useWork();
+  const ends =
+    what === "meals"
+      ? "meals and scores any more, except what each of you added to someone else’s meal"
+      : "scores any more";
   const ask = () =>
     confirm(
       `Stop sharing ${what} with ${name}?`,
-      `You won’t see each other’s ${what === "meals" ? "meals and scores" : "scores"} any more. Your own visits stay as they are.`,
+      `You won’t see each other’s ${ends}. Your own visits stay as they are.`,
       "Stop sharing",
       () => run(async () => void (await stopSharing(sharer.id))),
     );

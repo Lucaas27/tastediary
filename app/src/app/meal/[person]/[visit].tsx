@@ -29,7 +29,14 @@ import { PictureButton } from "../../../ui/rim";
 import { SameMeal } from "../../../ui/same-meal";
 import { Text } from "../../../ui/text";
 import { useWork, wordsFor } from "../../../ui/work";
-import { maybeSame, sayNotSame, useAround, useNotSame, wholeMeal } from "../../../whole-meal";
+import {
+  loggedApart,
+  maybeSame,
+  sayNotSame,
+  useAround,
+  useNotSame,
+  wholeMeal,
+} from "../../../whole-meal";
 
 /** A meal that you and others see: one that someone tagged you in, or your own. */
 export default function MealScreen() {
@@ -113,6 +120,7 @@ export default function MealScreen() {
   const add = () =>
     whole && router.push({ pathname: "/log", params: { meal: `${whole.personId}/${whole.id}` } });
   const same = meal && maybeSame(meal, around, notSame);
+  const mine = whole?.mine ?? (meal && loggedApart(meal, around));
 
   return (
     <View style={{ flex: 1, backgroundColor: colours.background }}>
@@ -139,12 +147,12 @@ export default function MealScreen() {
               {notDone}
             </Text>
           ) : null}
-          {whole.mine ? (
+          {mine ? (
             <Button
               label="Change how it was"
               tone="card"
               onPress={() =>
-                router.push({ pathname: "/visit/[id]", params: { id: whole.mine!.visit.id } })
+                router.push({ pathname: "/visit/[id]", params: { id: mine.visit.id } })
               }
               style={{ borderRadius: 18 }}
             />

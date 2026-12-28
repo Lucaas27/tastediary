@@ -15,13 +15,15 @@ export function SameMeal({ meal, entry }: { meal: Meal; entry: Entry }) {
   const sharers = useSharing().people;
   const { busy, problem, run } = useWork();
   const author = nameOf(groupAt(meal, sharers), meal.personId);
+  const { visit } = entry;
+  const note = visit.note && visit.noteShared ? ", your photos and your note" : ", and your photos";
   return (
     <View style={[styles.card, { backgroundColor: colours.card }]}>
       <Text accessibilityRole="header" weight={600} size={17}>
         Same meal?
       </Text>
       <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
-        {`You and ${author} both logged ${meal.place.name}, ${dateName(meal.visit.visitedOn)}. As one meal, everyone named there sees your score, dishes and photos.`}
+        {`You and ${author} both logged ${meal.place.name}, ${dateName(meal.visit.visitedOn)}. As one meal, everyone named there sees your score, your dishes and how they were${note}.`}
       </Text>
       {problem ? (
         <Text accessibilityRole="alert" weight={600}>

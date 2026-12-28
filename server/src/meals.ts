@@ -54,8 +54,12 @@ const joined = `SELECT diary.id AS visit_id, sharing.other_id AS author_id, ${jo
 		AND sharing.agreement = ${joining("agreement")}
 	WHERE diary.person_id = ?1 AND diary.kind = 'visit' AND diary.body IS NOT NULL
 		AND diary.id IN (SELECT value FROM json_each(?2))`;
+/** Only while its author is still at that meal. After that it is a meal of its own again. */
+const counts = `(other.taken_out = 0 AND EXISTS (SELECT 1 FROM meal_people AS seat
+	WHERE seat.person_id = other.author_id AND seat.visit_id = other.meal_id
+		AND seat.other_id = other.person_id AND seat.not_there = 0))`;
 const isPart = (person: string, visit: string) => `EXISTS (SELECT 1 FROM meal_parts AS other
-	WHERE other.person_id = ${person} AND other.visit_id = ${visit} AND other.taken_out = 0)`;
+	WHERE other.person_id = ${person} AND other.visit_id = ${visit} AND ${counts})`;
 
 /**
  * Notes which meals these visits are part of. A visit is a meal or a part of one, never both, so of two that
@@ -73,7 +77,7 @@ export const fileParts = (db: D1Database, personId: string, ids: Array<string>) 
 					AND mine.visit_id = asked.meal_id AND mine.other_id = ?1 AND mine.not_there = 0)
 				AND NOT ${isPart("asked.author_id", "asked.meal_id")}
 				AND NOT EXISTS (SELECT 1 FROM meal_parts AS other WHERE other.author_id = ?1
-					AND other.meal_id = asked.visit_id AND other.taken_out = 0)
+					AND other.meal_id = asked.visit_id AND ${counts})
 			ON CONFLICT DO NOTHING`,
 	].map((sql) => db.prepare(sql).bind(personId, JSON.stringify(ids)));
 
@@ -126,14 +130,14 @@ const guestsOf = `(SELECT json_group_array(json_object('id', people.id, 'name', 
 meals.get("/meals", async (c) => {
 	const { results } = await c.env.DB.prepare(
 		`SELECT diary.person_id, diary.id, diary.body, ${photosFor("?1")} AS photos,
-			${guestsOf}
+			NOT ${isPart("diary.person_id", "diary.id")} AS canJoin, ${guestsOf}
 		FROM meal_people AS tag
 		JOIN diary ON diary.person_id = tag.person_id AND diary.id = tag.visit_id
 		WHERE tag.other_id = ?1 AND (tag.person_id, tag.visit_id) > (?2, ?3) AND ${maySeeMeal}
 		ORDER BY tag.person_id, tag.visit_id LIMIT ${page}`,
 	)
 		.bind(c.get("personId"), c.req.query("person") ?? "", c.req.query("after") ?? "")
-		.all<Row>();
+		.all<Row & { canJoin: number }>();
 	const partsOf = await partsAt(c.env.DB, c.get("personId"), results);
 	return c.json({
 		meals: await Promise.all(
@@ -143,6 +147,8 @@ meals.get("/meals", async (c) => {
 				body: { ...forGuests(row.body), photos: readRows(row.photos) },
 				...(await tableOf(row)),
 				parts: partsOf(row),
+				// It may be part of a meal that this person can't see, and must not hear of.
+				canJoin: row.canJoin === 1,
 			})),
 		),
 		more: results.length === page,
@@ -288,12 +294,21 @@ meals.get("/meals/:person/:visit/photos/:photo", async (c) => {
 	});
 });
 
-/** They weren't there. It goes from their app, and its author can't tag them on that visit again. */
+/**
+ * They weren't there. It goes from their app, and its author can't tag them on that visit again. The same
+ * for what others added to that meal, which may tag them too.
+ */
 meals.put("/meals/:person/:visit/not-there", async (c) => {
-	const { meta } = await c.env.DB.prepare(
-		"UPDATE meal_people SET not_there = 1 WHERE person_id = ? AND visit_id = ? AND other_id = ?",
-	)
-		.bind(c.req.param("person"), c.req.param("visit"), c.get("personId"))
-		.run();
-	return meta.changes ? c.body(null, 204) : c.json({ error: "no_meal" }, 404);
+	const [first] = await c.env.DB.batch(
+		[
+			"UPDATE meal_people SET not_there = 1 WHERE person_id = ?1 AND visit_id = ?2 AND other_id = ?3",
+			`UPDATE meal_people SET not_there = 1 WHERE other_id = ?3 AND (person_id, visit_id) IN (
+				SELECT person_id, visit_id FROM meal_parts WHERE author_id = ?1 AND meal_id = ?2)
+				AND EXISTS (SELECT 1 FROM meal_people AS mine
+					WHERE mine.person_id = ?1 AND mine.visit_id = ?2 AND mine.other_id = ?3)`,
+		].map((sql) =>
+			c.env.DB.prepare(sql).bind(c.req.param("person"), c.req.param("visit"), c.get("personId")),
+		),
+	);
+	return first?.meta.changes ? c.body(null, 204) : c.json({ error: "no_meal" }, 404);
 });

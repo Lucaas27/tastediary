@@ -44,6 +44,8 @@ export type Meal = {
   id: string;
   place: Omit<SavedPlace, "id" | "createdAt">;
   visit: Seen;
+  /** False when it is part of a meal that you can't see. Missing from an answer kept by an older app. */
+  canJoin?: boolean;
 } & Table;
 /** Who was at one of your own visits. The visit is in your diary. */
 export type MyMeal = { id: string } & Table;
@@ -88,9 +90,10 @@ const tableFrom = ({ guests, others, parts }: RawTable): Table => ({
     return read ? [{ personId: read.personId, id: read.id, visit: read.visit }] : [];
   }),
 });
-function mealFrom({ guests, others, parts, ...raw }: RawVisit & RawTable): Meal[] {
+type RawMeal = RawVisit & RawTable & { canJoin?: boolean };
+function mealFrom({ guests, others, parts, canJoin, ...raw }: RawMeal): Meal[] {
   const read = readVisit(raw);
-  return read ? [{ ...read, ...tableFrom({ guests, others, parts }) }] : [];
+  return read ? [{ ...read, canJoin, ...tableFrom({ guests, others, parts }) }] : [];
 }
 
 // Counts every question and every meal that was taken away, in order. An answer to an older question than the
@@ -117,7 +120,7 @@ export async function refreshMeals() {
   const isSharing = people.some(sharesMeals);
   const [meals, own] = isSharing
     ? await Promise.all([
-        everyPage<RawVisit & RawTable>(
+        everyPage<RawMeal>(
           mealsPath,
           ({ personId, id }) =>
             `person=${encodeURIComponent(personId)}&after=${encodeURIComponent(id)}`,
@@ -175,8 +178,8 @@ export const hideFromMeals = (personId: string) =>
     (one) => one.personId === personId,
   );
 
-/** They weren't there. It goes for good. */
-export async function sayNotThere(meal: Pick<Meal, "personId" | "id">) {
+/** They weren't there. It goes for good, with what others added to it. */
+export async function sayNotThere(meal: Pick<Meal, "personId" | "id" | "parts">) {
   const { personId, id } = meal;
   try {
     await ask(
@@ -187,7 +190,7 @@ export async function sayNotThere(meal: Pick<Meal, "personId" | "id">) {
     // Its author took it back first.
     if (!(error instanceof AccountProblem && error.reason === "no_meal")) throw error;
   }
-  forgetMeal(meal);
+  for (const one of [meal, ...meal.parts]) forgetMeal(one);
 }
 
 const sharedNow = ({ meals, mine = [], asOf }: Kept, people: Sharer[]) => ({

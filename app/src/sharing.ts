@@ -152,7 +152,8 @@ export function withoutGuests<T extends OfGuests>(meal: T, isOut: (id: string) =
     ...meal,
     guests,
     others: meal.others + meal.guests.length - guests.length,
-    parts: meal.parts.filter(({ personId }) => !isOut(personId)),
+    // One kept by an older app has none.
+    parts: (meal.parts ?? []).filter(({ personId }) => !isOut(personId)),
   };
 }
 

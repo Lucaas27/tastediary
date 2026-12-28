@@ -5,11 +5,11 @@ import { renderRouter } from "expo-router/testing-library";
 import { ActionSheetIOS, Alert } from "react-native";
 import { signIn } from "../src/account";
 import { db } from "../src/db";
-import { refreshLists } from "../src/lists";
+import { keep, refreshLists } from "../src/lists";
 import { refreshMeals } from "../src/meals";
 import { type NewVisit, readEntries, reloadPlaces, saveVisit } from "../src/places";
 import { leaveBehind } from "../src/safety";
-import { refreshSharing } from "../src/sharing";
+import { readSharing, refreshSharing } from "../src/sharing";
 import { signOutAndClear } from "../src/sync";
 
 // Jest gives no ID otherwise.
@@ -268,6 +268,34 @@ describe("a meal with everyone's scores", () => {
     expect(screen.queryByText("Tom")).toBeNull();
   });
 
+  it("goes with what others added to it when you weren't there", async () => {
+    const parts = [part("tom", "t1", { score: 2 })];
+    theirs = [
+      meal({ guests: [alex, tomThere], parts }),
+      meal({ ...part("tom", "t1", { score: 2 }) }),
+    ];
+    answers["PUT /meals/ana/one/not-there"] = done;
+    await open("/meal/ana/one");
+    await press("I wasn’t there");
+    delete answers["GET /meals"];
+    await agree(/You weren’t there/);
+    await act(async () => router.replace("/with?name=Tom"));
+    expect(await screen.findByRole("header", { name: "Tom" })).toBeOnTheScreen();
+    expect(screen.queryByText("Noodle Yard")).toBeNull();
+  });
+
+  it("can block someone while the phone has only what an older app kept", async () => {
+    const { parts: _, ...old } = meal();
+    const { body: seen, ...rest } = old;
+    const { place, ...visit } = seen;
+    await act(async () =>
+      keep("/meals", { meals: [{ ...rest, place, visit, agreement: "key" }], asOf: 1 }),
+    );
+    answers = {};
+    await act(() => leaveBehind("tom"));
+    expect(readSharing().people.map(({ id }) => id)).not.toContain("tom");
+  });
+
   it("can report what one person added, and it is gone afterwards", async () => {
     theirs = [meal({ guests: [alex, tomThere], parts: [part("tom", "t1", { score: 2 })] })];
     await open("/meal/ana/one");
@@ -357,6 +385,34 @@ describe("adding how it was", () => {
     ).toBeOnTheScreen();
   });
 
+  it("says that everyone sees it on a phone that hasn't heard of the meal yet", async () => {
+    const id = log({ joins, people: [] });
+    answers["GET /meals"] = () => new Promise(() => undefined);
+    await open(`/visit/${id}`);
+    expect(await screen.findByText(/^Everyone at this meal will see it/)).toBeOnTheScreen();
+  });
+
+  it("stops saying so once the server answers without that meal", async () => {
+    const id = log({ joins, people: [] });
+    theirs = [];
+    await open(`/visit/${id}`);
+    await waitFor(() => expect(screen.queryByText(/^Everyone at this meal/)).toBeNull());
+  });
+
+  it("is a visit of its own when that one is part of a meal you can't see", async () => {
+    theirs = [meal({ canJoin: false })];
+    await open("/meal/ana/one");
+    await press("Add how it was");
+    expect(await screen.findByText("Ana will see this meal.")).toBeOnTheScreen();
+    await save();
+    await waitFor(() => expect(visits()).toHaveLength(1));
+    expect(visits()[0]!.joins).toBeUndefined();
+    // It isn't asked for twice.
+    expect(await screen.findByRole("button", { name: "Change how it was" })).toBeOnTheScreen();
+    expect(screen.queryByRole("header", { name: "Same meal?" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add how it was" })).toBeNull();
+  });
+
   it("can be taken out of the meal, and stays in the diary", async () => {
     log({ joins, tagged: shared });
     await open("/meal/ana/one");
@@ -384,6 +440,16 @@ describe("two visits that may be one meal", () => {
     expect(visits()[0]!.joins).toEqual(joins);
     expect(screen.queryByRole("header", { name: "Same meal?" })).toBeNull();
     expect(screen.getAllByText("Noodle Yard")).toHaveLength(1);
+  });
+
+  it.each([
+    [{}, /sees your score, your dishes and how they were, and your photos\.$/],
+    [{ note: "Quiet" }, /and your photos\.$/],
+    [{ note: "Quiet", noteShared: true }, /your photos and your note\.$/],
+  ])("says what everyone will see first, with %j", async (more, words) => {
+    log(more);
+    await open("/meal/ana/one");
+    expect(await screen.findByText(words)).toBeOnTheScreen();
   });
 
   it("are asked about on the meal's page, and not again after a no", async () => {
@@ -418,6 +484,14 @@ describe("two visits that may be one meal", () => {
     await act(refreshMeals);
     expect(screen.queryByRole("header", { name: "Same meal?" })).toBeNull();
   });
+});
+
+it("says what stays when you stop sharing meals", async () => {
+  await open("/with?name=Ana");
+  await press("Stop sharing");
+  expect(jest.mocked(Alert.alert).mock.lastCall![1]).toBe(
+    "You won’t see each other’s meals and scores any more, except what each of you added to someone else’s meal. Your own visits stay as they are.",
+  );
 });
 
 it("works for 20 people who all added how it was", async () => {
