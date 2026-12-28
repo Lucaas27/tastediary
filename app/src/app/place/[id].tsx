@@ -122,7 +122,11 @@ function PlaceDetails({ place }: { place: Place }) {
           {countOf(visits.length, "visit")}
         </Text>
         {isHidden ? (
-          <Text size={14} colour={colours.muted} style={{ textAlign: "center" }}>
+          <Text
+            size={14}
+            colour={colours.muted}
+            style={{ textAlign: "center", marginHorizontal: 20 }}
+          >
             The people you share scores with can’t see your average, and it isn’t in your top three
           </Text>
         ) : null}
