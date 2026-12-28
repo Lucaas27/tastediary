@@ -34,36 +34,16 @@ export const siteOf = (address: string) => hostOf(address).replace(/^(www|m)\./,
 const isOn = (address: string, site: string) =>
   siteOf(address) === site || siteOf(address).endsWith(`.${site}`);
 
-/** Pages of Instagram and Facebook that aren't anyone's own. */
-const notSomeone =
-  /^(p|reels?|explore|stories|accounts|tv|sharer|share|groups|events|pages|people|login|home|watch|photo|photos|profile|hashtag|help|policies|facebook|instagram)(\.php)?$/i;
+/** Pages of Instagram that aren't anyone's own. */
+const notSomeone = /^(p|reels?|explore|stories|accounts|tv|share|about|instagram)$/i;
 
-/** Someone's own page on Instagram or Facebook, in its plainest form. */
-export function socialAddress(text: string | null | undefined) {
+/** Someone's own page on Instagram, in its plainest form. */
+export function instagramPage(text: string | null | undefined) {
   const address = webAddress(text);
-  if (!address) return undefined;
-  const { pathname, searchParams } = new URL(address);
-  const parts = pathname.split("/").filter(Boolean);
-  if (isOn(address, "instagram.com")) {
-    const name = parts[0]?.replace(/^@/, "") ?? "";
-    if (!/^[\w.]{1,30}$/.test(name) || notSomeone.test(name)) return undefined;
-    return `https://www.instagram.com/${name.toLowerCase()}`;
-  }
-  if (!isOn(address, "facebook.com") && !isOn(address, "fb.com")) return undefined;
-  const number =
-    searchParams.get("id") ?? (/^(pages|people)$/.test(parts[0] ?? "") && parts.at(-1));
-  const name = parts[0] === "p" ? /-(\d{6,})$/.exec(parts[1] ?? "")?.[1] : number || parts[0];
-  if (!name || !/^[\w.-]{2,100}$/.test(name) || notSomeone.test(name)) return undefined;
-  return `https://www.facebook.com/${name}`;
-}
-
-/**
- * British numbers, and Irish ones, for the places near the border. Nearly every other number that
- * Overture has for a UK place is a mistake. Leaves out 09 and 070 numbers, which can cost pounds a minute.
- */
-export function phoneNumber(text: string | null | undefined) {
-  const number = (text ?? "").replace(/[\s().-]/g, "");
-  return /^\+(44(?!9|70)[1-9]\d{8,9}|353[1-9]\d{7,8})$/.test(number) ? number : undefined;
+  if (!address || !isOn(address, "instagram.com")) return undefined;
+  const name = new URL(address).pathname.split("/").find(Boolean)?.replace(/^@/, "") ?? "";
+  if (!/^[\w.]{1,30}$/.test(name) || notSomeone.test(name)) return undefined;
+  return `https://www.instagram.com/${name.toLowerCase()}`;
 }
 
 /** What the owner of this website asked us, if they did. */
@@ -75,21 +55,17 @@ export const wishFor = (website: string, wishes = ownersWishes): Wish | undefine
  * the website still works.
  */
 export function linksOf(
-  place: Pick<OverturePlace, "websites" | "phones" | "socials">,
+  place: Pick<OverturePlace, "websites" | "socials">,
   wishes = ownersWishes,
 ): Links {
   const websites = (place.websites ?? []).flatMap((text) => webAddress(text) ?? []);
   if (websites.some((address) => wishFor(address, wishes) === "no links")) return {};
-  // Many have their Facebook page as their website.
-  const social = [...(place.socials ?? []), ...websites].flatMap(
-    (text) => socialAddress(text) ?? [],
-  );
+  // Many have their Instagram or Facebook page as their website.
   const listed = websites.find((address) => !isSocial(address));
   const wish = listed ? wishFor(listed, wishes) : undefined;
   const website = (typeof wish === "object" && wish.website) || listed;
-  const phone = (place.phones ?? []).map(phoneNumber).find(Boolean);
-  const best = social.find((address) => isOn(address, "instagram.com")) ?? social[0];
-  return { ...(website && { website }), ...(phone && { phone }), ...(best && { social: best }) };
+  const instagram = [...(place.socials ?? []), ...websites].map(instagramPage).find(Boolean);
+  return { ...(website && { website }), ...(instagram && { instagram }) };
 }
 
 const isSocial = (address: string) =>

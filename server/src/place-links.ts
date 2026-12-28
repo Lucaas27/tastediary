@@ -10,7 +10,7 @@ import { maySeeMeal } from "./safety.ts";
 import { noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
-// The websites, menus, phone numbers and social pages of the places in a list, or in the meals someone
+// The websites, menus and Instagram pages of the places in a list, or in the meals someone
 // is tagged in. The phone asks after it has the list, and says only which list, never which place it
 // shows. They come from our own place files, never from what a person wrote. See
 // docs/adr/2026-12-28-a-places-buttons-never-say-which-place.md.

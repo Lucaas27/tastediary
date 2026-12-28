@@ -44,7 +44,7 @@ Takeaways whose names say nothing about food, and cake shops that aren't chains,
 
 ## Links
 
-A row's tenth value holds up to four links, as `PackedLinks` in `app/src/squares.ts` describes: a website, a menu, a phone number, and one social link, Instagram before Facebook. Missing values at the end of a row are left out, and those in the middle are `null`. Older versions of the app ignore all of it. `app/src/link-format.ts` writes and reads them, for the job and the app alike. The app shows them as [buttons on a place's page](adr/2026-12-28-a-places-buttons-never-say-which-place.md).
+A row's tenth value holds up to three links, as `PackedLinks` in `app/src/squares.ts` describes: a website, a menu and an Instagram page. Phone numbers and Facebook pages were in older versions, and the app leaves them out. The place of the phone number stays empty, so that older versions of the app still read the rest. Missing values at the end of a row are left out, and those in the middle are `null`. Older versions of the app ignore all of it. `app/src/link-format.ts` writes and reads them, for the job and the app alike. The app shows them as [buttons on a place's page](adr/2026-12-28-a-places-buttons-never-say-which-place.md).
 
 ### Links for the server
 
@@ -56,8 +56,7 @@ Each version has all of these links once more, in two files that phones never ge
 `place-data/src/links-file.ts` writes them and says exactly how, and `server/src/links-file.ts` reads them. Change both together, under a new name for the files, because published versions never change. Nothing is published if the links in them differ from those in the squares. Versions from before 29 December 2026 may lack them, and then the server opens the squares.
 
 - **Only ordinary addresses:** `https` or `http`, with a real name, no password and no unusual port, and at most 300 characters. What only says where a click came from, such as `utm_source`, is cut off.
-- **Phone numbers** are British or Irish. Numbers that start with 09 or 070 are left out, because they can cost pounds a minute.
-- A website that is really a Facebook or Instagram page counts as the social link.
+- A website that is really an Instagram page counts as that. One that is really a Facebook page is left out.
 
 ### The monthly check
 

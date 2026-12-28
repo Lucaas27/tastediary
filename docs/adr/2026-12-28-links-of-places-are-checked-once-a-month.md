@@ -2,7 +2,7 @@
 
 ## Decision
 
-- A place's row in the place files can hold a website, a menu, a phone number and one social link: Instagram before Facebook. They come tenth and last, after the exact kind. `PackedLinks` in `app/src/squares.ts` says what each value means, and `app/src/link-format.ts` writes and reads them.
+- A place's row in the place files can hold a website, a menu and an Instagram page. Until 28 December 2026 it could hold a phone number and a Facebook page too. They come tenth and last, after the exact kind. `PackedLinks` in `app/src/squares.ts` says what each value means, and `app/src/link-format.ts` writes and reads them.
 - **A website goes in only once somebody looked at it.** The monthly job opens each one, and looks for a link to a menu on that page. It keeps the link, never the menu.
 - **A wrong menu is worse than none.** A link that doesn't say "menu" counts only if its page shows one. See `docs/place-data.md`.
 - **A website goes when its name no longer exists, or after it fails on two different days.** One that only turns programs down stays.
