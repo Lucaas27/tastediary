@@ -1,9 +1,9 @@
-// The links of a place, as its row holds them: written here, and read by the app. The type and what each
-// value means are in app/src/squares.ts, as `PackedLinks`.
+// The links of a place, as its row in a place file holds them. The job that builds the files
+// (`place-data/`) writes them here, and the app reads them, so the two can't disagree. The type and
+// what each value means are in squares.ts, as `PackedLinks`.
 //
-// It must not import code: the app can take this file as it is once it shows links. Then move it to
-// app/src, and import it from there, as with squares.ts, so there is only ever one.
-import type { PackedLinks } from "../../app/src/squares.ts";
+// It must import nothing but types: Node runs it as it is.
+import type { PackedLinks } from "./squares.ts";
 
 /** Whole addresses, starting with https:// or http://, and a whole phone number, such as +441610000000. */
 export type Links = { website?: string; menu?: string; phone?: string; social?: string };

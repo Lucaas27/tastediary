@@ -29,7 +29,7 @@ export type PlaceRow = [
 
 /**
  * The links of a place, short, because every phone nearby downloads them. "" stands for one that is
- * missing before one that isn't. `place-data/src/link-format.ts` writes and reads them.
+ * missing before one that isn't. `app/src/link-format.ts` writes and reads them.
  */
 export type PackedLinks = [
   /** Without "https://". One that has no https keeps its "http://". */

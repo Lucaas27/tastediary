@@ -1,7 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { squareAt, type PlaceRow, type SquareFile } from "../../app/src/squares.ts";
 import { credits } from "./credits.ts";
-import type { Links } from "./link-format.ts";
+import type { Links } from "../../app/src/link-format.ts";
 import { exactKind, toRow, type OverturePlace } from "./place.ts";
 
 /** Describes one version. The pointer to the current version is a copy of its description. */

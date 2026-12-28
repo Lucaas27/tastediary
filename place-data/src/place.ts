@@ -1,5 +1,5 @@
 import type { Food, PlaceRow } from "../../app/src/squares.ts";
-import { packLinks, type Links } from "./link-format.ts";
+import { packLinks, type Links } from "../../app/src/link-format.ts";
 
 /** A food or drink place as Overture describes it. */
 export type OverturePlace = {

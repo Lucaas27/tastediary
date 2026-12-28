@@ -8,6 +8,7 @@ import { KindTitle } from "./kind-title";
 import { ListTicks } from "./list-ticks";
 import { actionsHeight, PlaceActions } from "./place-actions";
 import { SawThis } from "./saw-this";
+import { PlaceLinks } from "./place-links";
 import { ScoreCup } from "./score-cup";
 import { RimWithSeat, StatusBarOverPicture, usePastPicture } from "./rim";
 import { PlanSurprise } from "./surprise-lines";
@@ -70,6 +71,7 @@ export function WantDetails({ want, onRemoved }: { want: Want; onRemoved: () => 
             On your want to try list
           </Text>
           {want.note ? <Text style={{ textAlign: "center" }}>{want.note}</Text> : null}
+          <PlaceLinks place={want} />
           {known ? <KnownScoreRow {...known} /> : null}
           {want.link ? <SawThis link={want.link} /> : null}
           <ListTicks of="want" ticked={want.lists} onTick={tick} />

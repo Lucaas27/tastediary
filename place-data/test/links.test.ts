@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { packLinks, readLinks, type Links } from "../src/link-format.ts";
+import { packLinks, readLinks, type Links } from "../../app/src/link-format.ts";
 import { linksOf, phoneNumber, socialAddress, webAddress } from "../src/links.ts";
 
 const none = { websites: null, phones: null, socials: null };
