@@ -68,6 +68,7 @@ function EditVisit({ place, visit, onClose }: { place: Place; visit: Visit; onCl
         addedLists: draft.lists.added,
         removedLists: draft.lists.removed,
       });
+      draft.shareWithInvited(visit.id);
     } catch (error) {
       console.error(error);
       setFailed(true);

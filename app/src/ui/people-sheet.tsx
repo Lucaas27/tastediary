@@ -7,9 +7,12 @@ import {
   type ScrollViewInstance,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { useProfile } from "../account";
 import { searchPeople } from "../diary-search";
+import { takeBackInvites, useInvited } from "../invited";
 import { linkNames } from "../linked";
 import { facePhoto } from "../lists";
 import { eachName, sameName } from "../names";
@@ -23,15 +26,17 @@ import {
   useEveryone,
   useNamed,
 } from "../people";
-import { setNames } from "../sharing";
+import { setNames, sharesMeals, useSharing } from "../sharing";
 import { similarNames } from "../similar-names";
 import { type AccountHere, isFoundBy, nameFor, useAccounts } from "../table-people";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { CheckTag, spokenCheck } from "./check-tag";
+import { useConfirm } from "./confirm";
 import { Face } from "./face";
 import { IsThis } from "./is-this";
 import { NameFace, PersonFace } from "./person-face";
+import { ShareMealsSheet } from "./share-meals";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
 import { useWork } from "./work";
@@ -48,6 +53,7 @@ export function PeopleSheet({
   who = "Only you can see these names.",
   toCheck = [],
   onPeople,
+  onInvited,
   onClose,
 }: {
   people: string[];
@@ -56,6 +62,8 @@ export function PeopleSheet({
   /** Names that were only heard. */
   toCheck?: string[];
   onPeople: (people: string[]) => void;
+  /** Someone on the visit was asked to your table. Without it, nobody can be. */
+  onInvited?: (name: string) => void;
   onClose: () => void;
 }) {
   const known = useEveryone();
@@ -64,6 +72,8 @@ export function PeopleSheet({
   const [asking, setAsking] = useState<{ here: AccountHere; alike: Known[] }>();
   const { colours, isDark } = useTheme();
   const { busy, problem, run } = useWork();
+  const isSignedIn = useProfile() !== undefined;
+  const [inviting, setInviting] = useState<string>();
   const accounts = useAccounts();
   const named = useNamed();
   const picked = useRef<ScrollViewInstance>(null);
@@ -201,6 +211,11 @@ export function PeopleSheet({
           style={[styles.input, { color: colours.ink }]}
         />
       </ScrollView>
+      {onInvited && isSignedIn && !typed
+        ? people.map((name) => (
+            <WhoSees key={name} name={name} onInvite={() => setInviting(name)} />
+          ))
+        : null}
       {problem ? (
         <Text accessibilityRole="alert" weight={600}>
           {problem}
@@ -286,6 +301,13 @@ export function PeopleSheet({
       <Text size={14} colour={colours.muted}>
         {who}
       </Text>
+      {inviting ? (
+        <ShareMealsSheet
+          name={inviting}
+          onInvited={() => onInvited?.(inviting)}
+          onClose={() => setInviting(undefined)}
+        />
+      ) : null}
       {asking && closest ? (
         <IsThis
           person={closest}
@@ -302,6 +324,61 @@ export function PeopleSheet({
         />
       ) : null}
     </Sheet>
+  );
+}
+
+/** Someone on the visit who doesn't see it, with the way to ask them. Nothing for those at your table. */
+function WhoSees({ name, onInvite }: { name: string; onInvite: () => void }) {
+  const { colours } = useTheme();
+  const isBigText = useWindowDimensions().fontScale > 1.5;
+  const { people: sharers, asked } = useSharing();
+  const sharer = sharerCalled(name, useNamed());
+  const state = useInvited()(name);
+  const { busy, problem, run } = useWork();
+  const confirm = useConfirm();
+  if (sharer && sharesMeals(sharer)) return null;
+  const isWaiting =
+    state === "waiting" ||
+    asked.some(({ id }) => id === sharer?.id) ||
+    sharers.some(({ id, meals }) => id === sharer?.id && meals?.mine === true);
+  const takeBack = () =>
+    confirm(
+      "Take back invites and requests?",
+      "This takes back every one that nobody has answered yet, also to other people. You can send new ones.",
+      "Take back",
+      () => run(takeBackInvites),
+    );
+  // A yes to someone you share scores with stays until the sharing stops.
+  const canTakeBack = isWaiting && !sharers.some(({ id }) => id === sharer?.id);
+  return (
+    <View style={[styles.sees, isBigText && { flexDirection: "column", alignItems: "flex-start" }]}>
+      <View style={[styles.who, isBigText ? { alignSelf: "stretch" } : { flex: 1 }]}>
+        <NameFace name={name} size={42} />
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text weight={600} size={17}>
+            {name}
+          </Text>
+          <Text size={14} colour={colours.muted}>
+            {isWaiting ? "Invited, not answered yet" : "Can’t see this visit"}
+          </Text>
+          {problem ? (
+            <Text accessibilityRole="alert" weight={600} size={14}>
+              {problem}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      {isWaiting && !canTakeBack ? null : (
+        <Button
+          label={isWaiting ? "Take back" : "Invite"}
+          accessibilityLabel={isWaiting ? `Take back the invite to ${name}` : `Invite ${name}`}
+          tone={isWaiting ? "card" : "soft"}
+          height={44}
+          disabled={busy}
+          onPress={isWaiting ? takeBack : onInvite}
+        />
+      )}
+    </View>
   );
 }
 
@@ -351,6 +428,8 @@ function FoundPerson({
 }
 
 const styles = StyleSheet.create({
+  sees: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12 },
+  who: { flexDirection: "row", alignItems: "center", gap: 14 },
   name: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 8 },
   // About three lines of names, and then it scrolls.
   card: { borderRadius: 20, maxHeight: 176, flexGrow: 0 },

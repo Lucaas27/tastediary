@@ -12,6 +12,7 @@ import { AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { openDiary, startProblem } from "../db";
 import { watchForErrors } from "../last-error";
+import { useInvitedVisits } from "../invited";
 import { useNotices } from "../notices";
 import { clearLeftoverPhotos } from "../photos";
 import { reloadPlaces, today } from "../places";
@@ -40,6 +41,7 @@ watchForErrors();
 function Screens() {
   const { colours, isDark } = useTheme();
   useNotices();
+  useInvitedVisits();
   useSurpriseAlerts();
 
   useEffect(clearLeftoverPhotos, []);

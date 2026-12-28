@@ -224,6 +224,14 @@ jest.mock("expo-image-manipulator", () => {
   };
 });
 
+// A simulated iPhone has no camera either. A test calls `onBarcodeScanned` with what one would read.
+jest.mock("expo-camera", () => {
+  const { View } = jest.requireActual("react-native");
+  return {
+    CameraView: (props: object) => <View {...props} />,
+    useCameraPermissions: jest.fn(() => [{ granted: true, canAskAgain: true }, jest.fn()]),
+  };
+});
 jest.mock("expo-image-picker", () => ({
   UIImagePickerPreferredAssetRepresentationMode: { Current: "current" },
   requestCameraPermissionsAsync: jest.fn(),

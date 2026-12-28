@@ -50,6 +50,7 @@ function Card({
 }) {
   const { colours } = useTheme();
   const router = useRouter();
+  const list = "list" in from ? from.list : undefined;
   const { busy, problem, run } = useWork();
   const shared = useLists().lists.find(({ people }) =>
     people.some((one) => one.id === from.id && one.joined),
@@ -78,9 +79,18 @@ function Card({
               ? `${name} wants to share a table with you`
               : `${name} wants to share scores with you`}
           </Text>
+          {list ? (
+            <Text size={15} colour={colours.muted}>
+              {`And the list “${list.name}”.`}
+            </Text>
+          ) : null}
           {shared ? (
             <Text size={15} colour={colours.muted}>
               {`You’re both in ${shared.name}.`}
+            </Text>
+          ) : from.code ? (
+            <Text size={15} colour={colours.muted}>
+              {`Account code ${from.code}`}
             </Text>
           ) : null}
         </View>

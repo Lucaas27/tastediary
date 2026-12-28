@@ -7,9 +7,9 @@ import Svg, { Path } from "react-native-svg";
 const edge = 4;
 
 /** The dark squares of a code as one shape, and how many squares wide it is with its light edge. */
-export function codeFor(link: string) {
+export function codeFor(text: string) {
   const code = makeCode(0, "M");
-  code.addData(link);
+  code.addData(text);
   code.make();
   const count = code.getModuleCount();
   const all = Array.from({ length: count }, (_, index) => index);
@@ -25,9 +25,9 @@ export function codeFor(link: string) {
   };
 }
 
-/** A link as a code for another phone's camera. Black on white in dark mode too, or some can't read it. */
-export function CodeToScan({ link, label, size }: { link: string; label: string; size: number }) {
-  const { path, whole } = useMemo(() => codeFor(link), [link]);
+/** An account code as a QR code for another phone's camera. Black on white in dark mode too, or some can't read it. */
+export function CodeToScan({ text, label, size }: { text: string; label: string; size: number }) {
+  const { path, whole } = useMemo(() => codeFor(text), [text]);
   return (
     <View
       accessible

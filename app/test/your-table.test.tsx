@@ -205,9 +205,7 @@ describe("the page with everyone", () => {
     await open("/your-table");
     await press("Add to your table");
     expect(await screen.findByRole("header", { name: "Add to your table" })).toBeOnTheScreen();
-    expect(
-      screen.getByRole("header", { name: "Or let someone scan a code, or send an invite" }),
-    ).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Or somebody else" })).toBeOnTheScreen();
   });
 
   it("explains itself while nobody is at your table, and needs an account to invite", async () => {

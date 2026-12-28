@@ -85,7 +85,7 @@ it("shows someone without a name as Someone", async () => {
 it("puts the code of an invite after a #, and sends it back in a body", async () => {
   answers["POST /sharing/links"] = () => Response.json({ code: "abc" });
   let link = "";
-  await act(async () => void (link = await makeInvite(["Ana"])));
+  await act(async () => void (link = (await makeInvite(["Ana"])).link));
   expect(new URL(link)).toMatchObject({ pathname: "/together", hash: "#abc", search: "" });
   answers["POST /sharing/look"] = () => Response.json({ from: null });
   expect(await lookAtInvite("abc")).toEqual({ from: "Someone", meals: false });

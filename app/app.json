@@ -52,9 +52,17 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "TasteDiary uses the camera to add photos of what you ate and drank to your visits, and to read menus.",
+          "cameraPermission": "TasteDiary uses the camera to add photos of what you ate and drank to your visits, to read menus, and to scan account codes.",
           "photosPermission": "TasteDiary uses the photos you choose to show what you ate and drank on your visits, to fill in when and where that was, and to read menus.",
           "microphonePermission": "TasteDiary listens only after you tap the microphone, so you can speak instead of typing."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "TasteDiary uses the camera to add photos of what you ate and drank to your visits, to read menus, and to scan account codes.",
+          "microphonePermission": "TasteDiary listens only after you tap the microphone, so you can speak instead of typing.",
+          "recordAudioAndroid": false
         }
       ],
       [

@@ -7,6 +7,7 @@ import { useProfile } from "../account";
 import { facePhoto, useLists } from "../lists";
 import { refreshMeals } from "../meals";
 import { sameName } from "../names";
+import { useInvited } from "../invited";
 import { linkNames } from "../linked";
 import { sharerCalled, togetherWords, useNamed, visitsWith } from "../people";
 import { countOf, type Entry, listed, useEntries } from "../places";
@@ -62,6 +63,7 @@ export default function WithScreen() {
     ? nameOnPhone(sharer)
     : (together[0]?.visit.people.find((one) => sameName(one, asked)) ?? asked).trim();
   const [isAsking, setIsAsking] = useState(false);
+  const invited = useInvited()(name);
   // They said yes while this was open. It mustn't come back when the sharing stops.
   const isSharing = sharer !== undefined && !sharer.isLinked;
   if (isSharing && isAsking) setIsAsking(false);
@@ -112,16 +114,26 @@ export default function WithScreen() {
             {isSharing ? null : (
               <View style={[styles.card, { backgroundColor: colours.card }]}>
                 <Text accessibilityRole="header" weight={600} size={17}>
-                  {sharer ? "Share a table too?" : `Does ${name} use TasteDiary?`}
+                  {invited === "waiting"
+                    ? "Invited, not answered yet"
+                    : invited === "ended"
+                      ? "Your invite has ended"
+                      : sharer
+                        ? "Share a table too?"
+                        : `Does ${name} use TasteDiary?`}
                 </Text>
                 <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
-                  When one of you tags the other in a visit, you both see it. You also see each
-                  other’s average score for every place, and top three places. You both agree first,
-                  and only once.
+                  {invited === "waiting"
+                    ? `If ${name} says yes, you both see the visits you tag each other in, and each other’s average scores. Until then, nothing is shared.`
+                    : invited === "ended"
+                      ? "Nothing was shared, and your visits stay as you wrote them."
+                      : "When one of you tags the other in a visit, you both see it. You also see each other’s average score for every place, and top three places. You both agree first, and only once."}
                 </Text>
                 <Button
-                  label="Add to your table"
-                  accessibilityLabel={`Add ${name} to your table`}
+                  label={invited ? `Invite ${name} again` : "Add to your table"}
+                  accessibilityLabel={
+                    invited ? `Invite ${name} again` : `Add ${name} to your table`
+                  }
                   onPress={() =>
                     isSignedIn
                       ? setIsAsking(true)

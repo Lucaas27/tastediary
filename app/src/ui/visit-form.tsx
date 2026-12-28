@@ -30,6 +30,7 @@ import type { Filled } from "../learned-dishes";
 import { firstDetails } from "../photo-details";
 import { draftPhotoName, photoUri } from "../photos";
 import { sameName } from "../names";
+import { invitedWords, inviteToVisit, useInvited } from "../invited";
 import { useSharing } from "../sharing";
 import { notAtMeal, seenWords, whoSees } from "../tagging";
 import {
@@ -109,7 +110,13 @@ export function useVisitDraft(
   };
   const lists = useListTicks(visit?.lists, fromList, kept?.ticked);
   const sharers = useSharing().people;
+  /** Those invited from this form. */
+  const [invited, setInvited] = useState(kept?.invited ?? []);
+  const inviteState = useInvited();
   const seenBy = whoSees(people, sharers, visit);
+  const waitingFor = people.filter(
+    (name) => invited.some((one) => sameName(one, name)) && inviteState(name) === "waiting",
+  );
   const atMeal = useAtMeal(visit?.joins ?? joins);
   const others = atMeal ? notAtMeal(seenBy.names, atMeal, sharers) : seenBy.names;
   /** Who may read the note once it is shared, apart from those in its lists. */
@@ -172,7 +179,19 @@ export function useVisitDraft(
     people,
     setPeople,
     /** Says who sees the visit once it is saved, because they were there. */
-    seen: seenWords({ names: others, others: seenBy.others, isPart: atMeal !== undefined }),
+    seen: invitedWords(
+      waitingFor,
+      seenWords({ names: others, others: seenBy.others, isPart: atMeal !== undefined }),
+      lists.ticked.length === 0,
+    ),
+    /** Someone on it was asked to your table from here. */
+    onInvited: (name: string) => {
+      setInvited((all) => [...all, name]);
+      // One that is saved with their name on it is theirs to see, even if this form is closed.
+      if (visit?.people.some((one) => sameName(one, name))) inviteToVisit(visit.id, [name]);
+    },
+    /** Call this once it is saved. */
+    shareWithInvited: (visitId: string) => inviteToVisit(visitId, waitingFor),
     readers,
     note,
     setNote: (next: string) => {
@@ -271,6 +290,7 @@ export function useVisitDraft(
       // It may be picked up again on another day.
       visitedOn: visitedOn ?? today(),
       people,
+      ...(invited.length > 0 && { invited }),
       ...(checks.people.length > 0 && { guessed: checks.people }),
       note: addToNote(note, held),
       shareNote,
@@ -755,6 +775,7 @@ export function VisitForm({
           who={draft.seen}
           toCheck={checks.people}
           onPeople={draft.setPeople}
+          onInvited={draft.onInvited}
           onClose={() => {
             draft.lookedAtPeople();
             setOpen(undefined);

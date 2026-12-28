@@ -1,7 +1,16 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { AccountProblem, call } from "./account";
 import { linkedNames, linkNames, listenForLinks } from "./linked";
-import { ask, type Audience, keep, type Member, recall, subscribe } from "./lists";
+import {
+  ask,
+  askToJoin,
+  type Audience,
+  keep,
+  type Member,
+  recall,
+  refreshLists,
+  subscribe,
+} from "./lists";
 import { eachName, plainName, sameName } from "./names";
 import { serverAddress } from "./server";
 import type { Average } from "./where-to-eat";
@@ -263,25 +272,37 @@ async function change(method: string, to: string, body?: object) {
 /** What to call them on this phone: as in your diary, or else as they call themselves. */
 export const nameOnPhone = ({ name, names }: Pick<Sharer, "name" | "names">) => names[0] ?? name;
 
-/** A link that lets one person say yes, once, within 14 days. */
-export async function makeInvite(names: string[]) {
-  const { code } = (await ask("POST", `${path}/links`, { names, meals: true })) as { code: string };
+/**
+ * A link that lets one person say yes, once, within 14 days. With the ID of a `list` of yours, that yes is
+ * for both, unless `isForList` is false: an older server knows only the table.
+ */
+export async function makeInvite(names: string[], list?: string) {
+  const { code, list: isForList = false } = (await ask("POST", `${path}/links`, {
+    names,
+    meals: true,
+    ...(list && { list }),
+  })) as { code: string; list?: boolean };
   // For the number of unused invites. There is one by now, so nothing may look as if there wasn't.
   await refreshSharing().catch(() => undefined);
   // After a #, so that apps that fetch a link to show a preview never send us the code.
-  return `${serverAddress}/together#${code}`;
+  return { link: `${serverAddress}/together#${code}`, isForList };
 }
 
 /** Stops every invite and request that waits. */
 export const stopInvites = () => change("DELETE", "/links");
 
-/** Who an invite is from, and whether it is about meals too. Works before signing in. */
+/** Who an invite is from, and whether it is about meals and a list too. Works before signing in. */
 export async function lookAtInvite(code: string) {
-  const { from, meals = false } = (await call("POST", `${path}/look`, { code })) as {
+  const {
+    from,
+    meals = false,
+    list,
+  } = (await call("POST", `${path}/look`, { code })) as {
     from: string | null;
     meals?: boolean;
+    list?: ForList;
   };
-  return { from: from ?? "Someone", meals };
+  return { from: from ?? "Someone", meals, list };
 }
 
 /**
@@ -289,13 +310,21 @@ export async function lookAtInvite(code: string) {
  * was opened. An invite works once, so if the answer to a yes was lost, whoever is new since then is them.
  * With `meals`, someone you shared only scores with is new too, once you share those.
  */
-export async function joinSharing(code: string, names: string[], meals: boolean, before: Sharer[]) {
+export async function joinSharing(
+  code: string,
+  names: string[],
+  meals: boolean,
+  before: Sharer[],
+  list?: ForList,
+) {
   try {
     const { id } = (await change("POST", "/join", {
       code,
       names,
       ...(meals && { meals }),
+      ...yesToList(list),
     })) as { id: string };
+    if (list) await refreshLists().catch(() => undefined);
     return id;
   } catch (error) {
     if (!(error instanceof AccountProblem && error.reason === "no_invitation")) throw error;
@@ -309,15 +338,44 @@ export async function joinSharing(code: string, names: string[], meals: boolean,
   }
 }
 
-/** Asks someone in a list with you. */
-export const askToShare = (id: string, names: string[]) =>
-  change("PUT", `/requests/${id}`, { names, meals: true });
+/** A yes for the list too, from someone who has just read its name and whether everyone can see it. */
+const yesToList = (list?: ForList) => list && { list: true, shown: list.audience === "public" };
 
-/** Says yes, with what you call them and whether it is about meals too, or no without. */
-export const answerRequest = (id: string, yes?: { names: string[]; meals: boolean }) =>
-  yes
-    ? change("POST", `/requests/${id}/yes`, { names: yes.names, ...(yes.meals && { meals: true }) })
-    : change("DELETE", `/requests/${id}`);
+/**
+ * Asks someone in a list with you. `list` is one of yours that a yes lets them into too. If they had asked
+ * you, they are at your table by now, and only the list is left to ask for.
+ */
+export async function askToShare(id: string, names: string[], list?: string) {
+  await change("PUT", `/requests/${id}`, { names, meals: true, ...(list && { list }) });
+  if (list && readSharing().people.some((one) => one.id === id && sharesMeals(one)))
+    await askToJoin(list, id);
+}
+
+/**
+ * Asks whoever has this account code. The server never says whether anyone does. Someone this phone knows to
+ * be at your table is asked to the list itself, and nobody is told that either.
+ */
+export async function askByCode(code: string, names: string[], list?: string) {
+  await change("POST", "/codes", { code, names, meals: true, ...(list && { list }) });
+  const known = readSharing().people.find((one) => one.code === code && sharesMeals(one));
+  // Asking someone who is in it, or was asked, changes nothing.
+  if (list && known) await askToJoin(list, known.id).catch(() => undefined);
+}
+
+/** Says yes, with what you call them and whether it is about meals and a list too, or no without. */
+export async function answerRequest(
+  id: string,
+  yes?: { names: string[]; meals: boolean; list?: ForList },
+) {
+  if (!yes) return change("DELETE", `/requests/${id}`);
+  const answer = await change("POST", `/requests/${id}/yes`, {
+    names: yes.names,
+    ...(yes.meals && { meals: true }),
+    ...yesToList(yes.list),
+  });
+  if (yes.list) await refreshLists().catch(() => undefined);
+  return answer;
+}
 
 /** Says yes to meals with someone you share scores with. It starts once both have. */
 export const agreeToMeals = (id: string) => change("PUT", `/people/${id}/meals`);
