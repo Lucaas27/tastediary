@@ -157,6 +157,7 @@ Two people agree once to share meals. When one tags the other in a visit, both s
 A button at the top of Discover. It needs no account, and no AI.
 
 - Ideas show straight away: ten, and ten more each time. Each says whose score it is, or why it is there without one.
+- Scores come only from you and the people you share meals or a list with, never from public lists.
 - Places with a score come first, highest first, then places to try, then places nearby of a kind you like. At least one in three is new to you, if there is one. A place that you or the others scored below 6 isn't there.
 - Change the area, who is eating, or the kind of place or food. You can pick people you share scores or a list with. It uses their average for each place, and otherwise what is in your lists.
 - "Say it instead" fills those in from what you say. It says which names it doesn't know, and never guesses.

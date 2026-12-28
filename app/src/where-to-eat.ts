@@ -21,7 +21,7 @@ import type { Food, PlaceRow, Position } from "./squares";
 import { doorOf, metresBetween, placeOf } from "./uk-places";
 
 // "Where should I eat?" Works out the ideas and their order from the diary, the lists that this phone
-// keeps, the scores in public lists and the files of UK places. It asks nobody and draws nothing. The
+// keeps, the scores that people share and the files of UK places. It asks nobody and draws nothing. The
 // words beside each idea are in `eat-words.ts`.
 
 /** A place that someone scored below this is never an idea, whosever score it is. */
@@ -36,21 +36,6 @@ const mostUnscored = 60;
 const sureEnough = 0.5;
 /** Two entries with the same name, number and street are one place, unless they are further apart. */
 const sameDoor = 1000;
-
-export type PublicScore = PlaceInfo & {
-  overtureId: string;
-  position: Position;
-  score: number;
-  people: number;
-};
-/** What this phone heard about scores in public lists, and the part of the UK that it is about. */
-export type PublicScores = {
-  places: PublicScore[];
-  /** There are more places than were sent. */
-  more: boolean;
-  middle: Position;
-  metres: number;
-};
 
 /** Something another person shared, and the list that it is in. */
 export type Shared = SharedEntry & { listId: string };
@@ -111,8 +96,8 @@ export type Who = "you" | (string & {});
 export type Score = {
   /** To one decimal place. */
   value: number;
-  from: "you" | "eaters" | "sharers" | "public";
-  /** Each person's own average, yours first. Empty for public lists. */
+  from: "you" | "eaters" | "sharers";
+  /** Each person's own average, yours first. */
   by: { who: Who; score: number }[];
   people: number;
 };
@@ -136,8 +121,6 @@ export type Idea = {
   eaters: number;
   /** Why a place that nobody scored or wants is here at all: who likes that kind, and which. */
   likes?: Liked & { who: Who[] };
-  /** Whether we would know of a score in public lists. */
-  knowsPublic: boolean;
   /** For your own: the last day there, and a dish you still love. */
   lastVisit?: string;
   visits?: number;
@@ -160,8 +143,6 @@ export type Asked = {
   eating: string[];
   /** Every name in the diary of each person who shares scores, by their ID. */
   diaryNames?: Map<string, string[]>;
-  /** Undefined until they are here, and without a connection or an account. */
-  publicScores?: PublicScores;
   rows: PlaceRow[];
   taste?: MyTaste;
   /** What they picked. */
@@ -290,7 +271,6 @@ type Found = {
   mine?: Place;
   want?: Want;
   shared: Shared[];
-  open?: PublicScore;
   averages: Average[];
 };
 
@@ -305,7 +285,7 @@ const isPoor = (place: Place) =>
 
 /** All of them, the best first. */
 export function findIdeas(asked: Asked): Idea[] {
-  const { here, metres: reach, places, wants, shared, eating, publicScores, rows } = asked;
+  const { here, metres: reach, places, wants, shared, eating, rows } = asked;
   const inFiles = filesFood(rows);
   const clashes = clashFinder(asked.taste?.neverEats ?? []);
   const awayOf = ({ position }: PlaceInfo) => (position ? metresBetween(here, position) : Infinity);
@@ -323,9 +303,6 @@ export function findIdeas(asked: Asked): Idea[] {
   for (const entry of shared) if (isHere(entry.place)) at(entry.place).shared.push(entry);
   for (const average of averagesInFiles(asked))
     if (isHere(average.place)) at(average.place).averages.push(average);
-  for (const place of publicInFiles(publicScores?.places ?? [], rows, here)) {
-    if (isHere(place)) at(place).open = place;
-  }
 
   const fancyOf = (place: PlaceInfo): Fancy => {
     const food = foodAt(place, inFiles);
@@ -344,12 +321,6 @@ export function findIdeas(asked: Asked): Idea[] {
     const isForMeals = fancy.kind === "Restaurant" || fancy.kind === "Takeaway";
     return isForMeals && hasDish(one, picked.food);
   };
-  const knowsPublic = (place: PlaceInfo) =>
-    publicScores !== undefined &&
-    !publicScores.more &&
-    place.overtureId !== undefined &&
-    place.position !== undefined &&
-    metresBetween(publicScores.middle, place.position) <= publicScores.metres;
 
   const scored: Idea[] = [];
   const wanted: Idea[] = [];
@@ -365,7 +336,7 @@ export function findIdeas(asked: Asked): Idea[] {
     const eaters = others.filter(({ who }) => eating.includes(who));
     // One of them wouldn't want to go back, however good the average.
     if (eaters.some(({ score }) => score < goodEnough)) continue;
-    const score = scoreOf(mine, eaters, others, one.open);
+    const score = scoreOf(mine, eaters, others);
     if (score && score.value < goodEnough) continue;
 
     const withYou = new Set(mine?.visits.flatMap(({ people }) => people.map(plainName)));
@@ -392,7 +363,6 @@ export function findIdeas(asked: Asked): Idea[] {
       newFor: been.size === 0 ? [] : everyone.filter((who) => !been.has(who)),
       wantedBy,
       eaters: everyone.length,
-      knowsPublic: knowsPublic(place),
       lastVisit: mine?.visits[0].visitedOn,
       visits: mine?.visits.length,
       lovedDish: mine && lovedAt(mine),
@@ -410,26 +380,7 @@ export function findIdeas(asked: Asked): Idea[] {
       a.key.localeCompare(b.key),
   );
   wanted.sort((a, b) => b.wantedBy.length - a.wantedBy.length || a.metres - b.metres);
-  return withSomewhereNew([
-    ...scored,
-    ...wanted,
-    ...unscored(asked, inFiles, found, clashes, knowsPublic),
-  ]);
-}
-
-/**
- * With the name, address and position from the place files, where they have it. The answer's own come from
- * people's phones.
- */
-function publicInFiles(scores: PublicScore[], rows: PlaceRow[], here: Position): PublicScore[] {
-  const ids = new Set(scores.map(({ overtureId }) => overtureId));
-  const real = new Map(rows.filter(([id]) => ids.has(id)).map((row) => [row[0], row]));
-  return scores.map((score) => {
-    const row = real.get(score.overtureId);
-    if (!row) return score;
-    const { name, kind, address, position } = placeOf(row, here);
-    return { ...score, name, kind, address, position };
-  });
+  return withSomewhereNew([...scored, ...wanted, ...unscored(asked, inFiles, found, clashes)]);
 }
 
 /**
@@ -461,12 +412,11 @@ const infoOf = ({ name, kind, overtureId, address, position }: PlaceInfo): Place
   position,
 });
 
-/** Theirs who are eating, else those they share a list with, else the average in public lists. */
+/** Theirs who are eating, else that of the others who share with them. */
 function scoreOf(
   mine: Place | undefined,
   eaters: Score["by"],
   others: Score["by"],
-  open: PublicScore | undefined,
 ): Score | undefined {
   const of = (from: Score["from"], by: Score["by"]): Score => ({
     value: rounded(mean(by.map(({ score }) => score))),
@@ -479,8 +429,7 @@ function scoreOf(
     ...eaters,
   ];
   if (eating.length > 0) return of(mine && eaters.length === 0 ? "you" : "eaters", eating);
-  if (others.length > 0) return of("sharers", others);
-  return open && { value: open.score, from: "public", by: [], people: open.people };
+  return others.length > 0 ? of("sharers", others) : undefined;
 }
 
 const lovedAt = (place: Place) =>
@@ -513,7 +462,6 @@ function unscored(
   inFiles: Map<string, Food>,
   known: Map<string, Found>,
   clashes: (fancy: Fancy) => boolean,
-  knowsPublic: (place: PlaceInfo) => boolean,
 ): Idea[] {
   const { here, metres: reach, places, shared, eating, rows, taste, fancy: picked } = asked;
   const averages = eating.length > 0 ? averagesInFiles(asked) : [];
@@ -578,7 +526,6 @@ function unscored(
       wantedBy: [],
       eaters: eating.length + 1,
       likes,
-      knowsPublic: knowsPublic(place),
       shared: [],
     };
     nearby.push({ idea, sure: row[6] });
@@ -642,7 +589,6 @@ export function fanciesHere({
   places,
   wants,
   shared,
-  publicScores,
   rows,
   taste,
 }: Omit<Asked, "eating" | "fancy">): Fancy[] {
@@ -660,12 +606,7 @@ export function fanciesHere({
     seen.add(row[0]);
     note(isFood(row[7]) ? row[7] : foodsOf(row[1])[0]);
   }
-  for (const place of [
-    ...places,
-    ...wants,
-    ...shared.map((entry) => entry.place),
-    ...(publicScores?.places ?? []),
-  ]) {
+  for (const place of [...places, ...wants, ...shared.map((entry) => entry.place)]) {
     if (!place.position || metresBetween(here, place.position) > metres) continue;
     if (!place.overtureId || !seen.has(place.overtureId)) note(foodAt(place, inFiles));
   }

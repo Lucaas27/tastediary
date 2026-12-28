@@ -52,14 +52,8 @@ const nearby: [name: string, metres: number, food?: Food][] = [
   ["Noodle Yard", 200, "ramen"],
   ["Curry Yard", 250, "indian"],
 ];
-let scores: () => Response;
 let asked: { method: string; path: string; text: string }[];
-const scoresAsked = () => asked.filter(({ path }) => path === "/public/places/scores");
-const publicPlace = (name: string, metres: number, score: number, people = 6) => ({
-  ...placeInfo(name, metres),
-  score,
-  people,
-});
+const scoresAsked = () => asked.filter(({ path }) => path === "/sharing/scores");
 const person = (id: string, name: string) => ({ id, name, photo: null, joined: true });
 const entry = (personId: string, name: string, metres: number, score?: number) => ({
   id: `${personId}-${name.replaceAll(" ", "-")}`,
@@ -80,6 +74,7 @@ let sharers: { id: string; name: string; photo: null; code: null; names: string[
 /** For a slow answer about who shares. */
 let sharingComes: Promise<void> | undefined;
 let averages: { id: string; places: { overtureId: string; score: number }[] }[];
+let averagesFail: boolean;
 
 beforeEach(() => {
   db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
@@ -90,10 +85,10 @@ beforeEach(() => {
   entries = [];
   sharers = [];
   averages = [];
+  averagesFail = false;
   sharingComes = undefined;
   asked = [];
   isOnline = true;
-  scores = () => Response.json({ places: [], more: false });
   mockListener.startAsync.mockReset().mockResolvedValue("listening");
   mockListener.stopAsync.mockReset().mockResolvedValue([]);
   allow(true);
@@ -104,7 +99,6 @@ beforeEach(() => {
     const method = options?.method ?? "GET";
     asked.push({ method, path, text: typeof options?.body === "string" ? options.body : "" });
     if (!isOnline) throw new Error("no signal");
-    if (path === "/public/places/scores") return scores();
     if (path === "/places/current") return Response.json({ version: `v${here.longitude}` });
     if (path.startsWith("/places/")) {
       const places = nearby.map(([name, metres, food]) => {
@@ -121,6 +115,7 @@ beforeEach(() => {
       await sharingComes;
       return Response.json({ people: sharers, requests: [], asked: [], links: 0, hidden: [] });
     }
+    if (path === "/sharing/scores" && averagesFail) return new Response(null, { status: 500 });
     if (path === "/sharing/scores") return Response.json({ people: averages });
     if (path === "/me") return Response.json(profile);
     if (path === "/lists") {
@@ -188,69 +183,31 @@ it("is on both pages of Discover", async () => {
 });
 
 it("shows ideas straight away, each with its score and why", async () => {
-  await signIn("apple");
   log("Spice House", 300, 9);
-  scores = () => Response.json({ places: [publicPlace("Luna", 500, 8.5)], more: false });
   await open();
   expect(
     await button(/^Spice House, Restaurant, 300 m, 9 out of 10, You gave it 9\.$/),
-  ).toBeOnTheScreen();
-  expect(
-    screen.getByRole("button", {
-      name: "Luna, Restaurant, 500 m, 8.5 out of 10, The average from 6 people in public lists.",
-    }),
   ).toBeOnTheScreen();
   expect(screen.getByText(eatWords.opening)).toBeOnTheScreen();
   expect(screen.queryByText(eatWords.empty)).toBeNull();
 });
 
-it("tells the server only the middle of the town, and asks once", async () => {
+it("never asks for scores from public lists", async () => {
   await signIn("apple");
   log("Spice House", 300, 9);
   await open();
-  await waitFor(() => expect(scoresAsked()).toHaveLength(1));
-  const { latitude, longitude, km } = leeds;
-  expect(JSON.parse(scoresAsked()[0]!.text)).toEqual({ latitude, longitude, km });
-  await press("Coffee");
-  await press(eatWords.all);
-  await press(/^Near me/);
-  await press("Near me");
   await button(/^Spice House/);
-  expect(scoresAsked()).toHaveLength(1);
-  // The diary itself says where its places are.
-  for (const { text, path } of asked.filter((one) => !one.path.startsWith("/diary"))) {
-    expect(`${path} ${text}`).not.toContain(String(here.latitude));
-  }
+  expect(asked.filter(({ path }) => path.startsWith("/public/"))).toEqual([]);
 });
 
-it("leaves out what can't be right in the answer", async () => {
+it("says how to get ideas when the diary is empty and nobody shares anything", async () => {
   await signIn("apple");
-  const good = publicPlace("Luna", 500, 8.5);
-  const { address: _, ...bare } = publicPlace("Bare", 700, 8);
-  scores = () =>
-    Response.json({
-      places: [
-        good,
-        bare,
-        { ...good, overtureId: "x1", name: "No score", score: "9" },
-        { ...good, overtureId: "x2", name: "Too good", score: 90 },
-        { ...good, overtureId: "x3", name: "Odd kind", kind: "Casino" },
-        {
-          ...good,
-          overtureId: "x4",
-          name: "Off the map",
-          position: { latitude: 200, longitude: 0 },
-        },
-        null,
-      ],
-      more: false,
-    });
   await open();
-  expect(await button(/^Luna/)).toBeOnTheScreen();
-  expect(screen.getByRole("button", { name: /^Bare/ })).toBeOnTheScreen();
-  expect(screen.queryByText(/No score|Too good|Odd kind|Off the map/)).toBeNull();
-  // Nothing in this diary yet.
-  expect(screen.getByText(eatWords.empty)).toBeOnTheScreen();
+  expect(await screen.findByText(eatWords.noneYet)).toBeOnTheScreen();
+  // They picked one already.
+  await press("Coffee");
+  expect(await screen.findByText(eatWords.none)).toBeOnTheScreen();
+  expect(screen.queryByText(eatWords.noneYet)).toBeNull();
 });
 
 it("shows ten, and then ten more", async () => {
@@ -277,15 +234,6 @@ it("works without an account or signal, from the diary", async () => {
   expect(await button(/^Spice House/)).toBeOnTheScreen();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(scoresAsked()).toHaveLength(0);
-});
-
-it("says nothing when only the scores fail", async () => {
-  await signIn("apple");
-  log("Spice House", 300, 9);
-  scores = () => new Response(null, { status: 500 });
-  await open();
-  expect(await button(/^Spice House/)).toBeOnTheScreen();
-  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 describe("without location", () => {
@@ -325,9 +273,7 @@ it("picks by kind", async () => {
   await open();
   await press("Ramen and noodles");
   expect(
-    await button(
-      /^Noodle Yard, Ramen and noodles, \d+ m, We don’t know of a TasteDiary score yet\.$/,
-    ),
+    await button(/^Noodle Yard, Ramen and noodles, \d+ m, We don’t know of a score yet\.$/),
   ).toBeOnTheScreen();
   expect(screen.queryByText("Spice House")).toBeNull();
   // Again takes it away.
@@ -386,9 +332,39 @@ describe("someone who shares scores", () => {
     await open();
     await pick();
     expect(await button(hers)).toBeOnTheScreen();
-    const about = asked.filter(({ path }) => path === "/sharing/scores");
-    expect(about).toHaveLength(1);
-    expect(Object.keys(JSON.parse(about[0]!.text)).sort()).toEqual(["km", "latitude", "longitude"]);
+    expect(scoresAsked()).toHaveLength(1);
+    const { latitude, longitude, km } = leeds;
+    expect(JSON.parse(scoresAsked()[0]!.text)).toEqual({ latitude, longitude, km });
+  });
+
+  it("is asked about once for a town, and never with where they are", async () => {
+    log("Spice House", 300, 9);
+    await open();
+    await waitFor(() => expect(scoresAsked()).toHaveLength(1));
+    await press("Coffee");
+    await press(eatWords.all);
+    await press(/^Near me/);
+    await press("Near me");
+    await button(/^Spice House/);
+    expect(scoresAsked()).toHaveLength(1);
+    // The diary itself says where its places are.
+    for (const { text, path } of asked.filter((one) => !one.path.startsWith("/diary"))) {
+      expect(`${path} ${text}`).not.toContain(String(here.latitude));
+    }
+  });
+
+  it("is where the scores come from when the diary is empty, and the screen says so", async () => {
+    await open();
+    expect(await button(/^Noodle Yard.*9 out of 10, Priya gave it 9\.$/)).toBeOnTheScreen();
+    expect(screen.getByText(eatWords.empty)).toBeOnTheScreen();
+  });
+
+  it("is left out without a word when their scores can't be reached", async () => {
+    averagesFail = true;
+    log("Spice House", 300, 9);
+    await open();
+    expect(await button(/^Spice House/)).toBeOnTheScreen();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("isn't told that a place is new for them when they were there with you", async () => {
@@ -498,12 +474,12 @@ describe("a tap", () => {
   });
 
   it("opens a page to save another, or to log a visit there", async () => {
-    await signIn("apple");
-    scores = () => Response.json({ places: [publicPlace("Luna", 500, 8.5)], more: false });
+    entries = [entry("ana", "Luna", 500, 8.5)];
+    await join();
     await open();
     await press(/^Luna/);
     await waitFor(() => expect(screen).toHavePathname("/idea"));
-    expect(await screen.findByText("The average from 6 people in public lists.")).toBeOnTheScreen();
+    expect(await screen.findByText("Ana gave it 8.5.")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Find on map" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: /Want to try/i })).toBeOnTheScreen();
     await press(/Log a visit/);
