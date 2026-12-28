@@ -14,7 +14,6 @@ import {
 import { sameName } from "../names";
 import { checkWords, tasteWords } from "../order-words";
 import { capital, listed } from "../places";
-import { readSetting, saveSetting } from "../settings";
 import { foods } from "../taste-foods";
 import { sortTaste } from "../taste-said";
 import { useTheme } from "../theme";
@@ -42,31 +41,29 @@ const has = (list: string[], food: string) => list.some((one) => sameName(one, f
 const union = (a: string[], b: string[]) => [...a, ...b.filter((food) => !has(a, food))];
 
 /**
- * Says or taps what someone likes, and then "Is this right?". Nothing is kept until they tap Continue.
- * It starts by asking them to say it, until they have a taste or once chose to tap.
+ * Asks someone to say what they like, or to tap it. It always starts with saying it, where the phone can
+ * listen, and shows the taste they have. Nothing is kept or changed until they tap Continue.
  */
 export function TasteSteps({
   taste,
-  isFirst = false,
+  canSkip = false,
   onDone,
   onClose,
   onDelete,
 }: {
   taste?: MyTaste;
-  /** The first time it can be skipped, which goes on to the next step. */
-  isFirst?: boolean;
+  /** Says "Skip" on the first page instead of the cross, when closing goes on to the next step. */
+  canSkip?: boolean;
   onDone: (taste: MyTaste) => void;
   onClose: () => void;
   onDelete?: () => void;
 }) {
-  const [step, setStep] = useState<"say" | "check">(() =>
-    taste || readSetting("taste-tapped") ? "check" : "say",
-  );
+  const [step, setStep] = useState<"say" | "check">("say");
   const [chosen, setChosen] = useState(taste ?? noTaste);
   /** Every food that has been chosen, so that one stays where it is after another tap. */
   const [seen, setSeen] = useState(chosen);
-  /** Whether there is something to check: a taste they had, or what they just said. */
-  const [hasTold, setHasTold] = useState(taste !== undefined);
+  /** Whether there is something to check, because they just said it. */
+  const [wasHeard, setWasHeard] = useState(false);
   const [isUnsorted, setIsUnsorted] = useState(false);
   const [more, setMore] = useState<TasteList>();
 
@@ -89,7 +86,7 @@ export function TasteSteps({
   const voice = useListening(expected, (heard) => {
     const said = sortTaste(heard);
     setIsUnsorted(Object.values(said).every((list) => list.length === 0));
-    setHasTold(true);
+    setWasHeard(true);
     choose(withMore(chosen, said));
     setStep("check");
   });
@@ -98,6 +95,8 @@ export function TasteSteps({
   const download = voice.needsDownload ? (
     <DownloadSheet onDone={voice.listen} onClose={voice.cancel} />
   ) : null;
+  const sayLabel = wasHeard || !isEmpty(chosen) ? checkWords.sayMore : tasteWords.say;
+  const deleteLink = onDelete ? <LinkButton label={checkWords.remove} onPress={onDelete} /> : null;
   // From the choices it shows only while it listens, and then goes back to them.
   if (voice.canListen && (step === "say" || voice.isOpen)) {
     const soFar = withMore(chosen, sortTaste([voice.words]));
@@ -106,23 +105,17 @@ export function TasteSteps({
         <OrderPage
           title={tasteWords.title}
           about={tasteWords.about}
-          skip={isFirst && step === "say" ? tasteWords.skip : undefined}
+          skip={canSkip && step === "say" ? tasteWords.skip : undefined}
           onClose={step === "say" ? onClose : voice.cancel}
           footer={
             <>
               <Button
-                label={tasteWords.say}
+                label={sayLabel}
                 icon={Mic}
                 onPress={voice.start}
                 style={{ borderRadius: 18 }}
               />
-              <LinkButton
-                label={tasteWords.tap}
-                onPress={() => {
-                  saveSetting("taste-tapped", "yes");
-                  setStep("check");
-                }}
-              />
+              <LinkButton label={tasteWords.tap} onPress={() => setStep("check")} />
             </>
           }
           panel={voice.isOpen ? <VoicePanel voice={voice} /> : undefined}
@@ -132,6 +125,7 @@ export function TasteSteps({
               <Prompt key={prompt.list} {...prompt} said={soFar[prompt.list]} isFirst={at === 0} />
             ))}
           </View>
+          {deleteLink}
         </OrderPage>
         {download}
       </>
@@ -141,9 +135,9 @@ export function TasteSteps({
   return (
     <>
       <OrderPage
-        title={voice.canListen && hasTold ? checkWords.title : tasteWords.title}
+        title={wasHeard ? checkWords.title : tasteWords.title}
         about={isUnsorted ? tasteWords.unsorted : undefined}
-        skip={isFirst ? tasteWords.skip : undefined}
+        skip={canSkip && !voice.canListen ? tasteWords.skip : undefined}
         onClose={onClose}
         footer={
           <>
@@ -157,7 +151,7 @@ export function TasteSteps({
             />
             {voice.canListen ? (
               <Button
-                label={hasTold || !isEmpty(chosen) ? checkWords.sayMore : tasteWords.say}
+                label={sayLabel}
                 icon={Mic}
                 tone="soft"
                 onPress={voice.start}
@@ -180,7 +174,7 @@ export function TasteSteps({
         ))}
         <SmallPrint text={checkWords.private} />
         <SmallPrint text={checkWords.allergy} />
-        {onDelete ? <LinkButton label={checkWords.remove} onPress={onDelete} /> : null}
+        {deleteLink}
       </OrderPage>
       {more ? (
         <MoreFoods
