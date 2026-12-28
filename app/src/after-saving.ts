@@ -1,8 +1,22 @@
 import { useSyncExternalStore } from "react";
+import {
+  afterSavingBest,
+  type Answer,
+  answered,
+  type Asking,
+  type BestStep,
+  declineBest,
+  dishesOf,
+  rankWords,
+  rivalOf,
+  savePlaced,
+  startBest,
+} from "./best-dishes";
 import { closeEnough } from "./compare-tastes";
+import { type DishGroup, groupName, groupNames } from "./dish-groups";
 import { type Cups, type Group, nameOf, rounded } from "./list-places";
 import { eachPerson, namesOf, readNamed, visitsWith } from "./people";
-import { type Entry, type Kind, today } from "./places";
+import { countOf, dateName, type Entry, type Kind, readEntries, today } from "./places";
 import type { Sharer } from "./sharing";
 import { enoughVisits } from "./taste";
 import type { Town } from "./towns";
@@ -26,7 +40,15 @@ export type Saved = {
   photo?: string;
   /** What the others gave it, which was hidden until now. */
   theirs?: Theirs;
+  /** What it says of your best of a dish, in place of the fact. */
+  best?: BestShown;
+  /** The same, but only once someone has seen what the others gave it. */
+  next?: BestShown;
 };
+export type BestShown = { words: string; about: string } & (
+  | BestStep
+  | { step: "done"; group: DishGroup; count: number }
+);
 export type Theirs = {
   group: Group;
   /** One person's score, or everyone's average. */
@@ -166,7 +188,88 @@ export function showSaved(id: string) {
   const around = aroundNow();
   const entry = around.entries.find(({ visit }) => visit.id === id);
   const opened = entry && openedBy(entry, around);
-  show(afterSaving(around.entries, id, today(), readNamed(), opened));
+  const card = afterSaving(around.entries, id, today(), readNamed(), opened);
+  const best = bestAfter(around.entries, id);
+  show(card && { ...card, ...(best && { [card.theirs ? "next" : "best"]: best }) });
 }
-export const closeSaved = () => show(undefined);
-export const useSaved = () => useSyncExternalStore(subscribe, () => saved);
+
+function bestAfter(entries: Entry[], id: string) {
+  const step = afterSavingBest(entries, id);
+  // The first of them has nothing to be compared with.
+  if (step?.step === "ask" && !rivalOf(step.asking)) savePlaced(step.asking);
+  else return step && shownAs(step, entries);
+  return undefined;
+}
+
+function shownAs(step: BestStep, entries: Entry[]): BestShown {
+  const dishes = dishesOf(entries);
+  if (step.step === "ask")
+    return {
+      ...step,
+      words: `Which ${groupName(step.asking.group, dishes)} was better?`,
+      about: "Tap the one you liked more",
+    };
+  const { group, places, times } = step;
+  return {
+    ...step,
+    words:
+      times === 3
+        ? `That’s your third ${groupName(group, dishes)}`
+        : `You’ve had ${groupNames(group, dishes)} at ${countOf(places, "place")}`,
+    about: `Want to find your best one? Each time you have ${groupNames(group, dishes)}, we’ll ask which was better.`,
+  };
+}
+
+/** From what the others gave it to what the card asks about the dish. */
+export const showNext = () =>
+  saved?.next && show({ ...saved, theirs: undefined, best: saved.next, next: undefined });
+
+/** Says which was better. It may ask once more, and then says where the new one came. */
+export function answerBest(answer: Answer) {
+  if (saved?.best?.step !== "ask") return;
+  const asking = answered(saved.best.asking, answer);
+  const best = rivalOf(asking) ? { ...saved.best, asking } : placed(asking);
+  show({ ...saved, best });
+}
+
+function placed(asking: Asking): BestShown {
+  const index = savePlaced(asking);
+  const { group, mine, others, last } = asking;
+  const count = others.length + 1;
+  const name = groupName(group, dishesOf(readEntries()));
+  const [one, other] = [mine.place.name, last!.other.place.name];
+  return {
+    step: "done",
+    group,
+    count,
+    words: index === 0 ? `Your new best ${name}` : `Your ${rankWords(index)} of ${count}`,
+    about:
+      last!.answer === "mine"
+        ? `${one} beat ${other}`
+        : last!.answer === "other"
+          ? `${other} beat ${one}`
+          : `Just behind ${other}`,
+  };
+}
+
+/** "Find my best". */
+export function acceptBest() {
+  if (saved?.best?.step === "offer") startBest(saved.best.group);
+}
+/** "No thanks", for good. */
+export function refuseBest() {
+  if (saved?.best?.step === "offer") declineBest(saved.best.group, saved.id);
+}
+
+/** When it was, beside the dish that was just saved. */
+export const justNow = (day: string, now = new Date()) =>
+  day === today(now) && now.getHours() >= 18 ? "tonight" : dateName(day, "short");
+
+export function closeSaved() {
+  const best = saved?.best;
+  show(undefined);
+  // Someone who closes the question isn't asked again, so what is left of it is guessed.
+  if (best?.step === "ask") savePlaced(best.asking);
+}
+export const readSaved = () => saved;
+export const useSaved = () => useSyncExternalStore(subscribe, readSaved);

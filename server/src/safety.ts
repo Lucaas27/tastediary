@@ -36,7 +36,8 @@ export const sharesMeals = (one: string, other: string) => `(EXISTS (SELECT 1 FR
 	WHERE sharing.person_id = ${one} AND sharing.other_id = ${other}
 		AND sharing.agreement IS NOT NULL) AND NOT ${areApart(one, other)})`;
 
-const isReportedVisit = (
+/** Whether person ?1 reported the visit in `visit`. */
+export const isReportedVisit = (
 	visit: string,
 ) => `EXISTS (SELECT 1 FROM reports WHERE reports.reporter_id = ?1
 	AND reports.person_id = ${visit}.person_id AND reports.entry_id = ${visit}.id

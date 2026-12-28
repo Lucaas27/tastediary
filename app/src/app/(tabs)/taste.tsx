@@ -16,6 +16,7 @@ import {
 import { pageOf, useNamed } from "../../people";
 import { useTheme } from "../../theme";
 import { Button } from "../../ui/button";
+import { FindYourBest } from "../../ui/find-your-best";
 import { Drawing } from "../../ui/drawing";
 import { kindIcons } from "../../ui/kind-pill";
 import { MonthRow } from "../../ui/month-row";
@@ -109,6 +110,9 @@ function TooSoon({ entries, height }: { entries: Entry[]; height: number }) {
           style={{ marginTop: 10, borderRadius: 18 }}
         />
       </View>
+      <View style={styles.body}>
+        <FindYourBest entries={entries} isShort />
+      </View>
     </>
   );
 }
@@ -158,6 +162,7 @@ function YourTaste({ entries, height }: { entries: Entry[]; height: number }) {
       ) : null}
       <View style={styles.body}>
         {taste.loved.length > 0 ? <DishesYouLove loved={taste.loved.slice(0, 3)} /> : null}
+        <FindYourBest entries={entries} />
         <Habits taste={taste} />
         {/* Another year starts with its own first plate. */}
         <YourTable key={period} {...taste} period={period} />

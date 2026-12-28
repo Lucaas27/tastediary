@@ -192,6 +192,13 @@ const migrations = [
   // now that is whoever the step above turned it off for, or someone who said no to it themselves.
   `INSERT OR IGNORE INTO settings (name, value) SELECT 'monthly-recap', 'off'
     WHERE EXISTS (SELECT 1 FROM settings WHERE name = 'weekly-reminder' AND value = 'off');`,
+  // Where a visit's place comes among those with the same dish, as JSON. See `Best` in places.ts. It moves
+  // out of `unknown` as the others did.
+  `ALTER TABLE visits ADD COLUMN bests TEXT NOT NULL DEFAULT '[]';
+  UPDATE visits SET bests = json_extract(unknown, '$.bests')
+    WHERE json_type(unknown, '$.bests') = 'array';
+  UPDATE visits SET unknown = json_remove(unknown, '$.bests');
+  UPDATE account_here SET seen = 0;`,
 ];
 
 /** The server takes no visit or place to try that names more. */

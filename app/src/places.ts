@@ -57,6 +57,12 @@ export type Joins = {
   agreement: string;
 };
 
+/**
+ * Where a place comes among those with the same dish, kept on a visit that had it. The lowest `at` is the
+ * best. Without `at`, it is a "No thanks" to finding the best of that dish. See best-dishes.ts.
+ */
+export type Best = { dish: string; at?: number };
+
 export type Visit = {
   id: string;
   /** The day of the visit, like 2026-12-23. */
@@ -83,6 +89,8 @@ export type Visit = {
   flaggedPhotos?: Flagged[];
   /** The IDs of the lists it is in, even any that this person can no longer open. */
   lists: string[];
+  /** Missing when it says nothing of your best of a dish. */
+  bests?: Best[];
 };
 
 /** What is kept about a place itself, so it stays even if the place leaves the public data. */
@@ -133,6 +141,7 @@ type VisitDetails = Omit<
   | "joins"
   | "lists"
   | "noteShared"
+  | "bests"
 > & {
   /** Today, unless it says otherwise. */
   visitedOn?: string;
@@ -201,7 +210,13 @@ type Row = PlaceColumns & {
   shared_with: string;
   joins: string | null;
   lists: string;
+  bests: string;
 };
+
+export function toBests(column: string) {
+  const all = JSON.parse(column) as Best[];
+  return all.length > 0 ? all : undefined;
+}
 
 export function toSharedWith(column: string) {
   const all = JSON.parse(column) as SharedWith[];
@@ -223,6 +238,7 @@ const toVisit = (row: Row, extras: Extras): Visit => ({
   sharedWith: toSharedWith(row.shared_with),
   joins: toJoins(row.joins),
   lists: toLists(row.lists),
+  bests: toBests(row.bests),
   ...extras,
 });
 
@@ -518,7 +534,10 @@ export function deleteVisit(id: string) {
   const place = places.find(({ visits }) => visits.some((visit) => visit.id === id));
   const visit = place?.visits.find((candidate) => candidate.id === id);
   if (!place || !visit) return;
+  const [next] = place.visits.filter((other) => other !== visit);
   db.withTransactionSync(() => {
+    // The place keeps where it comes for as long as it is in the diary.
+    if (next && visit.bests) writeBests(next.id, [...visit.bests, ...(next.bests ?? [])]);
     noteChange("visit", id);
     db.runSync("DELETE FROM visits WHERE id = ?", [id]);
     db.runSync("DELETE FROM places WHERE id = ? AND id NOT IN (SELECT place_id FROM visits)", [
@@ -592,6 +611,25 @@ export function joinMeal(visitId: string, joins?: Joins) {
       visitId,
     ]),
   );
+  reloadPlaces();
+}
+
+const writeBests = (visitId: string, bests: Best[]) =>
+  db.runSync("UPDATE visits SET bests = ?, changed_at = ? WHERE id = ?", [
+    JSON.stringify(bests),
+    noteChange("visit", visitId),
+    visitId,
+  ]);
+
+/** Says where places come among those with the same dish, and changes nothing else about their visits. */
+export function saveBests(changes: { id: string; bests: Best[] }[]) {
+  const here = new Set(entries.map(({ visit }) => visit.id));
+  // One that was deleted meanwhile must not be sent as if it were new.
+  const left = changes.filter(({ id }) => here.has(id));
+  if (left.length === 0) return;
+  db.withTransactionSync(() => {
+    for (const { id, bests } of left) writeBests(id, bests);
+  });
   reloadPlaces();
 }
 

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useBestWith } from "./best-with";
 import { entryKey, type Hidden } from "./list-places";
 import { beforeVisitsShow, type SharedEntry } from "./lists";
 import { mealsNow, refreshMeals } from "./meals";
@@ -66,6 +67,28 @@ export function useShownTopThree(personId?: string) {
   const best = useTopThree(personId);
   const { places } = useAllHidden();
   return best.filter(({ key }) => !personId || !places.has(atPlace(personId, key)));
+}
+
+/** `useBestWith`, with the same places left out of what others chose. */
+export function useShownBestWith() {
+  const all = useBestWith();
+  const { places } = useAllHidden();
+  return useMemo(
+    () => ({
+      ...all,
+      theirs: all.theirs.map((one) =>
+        one.places
+          ? {
+              ...one,
+              places: one.places.filter(
+                ({ overtureId }) => !overtureId || !places.has(atPlace(one.person, overtureId)),
+              ),
+            }
+          : one,
+      ),
+    }),
+    [all, places],
+  );
 }
 
 /**

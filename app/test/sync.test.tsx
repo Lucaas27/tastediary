@@ -1620,6 +1620,25 @@ describe("lists", () => {
       expect(inAccount().joins).toEqual(joins);
     });
 
+    it("keeps where its place comes for a dish, on every phone", async () => {
+      const [one, two] = [newPhone("sam"), newPhone("sam")];
+      one.saveVisit({ place: cafe, score: 5, dishes: ["Ramen"] });
+      const { id } = visits(one)[0]!;
+      const bests = [{ dish: "ramen", at: 1.5 }, { dish: "tea" }];
+      one.saveBests([{ id, bests }]);
+      await one.sync();
+      await two.sync();
+      expect(inAccount().bests).toEqual(bests);
+      two.changeVisit(id, { ...edit, score: 8 });
+      await two.sync();
+      expect(inAccount()).toMatchObject({ score: 8, bests });
+      two.saveBests([{ id, bests: [] }]);
+      await two.sync();
+      await one.sync();
+      expect(inAccount()).not.toHaveProperty("bests");
+      expect(visits(one)[0]!.bests).toBeUndefined();
+    });
+
     it("isn't passed to the next person's account", async () => {
       const phone = newPhone("priya");
       const joins = { person: "ana-1", visit: "one", agreement: "key" };

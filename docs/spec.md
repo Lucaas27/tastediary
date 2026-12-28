@@ -65,6 +65,19 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - A score below 5 says only "Saved to your diary".
 - It rewards keeping a diary, never eating out more: no streaks, no points and no reminders. The phone works it out by itself, and nothing is sent or kept.
 - With Reduce Motion on, the cup is simply full.
+- **Your best of a dish** can take the place of the fact. See [Your best ramen](#your-best-ramen). When someone tagged you in it, what they gave it comes first, with "Next".
+
+#### Your best ramen
+
+Finds your best place for one dish, a visit at a time. It is about the dish, not the place's score.
+
+- **The offer:** at the third place with a dish, the card says "That’s your third ramen", with "Find my best" and "No thanks". "No thanks" is for good. Closing the card is not an answer, so it comes again at the next new place. It is never offered for things like water, cola or bread.
+- **The question:** from then on, the first time you have it at a new place, the card asks "Which ramen was better?" with both places. Tap one, or "Can’t choose". Two questions at most, and once for each place. It is about one dish at a time.
+- **The answer:** "Your new best ramen" or "Your third best of 4", with "See all 4".
+- **What counts as the same dish:** every ramen is a ramen. A latte, flat white, cappuccino, espresso and the like are all coffee, but a chai latte, a matcha latte and a coffee cake aren't. Someone who chooses "Flat white" in Taste compares only those.
+- **Your order** starts from how you rated the dish, then your scores. Hold a row to move it. "Try next" has only places you added for it, or where someone in your lists or at your table had one, because the app can't know what a place serves.
+- **With friends:** choose people at your table. Once they say yes too, "All of us" puts everyone's orders together, "Just me" is still your own, and "You haven’t tried" has the rest. Friends see each place and where it came, never the price, the day or your score. Places added by hand, and those whose score you hide, stay out.
+- **Stopping** is in the menu of the page. The order goes, the visits stay, and the app doesn't offer that dish again.
 
 #### From photos
 
@@ -229,7 +242,7 @@ Take someone to dinner without saying where. Hidden until it is switched on.
 
 ### 5. Taste
 
-What your diary says about you. The phone works it out from your own visits, and only you see it, unless you share the picture of a month.
+What your diary says about you. The phone works it out from your own visits, and only you see it, unless you share the picture of a month or find your best of a dish with friends.
 
 - It needs five visits. Before that, the page says how many are to go.
 - It opens on the latest year with at least five visits. With visits in more than one year, you can pick another, or all time.
@@ -238,6 +251,7 @@ What your diary says about you. The phone works it out from your own visits, and
   - Your best visit leads, with its photo and score. Below are how many visits and new places, and up to three facts: a dish you loved, the places that were new to you, and who was with you most, if they were there more than once. What isn't true is left out.
   - **Share December** first shows a picture: up to four photos, the counts, the best score and its place. It never has the names of people, notes or prices. A place added by hand isn't named in it, because it may be called after someone. The phone makes the picture, and nothing is sent until you choose where.
 - **Dishes you love:** up to three you marked as loved, those you had most often first. How often shows from the second time. A dish you have since rated lower isn't one of them. It is hidden while there are none.
+- **Find your best:** the dishes whose best you are finding, such as "Ramen: Little Lantern is your best of 4", and who asks you to find one with them. "Choose another dish" starts one with any dish. What you have started shows before the fifth visit too. See [Your best ramen](#your-best-ramen).
 - **Your habits:** the place you go back to most, the kind of place you go out to most, and who is with you most often. Tap a name to open that person's page.
 - **Your 2026 plates:** a round plate with your best photo for each of the eight places you went to most, bigger the more you went. Its rim shows the kind of place. Places with as many visits go by score. Tap a plate to see the place below. With more than eight, a button opens a page with all of them.
 - **Where you’ve been:** the whole UK or the whole world, drawn in dots by the app itself, so it needs no signal. The dots light up around each town, with a circle for how many places. Towns too close to tell apart share one. In the world, whole countries light up. Below are the towns or countries with the best place in each, five at first. One opens on the diary's map.

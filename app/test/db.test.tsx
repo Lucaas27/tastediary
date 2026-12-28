@@ -276,7 +276,7 @@ it("deletes the answers to a question it no longer asks, and nothing else", () =
   );
   for (const row of before.flat()) delete row.would_go_back;
   // A later step adds this, and asks for everything again.
-  for (const row of before[0]!) Object.assign(row, { shared_with: "[]", joins: null });
+  for (const row of before[0]!) Object.assign(row, { shared_with: "[]", joins: null, bests: "[]" });
   for (const row of before[1]!) row.kind_checked = 0;
   before.at(-1)![0]!.seen = 0;
   jest.isolateModules(() => {
@@ -505,3 +505,24 @@ it.each([
     });
   },
 );
+
+it("takes in where a place comes for a dish, which an earlier version passed on, and asks again", () => {
+  const old = justBefore("ADD COLUMN bests");
+  old.exec(`INSERT INTO places (id, name, kind) VALUES ('a', 'Test Ramen', 'Ramen');
+    INSERT INTO visits (id, place_id, visited_on, score, changed_at, unknown) VALUES
+      ('a1', 'a', '2026-01-01', 7, 1, '{"mood":"happy","bests":[{"dish":"ramen","at":2}]}'),
+      ('a2', 'a', '2026-01-02', 7, 2, '{"bests":"ramen"}'),
+      ('a3', 'a', '2026-01-03', 7, 3, '{}');
+    INSERT INTO account_here VALUES (1, 'sam', 7);`);
+  jest.isolateModules(() => {
+    openWith(old);
+    expect((require("../src/db") as typeof Database).startProblem()).toBeUndefined();
+  });
+  expect(old.prepare("SELECT id, bests, unknown FROM visits ORDER BY id").all()).toEqual([
+    { id: "a1", bests: '[{"dish":"ramen","at":2}]', unknown: '{"mood":"happy"}' },
+    { id: "a2", bests: "[]", unknown: "{}" },
+    { id: "a3", bests: "[]", unknown: "{}" },
+  ]);
+  expect(old.prepare("SELECT seen FROM account_here").all()).toEqual([{ seen: 0 }]);
+  expect(old.prepare("SELECT * FROM unsent").all()).toEqual([]);
+});
