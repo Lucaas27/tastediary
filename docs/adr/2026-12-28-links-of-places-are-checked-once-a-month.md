@@ -7,7 +7,8 @@
 - **A wrong menu is worse than none.** A link that doesn't say "menu" counts only if its page shows one. See `docs/place-data.md`.
 - **A website goes when its name no longer exists, or after it fails on two different days.** One that only turns programs down stays.
 - What we know about each website is in `websites.json` in the `places` bucket, beside the versions. Only the job can read it.
-- **The check is a job of its own, on a machine that never gets a key.** The next job reads what it found as if a stranger wrote it, and downloads it outside the folder with our code. The two share no cache, and a check that didn't finish counts for nothing.
+- **Our own server opens the websites, and GitHub only collects what it found.** GitHub's terms keep its machines for building, testing and publishing. They stand in only when our server has nothing new.
+- **The check runs apart from everything else, on a machine that never gets a key.** The next job reads what it found as if a stranger wrote it, and downloads it outside the folder with our code. The two share no cache, and a check that didn't finish counts for nothing.
 - If the check fails or runs out of time, the places still go out with the last good links.
 - The check is polite: it follows `robots.txt`, opens one page at a time on each site, with a second between them, and says that it is a program. It doesn't say whose.
 
@@ -21,7 +22,7 @@ Anyone can put a website in Overture's sources, so the check opens pages that st
 
 - A place that closed and whose name was sold to someone else still has a website that works. We only leave out its menu when the address now leads to another name.
 - Menus that a site shows without a link, or only with a program in the page, aren't found. The one exception is a menu at `/menu`, which it tries when a front page has no links at all.
-- The check runs from GitHub's machines in other countries. A website that only answers in the UK looks dead, and goes after two months.
+- When GitHub has to stand in for our server, its machines are in other countries, and a website that only answers in the UK looks dead that month.
 
 ## Rejected
 
