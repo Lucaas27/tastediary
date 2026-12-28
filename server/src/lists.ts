@@ -50,8 +50,20 @@ export const isGuestGone = (who: string) => `(lists.audience <> 'public' AND NOT
 	SELECT 1 FROM list_people AS inside WHERE inside.list_id = lists.id
 		AND inside.person_id = ${who} AND inside.joined_at IS NOT NULL))`;
 
-/** Whether the list in `lists` has room. Those who were asked count too. */
-export const hasRoom = `(SELECT count(*) FROM list_people WHERE list_id = lists.id) < ${mostPeople}`;
+/** Whether the person in `who` said no to the list in `list`. Only its owner's side may ask, and never say so. */
+const saidNo = (list: string, who: string) => `EXISTS (SELECT 1 FROM list_refusals
+	WHERE list_refusals.list_id = ${list} AND list_refusals.person_id = ${who})`;
+
+/**
+ * Whether the person in `who` is in the list in `list`, or counts as asked. For its owner that includes
+ * whoever said no, so it must never decide what those get to see.
+ */
+export const hasPlace = (list: string, who: string) => `(EXISTS (SELECT 1 FROM list_people
+	WHERE list_people.list_id = ${list} AND list_people.person_id = ${who}) OR ${saidNo(list, who)})`;
+
+/** Whether the list in `lists` has room. Those who were asked count too, also after a no. */
+export const hasRoom = `((SELECT count(*) FROM list_people WHERE list_id = lists.id)
+	+ (SELECT count(*) FROM list_refusals WHERE list_id = lists.id)) < ${mostPeople}`;
 
 /** Whether the person in `who` can be in one more list. */
 export const canJoinMore = (who: string) => `(SELECT count(*) FROM list_people AS theirs
@@ -104,6 +116,13 @@ lists.use(noStore);
 lists.use("/lists/*", signedIn, notTooMuch);
 lists.use("/people/*", signedIn);
 
+/** Those of person ?1's lists who are in `table`, since `joinedAt`. */
+const peopleFrom = (table: string, joinedAt: string) =>
+	`SELECT list_id, people.id AS id, people.name, people.code, ${faceFor("?1")} AS photo,
+		${joinedAt} AS joined_at, ${joinedAt} IS NULL AS is_waiting
+	FROM ${table} JOIN lists ON lists.id = list_id JOIN people ON people.id = person_id
+	WHERE lists.id IN ${mine} AND ${mayOpen} AND NOT ${areApart("?1", "people.id")}`;
+
 /** The lists this person can open, with who is in each, and those they've been asked to join. */
 lists.get("/lists", async (c) => {
 	const personId = c.get("personId");
@@ -115,11 +134,10 @@ lists.get("/lists", async (c) => {
 			ORDER BY owner_id <> ?1, created_at, id`,
 		).bind(personId),
 		c.env.DB.prepare(
-			`SELECT list_id, people.id, people.name, people.code, ${faceFor("?1")} AS photo, joined_at
-			FROM list_people JOIN lists ON lists.id = list_id JOIN people ON people.id = person_id
-			WHERE lists.id IN ${mine} AND ${mayOpen} AND (joined_at IS NOT NULL OR lists.owner_id = ?1)
-				AND NOT ${areApart("?1", "people.id")}
-			ORDER BY joined_at IS NULL, joined_at, people.id`,
+			// To the owner, someone who said no looks as if they hadn't answered.
+			`${peopleFrom("list_people", "joined_at")} AND (joined_at IS NOT NULL OR lists.owner_id = ?1)
+			UNION ALL ${peopleFrom("list_refusals", "NULL")} AND lists.owner_id = ?1
+			ORDER BY is_waiting, joined_at, id`,
 		).bind(personId),
 		c.env.DB.prepare(
 			`SELECT lists.id, lists.name, audience, owner.name AS owner FROM list_people
@@ -291,7 +309,7 @@ lists.put("/lists/:list/people/:person", async (c) => {
 	}
 	const { meta } = await c.env.DB.prepare(
 		`INSERT INTO list_people (list_id, person_id) SELECT id, ?2 FROM lists
-		WHERE id = ?1 AND ${hasRoom} ON CONFLICT DO NOTHING`,
+		WHERE id = ?1 AND ${hasRoom} AND NOT ${saidNo("?1", "?2")} ON CONFLICT DO NOTHING`,
 	)
 		.bind(id, other)
 		.run();
@@ -306,7 +324,10 @@ lists.put("/lists/:list/people/:person", async (c) => {
 			}),
 		);
 	}
-	return (await isIn(c.env.DB, id, other)) ? c.body(null, 204) : isFull(c);
+	const isThere = await c.env.DB.prepare(`SELECT 1 WHERE ${hasPlace("?1", "?2")}`)
+		.bind(id, other)
+		.first();
+	return isThere ? c.body(null, 204) : isFull(c);
 });
 
 /**
@@ -342,7 +363,10 @@ lists.post("/lists/:list/join", bodyLimit({ maxSize: 1024 }), async (c) => {
 	return (await isInTooMany(c)) ? tooManyLists(c) : noList(c);
 });
 
-/** The owner removes someone, or someone leaves or says no. */
+/**
+ * The owner removes someone or takes an invitation back, or someone leaves or says no. A no takes nothing
+ * from the list, not even what they said there as anyone may in public, because others would see it go.
+ */
 lists.delete("/lists/:list/people/:person", async (c) => {
 	const id = c.req.param("list");
 	const other = c.req.param("person");
@@ -354,34 +378,34 @@ lists.delete("/lists/:list/people/:person", async (c) => {
 	if (!isOwner && other !== personId) {
 		return noList(c);
 	}
-	const [, , , left] = await c.env.DB.batch([
+	const steps = await c.env.DB.batch([
 		// Someone who was removed may still have an unused link, or know who does.
-		...endInvites(
-			c.env.DB,
-			id,
-			"?3 AND EXISTS (SELECT 1 FROM list_people WHERE list_id = ?1 AND person_id = ?2)",
-			other,
-			isOwner ? 1 : 0,
-		),
+		...endInvites(c.env.DB, id, `?3 AND ${hasPlace("?1", "?2")}`, other, isOwner ? 1 : 0),
 		c.env.DB.prepare(
-			`DELETE FROM list_links WHERE list_id = ?1 AND ?3 AND EXISTS (
-				SELECT 1 FROM list_people WHERE list_id = ?1 AND person_id = ?2)`,
+			`DELETE FROM list_links WHERE list_id = ?1 AND ?3 AND ${hasPlace("?1", "?2")}`,
 		).bind(id, other, isOwner ? 1 : 0),
+		isOwner
+			? c.env.DB.prepare("DELETE FROM list_refusals WHERE list_id = ? AND person_id = ?").bind(
+					id,
+					other,
+				)
+			: c.env.DB.prepare(
+					`INSERT INTO list_refusals (list_id, person_id) SELECT list_id, person_id FROM list_people
+					WHERE list_id = ? AND person_id = ? AND joined_at IS NULL ON CONFLICT DO NOTHING`,
+				).bind(id, other),
 		c.env.DB.prepare("DELETE FROM list_people WHERE list_id = ? AND person_id = ?").bind(id, other),
 		// So that joining again later doesn't share it all by surprise. What was taken out stays out.
 		c.env.DB.prepare(
 			"DELETE FROM list_entries WHERE list_id = ? AND person_id = ? AND taken_out = 0",
 		).bind(id, other),
-		c.env.DB.prepare("DELETE FROM list_comments WHERE list_id = ? AND author_id = ?").bind(
-			id,
-			other,
-		),
-		c.env.DB.prepare("DELETE FROM list_reactions WHERE list_id = ? AND author_id = ?").bind(
-			id,
-			other,
+		...["list_comments", "list_reactions"].map((table) =>
+			c.env.DB.prepare(
+				`DELETE FROM ${table} WHERE list_id = ?1 AND author_id = ?2 AND NOT ${saidNo("?1", "?2")}`,
+			).bind(id, other),
 		),
 	]);
-	return left?.meta.changes ? c.body(null, 204) : noList(c);
+	const [refusal, left] = steps.slice(3);
+	return refusal?.meta.changes || left?.meta.changes ? c.body(null, 204) : noList(c);
 });
 
 const linkedList = `FROM list_links JOIN lists ON lists.id = list_id
@@ -434,8 +458,7 @@ const joinWithLink = async (c: Context<SignedIn>) => {
 		await c.env.DB.batch([
 			c.env.DB.prepare(
 				`INSERT INTO list_people (list_id, person_id, joined_at, shown)
-			SELECT lists.id, ?2, unixepoch(), iif(?3 AND audience = 'public', 1, NULL) ${linkedList} AND (${hasRoom} OR EXISTS (
-				SELECT 1 FROM list_people WHERE list_id = lists.id AND person_id = ?2))
+			SELECT lists.id, ?2, unixepoch(), iif(?3 AND audience = 'public', 1, NULL) ${linkedList} AND (${hasRoom} OR ${hasPlace("lists.id", "?2")})
 			ON CONFLICT (list_id, person_id) DO UPDATE SET joined_at = excluded.joined_at,
 				shown = excluded.shown`,
 			).bind(code, personId, (await agreedToShow(c)) ? 1 : 0),
@@ -505,12 +528,6 @@ export const know = async (db: D1Database, personId: string, other: string) =>
 		.prepare(`SELECT 1 WHERE ${sharesWith("?1", "?2")}`)
 		.bind(personId, other)
 		.first()) !== null;
-
-const isIn = (db: D1Database, listId: string, personId: string) =>
-	db
-		.prepare("SELECT 1 FROM list_people WHERE list_id = ? AND person_id = ?")
-		.bind(listId, personId)
-		.first();
 
 export const hasJoined = (db: D1Database, listId: string, personId: string) =>
 	db

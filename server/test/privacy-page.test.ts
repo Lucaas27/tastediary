@@ -45,6 +45,7 @@ it.each([
 	"and places you want to try, with the link to where you saw them.",
 	"Links you saved with a place stay private to you.",
 	"comments, reactions, and the places to try you say you’re interested in.",
+	"If you say no to an invitation, we keep that until the list’s owner takes the invitation back, and don’t tell them.",
 	"They also see the places to try you put there, and which ones you say you’re interested in. Nobody outside the list sees either.",
 	"An unused invitation link is kept as a scrambled code, works for one person once, and expires after 14 days. A list can have up to 20 unused links.",
 	"<strong>Surprise dinners.</strong> If you plan one, we keep your guest’s name, the place, when and where you’ll meet, your clues and their guesses. Anyone with the link can see these and your name, but the place only from dinner time. The link stops working a week after the dinner, and we delete everything within a day of that.",

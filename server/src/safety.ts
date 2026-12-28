@@ -170,6 +170,7 @@ safety.put("/blocks/:person", async (c) => {
 			`DELETE FROM sharing_requests WHERE ${betweenThem}`,
 			`DELETE FROM linked_names WHERE ${betweenThem}`,
 			`DELETE FROM list_people WHERE ${inEachOthers("person_id")}`,
+			`DELETE FROM list_refusals WHERE ${inEachOthers("person_id")}`,
 			`DELETE FROM list_entries WHERE taken_out = 0 AND (${inEachOthers("person_id")})`,
 			`DELETE FROM list_comments WHERE ${inEachOthers("author_id")}`,
 			`DELETE FROM list_reactions WHERE ${inEachOthers("author_id")}`,

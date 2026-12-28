@@ -116,6 +116,31 @@ it("tells someone once that they were invited", async () => {
 	expect(sent[0]?.notice.body).toEqual({ kind: "invitations", list });
 });
 
+it("tells someone who said no to a list nothing more about it", async () => {
+	const [alex, sam] = [await person("Alex"), await withPhone("Sam")];
+	const kim = await person("Kim");
+	const known = await alex.make();
+	await join(sam, await alex.link(known));
+	const list = await alex.make("Pubs", "public");
+	await join(kim, await alex.link(list));
+	const visit = await visitIn(list, alex);
+	// Sam spoke there as anyone may, so while it is public he hears of more, asked or not.
+	expect(await say(sam, visit)).toBe(204);
+	const theirs = `/lists/${list}/people/${sam.id}`;
+	expect(await alex.status("PUT", theirs)).toBe(204);
+	expect(await sam.status("DELETE", theirs)).toBe(204);
+	expect(await alex.status("PUT", `/lists/${list}`, { name: "Pubs", audience: "people" })).toBe(
+		204,
+	);
+	sent = [];
+	expect(await alex.status("PUT", theirs)).toBe(204);
+	expect(await say(kim, visit)).toBe(204);
+	expect(await kim.status("PUT", `${visit}/reactions/yum`)).toBe(204);
+	expect(await alex.status("DELETE", theirs)).toBe(204);
+	expect(await alex.status("PUT", theirs)).toBe(204);
+	expect(heard()).toEqual([]);
+});
+
 it("says nothing to people who can't see the comment", async () => {
 	const alex = await withPhone("Alex");
 	const [sam, jo, kim] = [await withPhone("Sam"), await withPhone("Jo"), await withPhone("Kim")];

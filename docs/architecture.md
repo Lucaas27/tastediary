@@ -181,7 +181,7 @@ The server keeps lists and who is in them. The app shows them to people with an 
    - The owner can stop the links that nobody has used. Making the list "Only me", or removing someone, stops them too.
    - iOS opens the link in the app, on its `/join` screen, because `server/src/app-links.ts` and `associatedDomains` in `app/app.json` name each other. Without the app, or in a version up to 1.24, it opens a plain web page, `server/src/join-page.ts`, whose button hands the code to the app.
    - The code comes after a `#`, so opening the link never sends it to the server. The app then sends it in a body.
-3. Someone who already shares a list can be asked into another without a link, and says yes or no.
+3. Someone who already shares a list can be asked into another without a link, and says yes or no. A no moves them from `list_people` to `list_refusals`, which only the owner's side reads, so that it still looks unanswered there.
 
 4. Each visit or place to try names the lists it is in, inside its own row. The app offers them as ticks in `app/src/ui/list-ticks.tsx`. When the server keeps a change, it files it in those lists, if the person is in them.
 5. The others get only the place, day, score, dishes and photos. `forOthers` in `server/src/list-entries.ts` names what is shared, so anything new stays private. An older version of the app can't read a place whose `kind` it doesn't know, so `kind` keeps the first five kinds and `exactKind` beside it says the newer ones. `server/src/exact-kind.ts` knows which belongs with which. The server leaves out any other, for example after an older version changed the `kind`. `app/src/exact-kind.ts` does the same on the phone, and `app/src/correct-kinds.ts` corrects places saved before the app knew all the kinds: see [the decision](adr/2026-12-28-an-exact-kind-beside-the-old-one.md).
@@ -392,7 +392,7 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Saving to the account | About 60 batches of changes and 300 photos a minute, and 25,000 database rows a day |
 | Changes to lists, invitations, sharing, comments, reactions and "Interested" | About 60 a minute for each person |
 | Lists | 100 of your own, and 200 with those of others |
-| People in a list | 10, with those who were asked |
+| People in a list | 10, with those who were asked, also after a no |
 | Unused links for a list | 20, for 14 days each |
 | People you share scores with | 20 |
 | Invites and requests to share scores that wait | 20 together. An invite lasts 14 days. A no lasts 30 days, and its request still counts for its sender until they take it back |
