@@ -3,7 +3,14 @@ import { AccountProblem, readAccount } from "./account";
 import { type DishRating, ratings } from "./dish-ratings";
 import type { Group } from "./list-places";
 import { ask, keep, type Member, recall, subscribe } from "./lists";
-import { isRecord, isVisit, isPlace, type SavedPlace, type SavedVisit } from "./records";
+import {
+  isPlace,
+  isRecord,
+  isVisit,
+  type SavedVisit,
+  type SharedPlace,
+  sharedPlace,
+} from "./records";
 import {
   isStillShared,
   type KeptMeals,
@@ -42,7 +49,7 @@ export type Meal = {
   /** The key that you both had when it came. See `isStillShared`. */
   agreement?: string | null;
   id: string;
-  place: Omit<SavedPlace, "id" | "createdAt">;
+  place: SharedPlace;
   visit: Seen;
   /** False when it is part of a meal that you can't see. Missing from an answer kept by an older app. */
   canJoin?: boolean;
@@ -77,10 +84,9 @@ function readVisit({ body, ...raw }: RawVisit) {
     ),
   };
   if (!isPlace(place) || !isVisit(visit)) return undefined;
-  const { id: _, createdAt: __, ...shared } = place;
   const { visitedOn, score, dishes, dishRatings, photos, note } = visit;
   const seen: Seen = { visitedOn, score, dishes, dishRatings, photos, note };
-  return { personId: raw.personId, id: raw.id, place: shared, visit: seen };
+  return { personId: raw.personId, id: raw.id, place: sharedPlace(place), visit: seen };
 }
 const tableFrom = ({ guests, others, parts }: RawTable): Table => ({
   guests: guests.map((one) => ({ ...one, name: one.name ?? "Someone" })),

@@ -9,6 +9,7 @@ import {
   takeOffWants,
   wantKey,
 } from "./outbox";
+import { mayBeNewer } from "./exact-kind";
 import { type Flagged, readFlagged, whenFlaggedChange } from "./flagged";
 import { eachName, plainName, sameName } from "./names";
 import { maxPhotos, deletePhoto, keepPhotos, photoUri } from "./photos";
@@ -92,6 +93,8 @@ export type PlaceInfo = {
   overtureId?: string;
   address?: string;
   position?: Position;
+  /** Someone just picked the kind themselves, so place files must never correct it. */
+  isKindChosen?: boolean;
 };
 
 type OnList = PlaceInfo & {
@@ -389,14 +392,19 @@ export const samePlace = (a: PlaceInfo, b: PlaceInfo) =>
 export const addressToTellApart = (place: Place | Want) =>
   place.sharesName ? (place.address ?? "No address") : undefined;
 
-const addPlace = (id: string, { name, kind, overtureId, address, position }: PlaceInfo) =>
+const addPlace = (
+  id: string,
+  { name, kind, overtureId, address, position, isKindChosen = false }: PlaceInfo,
+) =>
   db.runSync(
-    `INSERT INTO places (id, name, kind, overture_id, address, longitude, latitude)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO places (id, name, kind, kind_checked, overture_id, address, longitude, latitude)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       name.trim(),
       kind,
+      // Older place files say "Bakery" of a sweet shop. Someone who adds a place by hand picks its kind.
+      Number(isKindChosen || !overtureId || !mayBeNewer(kind)),
       overtureId ?? null,
       address?.trim() || null,
       position?.longitude ?? null,
@@ -448,30 +456,37 @@ export function putWantInList(id: string, listId: string, isIn: boolean) {
 }
 
 /**
- * Changes what kind of place a saved one is. Every visit to it goes to the account again, because
- * each of them carries its place.
+ * Changes what kind of place saved ones are, for sure. Every visit to them goes to the account again,
+ * because each of them carries its place.
  */
-export function changeKind(id: string, kind: Kind) {
-  const place = [...places, ...wants].find((candidate) => candidate.id === id);
-  if (!place) throw new Error("No longer on the list");
-  if (place.kind === kind) return;
+export function changeKinds(changes: { id: string; kind: Kind }[]) {
+  const all = new Map([...places, ...wants].map((place) => [place.id, place]));
+  const changed = changes.flatMap(({ id, kind }) => {
+    const place = all.get(id);
+    if (!place) throw new Error("No longer on the list");
+    return place.kind === kind ? [] : [{ place, kind }];
+  });
+  if (changed.length === 0) return;
   db.withTransactionSync(() => {
-    db.runSync("UPDATE places SET kind = ? WHERE id = ?", [kind, id]);
-    for (const visit of "visits" in place ? place.visits : []) {
-      db.runSync("UPDATE visits SET changed_at = ? WHERE id = ?", [
-        noteChange("visit", visit.id),
-        visit.id,
-      ]);
-    }
-    for (const want of readWantRows().filter(({ place_id }) => place_id === id)) {
-      db.runSync("UPDATE wants SET changed_at = ? WHERE place_id = ?", [
-        noteChange("want", want.key, { after: want.changed_at }),
-        id,
-      ]);
+    for (const { place, kind } of changed) {
+      db.runSync("UPDATE places SET kind = ?, kind_checked = 1 WHERE id = ?", [kind, place.id]);
+      for (const visit of "visits" in place ? place.visits : []) {
+        db.runSync("UPDATE visits SET changed_at = ? WHERE id = ?", [
+          noteChange("visit", visit.id),
+          visit.id,
+        ]);
+      }
+      for (const want of readWantRows(place.id)) {
+        db.runSync("UPDATE wants SET changed_at = ? WHERE place_id = ?", [
+          noteChange("want", want.key, { after: want.changed_at }),
+          place.id,
+        ]);
+      }
     }
   });
   reloadPlaces();
 }
+export const changeKind = (id: string, kind: Kind) => changeKinds([{ id, kind }]);
 
 export function removeWant(id: string) {
   db.withTransactionSync(() => {

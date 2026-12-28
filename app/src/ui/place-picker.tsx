@@ -144,7 +144,8 @@ export function PlacePicker({
         onChange={() => search()}
         onKind={
           choice.step === "found" && !saved
-            ? (kind) => onChoice({ step: "found", place: { ...choice.place, kind } })
+            ? (kind) =>
+                onChoice({ step: "found", place: { ...choice.place, kind, isKindChosen: true } })
             : undefined
         }
       />

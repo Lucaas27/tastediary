@@ -2,7 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ask } from "./lists";
 import type { Place } from "./places";
-import { isPlace, isRecord } from "./records";
+import { isPlace, isRecord, sharedPlace } from "./records";
 
 // The three places someone else scored highest. The server decides who may see them, and says nothing of
 // why when there are none. The phone never saves them, so they go as soon as someone stops sharing.
@@ -18,7 +18,7 @@ export async function readTopThree(personId: string): Promise<BestPlace[]> {
     // The checks for a diary expect these two.
     const place = { ...one, id: "shared", createdAt: "shared" };
     if (!isPlace(place)) return [];
-    const { name, kind, address, overtureId } = place;
+    const { name, kind, address, overtureId } = sharedPlace(place);
     return [{ key: overtureId ?? name, name, kind, address, score: one.score }];
   });
 }

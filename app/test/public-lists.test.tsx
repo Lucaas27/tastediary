@@ -151,8 +151,16 @@ describe("browsing", () => {
     expect(searches.map(({ path }) => path)).toEqual(Array(2).fill("/public/lists/search"));
     expect(searches.map(({ body }) => body)).toEqual([
       manchester,
-      { ...manchester, kind: "Pub or bar" },
+      { ...manchester, kind: "Pub or bar", exactKind: "Pub or bar" },
     ]);
+    // Every version of the server knows the first, and one that knows the second looks for that.
+    await press("Sweets and desserts");
+    await screen.findByText(/^No public lists here yet for sweet and dessert places/);
+    expect(asked.at(-1)?.body).toEqual({
+      ...manchester,
+      kind: "Bakery",
+      exactKind: "Sweets and desserts",
+    });
     await fireEvent.press(screen.getByRole("tab", { name: "Diary" }));
     await fireEvent.press(screen.getByRole("tab", { name: "Discover" }));
     expect(await button("Manchester, change town")).toBeOnTheScreen();
