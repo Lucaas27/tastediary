@@ -1,7 +1,7 @@
 import { Plus, UsersRound } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { type Cups, type Group, nameOf } from "../list-places";
+import { type Cups, type Group, nameOf, whoseCup } from "../list-places";
 import { useTheme } from "../theme";
 import { MemberFace } from "./member-face";
 import { useCupLink } from "./profile-link";
@@ -9,10 +9,15 @@ import { ScoreCup } from "./score-cup";
 
 /** Whose scores they are, in words. On screen only the badges say it. */
 export const myScoreLabel = (score: number) => `Your score, ${score} out of 10`;
-export const otherScoreLabel = (group: Group, other: NonNullable<Cups["other"]>) =>
-  "personId" in other
-    ? `${nameOf(group, other.personId)}’s score, ${other.score} out of 10`
+export function otherScoreLabel(group: Group, other: NonNullable<Cups["other"]>) {
+  const person = whoseCup(other);
+  const whose = person === undefined ? "Everyone’s scores" : `${nameOf(group, person)}’s score`;
+  if ("hidden" in other)
+    return `${whose}, hidden until you add how ${group.isMeal ? "it" : "that visit"} was`;
+  return "personId" in other
+    ? `${whose}, ${other.score} out of 10`
     : `Average of ${other.people} people, ${other.score} out of 10`;
+}
 
 /** How wide two cups are, with room around them on a rim. */
 export const pairWidth = (size: number) => size * 2 + 12;
@@ -64,32 +69,27 @@ export function MyCup({
   );
 }
 
-/** One other person's score, which opens their profile, or everyone's average. Both in amber. */
-export function OtherCup({
+/** An amber cup with whose it is, that does nothing by itself. */
+export function PlainOtherCup({
   group,
   other,
   size,
-  isInRow = false,
-  onPress,
+  label,
 }: {
   group: Group;
   other: NonNullable<Cups["other"]>;
   size: number;
-  /** The row around it is a button, which says this score and has an action for the profile. */
-  isInRow?: boolean;
-  /** Instead of opening the profile. */
-  onPress?: () => void;
+  label: string | null;
 }) {
   const { colours } = useTheme();
   const small = badgeSize(size);
-  const link = useCupLink(group, other);
-  const press = onPress ?? link?.open;
-  const cup = (
+  const person = whoseCup(other);
+  return (
     <Badged
       size={size}
       badge={
-        "personId" in other ? (
-          <MemberFace plain group={group} personId={other.personId} size={small} />
+        person !== undefined ? (
+          <MemberFace plain group={group} personId={person} size={small} />
         ) : (
           <View
             testID="group-badge"
@@ -110,12 +110,41 @@ export function OtherCup({
       }
     >
       <ScoreCup
-        score={other.score}
+        score={"hidden" in other ? "?" : other.score}
         size={size}
         tone="highlight"
-        label={press && !isInRow ? null : otherScoreLabel(group, other)}
+        label={label}
       />
     </Badged>
+  );
+}
+
+/** One other person's score, which opens their profile, or everyone's average. In amber, or "?" if hidden. */
+export function OtherCup({
+  group,
+  other,
+  size,
+  isInRow = false,
+  onPress,
+}: {
+  group: Group;
+  other: NonNullable<Cups["other"]>;
+  size: number;
+  /** The row around it is a button, which says this score and has an action for the profile. */
+  isInRow?: boolean;
+  /** Instead of opening the profile. */
+  onPress?: () => void;
+}) {
+  const link = useCupLink(group, other);
+  const press = onPress ?? link?.open;
+  const label = otherScoreLabel(group, other);
+  const cup = (
+    <PlainOtherCup
+      group={group}
+      other={other}
+      size={size}
+      label={press && !isInRow ? null : label}
+    />
   );
   if (!press) return cup;
   return (
@@ -123,7 +152,7 @@ export function OtherCup({
       testID="other-cup"
       accessible={!isInRow}
       accessibilityRole="button"
-      accessibilityLabel={isInRow ? undefined : otherScoreLabel(group, other)}
+      accessibilityLabel={isInRow ? undefined : label}
       accessibilityHint={onPress ? "Shows what they had" : "Opens their profile"}
       onPress={press}
       style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
@@ -133,10 +162,10 @@ export function OtherCup({
   );
 }
 
-const badgeSize = (cup: number) => Math.round(cup * 0.4);
+export const badgeSize = (cup: number) => Math.round(cup * 0.4);
 
 /** Rests a badge on the foot of a cup. Colour alone wouldn't say whose it is. */
-function Badged({
+export function Badged({
   size,
   badge,
   children,

@@ -1,9 +1,9 @@
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { useShownTopThree } from "../hidden-scores";
 import { addressToTellApart, photosOf, type Place, usePlaces } from "../places";
 import { useTheme } from "../theme";
-import { useTopThree } from "../top-three";
 import { Drawing } from "./drawing";
 import { Photo } from "./photo";
 import { ScoreCup } from "./score-cup";
@@ -42,7 +42,7 @@ const served = <T,>([first, second, third]: T[]) =>
  * while there are none, whatever the reason.
  */
 export function TopThree({ personId }: { personId?: string }) {
-  const places = useTopThree(personId);
+  const places = useShownTopThree(personId);
   if (places.length === 0) return null;
   return (
     <View style={{ gap: 14 }}>

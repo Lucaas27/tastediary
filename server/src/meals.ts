@@ -104,6 +104,10 @@ export async function tellGuests(env: Cloudflare.Env, personId: string, added: A
 			from: personId,
 			to: guest,
 			did: hasJoined ? "added to a visit with you" : "added a visit with you",
+			// The app hides their score until then.
+			...(!hasJoined && {
+				asks: (name) => `Say how it was, and see what ${name} gave it.`,
+			}),
 			opens: { person: personId, visit },
 		});
 	}

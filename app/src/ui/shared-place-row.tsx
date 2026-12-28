@@ -29,8 +29,10 @@ export const sharedPlaceLink = (listId: string, { key }: SharedPlace): Href => (
 
 /** Starts a visit to a place that someone else put in the list. */
 export function beenTooLink({ listId, me }: Group, place: SharedPlace): Href {
-  const { personId, id } = entryToFollow(place, me);
-  return { pathname: "/log", params: { listId, from: personId, entry: id } };
+  const { personId, id, hiddenIn } = entryToFollow(place, me);
+  // Said of the visit they were at, it shows what the others gave it.
+  const meal = hiddenIn && { meal: hiddenIn };
+  return { pathname: "/log", params: { listId, from: personId, entry: id, ...meal } };
 }
 
 const cup = 44;
