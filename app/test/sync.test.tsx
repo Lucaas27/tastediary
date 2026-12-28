@@ -1402,7 +1402,8 @@ it("sends everything again when the phone moves to another account", async () =>
 it("sends the photo of a visit that is logged while the phone is busy sending", async () => {
   const phone = newPhone("sam");
   phone.saveVisit({ place: cafe, score: 5 });
-  server.meanwhile = () => phone.saveVisit({ place: pub, score: 6, photos: [phone.take("one")] });
+  server.meanwhile = () =>
+    void phone.saveVisit({ place: pub, score: 6, photos: [phone.take("one")] });
   await phone.sync();
   expect(phone.isAllSaved()).toBe(false);
   await phone.sync();

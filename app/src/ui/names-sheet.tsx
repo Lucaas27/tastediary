@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { sameName } from "../names";
-import { sharerCalled } from "../people";
+import { linkNames } from "../linked";
+import { sharerCalled, useNamed } from "../people";
 import { usePeople } from "../places";
-import { nameOnPhone, setNames, type Sharer, useSharing } from "../sharing";
+import { nameOnPhone, setNames, type Sharer } from "../sharing";
 import { similarNames } from "../similar-names";
 import { Button } from "./button";
 import { NameRow, tapped } from "./name-row";
@@ -13,7 +14,7 @@ import { useWork } from "./work";
 /** Every name in your diary that could be this person, with those that are ticked. */
 export function NamesSheet({ sharer, onClose }: { sharer: Sharer; onClose: () => void }) {
   const known = usePeople();
-  const { people } = useSharing();
+  const people = useNamed();
   const { busy, problem, run } = useWork();
   const [picked, setPicked] = useState(sharer.names);
   const name = nameOnPhone(sharer);
@@ -39,7 +40,8 @@ export function NamesSheet({ sharer, onClose }: { sharer: Sharer; onClose: () =>
           disabled={busy}
           onPress={() =>
             run(async () => {
-              await setNames(sharer.id, picked);
+              if (sharer.isLinked) linkNames(sharer.id, picked);
+              else await setNames(sharer.id, picked);
               onClose();
             })
           }

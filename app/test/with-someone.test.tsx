@@ -97,28 +97,46 @@ describe("someone who is only a name", () => {
     await press("Add Ana to your table");
     const rows = await screen.findAllByRole("button", { name: /^Ask / });
     expect(rows.map((one) => one.props.accessibilityLabel)).toEqual(["Ask Ana Reed", "Ask Tom"]);
-    expect(screen.getAllByText("In Best ramen with you")).toHaveLength(2);
+    expect(screen.getAllByText("In Best ramen")).toHaveLength(2);
     await press("Ask Ana Reed");
     expect(await screen.findByText("Asked")).toBeOnTheScreen();
-    expect(sent("PUT", "/sharing/requests/ana")).toEqual([{ names: ["Ana"], meals: true }]);
+    expect(sent("PUT", "/sharing/requests/ana")).toEqual([
+      { names: ["Ana"], meals: true, invite: expect.any(String) },
+    ]);
     expect(screen.queryByRole("button", { name: "Ask Ana Reed" })).toBeNull();
   });
 
-  it("can scan a code, or get the same invite in a message", async () => {
+  it("can be sent a link, or asked by their code", async () => {
     visited("Corner Cup", "2026-03-02", ["Mum"]);
     await signedIn();
     await open("/with?name=Mum");
     await press("Add Mum to your table");
+    expect(screen.getByRole("button", { name: "They have TasteDiary" })).toBeOnTheScreen();
     expect(sent("POST", "/sharing/links")).toEqual([]);
-    await press("Show a code to scan");
-    expect(await screen.findByLabelText("A code for Mum to scan")).toBeOnTheScreen();
-    await press("Send an invite");
+    await press("Send a link");
     await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(1));
     expect(jest.mocked(Share.share).mock.lastCall?.[0]).toEqual({
-      message: expect.stringMatching(/newest version.* https:\/\/[^ ]+\/together#a-code$/),
+      message: expect.stringMatching(/^Join my table in .*newest version.*\/together#a-code$/),
     });
-    // One invite, not two.
-    expect(sent("POST", "/sharing/links")).toEqual([{ names: ["Mum"], meals: true }]);
+    expect(sent("POST", "/sharing/links")).toEqual([
+      { names: ["Mum"], meals: true, invite: expect.any(String) },
+    ]);
+  });
+
+  it("uses an invite that wasn't sent the next time", async () => {
+    visited("Corner Cup", "2026-03-02", ["Mum"]);
+    jest
+      .mocked(Share.share)
+      .mockResolvedValue({ action: "dismissedAction", activityType: undefined });
+    await signedIn();
+    await open("/with?name=Mum");
+    await press("Add Mum to your table");
+    for (const times of [1, 2]) {
+      await press("Send a link");
+      await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(times));
+    }
+    expect(sent("POST", "/sharing/links")).toHaveLength(1);
+    expect(screen.queryByText("Invited, not answered yet")).toBeNull();
   });
 
   it("can have unused invites stopped, once sure", async () => {
@@ -172,27 +190,13 @@ describe("invites and requests that wait", () => {
     await signedIn();
     await open("/with?name=Ana");
     await press("Add Ana to your table");
-    await press("Send an invite");
+    await press("Send a link");
     await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(1));
     sharing.links = 0;
-    await press("Send an invite");
+    await press("Send a link");
     await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(2));
     expect(sent("POST", "/sharing/links")).toHaveLength(2);
   });
-
-  it("sees the yes while the code is still showing", async () => {
-    await signedIn();
-    await open("/with?name=Ana");
-    await press("Add Ana to your table");
-    await press("Show a code to scan");
-    await screen.findByLabelText("A code for Ana to scan");
-    sharing.links = 0;
-    sharing.people = [{ ...ana, ...both }];
-    expect(
-      await screen.findByText("At your table. 1 visit together", {}, { timeout: 8000 }),
-    ).toBeOnTheScreen();
-    expect(screen.queryByLabelText("A code for Ana to scan")).toBeNull();
-  }, 15_000);
 
   it("shows a dot on Discover for a request, as soon as the app opens", async () => {
     await signedIn();
@@ -498,11 +502,11 @@ describe("the people on your profile", () => {
 });
 
 it("can invite someone you share meals with to a list, without another list together", async () => {
-  sharing.people = [{ ...ana, id: "kim", name: "Kim Lee", names: ["Kim"] }];
+  sharing.people = [{ ...ana, ...both, id: "kim", name: "Kim Lee", names: ["Kim"] }];
   answers["PUT /lists/ramen/people/kim"] = done;
   await signedIn();
   await open("/share/ramen");
-  await press("Invite Kim Lee");
+  await press("Invite Kim");
   await waitFor(() => expect(sent("PUT", "/lists/ramen/people/kim")).toHaveLength(1));
 });
 

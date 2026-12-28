@@ -1,5 +1,5 @@
 import { type Href, useRouter } from "expo-router";
-import { ChevronLeft, ChevronRight, UsersRound } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, QrCode, UsersRound } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
   AccessibilityInfo,
@@ -12,7 +12,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProfile } from "../account";
+import { useLeft } from "../left-table";
 import { facePhoto } from "../lists";
+import { useInvited } from "../invited";
 import { pageOf, useEveryone } from "../people";
 import { askToShare, nameOnPhone, useRequests } from "../sharing";
 import { isFoundBy, isInCode, namesToAskWith, type TablePerson, useTable } from "../table-people";
@@ -21,6 +23,8 @@ import { Button, RoundButton } from "../ui/button";
 import { Face } from "../ui/face";
 import { useFreshLists } from "../ui/fresh-lists";
 import { Initial } from "../ui/initial";
+import { MyCodeSheet } from "../ui/my-code";
+import { LeftCard } from "../ui/left-card";
 import { ListNotice } from "../ui/list-notice";
 import { Marked } from "../ui/marked";
 import { MealsCard, RequestCard } from "../ui/request-card";
@@ -42,7 +46,10 @@ export default function YourTableScreen() {
   const { busy, problem: notAsked, run } = useWork();
   const [typed, setTyped] = useState("");
   // Whom the sheet with the ways to invite is about. Without a name, it's anyone.
-  const [inviting, setInviting] = useState<{ name?: string }>();
+  const [inviting, setInviting] = useState<{ name?: string; code?: string }>();
+  const [isShowingCode, setIsShowingCode] = useState(false);
+  const inviteState = useInvited();
+  const left = useLeft();
   const isAlone = groups.atTable.length === 0;
   const isEmpty = isAlone && requests.length + forMeals.length === 0;
 
@@ -85,7 +92,7 @@ export default function YourTableScreen() {
           text: "Ask",
           onPress: () =>
             run(async () => {
-              await askToShare(account.id, namesToAskWith(person.name, everyone));
+              await askToShare(account.id, namesToAskWith(account, everyone));
               AccessibilityInfo.announceForAccessibility(`Asked ${person.name}`);
             }),
         },
@@ -105,10 +112,17 @@ export default function YourTableScreen() {
             weight={600}
             size={28}
             maxFontSizeMultiplier={1.3}
-            style={{ flexShrink: 1 }}
+            style={{ flex: 1 }}
           >
             Your table
           </Text>
+          {isSignedIn ? (
+            <RoundButton
+              label="Your code, or scan someone’s"
+              icon={QrCode}
+              onPress={() => setIsShowingCode(true)}
+            />
+          ) : null}
         </View>
         {/* Stays in sight, however long the list is. */}
         <SearchBox
@@ -139,6 +153,7 @@ export default function YourTableScreen() {
                 {notAsked}
               </Text>
             ) : null}
+            {typed ? null : left.map((one) => <LeftCard key={one.id} {...one} />)}
             {waiting.map((one) =>
               "names" in one ? (
                 <MealsCard key={one.id} from={one} />
@@ -155,7 +170,13 @@ export default function YourTableScreen() {
           </Text>
         )}
         renderItem={({ item }) => (
-          <PersonOnPage person={item} typed={typed} busy={busy} onAsk={() => add(item)} />
+          <PersonOnPage
+            person={item}
+            typed={typed}
+            busy={busy}
+            isInvited={!item.account && inviteState(item.name) === "waiting"}
+            onAsk={() => add(item)}
+          />
         )}
         ListFooterComponent={
           typed.trim() && sections.length + waiting.length === 0 ? (
@@ -172,9 +193,16 @@ export default function YourTableScreen() {
           style={{ borderRadius: 18 }}
         />
       </View>
-      {inviting ? (
-        <ShareMealsSheet name={inviting.name} onClose={() => setInviting(undefined)} />
+      {isShowingCode ? (
+        <MyCodeSheet
+          onCode={(code) => {
+            setIsShowingCode(false);
+            setInviting({ code });
+          }}
+          onClose={() => setIsShowingCode(false)}
+        />
       ) : null}
+      {inviting ? <ShareMealsSheet {...inviting} onClose={() => setInviting(undefined)} /> : null}
     </View>
   );
 }
@@ -217,11 +245,14 @@ function PersonOnPage({
   person,
   typed,
   busy,
+  isInvited,
   onAsk,
 }: {
   person: TablePerson;
   typed: string;
   busy: boolean;
+  /** By their name in the diary. Who has an account is never said. */
+  isInvited: boolean;
   onAsk: () => void;
 }) {
   const { colours } = useTheme();
@@ -235,7 +266,12 @@ function PersonOnPage({
       <Pressable
         testID="person"
         accessibilityRole="button"
-        accessibilityLabel={[name, code && `account code ${code}`, about]
+        accessibilityLabel={[
+          name,
+          code && `account code ${code}`,
+          about,
+          isInvited && "invited, not answered yet",
+        ]
           .filter(Boolean)
           .join(", ")}
         accessibilityHint="Opens their page"
@@ -264,7 +300,7 @@ function PersonOnPage({
             ) : null}
           </View>
           <Text size={14} colour={colours.muted}>
-            {about}
+            {isInvited ? `${about}. Invited, not answered yet` : about}
           </Text>
         </View>
         {ask ? null : <ChevronRight size={20} color={colours.muted} />}

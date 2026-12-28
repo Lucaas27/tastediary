@@ -37,18 +37,20 @@ export function useReportOrBlock(
           await leave();
         }),
     );
+  const open = () =>
+    choose([
+      ...others,
+      { text: `Report ${name}`, onPress: () => setIsReporting(true) },
+      { text: `Block ${name}`, isDestructive: true, onPress: askToBlock },
+    ]);
   return {
     problem,
+    /** For a page that has a button of its own. */
+    open,
     button: busy ? null : (
       <PictureButton
         label={others.length > 0 ? `More about ${name}` : `Report or block ${name}`}
-        onPress={() =>
-          choose([
-            ...others,
-            { text: `Report ${name}`, onPress: () => setIsReporting(true) },
-            { text: `Block ${name}`, isDestructive: true, onPress: askToBlock },
-          ])
-        }
+        onPress={open}
       >
         <Ellipsis size={22} color={onPicture.ink} />
       </PictureButton>

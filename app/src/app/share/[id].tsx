@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Clock, Globe, Lock, Plus, Users, X } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
-import { Platform, Pressable, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountProblem, useProfile } from "../../account";
 import {
@@ -9,10 +9,8 @@ import {
   type Audience,
   deleteList,
   facePhoto,
-  makeLink,
   type Member,
   newListId,
-  peopleYouKnow,
   refreshLists,
   saveList,
   type SharedList,
@@ -23,7 +21,7 @@ import {
 } from "../../lists";
 import { countOf, listed, useEntries } from "../../places";
 import { leaveBehind } from "../../safety";
-import { useSharing } from "../../sharing";
+import { nameOnPhone, sharesMeals, useSharing } from "../../sharing";
 import { useTheme } from "../../theme";
 import { AboveKeyboard } from "../../ui/above-keyboard";
 import { Button, RoundButton } from "../../ui/button";
@@ -36,6 +34,7 @@ import { ListsNeedAccount } from "../../ui/lists-need-account";
 import { PersonLink } from "../../ui/person-link";
 import { TextButton } from "../../ui/place-search";
 import { ReportSheet } from "../../ui/report-sheet";
+import { ShareMealsSheet } from "../../ui/share-meals";
 import { Text } from "../../ui/text";
 import { useWork } from "../../ui/work";
 
@@ -144,6 +143,7 @@ function OwnList({ list: given, onLeaving }: { list?: SharedList } & Leaving) {
   // Once for each new list, so that trying again after a lost answer doesn't make two.
   const [id] = useState(() => given?.id ?? newListId());
   const { lists } = useLists();
+  const [isInviting, setIsInviting] = useState(false);
   const diary = useEntries();
   // Inviting someone saves a new list, and this screen then goes on with it.
   const list = given ?? lists.find((one) => one.id === id);
@@ -184,20 +184,20 @@ function OwnList({ list: given, onLeaving }: { list?: SharedList } & Leaving) {
     );
   };
   /** Invitations need a list that is saved, and open to others. */
-  const invite = (work: (listName: string) => Promise<void>) =>
+  const invite = (work: () => Promise<void>) =>
     name.trim() !== "" && goesPublic && (!list || list.audience === "me")
       ? askToGoPublic(() => inviteNow(work))
       : inviteNow(work);
-  const inviteNow = (work: (listName: string) => Promise<void>) =>
+  const inviteNow = (work: () => Promise<void>) =>
     run(async () => {
-      if (list && list.audience !== "me") return work(list.name);
+      if (list && list.audience !== "me") return work();
       if (name.trim() === "") {
         throw new AccountProblem(
           "Give the list a name first, so people know what they’re joining.",
         );
       }
       await saveList({ id, name, audience });
-      await work(name.trim());
+      await work();
     });
   const askToSave = () =>
     goesPublic
@@ -289,6 +289,7 @@ function OwnList({ list: given, onLeaving }: { list?: SharedList } & Leaving) {
           busy={busy}
           run={run}
           invite={invite}
+          onSomeoneNew={() => invite(async () => setIsInviting(true))}
         />
       )}
       <Text size={15} colour={colours.muted} style={{ lineHeight: 22 }}>
@@ -297,6 +298,16 @@ function OwnList({ list: given, onLeaving }: { list?: SharedList } & Leaving) {
         {audience === "public" ? " On a public list, anyone can read a note you share." : ""}
       </Text>
       {list ? <Danger label="Delete list" busy={busy} onPress={() => askToDelete(list)} /> : null}
+      {list && isInviting ? (
+        <ShareMealsSheet
+          list={list}
+          onClose={() => {
+            setIsInviting(false);
+            // For the number of unused links.
+            refreshLists().catch(() => undefined);
+          }}
+        />
+      ) : null}
     </Page>
   );
 }
@@ -310,6 +321,7 @@ function People({
   busy,
   run,
   invite,
+  onSomeoneNew,
 }: {
   listId: string;
   others: Member[];
@@ -319,17 +331,20 @@ function People({
   isOpen: boolean;
   busy: boolean;
   run: ReturnType<typeof useWork>["run"];
-  invite: (work: (listName: string) => Promise<void>) => void;
+  invite: (work: () => Promise<void>) => void;
+  onSomeoneNew: () => void;
 }) {
   const { colours } = useTheme();
   const confirm = useConfirm();
-  const sharers = useSharing().people;
-  const inLists = peopleYouKnow(listId);
-  // Someone you share scores with may be in none of your lists yet.
-  const known = [
-    ...inLists,
-    ...sharers.filter(({ id }) => ![...inLists, ...others].some((one) => one.id === id)),
-  ].sort((a, b) => a.name.localeCompare(b.name));
+  const { people: sharers, asked } = useSharing();
+  // Your table comes first, and then the lists. Anyone else is asked to both at once.
+  const atTable = sharers
+    .filter((one) => sharesMeals(one) && !others.some(({ id }) => id === one.id))
+    .map((one) => ({ ...one, name: nameOnPhone(one) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const forBoth = asked.filter(
+    ({ id, list }) => list === listId && !others.some((one) => one.id === id),
+  );
   const isFull = others.length + 1 >= mostPeople;
 
   const askToRemove = ({ id, name, joined }: Member) =>
@@ -341,13 +356,6 @@ function People({
       joined ? "Remove" : "Take back",
       () => run(() => takeOut(listId, id)),
     );
-  const sendLink = () =>
-    invite(async (listName) => {
-      const link = await makeLink(listId);
-      await Share.share({ message: `Join my list “${listName}” in TasteDiary: ${link}` });
-      // For the number of unused links. The link is sent by now, so nothing may look as if it wasn't.
-      await refreshLists().catch(() => undefined);
-    });
   const askToStopLinks = () =>
     confirm(
       "Stop unused links?",
@@ -383,6 +391,11 @@ function People({
             </Pressable>
           </PersonRow>
         ))}
+        {forBoth.map(({ id, name }) => (
+          <Text key={id} colour={colours.muted} style={styles.words}>
+            {`${name} was asked to your table and this list, and hasn’t answered yet.`}
+          </Text>
+        ))}
         {isFull ? (
           <Text colour={colours.muted} style={styles.words}>
             This list is full. It has room for ten people, counting you and anyone who hasn’t
@@ -394,16 +407,16 @@ function People({
               accessibilityRole="button"
               accessibilityState={{ disabled: busy }}
               disabled={busy}
-              onPress={sendLink}
+              onPress={onSomeoneNew}
               style={[styles.invite, { opacity: busy ? 0.5 : 1 }]}
             >
               <Plus size={20} color={colours.accent} strokeWidth={2.5} />
               <Text weight={600} colour={colours.accent} style={{ flexShrink: 1 }}>
-                Invite someone with a link
+                Invite someone who isn’t at your table
               </Text>
             </Pressable>
             <Text size={15} colour={colours.muted} style={{ lineHeight: 22 }}>
-              Each link lets one person in, once, within 14 days.
+              One yes brings them to your table and this list.
               {isOpen ? null : " Inviting someone saves the list."}
             </Text>
           </View>
@@ -417,13 +430,13 @@ function People({
           </View>
         ) : null}
       </View>
-      {known.length > 0 && !isFull ? (
+      {atTable.length > 0 && !isFull ? (
         <View style={{ gap: 14 }}>
           <Text accessibilityRole="header" weight={600} size={20}>
-            People you know
+            At your table
           </Text>
           <View style={styles.known}>
-            {known.map((person) => (
+            {atTable.map((person) => (
               <Pressable
                 key={person.id}
                 accessibilityRole="button"

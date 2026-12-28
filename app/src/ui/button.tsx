@@ -73,6 +73,8 @@ export function Button({
         weight={600}
         size={17}
         colour={text}
+        // For a label that wraps, at a large text size.
+        style={{ flexShrink: 1, textAlign: "center" }}
         {...(maxFontSizeMultiplier ? { maxFontSizeMultiplier } : undefined)}
       >
         {label}

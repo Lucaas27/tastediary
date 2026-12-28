@@ -205,9 +205,7 @@ describe("the page with everyone", () => {
     await open("/your-table");
     await press("Add to your table");
     expect(await screen.findByRole("header", { name: "Add to your table" })).toBeOnTheScreen();
-    expect(
-      screen.getByRole("header", { name: "Or let someone scan a code, or send an invite" }),
-    ).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Or somebody else" })).toBeOnTheScreen();
   });
 
   it("explains itself while nobody is at your table, and needs an account to invite", async () => {
@@ -289,6 +287,19 @@ describe("someone's top three", () => {
     await waitFor(() =>
       expect(sent("PUT", "/me/top-three")).toEqual([{ shown: false }, { shown: true }]),
     );
+  });
+
+  it("says beside the switch that a change wasn't saved, and goes back", async () => {
+    await signedIn();
+    await open("/settings");
+    const settings = await screen.findByLabelText("Show my top three places");
+    answers["PUT /me/top-three"] = () => {
+      throw new Error("no signal");
+    };
+    await fireEvent(settings, "valueChange", false);
+    expect(await screen.findAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(/no connection/);
+    expect(screen.getByLabelText("Show my top three places").props.value).toBe(true);
   });
 
   it("offers nothing that an older server doesn't know", async () => {

@@ -44,7 +44,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - **Optional, on the same screen:** photos (up to 6), what you had (tap a dish that you, people in your lists, or at least two people in public lists had there before, tap it on a photo of the menu, or type it), how each dish was, price, the date, who you were with (find anyone by typing, or tap one of the ten people most often with you), and a note for future you.
 - **Rating a dish:** tapping a dish asks "How was it?": Loved it, OK or Not again. You can also add it without a rating, and tapping outside adds nothing. A small symbol on the dish shows its rating. Its name opens the question again, and its × takes the dish off. "Tap a dish to rate it" shows only while one has no rating. Dishes added several at once from a menu aren't asked about one by one.
 - The date starts as today. It can be any earlier day, never one still to come.
-- People are only names, until you both agree to share scores. You type a name once, and it's offered again. The ten people most often with you come first, and typing finds anyone else. The app never reads your contacts.
+- People are only names, until you say whose account one is or you both agree to share a table. You type a name once, and it's offered again. The ten people most often with you come first, and typing finds anyone else. The app never reads your contacts.
 - "Good for" tags (a date, a group, a quick bite, working, a special occasion) come later, with the filters.
 - The app suggests places near you. You can also search by name, or add one by hand with a name and a pin.
 - If the signal drops, the visit is kept on the phone and tried again later. Nothing shows for the first three days, because it nearly always mends itself. After that, a card on the profile says that it isn't backed up yet.
@@ -103,10 +103,10 @@ People who enjoy eating and drinking out and want their own record, not stranger
 | People I choose | People you invited, up to 10 | The same people |
 | Public | Anyone signed in to the app | You and the people you invited |
 
-- **Inviting someone new:** the app makes a link, and you send it with WhatsApp, Messages or anything else on your phone. It works for one person, once, within 14 days. The app says how many links nobody has used yet, and can stop them all at once. Making the list "Only me", or removing someone, stops them too.
+- **Inviting someone new** works as for [your table](#your-table): by their account code, or with a link. The app makes the link, and you send it with WhatsApp, Messages or anything else on your phone. It works for one person, once, within 14 days. The app says how many links nobody has used yet, and can stop them all at once. Making the list "Only me", or removing someone, stops them too.
 - **While making a list,** you can invite people straight away. The first invitation saves the list.
 - **Opening the link:** they see who invited them and to which list, sign in if they haven't, then join or say no. On an iPhone with the app, the link opens it straight away. Without the app, the link opens a web page that says how to get it.
-- **People you know:** anyone you share a list or scores with now can be invited to another with one tap. The invitation waits in their lists until they accept it or say no.
+- **Your table first:** you pick people for a list from [your table](#your-table), with one tap. The invitation waits in their lists until they accept it or say no. Someone who isn't there gets one invite for both. It says everything that you would both share, one yes covers both, and a no means neither. People already in a list stay in it.
 - The app never reads your contacts, and nobody can look you up.
 - **Public lists** are found by town and kind of place, under **Discover** in the menu. It opens on the town nearest to you, if location is allowed, or else on the one you chose last. They also show on your profile. Lists with places that several people have been to, and lists that people outside them reacted to, come first. Anyone signed in can look, save a place to try, comment and react. Only the owner and the people they invite can add visits.
 - **People outside a public list see the month of each visit,** such as "December 2026", and never the day. The people in the list see the day.
@@ -136,7 +136,10 @@ You can change or delete only your own visits and comments. A list's owner can t
 
 Two people agree once to be at each other's table. When one tags the other in a visit, both see it. They also see each other's average score for every real place, and new ones as they go, but never for a place that was added by hand. Never prices, private notes, or a visit without the other on it.
 
-- **Asking:** from their page, under "Add to your table". There are three ways: "Ask", for someone in a list with you; a code for them to scan; or an invite in a message. The code and the message are the same invite. It works for one person, once, within 14 days.
+- **Asking:** from "Your table", their page, or a visit while you log it. Someone in a list with you is asked with one tap. For anyone else you choose. "They have TasteDiary" takes their account code, typed or scanned, and the request waits in their app. "Send a link" is for someone without the app. It works for one person, once, within 14 days. The app never says who has an account: every code gets the same answer, "If that code is right, they’ll get your request", and you can try ten a day.
+- **Your code** opens from the QR button on "Your table": your own to show, and a button to scan someone else's.
+- **Inviting from a visit:** once they say yes, they see that visit. Earlier ones are asked about separately. After a no, nothing is shared, and you aren't told.
+- **"Is this Char?"** "Who was there?" also finds people in your lists and at your table, with their photo, the list and their code. If the name is like one in your diary, it asks. A yes shows your earlier visits as theirs. Only you see that, nothing is shared, and their page can undo it.
 - **Answering:** a request waits at the top of the lists. An invite or a request opens a page that says what both would see. "Not now" tells nobody. After a no, the same person can't ask again for 30 days, and isn't told.
 - **Which names are theirs:** if names in your diary are like theirs, the app asks which ones are them, and you can pick several or none. It doesn't ask otherwise. You can change this later on their page, near the top. The other person never sees it.
 - **One person everywhere:** all the names you picked count as one in the search, on Taste, when you say who was there, and on their page. Your visits keep what you typed.
@@ -152,7 +155,7 @@ Two people agree once to be at each other's table. When one tags the other in a 
 - **In "Where should I eat?"** the scores count as soon as you both agree. The server gives them by town, and isn't told who is eating. The phone keeps them for a week at most.
 - **The page with everyone** opens from "See all" on your profile. Requests come first, then the people at your table, the people in a list with you ("Add"), and the names in your diary ("Invite"). Those most often with you come first. It searches by name or account code. A code shows beside the name, because two people can have the same one.
 - **Top three places:** a profile shows the three places that person scored highest, from their whole diary, with the average score. Only people at their table, in a list with them, or who they share scores with see it, never the other guests at a visit or people who only read a public list. Places added by hand and hidden scores are left out. Nobody sees yours until the app has asked you, or you have agreed to a table, which says so. A switch in Settings turns it off.
-- **Stopping:** either of you can, at any time, in the menu of the other’s page. Invites and requests that nobody has answered can be taken back, all together. Blocking someone stops it too. Up to 20 people.
+- **Stopping:** either of you can, at any time, in the menu of the other’s page. They stay in the lists you share, and the app offers to take them out of yours. Invites and requests that nobody has answered can be taken back, all together. Blocking someone stops it too. Up to 20 people.
 
 ### Where should I eat?
 
@@ -235,6 +238,7 @@ What your diary says about you. The phone works it out from your own visits, and
 
 - A place's score for one person is the average of that person's visits.
 - A shared list is sorted by the average of its members' scores, so frequent visitors don't count more.
+- The page of a place to try shows one score, from people at your table, who share scores with you or are in a list with you. Up to three are named, and more are an average. Without one, nothing shows. It is never an average of strangers.
 - Logging a visit removes the place from "Want to try".
 - Hidden location details are removed from photos before they leave the phone.
 - The iPhone reads a menu by itself. The photo of it is deleted straight after, and never sent.

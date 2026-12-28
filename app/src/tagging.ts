@@ -1,7 +1,15 @@
 import { sameName } from "./names";
 import { sharerCalled } from "./people";
-import { countOf, listed, mostTagged, type SharedWith, shareVisits, type Visit } from "./places";
-import { nameOnPhone, type Sharer, sharesMeals } from "./sharing";
+import {
+  countOf,
+  listed,
+  mostTagged,
+  readEntries,
+  type SharedWith,
+  shareVisits,
+  type Visit,
+} from "./places";
+import { nameOnPhone, readSharing, type Sharer, sharesMeals } from "./sharing";
 
 // Naming someone you share meals with on a visit shows them that visit. There is no switch, so whatever
 // saves a visit must first say who will see it.
@@ -82,3 +90,27 @@ export const isSharedWith = ({ sharedWith = [] }: Visit, { id, agreement }: Shar
 /** Shares earlier visits with someone who is on them. */
 export const shareEarlier = (ids: string[], sharer: Sharer) =>
   shareVisits(ids, ({ people }) => whoSees(people, [sharer]).tagged);
+
+/**
+ * Shares visits with someone who was invited from them under this name. On this phone it may be somebody
+ * else's name by now, so it goes by what the visit says, and leaves out one that shows it to them as that.
+ */
+export function shareWhereNamed(ids: string[], sharer: Sharer, called: string) {
+  const { id, agreement } = sharer;
+  if (!agreement) return;
+  const others = readSharing().people.filter((one) => one.id !== id);
+  const isTaken = (visit: Visit) =>
+    isSharedWith(visit, sharer) ||
+    others.some((one) =>
+      visit.sharedWith?.some(
+        (tag) => tag.id === one.id && tag.agreement === one.agreement && sameName(tag.name, called),
+      ),
+    );
+  const tags = new Map<string, SharedWith[]>();
+  for (const { visit } of readEntries()) {
+    const name = visit.people.find((one) => sameName(one, called))?.trim();
+    if (ids.includes(visit.id) && name && !isTaken(visit))
+      tags.set(visit.id, [{ id, name, agreement }]);
+  }
+  if (tags.size > 0) shareVisits([...tags.keys()], (visit) => tags.get(visit.id) ?? []);
+}

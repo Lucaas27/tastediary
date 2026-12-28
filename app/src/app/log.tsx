@@ -188,7 +188,7 @@ export default function LogVisitScreen() {
     if (saved.current || draft.missing || !chosen.place || draft.score === undefined) return;
     try {
       if (newKind && newKind.id === chosen.saved?.id) changeKind(newKind.id, newKind.kind);
-      saveVisit({
+      const id = saveVisit({
         ...draft.details,
         // By hand, the pin may be new even when the place isn't.
         place: choice.step === "saved" ? { id: choice.id } : chosen.place,
@@ -197,6 +197,7 @@ export default function LogVisitScreen() {
         lists: draft.lists.added,
         joins,
       });
+      draft.shareWithInvited(id);
     } catch (error) {
       console.error(error);
       setFailed(true);

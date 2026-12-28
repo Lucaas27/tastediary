@@ -39,6 +39,8 @@ export type WrittenVisit = {
   people: string[];
   /** Those of them that voice or a surprise dinner only guessed, and nobody has looked at. */
   guessed?: string[];
+  /** Those of them who were invited from this visit. See `invited.ts`. */
+  invited?: { name: string; id: string }[];
   note: string;
   shareNote?: boolean;
   /** Lists. */
@@ -75,6 +77,8 @@ export function readDraft(): Draft | undefined {
 }
 
 const isText = (value: unknown): value is string => typeof value === "string";
+const isInvited = (value: unknown): value is { name: string; id: string } =>
+  isRecord(value) && isText(value.name) && isText(value.id);
 
 const isFilled = (value: unknown): value is Filled =>
   isRecord(value) && isText(value.heard) && isText(value.name) && isListOf(value.before, isText);
@@ -90,6 +94,7 @@ function isDraft(value: unknown): value is Draft & { layout: number } {
     [visit.dishes, visit.people, visit.ticked, visit.photos].every((list) =>
       isListOf(list, isText),
     ) &&
+    (visit.invited === undefined || isListOf(visit.invited, isInvited)) &&
     (visit.guessed === undefined || isListOf(visit.guessed, isText)) &&
     (visit.dishRatings === undefined || isDishRatings(visit.dishRatings)) &&
     (visit.filled === undefined || isListOf(visit.filled, isFilled))

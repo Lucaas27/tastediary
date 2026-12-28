@@ -101,9 +101,9 @@ export default function SettingsScreen() {
             </Row>
           ) : null}
           {profile?.code ? (
-            <View style={styles.row}>
+            // At a large text size the code goes below, because people read it out to each other.
+            <View style={[styles.row, styles.code]}>
               <Text weight={500}>Account code</Text>
-              {/* Someone may have to send it to us. */}
               <Text colour={colours.muted} selectable>
                 {profile.code}
               </Text>
@@ -136,24 +136,7 @@ export default function SettingsScreen() {
             </View>
           ) : null}
           {profile && profile.topThree !== undefined ? (
-            <View style={styles.row}>
-              <View style={{ flexShrink: 1, gap: 2 }}>
-                <Text weight={500}>Show my top three places</Text>
-                <Text size={14} colour={colours.muted} style={{ lineHeight: 20 }}>
-                  On your profile, for people at your table, in a list with you, or who you share
-                  scores with.
-                </Text>
-              </View>
-              <Switch
-                accessibilityLabel="Show my top three places"
-                value={profile.topThree === true}
-                disabled={busy}
-                onValueChange={(on) => run(() => showTopThree(on))}
-                trackColor={{ true: colours.accent, false: colours.saucer }}
-                ios_backgroundColor={colours.saucer}
-                style={{ alignSelf: "center" }}
-              />
-            </View>
+            <TopThreeRow isOn={profile.topThree === true} />
           ) : null}
           {canOrder || taste ? (
             <Row label={eachTimeWords.taste} onPress={() => router.push("/my-taste")}>
@@ -368,7 +351,49 @@ function Row({
   );
 }
 
+/** Shows the new answer at once, and goes back to the old one with the reason when it couldn't be saved. */
+function TopThreeRow({ isOn }: { isOn: boolean }) {
+  const { colours } = useTheme();
+  const { busy, problem, run } = useWork();
+  const [wanted, setWanted] = useState<boolean>();
+  const change = (on: boolean) =>
+    run(async () => {
+      setWanted(on);
+      try {
+        await showTopThree(on);
+      } finally {
+        setWanted(undefined);
+      }
+    });
+  return (
+    <View style={styles.row}>
+      <View style={{ flexShrink: 1, gap: 2 }}>
+        <Text weight={500}>Show my top three places</Text>
+        <Text size={14} colour={colours.muted} style={{ lineHeight: 20 }}>
+          On your profile, for people at your table, in a list with you, or who you share scores
+          with.
+        </Text>
+        {problem ? (
+          <Text accessibilityRole="alert" weight={600} size={14} style={{ lineHeight: 20 }}>
+            {problem}
+          </Text>
+        ) : null}
+      </View>
+      <Switch
+        accessibilityLabel="Show my top three places"
+        value={wanted ?? isOn}
+        disabled={busy}
+        onValueChange={change}
+        trackColor={{ true: colours.accent, false: colours.saucer }}
+        ios_backgroundColor={colours.saucer}
+        style={{ alignSelf: "center" }}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  code: { flexWrap: "wrap", paddingVertical: 12 },
   update: { borderRadius: 22, padding: 18, gap: 8 },
   row: {
     minHeight: 56,

@@ -209,13 +209,6 @@ export async function deleteList(listId: string) {
   await refreshLists();
 }
 
-/** A link that lets one person in, once, within 14 days. */
-export async function makeLink(listId: string) {
-  const { code } = (await ask("POST", `/lists/${listId}/links`)) as { code: string };
-  // After a #, so that apps that fetch a link to show a preview never send us the code.
-  return `${serverAddress}/join#${code}`;
-}
-
 /** Stops every link to the list that nobody has used. */
 export async function stopLinks(listId: string) {
   await ask("DELETE", `/lists/${listId}/links`);

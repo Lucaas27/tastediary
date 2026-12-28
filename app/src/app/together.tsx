@@ -1,17 +1,19 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Check, X } from "lucide-react-native";
+import { Check, Globe, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { AccountProblem, readAccount, showTopThree, useProfile } from "../account";
 import { facePhoto } from "../lists";
+import { linkedNames } from "../linked";
 import { eachName, sameName } from "../names";
-import { pageOf, sharerCalled } from "../people";
+import { pageOf, readNamed, sharerCalled } from "../people";
 import { type Person, usePeople } from "../places";
 import { saveSetting } from "../settings";
 import {
   type Account,
   agreeToMeals,
   answerRequest,
+  type ForList,
   joinSharing,
   lookAtInvite,
   nameOnPhone,
@@ -27,6 +29,8 @@ import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { MessagePage } from "../ui/message-page";
 import { PickNames } from "../ui/pick-names";
+import { TextButton } from "../ui/place-search";
+import { useReportOrBlock } from "../ui/report-or-block";
 import { Text } from "../ui/text";
 import { useWork, wordsFor } from "../ui/work";
 
@@ -61,7 +65,7 @@ const isGone = (error: unknown) =>
 
 type Step =
   | { name: "looking" }
-  | { name: "asked"; from: string; meals: boolean }
+  | { name: "asked"; from: string; meals: boolean; list?: ForList }
   | { name: "gone" }
   | { name: "unknown"; problem: string };
 
@@ -91,7 +95,8 @@ function Invite({ code }: { code: string }) {
         <Agree
           name={step.from}
           meals={step.meals}
-          onYes={(names, before) => joinSharing(code, names, step.meals, before)}
+          list={step.list}
+          onYes={(names, before) => joinSharing(code, names, step.meals, before, step.list)}
           onGone={() => setStep({ name: "gone" })}
         />
       );
@@ -155,14 +160,16 @@ function Request({ id }: { id: string }) {
         onGone={onGone}
       />
     );
-  const { name, meals = false } = person.request;
+  const { name, meals = false, list } = person.request;
   return (
     <Agree
       name={name}
       person={person.request}
       meals={meals}
+      list={list}
+      isRequest
       onYes={async (names) => {
-        await answerRequest(id, { names, meals });
+        await answerRequest(id, { names, meals, list });
         return id;
       }}
       onGone={onGone}
@@ -175,8 +182,10 @@ function Agree({
   name,
   person,
   meals,
+  list,
   isMine = false,
   isKnown = false,
+  isRequest = false,
   onYes,
   onGone,
 }: {
@@ -184,10 +193,14 @@ function Agree({
   person?: Account;
   /** Whether it is about meals, on top of scores. */
   meals: boolean;
+  /** One of theirs that a yes lets you into too. */
+  list?: ForList;
   /** Whether you are the one who asks. */
   isMine?: boolean;
   /** Whether the diary has names for them already. */
   isKnown?: boolean;
+  /** Whether it waits in the app. It may be from anyone who has your code. */
+  isRequest?: boolean;
   /** Gives the ID of whoever they share with now. */
   onYes: (names: string[], before: Sharer[]) => Promise<string>;
   onGone: () => void;
@@ -203,6 +216,7 @@ function Agree({
   /** Who you shared with before the first yes here. */
   const before = useRef<Sharer[]>(undefined);
   const what = meals ? "a table" : "scores";
+  const safety = useReportOrBlock(person?.id ?? "", name, close);
 
   const yes = async (names: string[]) => {
     let id: string;
@@ -228,7 +242,7 @@ function Agree({
   const ownName = () =>
     name === "Someone" ||
     everyone.some((one) => sameName(one.name, name)) ||
-    sharerCalled(name, readSharing().people)
+    sharerCalled(name, readNamed())
       ? []
       : [name];
   const agree = () =>
@@ -237,7 +251,10 @@ function Agree({
       // A phone that has just signed in doesn't know yet who shares already.
       await refreshSharing();
       before.current ??= readSharing().people;
-      const taken = readSharing().people;
+      // They said whose names these are before.
+      const linked = person ? linkedNames(person.id) : [];
+      if (linked.length > 0) return yes(linked);
+      const taken = readNamed();
       const found = similarNames(
         name,
         everyone.filter((one) => !sharerCalled(one.name, taken)),
@@ -259,83 +276,134 @@ function Agree({
       />
     );
   return (
-    <MessagePage
-      title={isMine ? `Add ${name} to your table` : `${name} wants to share ${what} with you`}
-      problem={problem}
-      seat={<Face name={name} photo={person && facePhoto(person)} size={84} />}
-      no={{ label: "Not now", onPress: close }}
-      more={
-        <View style={styles.what}>
-          <Text accessibilityRole="header" weight={600}>
-            You’ll both see
-          </Text>
-          {meals ? (
+    <>
+      <MessagePage
+        title={
+          isMine
+            ? `Add ${name} to your table`
+            : list
+              ? `${name} wants to share a table and the list “${list.name}” with you`
+              : `${name} wants to share ${what} with you`
+        }
+        text={
+          isRequest && person?.code
+            ? `Account code ${person.code}. If you don’t know them, say no.`
+            : undefined
+        }
+        problem={problem}
+        seat={<Face name={name} photo={person && facePhoto(person)} size={84} />}
+        no={{ label: "Not now", onPress: close }}
+        more={
+          <View style={styles.what}>
+            <Text accessibilityRole="header" weight={600}>
+              You’ll both see
+            </Text>
+            {meals ? (
+              <View style={styles.line}>
+                <Check size={20} color={colours.accent} />
+                <Text style={styles.words}>
+                  The visits you tag each other in: the place, day, score, dishes and how they were,
+                  photos, and who was there
+                </Text>
+              </View>
+            ) : null}
             <View style={styles.line}>
               <Check size={20} color={colours.accent} />
               <Text style={styles.words}>
-                The visits you tag each other in: the place, day, score, dishes and how they were,
-                photos, and who was there
+                Each other’s average score for every place, and new ones as you go
               </Text>
             </View>
-          ) : null}
-          <View style={styles.line}>
-            <Check size={20} color={colours.accent} />
-            <Text style={styles.words}>
-              Each other’s average score for every place, and new ones as you go
-            </Text>
-          </View>
-          {/* Missing while the server knows nothing of it. */}
-          {profile && profile.topThree === undefined ? null : (
+            {/* Missing while the server knows nothing of it. */}
+            {profile && profile.topThree === undefined ? null : (
+              <View style={styles.line}>
+                <Check size={20} color={colours.accent} />
+                <Text style={styles.words}>
+                  {profile?.topThree === false
+                    ? "Each other’s top three places, once you both show them. You turned yours off in Settings"
+                    : "Each other’s top three places. People in a list with you see yours too, unless you turn that off in Settings"}
+                </Text>
+              </View>
+            )}
             <View style={styles.line}>
               <Check size={20} color={colours.accent} />
+              <Text style={styles.words}>Each other’s name, photo and account code</Text>
+            </View>
+            {list ? (
+              <>
+                <Text accessibilityRole="header" weight={600}>
+                  {`Everyone in “${list.name}” will see`}
+                </Text>
+                <View style={styles.line}>
+                  <Check size={20} color={colours.accent} />
+                  <Text style={styles.words}>
+                    Your name and photo, and the visits and places you put in it: the scores, dishes
+                    and photos, and a note only if you share it
+                  </Text>
+                </View>
+                {list.audience === "public" ? (
+                  <View style={styles.line}>
+                    <Globe size={20} color={colours.accent} />
+                    <Text style={styles.words}>
+                      This list is public, so everyone else in TasteDiary sees them too
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            ) : null}
+            <Text accessibilityRole="header" weight={600}>
+              Never
+            </Text>
+            <View style={styles.line}>
+              <X size={20} color={colours.muted} />
               <Text style={styles.words}>
-                {profile?.topThree === false
-                  ? "Each other’s top three places, once you both show them. You turned yours off in Settings"
-                  : "Each other’s top three places. People in a list with you see yours too, unless you turn that off in Settings"}
+                {meals
+                  ? "Prices, or notes you keep to yourself"
+                  : "Visits, photos, notes or prices"}
               </Text>
             </View>
-          )}
-          <View style={styles.line}>
-            <Check size={20} color={colours.accent} />
-            <Text style={styles.words}>Each other’s name, photo and account code</Text>
-          </View>
-          <Text accessibilityRole="header" weight={600}>
-            Never
-          </Text>
-          <View style={styles.line}>
-            <X size={20} color={colours.muted} />
-            <Text style={styles.words}>
-              {meals ? "Prices, or notes you keep to yourself" : "Visits, photos, notes or prices"}
+            <Text colour={colours.muted}>
+              {meals
+                ? "Everyone tagged in a visit sees it. You can stop at any time."
+                : "Places you added by hand aren’t shared. You can stop at any time."}
+              {list ? " One yes is for both. If you want neither, choose Not now." : ""}
             </Text>
+            {isRequest ? (
+              <>
+                <TextButton label="Report or block" onPress={safety.open} />
+                {safety.problem ? (
+                  <Text accessibilityRole="alert" weight={600}>
+                    {safety.problem}
+                  </Text>
+                ) : null}
+              </>
+            ) : null}
           </View>
-          <Text colour={colours.muted}>
-            {meals
-              ? "Everyone tagged in a visit sees it. You can stop at any time."
-              : "Places you added by hand aren’t shared. You can stop at any time."}
-          </Text>
-        </View>
-      }
-    >
-      {isSignedIn ? (
-        <Button
-          label={busy ? "One moment…" : `Share ${what} with ${name}`}
-          disabled={busy}
-          onPress={agree}
-          style={styles.button}
-        />
-      ) : (
-        <>
-          <Text colour={colours.muted} style={{ lineHeight: 24 }}>
-            You need an account to share. You come back here after signing in.
-          </Text>
+        }
+      >
+        {isSignedIn ? (
           <Button
-            label="Sign in to share"
-            onPress={() => router.push({ pathname: "/sign-in", params: { then: "back" } })}
+            label={
+              busy ? "One moment…" : list ? `Share both with ${name}` : `Share ${what} with ${name}`
+            }
+            disabled={busy}
+            onPress={agree}
             style={styles.button}
           />
-        </>
-      )}
-    </MessagePage>
+        ) : (
+          <>
+            <Text colour={colours.muted} style={{ lineHeight: 24 }}>
+              You need an account to share. You come back here after signing in.
+            </Text>
+            <Button
+              label="Sign in to share"
+              onPress={() => router.push({ pathname: "/sign-in", params: { then: "back" } })}
+              style={styles.button}
+            />
+          </>
+        )}
+      </MessagePage>
+      {safety.sheet}
+    </>
   );
 }
 

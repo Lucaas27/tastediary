@@ -7,9 +7,12 @@ import { useProfile } from "../account";
 import { facePhoto, useLists } from "../lists";
 import { refreshMeals } from "../meals";
 import { sameName } from "../names";
-import { sharerCalled, togetherWords, visitsWith } from "../people";
+import { useInvited } from "../invited";
+import { useLeft } from "../left-table";
+import { linkNames } from "../linked";
+import { sharerCalled, togetherWords, useNamed, visitsWith } from "../people";
 import { countOf, type Entry, listed, useEntries } from "../places";
-import { nameOnPhone, type Sharer, sharesMeals, stopSharing, useSharing } from "../sharing";
+import { nameOnPhone, type Sharer, sharesMeals, stopSharing } from "../sharing";
 import { isSharedWith } from "../tagging";
 import { onPicture, useTheme } from "../theme";
 import { Button } from "../ui/button";
@@ -18,10 +21,12 @@ import { EarlierSheet } from "../ui/earlier-sheet";
 import { useFaceViewer } from "../ui/face-viewer";
 import { TopThree } from "../ui/favourites";
 import { FoundVisit } from "../ui/found-row";
+import { LeftCard } from "../ui/left-card";
 import { ListRow } from "../ui/list-row";
 import { MealRow } from "../ui/meal-row";
 import { NamesSheet } from "../ui/names-sheet";
 import { PersonFace } from "../ui/person-face";
+import { TextButton } from "../ui/place-search";
 import { ProfileTop, useProfileHeight } from "../ui/profile-top";
 import { useReportOrBlock } from "../ui/report-or-block";
 import { PictureButton, StatusBarOverPicture, usePastPicture } from "../ui/rim";
@@ -33,7 +38,8 @@ import { firstToAsk, mealsWith, useAround, useNotSame } from "../whole-meal";
 
 /**
  * Someone you eat with, and your visits together. They are only a name in your diary until you both agree
- * to share meals. `id` is for someone who shares but has no name here, or somebody else's.
+ * to share meals, or you say whose account it is. `id` is for someone who shares but has no name here, or
+ * somebody else's.
  */
 export default function WithScreen() {
   const { name: asked = "", id } = useLocalSearchParams<{ name: string; id?: string }>();
@@ -41,7 +47,7 @@ export default function WithScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const isSignedIn = useProfile() !== undefined;
-  const sharers = useSharing().people;
+  const sharers = useNamed();
   const sharer = sharers.find((one) => one.id === id) ?? sharerCalled(asked, sharers);
   const entries = useEntries();
   const together = useMemo(
@@ -59,8 +65,14 @@ export default function WithScreen() {
     ? nameOnPhone(sharer)
     : (together[0]?.visit.people.find((one) => sameName(one, asked)) ?? asked).trim();
   const [isAsking, setIsAsking] = useState(false);
+  const invited = useInvited()(name);
+  // By now they may be only a name here, so whoever this page was about counts too.
+  const [lastId, setLastId] = useState(sharer?.id);
+  if (sharer && sharer.id !== lastId) setLastId(sharer.id);
+  const left = useLeft().find((one) => one.id === (id ?? lastId));
   // They said yes while this was open. It mustn't come back when the sharing stops.
-  if (sharer && isAsking) setIsAsking(false);
+  const isSharing = sharer !== undefined && !sharer.isLinked;
+  if (isSharing && isAsking) setIsAsking(false);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const { viewer, ...face } = useFaceViewer(name, sharer && facePhoto(sharer));
   const count = together.length > 0 ? togetherWords(together.length) : undefined;
@@ -96,7 +108,7 @@ export default function WithScreen() {
             <ProfileTop
               name={name}
               text={
-                sharer
+                sharer && isSharing
                   ? [sharesMeals(sharer) ? "At your table" : "Sharing scores", count]
                       .filter(Boolean)
                       .join(". ")
@@ -105,19 +117,34 @@ export default function WithScreen() {
               face={<PersonFace person={{ name, visits: together.length, sharer }} size={76} />}
               {...face}
             />
-            {sharer ? null : (
+            {left ? (
+              <View style={{ marginHorizontal: 20, marginTop: 20 }}>
+                <LeftCard {...left} />
+              </View>
+            ) : null}
+            {isSharing ? null : (
               <View style={[styles.card, { backgroundColor: colours.card }]}>
                 <Text accessibilityRole="header" weight={600} size={17}>
-                  {`Does ${name} use TasteDiary?`}
+                  {invited === "waiting"
+                    ? "Invited, not answered yet"
+                    : invited === "ended"
+                      ? "Your invite has ended"
+                      : sharer
+                        ? "Share a table too?"
+                        : `Does ${name} use TasteDiary?`}
                 </Text>
                 <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
-                  When one of you tags the other in a visit, you both see it. You also see each
-                  other’s average score for every place, and top three places. You both agree first,
-                  and only once.
+                  {invited === "waiting"
+                    ? `If ${name} says yes, you both see the visits you tag each other in, and each other’s average scores. Until then, nothing is shared.`
+                    : invited === "ended"
+                      ? "Nothing was shared, and your visits stay as you wrote them."
+                      : "When one of you tags the other in a visit, you both see it. You also see each other’s average score for every place, and top three places. You both agree first, and only once."}
                 </Text>
                 <Button
-                  label="Add to your table"
-                  accessibilityLabel={`Add ${name} to your table`}
+                  label={invited ? `Invite ${name} again` : "Add to your table"}
+                  accessibilityLabel={
+                    invited ? `Invite ${name} again` : `Add ${name} to your table`
+                  }
                   onPress={() =>
                     isSignedIn
                       ? setIsAsking(true)
@@ -138,6 +165,7 @@ export default function WithScreen() {
                 <TopThree personId={sharer.id} />
               </View>
             ) : null}
+            {sharer?.isLinked ? <Linked sharer={sharer} name={name} /> : null}
             {sharer ? <Names sharer={sharer} name={name} /> : null}
             {same ? (
               <View style={{ marginHorizontal: 20, marginTop: 12 }}>
@@ -165,7 +193,7 @@ export default function WithScreen() {
       </View>
       {sharer ? <More sharer={sharer} name={name} onLeft={goBack} /> : null}
       {viewer}
-      {isAsking && !sharer ? (
+      {isAsking && !isSharing ? (
         <ShareMealsSheet name={name} onClose={() => setIsAsking(false)} />
       ) : null}
     </View>
@@ -238,6 +266,31 @@ function Earlier({ sharer, name, entries }: { sharer: Sharer; name: string; entr
   );
 }
 
+/** Whose account you said this name is. Undoing it leaves every visit as it was written. */
+function Linked({ sharer, name }: { sharer: Sharer; name: string }) {
+  const { colours } = useTheme();
+  const confirm = useConfirm();
+  const who = sharer.code ? `${sharer.name} (${sharer.code})` : sharer.name;
+  return (
+    <View style={[styles.linked, { borderColor: colours.card }]}>
+      <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
+        {`You said that ${name} is ${who}. Only you see that.`}
+      </Text>
+      <TextButton
+        label="Not the same person"
+        onPress={() =>
+          confirm(
+            `Is ${name} somebody else?`,
+            `${name} is only a name in your diary again. Your visits stay as you wrote them, and nobody is told.`,
+            "Not the same person",
+            () => linkNames(sharer.id, []),
+          )
+        }
+      />
+    </View>
+  );
+}
+
 /** What you call them in your diary, near the top because it decides which visits are below. */
 function Names({ sharer, name }: { sharer: Sharer; name: string }) {
   const { colours } = useTheme();
@@ -307,13 +360,15 @@ function Shared({ sharer, name }: { sharer: Sharer; name: string }) {
           {problem}
         </Text>
       ) : null}
-      <Button
-        label="Stop sharing"
-        tone="card"
-        disabled={busy}
-        onPress={ask}
-        style={{ borderRadius: 18 }}
-      />
+      {sharer.isLinked ? null : (
+        <Button
+          label="Stop sharing"
+          tone="card"
+          disabled={busy}
+          onPress={ask}
+          style={{ borderRadius: 18 }}
+        />
+      )}
     </View>
   );
 }
@@ -326,7 +381,12 @@ function More({ sharer, name, onLeft }: { sharer: Sharer; name: string; onLeft: 
     button,
     sheet,
     problem: notBlocked,
-  } = useReportOrBlock(sharer.id, name, onLeft, [{ text: "Stop sharing", onPress: stop.ask }]);
+  } = useReportOrBlock(
+    sharer.id,
+    name,
+    onLeft,
+    sharer.isLinked ? [] : [{ text: "Stop sharing", onPress: stop.ask }],
+  );
   const problem = notBlocked ?? stop.problem;
   return (
     <>
@@ -347,6 +407,7 @@ function More({ sharer, name, onLeft }: { sharer: Sharer; name: string; onLeft: 
 
 const styles = StyleSheet.create({
   card: { margin: 20, marginBottom: 0, borderRadius: 22, padding: 18, gap: 6 },
+  linked: { marginHorizontal: 20, marginTop: 20, borderTopWidth: 1, paddingTop: 14 },
   waiting: { marginHorizontal: 20, marginTop: 20, lineHeight: 24 },
   title: { marginHorizontal: 20, marginTop: 20, marginBottom: 8 },
   shared: { paddingHorizontal: 20, paddingTop: 24, gap: 18 },

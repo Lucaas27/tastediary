@@ -476,9 +476,12 @@ export function removeWant(id: string) {
  * visit, and comes off "Want to try". The lists it was in as a place to try aren't passed on: a
  * visit shows far more, such as a score and photos, and nobody has ticked a list for that yet.
  */
+/** Gives the ID of the new visit. */
 export function saveVisit(visit: NewVisit) {
-  keepPhotos(visit.photos ?? [], (files) => insertVisit(visit, files));
+  const id = newId();
+  keepPhotos(visit.photos ?? [], (files) => insertVisit(id, visit, files));
   reloadPlaces();
+  return id;
 }
 
 const flaggedIn = ({ flaggedPhotos = [] }: Visit) => flaggedPhotos.map(({ photo }) => photo);
@@ -638,14 +641,13 @@ function insertExtras(
   insert("photos", "file", files);
 }
 
-function insertVisit(visit: NewVisit, files: string[]) {
+function insertVisit(visitId: string, visit: NewVisit, files: string[]) {
   const { place } = visit;
   const known = [...places, ...wants].find((other) =>
     "id" in place ? other.id === place.id : samePlace(other, place),
   );
   if (!known && "id" in place) throw new Error("No longer on the list");
   const placeId = known?.id ?? newId();
-  const visitId = newId();
   db.withTransactionSync(() => {
     if (!("id" in place)) {
       if (!known) addPlace(placeId, place);

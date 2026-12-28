@@ -1,7 +1,18 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { AccountProblem, call } from "./account";
-import { ask, keep, type Member, recall, subscribe } from "./lists";
-import { plainName, sameName } from "./names";
+import { noteLeft, settleLeft } from "./left-table";
+import { linkedNames, linkNames, listenForLinks } from "./linked";
+import {
+  ask,
+  askToJoin,
+  type Audience,
+  keep,
+  type Member,
+  recall,
+  refreshLists,
+  subscribe,
+} from "./lists";
+import { eachName, plainName, sameName } from "./names";
 import { serverAddress } from "./server";
 import type { Average } from "./where-to-eat";
 
@@ -18,15 +29,21 @@ export type Sharer = Account & {
   meals?: { mine: boolean; theirs: boolean };
   /** The key that a tag needs, once both said yes. See `SharedWith` in places.ts. */
   agreement?: string | null;
+  /** The ID of your own invite that they said yes to. Missing if it was you who said yes, or from an older server. */
+  invite?: string;
+  /** Only you said that the names are theirs, and you share neither a table nor scores. See `linked.ts`. */
+  isLinked?: boolean;
 };
+/** A list that an invite or request is for too. */
+export type ForList = { name: string; audience: Audience };
 /** Someone who asks to share scores with you, and meals too unless their app is from before those. */
-export type Request = Account & { meals?: boolean };
+export type Request = Account & { meals?: boolean; list?: ForList };
 export type Sharing = {
   people: Sharer[];
   /** They asked you, and wait for an answer. */
   requests: Request[];
   /** You asked them. */
-  asked: { id: string; name: string }[];
+  asked: { id: string; name: string; list?: string }[];
   /** Invites that nobody has used. */
   links: number;
   /** The Overture IDs of places whose score you keep to yourself. */
@@ -115,6 +132,9 @@ export async function refreshAverages({ latitude, longitude, km }: Around) {
   tidyScores({ ...readScores(), [town]: { at: Date.now(), people } });
 }
 
+/** When the averages around a town last came, or 0. */
+export const scoresHeardAt = (town: Around) => readScores()[townKey(town)]?.at ?? 0;
+
 /** The averages around a town that this phone has. */
 export function useAverages(town: Around | undefined): Average[] {
   const scores = useSyncExternalStore(subscribe, readScores);
@@ -185,10 +205,12 @@ let settled = 0;
 export async function refreshSharing() {
   const mine = ++asked;
   tidyScores();
+  const hearLinks = listenForLinks();
   const answer = (await ask("GET", path)) as Omit<Sharing, "people" | "requests" | "asked"> & {
     people: Raw<Sharer>[];
     requests: Raw<Request>[];
-    asked: Raw<{ id: string; name: string }>[];
+    asked: Raw<Sharing["asked"][number]>[];
+    linked?: { id: string; names: string[] }[];
   };
   if (mine < settled) return;
   settled = mine;
@@ -199,7 +221,7 @@ export async function refreshSharing() {
       before.people,
     ),
     requests: answer.requests.map((one) => named<Request>(one)),
-    asked: answer.asked.map((one) => named<{ id: string; name: string }>(one)),
+    asked: answer.asked.map((one) => named<Sharing["asked"][number]>(one)),
     links: answer.links,
     hidden: answer.hidden,
   };
@@ -207,7 +229,36 @@ export async function refreshSharing() {
   if (JSON.stringify(next) !== JSON.stringify(before)) keep(path, next);
   tidyScores();
   tidyMeals();
+  hearLinks(answer.linked);
+  noteWhoLeft(before.people);
+  await nameNewSharers(before.people);
 }
+
+/** For offering to take them out of your lists. */
+function noteWhoLeft(before: Sharer[]) {
+  const now = readSharing()
+    .people.filter(sharesMeals)
+    .map(({ id }) => id);
+  settleLeft(now);
+  noteLeft(
+    before
+      .filter(sharesMeals)
+      .map(({ id }) => id)
+      .filter((id) => !now.includes(id)),
+  );
+}
+
+/** Whoever says yes is known by the names that you already said are theirs, on the server too. */
+async function nameNewSharers(before: Sharer[]) {
+  for (const { id, names } of readSharing().people) {
+    if (before.some((one) => one.id === id)) continue;
+    const all = eachName([...names, ...linkedNames(id)]).slice(0, mostNames);
+    // The next page to open asks again, and their page can change it.
+    if (all.length > names.length) await setNames(id, all).catch(() => undefined);
+  }
+}
+/** The server keeps no more names for one person. */
+const mostNames = 20;
 
 /**
  * Two people can't both be Ana in one diary. Whoever had the name on this phone keeps it, or else the
@@ -242,25 +293,39 @@ async function change(method: string, to: string, body?: object) {
 /** What to call them on this phone: as in your diary, or else as they call themselves. */
 export const nameOnPhone = ({ name, names }: Pick<Sharer, "name" | "names">) => names[0] ?? name;
 
-/** A link that lets one person say yes, once, within 14 days. */
-export async function makeInvite(names: string[]) {
-  const { code } = (await ask("POST", `${path}/links`, { names, meals: true })) as { code: string };
+/**
+ * A link that lets one person say yes, once, within 14 days. With the ID of a `list` of yours, that yes is
+ * for both, unless `isForList` is false: an older server knows only the table. `invite` is an ID from
+ * `invited.ts`, here and below.
+ */
+export async function makeInvite(names: string[], list?: string, invite?: string) {
+  const { code, list: isForList = false } = (await ask("POST", `${path}/links`, {
+    names,
+    meals: true,
+    ...(list && { list }),
+    ...(invite && { invite }),
+  })) as { code: string; list?: boolean };
   // For the number of unused invites. There is one by now, so nothing may look as if there wasn't.
   await refreshSharing().catch(() => undefined);
   // After a #, so that apps that fetch a link to show a preview never send us the code.
-  return `${serverAddress}/together#${code}`;
+  return { link: `${serverAddress}/together#${code}`, isForList };
 }
 
 /** Stops every invite and request that waits. */
 export const stopInvites = () => change("DELETE", "/links");
 
-/** Who an invite is from, and whether it is about meals too. Works before signing in. */
+/** Who an invite is from, and whether it is about meals and a list too. Works before signing in. */
 export async function lookAtInvite(code: string) {
-  const { from, meals = false } = (await call("POST", `${path}/look`, { code })) as {
+  const {
+    from,
+    meals = false,
+    list,
+  } = (await call("POST", `${path}/look`, { code })) as {
     from: string | null;
     meals?: boolean;
+    list?: ForList;
   };
-  return { from: from ?? "Someone", meals };
+  return { from: from ?? "Someone", meals, list };
 }
 
 /**
@@ -268,13 +333,21 @@ export async function lookAtInvite(code: string) {
  * was opened. An invite works once, so if the answer to a yes was lost, whoever is new since then is them.
  * With `meals`, someone you shared only scores with is new too, once you share those.
  */
-export async function joinSharing(code: string, names: string[], meals: boolean, before: Sharer[]) {
+export async function joinSharing(
+  code: string,
+  names: string[],
+  meals: boolean,
+  before: Sharer[],
+  list?: ForList,
+) {
   try {
     const { id } = (await change("POST", "/join", {
       code,
       names,
       ...(meals && { meals }),
+      ...yesToList(list),
     })) as { id: string };
+    if (list) await refreshLists().catch(() => undefined);
     return id;
   } catch (error) {
     if (!(error instanceof AccountProblem && error.reason === "no_invitation")) throw error;
@@ -288,20 +361,65 @@ export async function joinSharing(code: string, names: string[], meals: boolean,
   }
 }
 
-/** Asks someone in a list with you. */
-export const askToShare = (id: string, names: string[]) =>
-  change("PUT", `/requests/${id}`, { names, meals: true });
+/** A yes for the list too, from someone who has just read its name and whether everyone can see it. */
+const yesToList = (list?: ForList) => list && { list: true, shown: list.audience === "public" };
 
-/** Says yes, with what you call them and whether it is about meals too, or no without. */
-export const answerRequest = (id: string, yes?: { names: string[]; meals: boolean }) =>
-  yes
-    ? change("POST", `/requests/${id}/yes`, { names: yes.names, ...(yes.meals && { meals: true }) })
-    : change("DELETE", `/requests/${id}`);
+/**
+ * Asks someone in a list with you. `list` is one of yours that a yes lets them into too. If they had asked
+ * you, they are at your table by now, and only the list is left to ask for.
+ */
+export async function askToShare(id: string, names: string[], list?: string, invite?: string) {
+  await change("PUT", `/requests/${id}`, {
+    names,
+    meals: true,
+    ...(list && { list }),
+    ...(invite && { invite }),
+  });
+  if (list && readSharing().people.some((one) => one.id === id && sharesMeals(one)))
+    await askToJoin(list, id);
+}
+
+/**
+ * Asks whoever has this account code. The server never says whether anyone does. Someone this phone knows to
+ * be at your table is asked to the list itself, and nobody is told that either.
+ */
+export async function askByCode(code: string, names: string[], list?: string, invite?: string) {
+  await change("POST", "/codes", {
+    code,
+    names,
+    meals: true,
+    ...(list && { list }),
+    ...(invite && { invite }),
+  });
+  const known = readSharing().people.find((one) => one.code === code && sharesMeals(one));
+  // Asking someone who is in it, or was asked, changes nothing.
+  if (list && known) await askToJoin(list, known.id).catch(() => undefined);
+}
+
+/** Says yes, with what you call them and whether it is about meals and a list too, or no without. */
+export async function answerRequest(
+  id: string,
+  yes?: { names: string[]; meals: boolean; list?: ForList },
+) {
+  if (!yes) return change("DELETE", `/requests/${id}`);
+  const answer = await change("POST", `/requests/${id}/yes`, {
+    names: yes.names,
+    ...(yes.meals && { meals: true }),
+    ...yesToList(yes.list),
+  });
+  if (yes.list) await refreshLists().catch(() => undefined);
+  return answer;
+}
 
 /** Says yes to meals with someone you share scores with. It starts once both have. */
-export const agreeToMeals = (id: string) => change("PUT", `/people/${id}/meals`);
+export const agreeToMeals = (id: string, invite?: string) =>
+  change("PUT", `/people/${id}/meals`, invite ? { invite } : undefined);
 
-export const setNames = (id: string, names: string[]) => change("PUT", `/people/${id}`, { names });
+export async function setNames(id: string, names: string[]) {
+  await change("PUT", `/people/${id}`, { names });
+  // For when they no longer share. Otherwise a name that you took off would come back then.
+  if (linkedNames(id).length > 0) linkNames(id, names);
+}
 
 /** Ends it for both. */
 export async function stopSharing(id: string) {
@@ -325,6 +443,7 @@ export function forgetSharer(personId: string) {
     requests: others(sharing.requests),
     asked: others(sharing.asked),
   } satisfies Sharing);
+  noteWhoLeft(sharing.people);
   tidyScores();
   tidyMeals();
 }

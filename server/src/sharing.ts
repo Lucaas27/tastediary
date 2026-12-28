@@ -1,9 +1,16 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { written } from "./account-code.ts";
+import { hasCode, written } from "./account-code.ts";
 import { hashOf, newKey } from "./keys.ts";
-import { shareAList } from "./lists.ts";
+import {
+	agreedToShow,
+	canJoinMore,
+	hasJoined,
+	hasRoom as listHasRoom,
+	know,
+	shareAList,
+} from "./lists.ts";
 import { askedFrom, nearFrom } from "./near.ts";
 import { notTooMuch, notTooOften } from "./not-too-often.ts";
 import { faceFor } from "./photo-checks.ts";
@@ -12,6 +19,8 @@ import { aDay, noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
 // Two people agree, once, to share scores. One asks, by an invite or a request, and the other says yes.
+// A request goes to someone in a list with them, or to whoever has the account code that they typed.
+// Either can be for a list of theirs too, which one yes then covers.
 // Sharing meals too takes another yes from each, which newer apps send with the first.
 // Either can stop. What they then see of each other must use `sharesWith` in `safety.ts`.
 
@@ -24,6 +33,10 @@ const mostNames = 20;
 const longestName = 100;
 const longestPlace = 100;
 const mostHidden = 1000;
+/** Account codes that one person can try in a day, right or wrong. */
+const mostCodes = 10;
+const today = `unixepoch() / ${aDay}`;
+const mostLinked = 200;
 
 const placeIs = (field: string) => `diary.body ->> '$.place.${field}'`;
 
@@ -32,6 +45,8 @@ const noInvitation = (c: Context) => c.json({ error: "no_invitation" }, 404);
 const noPerson = (c: Context) => c.json({ error: "no_person" }, 404);
 const tooManyPeople = (c: Context) => c.json({ error: "too_many_people" }, 409);
 const tooManyInvites = (c: Context) => c.json({ error: "too_many_invites" }, 409);
+const tooManyCodes = (c: Context) => c.json({ error: "too_many_codes" }, 429);
+const noList = (c: Context) => c.json({ error: "no_list" }, 404);
 const invalidNames = (c: Context) => c.json({ error: "invalid_names" }, 400);
 
 /** Whether the person in `who` can share with one more. */
@@ -41,9 +56,10 @@ const hasRoom = (who: string) =>
 /** Whether a request still counts: nobody has answered, or the no isn't old enough. */
 const stillCounts = `(declined_at IS NULL OR declined_at > unixepoch() - ${noLasts})`;
 
-/** Whether person ?1 can have one more invite or request waiting. */
+/** Whether person ?1 can have one more invite or request waiting. Those by code don't say that they are. */
 const canAsk = `(SELECT count(*) FROM sharing_links WHERE person_id = ?1 AND expires_at > unixepoch())
-	+ (SELECT count(*) FROM sharing_requests WHERE person_id = ?1 AND ${stillCounts}) < ${mostWaiting}`;
+	+ (SELECT count(*) FROM sharing_requests WHERE person_id = ?1 AND by_code = 0 AND ${stillCounts})
+	< ${mostWaiting}`;
 
 const openLink = `FROM sharing_links WHERE code_hash = ?1 AND expires_at > unixepoch()
 	AND NOT ${isSuspended("sharing_links.person_id")}`;
@@ -52,23 +68,54 @@ const openRequest =
 
 /**
  * Makes both rows at once, or neither. `asked` finds the one who asked, by ?1. Person ?2 says yes, and
- * calls them ?3. Whether that yes is about meals too is ?4.
+ * calls them ?3. Whether that yes is about meals too is ?4. Each row keeps which invite of its own person
+ * the other said yes to. For ?2 that is ?5, and null unless they asked too.
  */
-const shareBoth = (asked: string) => `INSERT INTO sharing (person_id, other_id, names, meals)
-	WITH asker AS (SELECT person_id, names, meals ${asked})
-	SELECT person_id, ?2, names, meals FROM asker WHERE ${isAllowed}
-	UNION ALL SELECT ?2, person_id, ?3, ?4 FROM asker WHERE ${isAllowed}
+const shareBoth = (
+	asked: string,
+) => `INSERT INTO sharing (person_id, other_id, names, meals, invite_id)
+	WITH asker AS (SELECT person_id, names, meals, invite_id ${asked})
+	SELECT person_id, ?2, names, meals, invite_id FROM asker WHERE ${isAllowed}
+	UNION ALL SELECT ?2, person_id, ?3, ?4, ?5 FROM asker WHERE ${isAllowed}
 	ON CONFLICT DO NOTHING`;
 const isAllowed = `person_id <> ?2 AND NOT ${areApart("asker.person_id", "?2")}
 	AND ${hasRoom("asker.person_id")} AND ${hasRoom("?2")}`;
+
+/**
+ * The list that an invite or request in `asked` is for too, while its sender can still ask people to it.
+ * People see its name and whether it is public before they say yes.
+ */
+const forList = (
+	asked: string,
+) => `(SELECT json_object('name', lists.name, 'audience', lists.audience)
+	FROM lists WHERE lists.id = ${asked}.list_id AND lists.owner_id = ${asked}.person_id
+		AND lists.audience <> 'me')`;
+
+/**
+ * Lets person ?2 into the list that `asked` is for, once they share with whoever asked. ?3 is whether they
+ * were told that everyone sees them there. Without room it does nothing, and the table still counts.
+ */
+const joinList = (asked: string) => `INSERT INTO list_people (list_id, person_id, joined_at, shown)
+	SELECT lists.id, ?2, unixepoch(), iif(?3 AND lists.audience = 'public', 1, NULL)
+	FROM (SELECT person_id, list_id ${asked}) AS asker
+	JOIN lists ON lists.id = asker.list_id AND lists.owner_id = asker.person_id
+	WHERE lists.audience <> 'me' AND ${sharesWith("?2", "asker.person_id")} AND ${canJoinMore("?2")}
+		AND (${listHasRoom} OR EXISTS (
+			SELECT 1 FROM list_people WHERE list_id = lists.id AND person_id = ?2))
+	ON CONFLICT (list_id, person_id) DO UPDATE SET joined_at = excluded.joined_at, shown = excluded.shown
+		WHERE list_people.joined_at IS NULL`;
 
 /** Between ?1 and ?2, whoever asked, once they share. */
 const clearRequests = `DELETE FROM sharing_requests
 	WHERE ((person_id = ?1 AND other_id = ?2) OR (person_id = ?2 AND other_id = ?1))
 		AND EXISTS (SELECT 1 FROM sharing WHERE sharing.person_id = ?1 AND sharing.other_id = ?2)`;
 
-/** Person ?1 says yes to meals with ?2. It does nothing unless they share scores. */
-const sayYesToMeals = `UPDATE sharing SET meals = 1 WHERE person_id = ?1 AND other_id = ?2
+/** The invite that a yes from now on is to. Who shares meals already said yes to another one. */
+const setInvite = (id: string) =>
+	`invite_id = iif(agreement IS NULL, coalesce(${id}, invite_id), invite_id)`;
+
+/** Person ?1 says yes to meals with ?2, by the invite ?3 if they ask. It does nothing unless they share scores. */
+const sayYesToMeals = `UPDATE sharing SET meals = 1, ${setInvite("?3")} WHERE person_id = ?1 AND other_id = ?2
 	AND NOT ${areApart("?1", "?2")}`;
 
 /** Gives ?1 and ?2 the key ?3 once both said yes to meals. The one they have stays. */
@@ -84,7 +131,17 @@ sharing.use(noStore);
 
 const smallBody = bodyLimit({ maxSize: 8 * 1024 });
 
-type Sent = { names?: unknown; meals?: unknown; code?: unknown; place?: unknown; hidden?: unknown };
+type Sent = {
+	names?: unknown;
+	meals?: unknown;
+	code?: unknown;
+	/** The ID of a list when asking, and `true` when saying yes to one. */
+	list?: unknown;
+	/** A random ID of the sender's own, to know which invite got a yes. */
+	invite?: unknown;
+	place?: unknown;
+	hidden?: unknown;
+};
 
 async function bodyOf(c: Context): Promise<Sent> {
 	const sent: unknown = await c.req.json().catch(() => undefined);
@@ -105,17 +162,47 @@ function namesFrom({ names }: Sent) {
 /** Whether a yes is about meals too. An app from before that says nothing. */
 const mealsFrom = ({ meals }: Sent) => (meals === true ? 1 : 0);
 
+/** Without one that we can keep it is null, and no error, because an error could say that a code was right. */
+const inviteFrom = ({ invite }: Sent) =>
+	typeof invite === "string" && /^[\w-]{1,64}$/.test(invite) ? invite : null;
+
+/** Whether a yes is about the list too. Only an app that showed its name says so. */
+const isForList = (sent: Sent) => sent.list === true && mealsFrom(sent) === 1;
+
+/** The ID of the list to ask for, null without one, or undefined when it can't be asked for. */
+async function listFrom(c: Context<SignedIn>, { list, ...sent }: Sent) {
+	if (list === undefined) {
+		return null;
+	}
+	const found =
+		typeof list === "string" &&
+		mealsFrom(sent) === 1 &&
+		(await c.env.DB.prepare(
+			"SELECT 1 FROM lists WHERE id = ? AND owner_id = ? AND audience <> 'me'",
+		)
+			.bind(list, c.get("personId"))
+			.first());
+	return found ? list : undefined;
+}
+
+/** What `forList` gives, for the answer. Left out without a list, as older apps expect. */
+const withList = (stored: string | number | null | undefined) =>
+	typeof stored === "string" ? { list: JSON.parse(stored) as unknown } : {};
+
 /** The code comes in the body, because an address can be recorded on its way here. */
 const codeFrom = ({ code }: Sent) => hashOf(typeof code === "string" ? code : "");
 
 /** Who an invite is from. It works before signing in, because the invite itself is the proof. */
 sharing.post("/sharing/look", notTooOften, smallBody, async (c) => {
 	const found = await c.env.DB.prepare(
-		`SELECT (SELECT name FROM people WHERE id = person_id) AS "from", meals ${openLink}`,
+		`SELECT (SELECT name FROM people WHERE id = person_id) AS "from", meals,
+			${forList("sharing_links")} AS list ${openLink}`,
 	)
 		.bind(await codeFrom(await bodyOf(c)))
-		.first<{ from: string | null; meals: number }>();
-	return found ? c.json({ from: found.from, meals: found.meals === 1 }) : noInvitation(c);
+		.first<{ from: string | null; meals: number; list: string | null }>();
+	return found
+		? c.json({ from: found.from, meals: found.meals === 1, ...withList(found.list) })
+		: noInvitation(c);
 });
 
 // Everything below needs an account. Keep `look` above this.
@@ -140,24 +227,29 @@ function namesIn(stored: string) {
 /** Everyone this person shares with, who waits for an answer, and what they hide. */
 sharing.get("/sharing", async (c) => {
 	const someone = `people.id, people.name, people.code, ${faceFor("?1")} AS photo`;
-	const [people, requests, asked, links, hidden] = await c.env.DB.batch<Row>(
+	const [people, requests, asked, links, hidden, linked] = await c.env.DB.batch<Row>(
 		[
-			`SELECT ${someone}, names, meals, agreement, (SELECT meals FROM sharing AS theirs
+			`SELECT ${someone}, names, meals, agreement, invite_id, (SELECT meals FROM sharing AS theirs
 				WHERE theirs.person_id = people.id AND theirs.other_id = ?1) AS their_meals
 			FROM sharing JOIN people ON people.id = other_id
 			WHERE person_id = ?1 AND NOT ${areApart("?1", "other_id")}
 			ORDER BY people.name COLLATE NOCASE, people.id`,
-			`SELECT ${someone}, meals FROM sharing_requests JOIN people ON people.id = person_id
-			WHERE other_id = ?1 AND declined_at IS NULL AND NOT ${areApart("?1", "person_id")}
+			// The photo is only for people who share something, and a code is no proof of that.
+			`SELECT ${someone}, by_code, meals, ${forList("sharing_requests")} AS list
+			FROM sharing_requests JOIN people ON people.id = person_id
+			WHERE other_id = ?1 AND declined_at IS NULL AND NOT ${areApart("?1", "sharing_requests.person_id")}
 			ORDER BY sharing_requests.created_at, people.id`,
 			// One that got a no is still here, so that nobody is told of it.
-			`SELECT people.id, people.name FROM sharing_requests JOIN people ON people.id = other_id
-			WHERE person_id = ?1 AND ${stillCounts} AND withdrawn = 0
+			// One by code isn't, because that would say whose it is.
+			`SELECT people.id, people.name, list_id AS list FROM sharing_requests
+			JOIN people ON people.id = other_id
+			WHERE person_id = ?1 AND ${stillCounts} AND withdrawn = 0 AND by_code = 0
 				AND NOT ${areApart("?1", "other_id")}
 			ORDER BY sharing_requests.created_at, people.id`,
 			`SELECT count(*) AS links FROM sharing_links
 			WHERE person_id = ?1 AND expires_at > unixepoch()`,
 			"SELECT overture_id FROM hidden_scores WHERE person_id = ?1 ORDER BY overture_id",
+			"SELECT other_id AS id, names FROM linked_names WHERE person_id = ?1 ORDER BY other_id",
 		].map((sql) => c.env.DB.prepare(sql).bind(c.get("personId"))),
 	);
 	return c.json({
@@ -167,17 +259,25 @@ sharing.get("/sharing", async (c) => {
 				names: namesIn(String(row.names)),
 				meals: { mine: row.meals === 1, theirs: row.their_meals === 1 },
 				agreement: row.agreement,
+				// Only of your own, and only once both agreed: before that it could say whose a code was.
+				...(row.agreement && row.invite_id && { invite: row.invite_id }),
 			})),
 		),
 		requests: await Promise.all(
 			(requests?.results ?? []).map(async (row) => ({
-				...(await withFace(row)),
+				...(await withFace(row.by_code === 1 ? { ...row, photo: null } : row)),
 				meals: row.meals === 1,
+				...withList(row.list),
 			})),
 		),
-		asked: asked?.results ?? [],
+		asked: (asked?.results ?? []).map(({ id, name, list }) => ({
+			id,
+			name,
+			...(list && { list }),
+		})),
 		links: links?.results[0]?.links ?? 0,
 		hidden: (hidden?.results ?? []).map((row) => row.overture_id),
+		linked: (linked?.results ?? []).map(({ id, names }) => ({ id, names: namesIn(String(names)) })),
 	});
 });
 
@@ -188,14 +288,19 @@ sharing.post("/sharing/links", smallBody, async (c) => {
 	if (!names) {
 		return invalidNames(c);
 	}
+	const list = await listFrom(c, body);
+	if (list === undefined) {
+		return noList(c);
+	}
 	const code = newKey();
 	const { meta } = await c.env.DB.prepare(
-		`INSERT INTO sharing_links (code_hash, person_id, names, meals, expires_at)
-		SELECT ?2, ?1, ?3, ?4, unixepoch() + ${linkLasts} WHERE ${canAsk}`,
+		`INSERT INTO sharing_links (code_hash, person_id, names, meals, list_id, invite_id, expires_at)
+		SELECT ?2, ?1, ?3, ?4, ?5, ?6, unixepoch() + ${linkLasts} WHERE ${canAsk}`,
 	)
-		.bind(c.get("personId"), await hashOf(code), names, mealsFrom(body))
+		.bind(c.get("personId"), await hashOf(code), names, mealsFrom(body), list, inviteFrom(body))
 		.run();
-	return meta.changes ? c.json({ code }) : tooManyInvites(c);
+	// The app says that it is for both only when the server says so too.
+	return meta.changes ? c.json({ code, ...(list && { list: true }) }) : tooManyInvites(c);
 });
 
 /** Stops every invite that nobody has used, and every request that nobody has answered. */
@@ -206,6 +311,8 @@ sharing.delete("/sharing/links", async (c) => {
 			"DELETE FROM sharing_requests WHERE person_id = ? AND declined_at IS NULL",
 			// Those left got a no. Showing only them would say so.
 			"UPDATE sharing_requests SET withdrawn = 1 WHERE person_id = ?",
+			// Two who share scores may still agree on meals, but not by an invite that was taken back.
+			"UPDATE sharing SET invite_id = NULL WHERE person_id = ? AND agreement IS NULL",
 		].map((sql) => c.env.DB.prepare(sql).bind(c.get("personId"))),
 	);
 	return c.body(null, 204);
@@ -215,23 +322,23 @@ sharing.delete("/sharing/links", async (c) => {
  * Person `me`, who shares scores with `other` already, says yes to meals with the invite `code`. If the
  * invite isn't about meals, or they share those too, it still works for someone else.
  */
-const addMeals = (db: D1Database, code: string, me: string, other: string) =>
-	db.batch([
-		db.prepare(sayYesToMeals).bind(me, other),
-		db
-			.prepare(
-				`UPDATE sharing SET meals = 1 WHERE person_id = ?3 AND other_id = ?2
+const addMeals = (db: D1Database, code: string, me: string, other: string) => [
+	db.prepare(sayYesToMeals).bind(me, other, null),
+	db
+		.prepare(
+			`UPDATE sharing SET meals = 1, ${setInvite(`(SELECT invite_id ${openLink})`)}
+				WHERE person_id = ?3 AND other_id = ?2
 				AND EXISTS (SELECT 1 ${openLink} AND person_id = ?3 AND meals = 1)`,
-			)
-			.bind(code, me, other),
-		db
-			.prepare(
-				`DELETE FROM sharing_links WHERE code_hash = ?1 AND meals = 1 AND EXISTS (SELECT 1 FROM sharing
+		)
+		.bind(code, me, other),
+	db
+		.prepare(
+			`DELETE FROM sharing_links WHERE code_hash = ?1 AND meals = 1 AND EXISTS (SELECT 1 FROM sharing
 				WHERE sharing.person_id = ?3 AND sharing.other_id = ?2 AND agreement IS NULL)`,
-			)
-			.bind(code, me, other),
-		db.prepare(agreeOnMeals).bind(other, me, newKey()),
-	]);
+		)
+		.bind(code, me, other),
+	db.prepare(agreeOnMeals).bind(other, me, newKey()),
+];
 
 /** Says yes to an invite, and gives the ID of whoever sent it. */
 sharing.post("/sharing/join", notTooOften, smallBody, async (c) => {
@@ -242,27 +349,39 @@ sharing.post("/sharing/join", notTooOften, smallBody, async (c) => {
 	}
 	const me = c.get("personId");
 	const code = await codeFrom(body);
-	const other = await c.env.DB.prepare(
-		`SELECT person_id ${openLink} AND NOT ${areApart("?2", "sharing_links.person_id")}`,
+	const invited = await c.env.DB.prepare(
+		`SELECT person_id AS other, list_id AS list ${openLink} AND NOT ${areApart("?2", "sharing_links.person_id")}`,
 	)
 		.bind(code, me)
-		.first<string>("person_id");
-	if (!other) {
+		.first<{ other: string; list: string | null }>();
+	if (!invited) {
 		return noInvitation(c);
 	}
+	const { other } = invited;
 	if (other === me) {
 		return c.json({ error: "own_invitation" }, 409);
 	}
+	const list = isForList(body) ? invited.list : null;
+	const intoList = list
+		? [c.env.DB.prepare(joinList(openLink)).bind(code, me, (await agreedToShow(c)) ? 1 : 0)]
+		: [];
+	const isIn = async () => list !== null && (await hasJoined(c.env.DB, list, me));
+	const answer = async () => c.json({ id: other, ...((await isIn()) && { list }) });
 	if (await areSharing(c.env.DB, me, other)) {
+		const wasIn = await isIn();
 		if (mealsFrom(body)) {
-			await addMeals(c.env.DB, code, me, other);
+			const [joined] = await c.env.DB.batch([...intoList, ...addMeals(c.env.DB, code, me, other)]);
+			if (list && !wasIn && joined?.meta.changes) {
+				await c.env.DB.prepare("DELETE FROM sharing_links WHERE code_hash = ?").bind(code).run();
+			}
 		}
-		return c.json({ id: other });
+		return answer();
 	}
 	// One step, so that of two people with the same invite only the first gets in. It goes only if it
 	// was used, which leaves it working when either has no room.
 	const [made] = await c.env.DB.batch([
-		c.env.DB.prepare(shareBoth(openLink)).bind(code, me, names, mealsFrom(body)),
+		c.env.DB.prepare(shareBoth(openLink)).bind(code, me, names, mealsFrom(body), null),
+		...intoList,
 		c.env.DB.prepare(
 			`DELETE FROM sharing_links WHERE code_hash = ?1 AND EXISTS (SELECT 1 FROM sharing
 			WHERE sharing.person_id = sharing_links.person_id AND sharing.other_id = ?2)`,
@@ -272,13 +391,66 @@ sharing.post("/sharing/join", notTooOften, smallBody, async (c) => {
 	]);
 	// Without a change, a second tap may have come just after the first.
 	if (made?.meta.changes || (await areSharing(c.env.DB, me, other))) {
-		return c.json({ id: other });
+		return answer();
 	}
 	const isLeft = await c.env.DB.prepare(`SELECT 1 ${openLink}`).bind(code).first();
 	return isLeft ? tooManyPeople(c) : noInvitation(c);
 });
 
-/** Asks someone in a list with them. Nobody else can be found this way. */
+type Asking = {
+	names: string;
+	meals: 0 | 1;
+	list: string | null;
+	invite: string | null;
+	/** Whoever asks doesn't know whether the code is anyone's, so nothing may depend on what this does. */
+	byCode?: boolean;
+};
+
+/**
+ * Person `me` asks `other`. If the other one asked too, that is two times yes. All in one step, so that it
+ * also works when both ask at once, and nothing is left waiting between two who share or are blocked by now.
+ * One by code doesn't count towards those that may wait, or that number would say that the code was right.
+ * Asking again does the same to a request that got a no as to an open one, or the answer would tell of the
+ * no. It stays a no, for as long as it would have.
+ */
+async function ask(
+	db: D1Database,
+	me: string,
+	other: string,
+	{ names, meals, list, invite, byCode = false }: Asking,
+) {
+	const [, , asked] = await db.batch([
+		db
+			.prepare(
+				`DELETE FROM sharing_requests WHERE person_id = ?1 AND other_id = ?2 AND NOT ${stillCounts}`,
+			)
+			.bind(me, other),
+		db.prepare(shareBoth(openRequest)).bind(other, me, names, meals, invite),
+		db
+			.prepare(
+				`INSERT INTO sharing_requests (person_id, other_id, names, meals, list_id, by_code, invite_id)
+				SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+				WHERE ?1 <> ?2 AND EXISTS (SELECT 1 FROM people WHERE id = ?2)
+					AND (?6 OR ${canAsk}) AND NOT ${areApart("?1", "?2")}
+					AND NOT EXISTS (SELECT 1 FROM sharing WHERE person_id = ?1 AND other_id = ?2)
+					AND NOT EXISTS (SELECT 1 FROM sharing_requests
+						WHERE person_id = ?2 AND other_id = ?1 AND declined_at IS NULL)
+				ON CONFLICT DO UPDATE SET list_id = coalesce(excluded.list_id, list_id), by_code = min(by_code, excluded.by_code),
+					invite_id = coalesce(invite_id, excluded.invite_id)
+					WHERE (excluded.list_id IS NOT NULL AND list_id IS NOT excluded.list_id)
+						OR by_code > excluded.by_code
+						OR (invite_id IS NULL AND excluded.invite_id IS NOT NULL)`,
+			)
+			.bind(me, other, names, meals, list, byCode ? 1 : 0, invite),
+		db.prepare(clearRequests).bind(other, me),
+		// They may share scores already.
+		...(meals ? [db.prepare(sayYesToMeals).bind(me, other, invite)] : []),
+		db.prepare(agreeOnMeals).bind(other, me, newKey()),
+	]);
+	return (asked?.meta.changes ?? 0) > 0;
+}
+
+/** Asks someone in a list with them. For anyone else it takes an invite, or their code. */
 sharing.put("/sharing/requests/:person", smallBody, async (c) => {
 	const [me, other] = [c.get("personId"), c.req.param("person")];
 	const body = await bodyOf(c);
@@ -289,27 +461,17 @@ sharing.put("/sharing/requests/:person", smallBody, async (c) => {
 	if (me === other || !(await shareAList(c.env.DB, me, other))) {
 		return noPerson(c);
 	}
-	// If the other one asked too, that is two times yes. All in one step, so that it also works when both
-	// ask at once, and nothing is left waiting between two who share or are blocked by now.
-	const [, , asked] = await c.env.DB.batch([
-		c.env.DB.prepare(
-			`DELETE FROM sharing_requests WHERE person_id = ?1 AND other_id = ?2 AND NOT ${stillCounts}`,
-		).bind(me, other),
-		c.env.DB.prepare(shareBoth(openRequest)).bind(other, me, names, mealsFrom(body)),
-		c.env.DB.prepare(
-			`INSERT INTO sharing_requests (person_id, other_id, names, meals) SELECT ?1, ?2, ?3, ?4
-			WHERE ${canAsk} AND NOT ${areApart("?1", "?2")}
-				AND NOT EXISTS (SELECT 1 FROM sharing WHERE person_id = ?1 AND other_id = ?2)
-				AND NOT EXISTS (SELECT 1 FROM sharing_requests
-					WHERE person_id = ?2 AND other_id = ?1 AND declined_at IS NULL)
-			ON CONFLICT DO NOTHING`,
-		).bind(me, other, names, mealsFrom(body)),
-		c.env.DB.prepare(clearRequests).bind(other, me),
-		// They may share scores already.
-		...(mealsFrom(body) ? [c.env.DB.prepare(sayYesToMeals).bind(me, other)] : []),
-		c.env.DB.prepare(agreeOnMeals).bind(other, me, newKey()),
-	]);
-	if (asked?.meta.changes || (await areSharing(c.env.DB, me, other))) {
+	const list = await listFrom(c, body);
+	if (list === undefined) {
+		return noList(c);
+	}
+	const asked = await ask(c.env.DB, me, other, {
+		names,
+		meals: mealsFrom(body),
+		list,
+		invite: inviteFrom(body),
+	});
+	if (asked || (await areSharing(c.env.DB, me, other))) {
 		return c.body(null, 204);
 	}
 	if (await isAskedBy(c, other)) {
@@ -321,6 +483,46 @@ sharing.put("/sharing/requests/:person", smallBody, async (c) => {
 		.bind(me, other)
 		.first();
 	return isWaiting ? c.json({ error: "asked_already" }, 409) : tooManyInvites(c);
+});
+
+/**
+ * Asks whoever has an account code. The answer is the same whether it is right, wrong, their own, blocked,
+ * suspended or already at the table, and so is what the database is asked. Every try counts, for the same
+ * reason. Nothing else may say which it was: see `asked` above.
+ */
+sharing.post("/sharing/codes", notTooOften, smallBody, async (c) => {
+	const me = c.get("personId");
+	const body = await bodyOf(c);
+	const names = namesFrom(body);
+	if (!names) {
+		return invalidNames(c);
+	}
+	const list = await listFrom(c, body);
+	if (list === undefined) {
+		return noList(c);
+	}
+	const { meta } = await c.env.DB.prepare(
+		`INSERT INTO code_tries (person_id, day, tries) VALUES (?, ${today}, 1)
+		ON CONFLICT DO UPDATE SET tries = iif(day = ${today}, tries + 1, 1), day = ${today}
+		WHERE day <> ${today} OR tries < ${mostCodes}`,
+	)
+		.bind(me)
+		.run();
+	if (!meta.changes) {
+		return tooManyCodes(c);
+	}
+	const typed = typeof body.code === "string" ? body.code.slice(0, 50) : "";
+	const other = await c.env.DB.prepare(`SELECT id FROM people WHERE ${hasCode("?")}`)
+		.bind(typed)
+		.first<string>("id");
+	await ask(c.env.DB, me, other ?? "", {
+		names,
+		meals: mealsFrom(body),
+		list,
+		invite: inviteFrom(body),
+		byCode: true,
+	});
+	return c.body(null, 204);
 });
 
 const isAskedBy = (c: Context<SignedIn>, other: string) =>
@@ -337,10 +539,13 @@ sharing.post("/sharing/requests/:person/yes", smallBody, async (c) => {
 		return invalidNames(c);
 	}
 	await c.env.DB.batch([
-		c.env.DB.prepare(shareBoth(openRequest)).bind(other, me, names, mealsFrom(body)),
+		c.env.DB.prepare(shareBoth(openRequest)).bind(other, me, names, mealsFrom(body), null),
+		...(isForList(body)
+			? [c.env.DB.prepare(joinList(openRequest)).bind(other, me, (await agreedToShow(c)) ? 1 : 0)]
+			: []),
 		c.env.DB.prepare(clearRequests).bind(other, me),
 		// They may share scores already.
-		...(mealsFrom(body) ? [c.env.DB.prepare(sayYesToMeals).bind(me, other)] : []),
+		...(mealsFrom(body) ? [c.env.DB.prepare(sayYesToMeals).bind(me, other, null)] : []),
 		c.env.DB.prepare(agreeOnMeals).bind(other, me, newKey()),
 	]);
 	if (await areSharing(c.env.DB, me, other)) {
@@ -375,11 +580,43 @@ sharing.put("/sharing/people/:person", smallBody, async (c) => {
 	return meta.changes ? c.body(null, 204) : noPerson(c);
 });
 
-/** Says yes to sharing meals with someone who shares scores already. It starts once both have. */
-sharing.put("/sharing/people/:person/meals", async (c) => {
+/**
+ * Says which names in this person's diary are someone's account, or that none are. It shares nothing, and
+ * nobody else hears of it. It takes someone they can see already, so that it can't be used to look for people.
+ */
+sharing.put("/sharing/linked/:person", smallBody, async (c) => {
 	const [me, other] = [c.get("personId"), c.req.param("person")];
+	const names = namesFrom(await bodyOf(c));
+	if (!names) {
+		return invalidNames(c);
+	}
+	if (names === "[]") {
+		await c.env.DB.prepare("DELETE FROM linked_names WHERE person_id = ? AND other_id = ?")
+			.bind(me, other)
+			.run();
+		return c.body(null, 204);
+	}
+	if (me === other || !(await know(c.env.DB, me, other))) {
+		return noPerson(c);
+	}
+	const { meta } = await c.env.DB.prepare(
+		`INSERT INTO linked_names (person_id, other_id, names) SELECT ?1, ?2, ?3
+		WHERE EXISTS (SELECT 1 FROM linked_names WHERE person_id = ?1 AND other_id = ?2)
+			OR (SELECT count(*) FROM linked_names WHERE person_id = ?1) < ${mostLinked}
+		ON CONFLICT DO UPDATE SET names = excluded.names`,
+	)
+		.bind(me, other, names)
+		.run();
+	return meta.changes ? c.body(null, 204) : tooManyPeople(c);
+});
+
+/** Says yes to sharing meals with someone who shares scores already. It starts once both have. */
+sharing.put("/sharing/people/:person/meals", smallBody, async (c) => {
+	const [me, other] = [c.get("personId"), c.req.param("person")];
+	// Older apps send no body.
+	const invite = inviteFrom(await bodyOf(c));
 	const [said] = await c.env.DB.batch([
-		c.env.DB.prepare(sayYesToMeals).bind(me, other),
+		c.env.DB.prepare(sayYesToMeals).bind(me, other, invite),
 		c.env.DB.prepare(agreeOnMeals).bind(me, other, newKey()),
 	]);
 	return said?.meta.changes ? c.body(null, 204) : noPerson(c);
@@ -476,4 +713,5 @@ const areSharing = async (db: D1Database, one: string, other: string) =>
 export const forgetSharing = (db: D1Database) => [
 	db.prepare("DELETE FROM sharing_links WHERE expires_at <= unixepoch()"),
 	db.prepare(`DELETE FROM sharing_requests WHERE NOT ${stillCounts}`),
+	db.prepare(`DELETE FROM code_tries WHERE day < ${today}`),
 ];

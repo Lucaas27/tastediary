@@ -1,10 +1,46 @@
 import { useMemo } from "react";
+import { readLinks, useLinks } from "./linked";
+import { type Member, peopleYouKnow, readLists, useLists } from "./lists";
 import { eachName, plainName, sameName } from "./names";
 import { countOf, type Entry, type Person, useEntries, visitLine } from "./places";
-import { nameOnPhone, type Sharer, useSharing } from "./sharing";
+import { nameOnPhone, readSharing, type Sharer, useSharing } from "./sharing";
 
 // The people you eat with. Each is a name on your visits, and someone you share scores with can have
-// several. Which ones is worked out on the phone, and the visits keep what was typed.
+// several. So can someone in a list with you, once you say that a name is theirs. Which ones is worked out
+// on the phone, and the visits keep what was typed.
+
+/**
+ * Everyone whose names in the diary are known: who shares with you, and then those whose account you said a
+ * name is. Only for what to call people and how to count them. What someone sees goes by `useSharing`.
+ */
+export function namedPeople(
+  sharers: Sharer[],
+  links: { id: string; names: string[] }[],
+  members: Member[],
+): Sharer[] {
+  const all = [...sharers];
+  for (const { id, names } of links) {
+    const member = members.find((one) => one.id === id);
+    // Without a list together the phone doesn't know them any more, and the name is only a name again.
+    if (!member || sharers.some((one) => one.id === id)) continue;
+    const free = names.filter((name) => !sharerCalled(name, all));
+    if (free.length > 0) all.push({ ...member, names: free, isLinked: true });
+  }
+  return all;
+}
+
+export const readNamed = () =>
+  namedPeople(readSharing().people, readLinks(), peopleYouKnow("", readLists()));
+
+export function useNamed() {
+  const { people } = useSharing();
+  const { lists } = useLists();
+  const links = useLinks();
+  return useMemo(
+    () => namedPeople(people, links, peopleYouKnow("", { lists })),
+    [people, links, lists],
+  );
+}
 
 /** Someone on your visits. With `sharer`, all the names you gave them count as one. */
 export type Known = Person & { sharer?: Sharer };
@@ -54,13 +90,13 @@ export function eachPerson(entries: Pick<Entry, "visit">[], sharers: Sharer[]): 
 /** Everyone you've been out with, the most recent first. */
 export function useEveryone() {
   const entries = useEntries();
-  const { people } = useSharing();
+  const people = useNamed();
   return useMemo(() => eachPerson(entries, people), [entries, people]);
 }
 
 /** What each visit's line says, with one name for each person. */
 export function useVisitLine() {
-  const { people: sharers } = useSharing();
+  const sharers = useNamed();
   return ({ dishes, people }: Entry["visit"]) =>
     visitLine({ dishes, people: eachName(people.map((name) => calledNow(name, sharers))) });
 }

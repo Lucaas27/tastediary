@@ -122,7 +122,7 @@ ${choices}
 <li><strong>Take one visit out:</strong> open the visit in your diary, untick the list, and save.</li>
 <li><strong>Leave someone else’s list:</strong> open it, tap People, then Leave list. Your visits and comments leave with you. The visits stay in your diary.</li>
 <li><strong>Stay in a public list, but hidden:</strong> open it, tap People, and switch off “Show mine to everyone”. The people in the list still see you.</li>
-<li><strong>Take someone off your table:</strong> tap their name on a visit, then Stop sharing. You leave each other’s table, and stop seeing the visits and scores you shared there, at once.</li>
+<li><strong>Take someone off your table:</strong> tap their name on a visit, then Stop sharing. You leave each other’s table, and stop seeing the visits and scores you shared there, at once. They stay in lists you share until you take them out.</li>
 <li><strong>Take one visit back from someone at your table:</strong> open the visit in your diary, take their name off it, and save.</li>
 <li><strong>If someone added you to a visit and you weren’t there:</strong> open it and tap “I wasn’t there”. It goes, and they can’t add you to it again.</li>
 </ul>
@@ -132,6 +132,7 @@ ${choices}
 <ul>
 <li>Choose Only me or People I choose. People who aren’t in the list then can’t see it or comment.</li>
 <li>Send an invitation link only to the person it’s for. Whoever opens it first can join. If one went to the wrong person, open the list, tap Edit list, then Stop unused links.</li>
+<li>Give your account code only to people you know. Anyone who has it can ask to share a table, but they see nothing unless you say yes. To stop someone asking, tap “See what you’d share” on their request, then “Report or block”.</li>
 <li>Before you make a list public, remember that anyone with an account can see it, with your name and photo.</li>
 </ul>
 

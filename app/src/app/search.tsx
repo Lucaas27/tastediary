@@ -17,8 +17,7 @@ import { answerTo } from "../diary-answer";
 import { examplesFrom } from "../diary-examples";
 import { askedOf, type Question } from "../diary-question";
 import { searchDiary, searchPeople } from "../diary-search";
-import { type Known, useEveryone } from "../people";
-import { readSharing } from "../sharing";
+import { type Known, readNamed, useEveryone } from "../people";
 import { expectedWords } from "../listening";
 import { countOf, type Entry, today, useEntries, useWants, type Want } from "../places";
 import { mapStart } from "../search-area";
@@ -81,7 +80,7 @@ export default function SearchScreen() {
     setQuestion(asked.question);
     const { title, more } = answerWords(
       asked.question,
-      answerTo(asked.question, entries, readSharing().people),
+      answerTo(asked.question, entries, readNamed()),
     );
     AccessibilityInfo.announceForAccessibility([title, ...more].join(" "));
   };

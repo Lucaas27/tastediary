@@ -17,11 +17,11 @@ Cloudflare keeps the address of each request on our own domain for up to 31 days
 | `/invitations/CODE`, `/invitations/CODE/join` | A code that lets someone in | Refused. `POST /invitations/look` and `/invitations/join` |
 | `/join#CODE` | Nothing. The code never leaves the phone | Allowed |
 | `/together#CODE` | Nothing. The code never leaves the phone | Allowed |
-| `/sharing`, `/sharing/links`, `/sharing/look`, `/sharing/join`, `/sharing/hidden`, `/sharing/scores` | That this internet address shares scores, or made or opened an invite. The code, the names, the place and the town are in the body | Allowed |
+| `/sharing`, `/sharing/links`, `/sharing/look`, `/sharing/join`, `/sharing/hidden`, `/sharing/scores`, `/sharing/codes` | That this internet address shares scores, or made or opened an invite. The code, the names, the place and the town are in the body | Allowed |
 | `/surprise#CODE` | That this internet address opened a surprise dinner. The code never leaves the browser or the app | Allowed |
 | `/surprises/look`, `/surprises/guess` | The same. The code and the guess are in the body | Allowed |
 | `/surprises`, `/surprises/ID` | That this internet address plans one, and its random ID, which opens nothing without a key | Allowed |
-| `/lists/…`, `/public/lists/ID/…`, `/people/…`, `/public/people/…`, `/diary/visits/…`, `/blocks/ID`, `/reports/ID`, `/photo-checks/ID/asked`, `/sharing/people/ID`, `/sharing/people/ID/meals`, `/sharing/requests/ID`, `/meals/ID/ID/…` | Random IDs of a list, person, visit, photo, comment or report, and which reaction | Allowed. They open nothing without a key, but show that one internet address asked about them, or blocked that person |
+| `/lists/…`, `/public/lists/ID/…`, `/people/…`, `/public/people/…`, `/diary/visits/…`, `/blocks/ID`, `/reports/ID`, `/photo-checks/ID/asked`, `/sharing/people/ID`, `/sharing/people/ID/meals`, `/sharing/requests/ID`, `/sharing/linked/ID`, `/meals/ID/ID/…` | Random IDs of a list, person, visit, photo, comment or report, and which reaction | Allowed. They open nothing without a key, but show that one internet address asked about them, or blocked that person |
 | `/`, `/where-should-i-eat`, `/surprise-dinner`, `/site/…`, `/robots.txt`, `/sitemap.xml` | That this internet address read the website, and which page | Allowed |
 | `/voice` | That this internet address logged a visit by voice, or asked whether it can. What was said is in the body | Allowed |
 | `/what-to-order` | That this internet address asked what to order, or whether it can. The menu and what someone likes are in the body | Allowed |
