@@ -267,6 +267,32 @@ it("keeps the lid on until dinner time, then shows the place by itself", async (
 	expect(page.words()).not.toContain("Noodle");
 });
 
+it("has a drawing for each kind of place, and shows the one for the exact kind", async () => {
+	const { html } = await open();
+	const drawn = [...html.matchAll(/ id="food-([\w-]+)" hidden>/g)].map(([, name]) => name);
+	expect(drawn.toSorted()).toEqual([
+		"Bakery",
+		"Coffee",
+		"Drinks",
+		"Pub-or-bar",
+		"Restaurant",
+		"Sweets-and-desserts",
+		"Takeaway",
+	]);
+	for (const [kind, exactKind, shown] of [
+		["Bakery", "Sweets and desserts", "Sweets-and-desserts"],
+		["Coffee", "Drinks", "Drinks"],
+		["Bakery", "Bakery", "Bakery"],
+		["Pub or bar", "Drinks", "Pub-or-bar"],
+	]) {
+		at("2027-02-10T12:00:00Z");
+		const { code } = await plan({ place: { name: "Sample Sweets", kind, exactKind } });
+		at("2027-02-13T19:30:00Z");
+		const page = await visit(`#${code}`);
+		expect(drawn.filter((name) => !page.part(`food-${name}`).hidden)).toEqual([shown]);
+	}
+});
+
 it("asks again only when something opens", async () => {
 	const { code } = await plan();
 	const page = await visit(`#${code}`);

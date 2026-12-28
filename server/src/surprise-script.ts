@@ -156,7 +156,7 @@ const draw = () => {
 	say("app-why", hasExtra ? "TasteDiary is free, and your guesses come with you." : "TasteDiary can tell you. It’s free, and your guesses come with you.");
 	say("app-button", hasExtra ? "Get the extra clue" : "Get alerts in the app");
 	if (isOpen) {
-		const kind = (place.kind || "").replaceAll(" ", "-");
+		const kind = (place.exactKind || place.kind || "").replaceAll(" ", "-");
 		for (const one of kinds) show("food-" + one, one === (kinds.includes(kind) ? kind : kinds[0]));
 		$("maps").href = mapsLink(place);
 	}
