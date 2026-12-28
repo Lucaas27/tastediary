@@ -315,7 +315,7 @@ describe("the page", () => {
   it("shows eight plates, the one you tap below them, and every place on its own page", async () => {
     for (let index = 0; index < 10; index++) {
       const place = { ...cup, name: `Cup ${index}`, overtureId: `cup-${index}` };
-      saveVisit({ place, score: 9 - index / 2, visitedOn: `${lastYear}-08-01` });
+      saveVisit({ place, score: 7.5 - index / 2, visitedOn: `${lastYear}-08-01` });
       if (index === 3) saveVisit({ place, score: 7, visitedOn: `${lastYear}-08-02` });
     }
     await open();
