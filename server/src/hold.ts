@@ -7,6 +7,8 @@
 // sexual abuse, by regulation 8 of SI 2026/268. That takes in the two weeks before. The commands in
 // `server/safety/` do it, and docs/safety.md says when.
 
+import { itsExactKind } from "./exact-kind.ts";
+
 /**
  * The privacy policy says up to 7 days. Letting go happens three times a day, at most 12 hours apart, so
  * a day less leaves room for one of those to fail.
@@ -59,7 +61,8 @@ const time = (seconds: string) => `datetime(${seconds}, 'unixepoch')`;
 
 /** The same fields as `forOthers` in `server/src/list-entries.ts`: nothing that only its author sees. */
 const seenByOthers = `'place', json_object('name', diary.body -> '$.place.name',
-		'kind', diary.body -> '$.place.kind', 'overtureId', diary.body -> '$.place.overtureId',
+		'kind', diary.body -> '$.place.kind', 'exactKind', ${itsExactKind},
+		'overtureId', diary.body -> '$.place.overtureId',
 		'address', diary.body -> '$.place.address', 'position', diary.body -> '$.place.position'),
 	'visitedOn', diary.body -> '$.visitedOn', 'score', diary.body -> '$.score',
 	'dishes', diary.body -> '$.dishes', 'photos', diary.body -> '$.photos',

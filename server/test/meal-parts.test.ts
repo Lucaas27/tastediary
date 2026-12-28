@@ -155,6 +155,20 @@ it("gives what someone added to everyone at the meal, and nobody else", async ()
 	expect((await meals(tom))[0]?.parts[0]?.body.note).toBe("Go early");
 });
 
+it("passes on the exact kind of the place in what someone added", async () => {
+	const { sam, ana, tom, hers } = await dinner();
+	const place = { name: "Sample Sweets", kind: "Bakery", exactKind: "Sweets and desserts" };
+	await save(ana, "a1", { ...hers, place });
+	for (const [meal] of [await mine(sam), await meals(tom)]) {
+		expect(meal?.parts).toMatchObject([{ id: "a1", body: { place } }]);
+	}
+	await save(ana, "a1", { ...hers, place: { ...place, exactKind: 7 } });
+	for (const [meal] of [await mine(sam), await meals(tom)]) {
+		expect(meal?.parts[0]?.body).toHaveProperty("place.kind", "Bakery");
+		expect(meal?.parts[0]?.body).not.toHaveProperty("place.exactKind");
+	}
+});
+
 it("hides a part between two guests when one blocked the other, or reported it", async () => {
 	const { sam, ana, tom, hers, tomJoins } = await dinner();
 	await save(ana, "a1", hers);

@@ -163,6 +163,27 @@ it("holds a report, the account and the two weeks before, and nothing private", 
 	expect((await type(`live hold ${id}`)).text).toBe("That report is held already.");
 });
 
+it("holds the exact kind of a place as others saw it", async () => {
+	const { sam, id } = await reported();
+	for (const [visit, kind, exactKind] of [
+		["bad", "Coffee", "Drinks"],
+		["before", "Restaurant", "Drinks"],
+	]) {
+		await env.DB.prepare(
+			`UPDATE diary SET body = json_set(body, '$.place.kind', ?3, '$.place.exactKind', ?4)
+			WHERE person_id = ?1 AND id = ?2`,
+		)
+			.bind(sam.id, visit, kind, exactKind)
+			.run();
+	}
+	await type(`live hold ${id}`);
+	const shared = (await held(id)).filter(({ what }) => what === "shared");
+	expect(shared.map(({ body }) => body.place)).toMatchObject([
+		{ kind: "Coffee", exactKind: "Drinks" },
+		{ kind: "Restaurant", exactKind: null },
+	]);
+});
+
 it("keeps it through a deleted account, even when nothing was copied yet", async () => {
 	const { sam, id } = await reported();
 	await type(`live hold ${id}`);

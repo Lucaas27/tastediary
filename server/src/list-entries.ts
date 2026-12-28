@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { mostInList } from "./account-limits.ts";
+import { exactKindOf } from "./exact-kind.ts";
 import { hashOf } from "./keys.ts";
 import { isGuestGone, isPaused, mayOpen } from "./lists.ts";
 import { mild } from "./mild-words.ts";
@@ -150,9 +151,16 @@ listEntries.get("/lists/:list/entries", async (c) => {
 export function forOthers(text: string, isPublic: boolean) {
 	const body: unknown = JSON.parse(text);
 	const { place, visitedOn, score, dishes, photos, note, noteShared }: Shared = fieldsOf(body);
-	const { name, kind, overtureId, address, position }: SharedPlace = fieldsOf(place);
+	const { name, kind, exactKind, overtureId, address, position }: SharedPlace = fieldsOf(place);
 	return {
-		place: { name, kind, overtureId, address, position },
+		place: {
+			name,
+			kind,
+			exactKind: exactKindOf({ kind, exactKind }),
+			overtureId,
+			address,
+			position,
+		},
 		visitedOn,
 		score,
 		dishes,
@@ -175,6 +183,7 @@ type Shared = {
 type SharedPlace = {
 	name?: unknown;
 	kind?: unknown;
+	exactKind?: unknown;
 	overtureId?: unknown;
 	address?: unknown;
 	position?: unknown;

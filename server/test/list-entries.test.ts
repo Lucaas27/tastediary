@@ -77,6 +77,45 @@ it("shares a visit's note only while its author says so", async () => {
 	expect(await noteOf()).toEqual([undefined]);
 });
 
+it("passes on the exact kind of a place, only with the kind it belongs to", async () => {
+	const { alex, sam, list } = await shared();
+	const kinds: Array<[unknown, unknown, unknown]> = [
+		["Bakery", "Sweets and desserts", "Sweets and desserts"],
+		["Coffee", "Drinks", "Drinks"],
+		["Bakery", "Bakery", "Bakery"],
+		// An older version of the app changed the kind, and left the rest.
+		["Restaurant", "Sweets and desserts", undefined],
+		["Coffee", "Sweets and desserts", undefined],
+		["Bakery", undefined, undefined],
+		["Bakery", 7, undefined],
+		["Bakery", ["Sweets and desserts"], undefined],
+		["Bakery", "Zoo".repeat(1000), undefined],
+		["Bakery", "constructor", undefined],
+		[undefined, "Drinks", undefined],
+		[7, 7, undefined],
+	];
+	await send(
+		alex,
+		...kinds.map(([kind, exactKind], index) =>
+			visit(String.fromCodePoint(97 + index), [list], 1, { place: { ...place, kind, exactKind } }),
+		),
+	);
+	await send(alex, {
+		id: "want",
+		kind: "want",
+		changedAt: 1,
+		body: { place: { ...place, kind: "Coffee", exactKind: "Drinks" }, lists: [list] },
+	});
+	const response = await sam.call("GET", `/lists/${list}/entries`);
+	const { entries } = await response.json<{
+		entries: Array<{ body: { place: { kind?: unknown; exactKind?: unknown } } }>;
+	}>();
+	expect(entries.map(({ body }) => [body.place.kind, body.place.exactKind])).toEqual([
+		...kinds.map(([kind, , shown]) => [kind, shown]),
+		["Coffee", "Drinks"],
+	]);
+});
+
 it("never shares a private note, a price, who was there, whether they'd go back, or anything it doesn't know", async () => {
 	const { alex, sam, list } = await shared();
 	const want = {

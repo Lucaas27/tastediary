@@ -60,6 +60,18 @@ it("gives the place, day, score, dishes and how they were", async () => {
 	]);
 });
 
+it("passes on the exact kind of the place", async () => {
+	const place = { name: "Test Juice Bar", kind: "Coffee", exactKind: "Drinks" };
+	const { sam, ana, tag } = await dinner({ place });
+	expect(await meals(ana)).toMatchObject([{ body: { place } }]);
+	// An older version of the app changes the kind, and leaves the rest.
+	const changed = { ...place, kind: "Restaurant" };
+	await save(sam, "v1", visit({ place: changed, sharedWith: [tag] }));
+	const [meal] = await meals(ana);
+	expect(meal?.body).toHaveProperty("place.kind", "Restaurant");
+	expect(meal?.body).not.toHaveProperty("place.exactKind");
+});
+
 it("never gives a price, a private note, a list, a tag, a dish taken off or an unknown field", async () => {
 	const { ana } = await dinner({
 		note: "Her birthday",
