@@ -15,7 +15,15 @@ import { maxPhotos, deletePhoto, keepPhotos, photoUri } from "./photos";
 import type { Position } from "./squares";
 import { isWebLink } from "./web-link";
 
-export const kinds = ["Coffee", "Restaurant", "Pub or bar", "Bakery", "Takeaway"] as const;
+export const kinds = [
+  "Coffee",
+  "Restaurant",
+  "Pub or bar",
+  "Bakery",
+  "Sweets and desserts",
+  "Drinks",
+  "Takeaway",
+] as const;
 export type Kind = (typeof kinds)[number];
 
 /** More than one of each, as in "No bakeries here". */
@@ -24,6 +32,8 @@ export const kindWords: Record<Kind, string> = {
   Restaurant: "restaurants",
   "Pub or bar": "pubs or bars",
   Bakery: "bakeries",
+  "Sweets and desserts": "sweet and dessert places",
+  Drinks: "juice and bubble tea places",
   Takeaway: "takeaways",
 };
 

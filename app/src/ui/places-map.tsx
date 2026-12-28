@@ -69,6 +69,8 @@ const icons = {
   Restaurant: require("../../assets/map/restaurant.png") as number,
   "Pub or bar": require("../../assets/map/pub.png") as number,
   Bakery: require("../../assets/map/bakery.png") as number,
+  "Sweets and desserts": require("../../assets/map/sweets.png") as number,
+  Drinks: require("../../assets/map/drinks.png") as number,
   Takeaway: require("../../assets/map/takeaway.png") as number,
 } satisfies Record<Kind, number>;
 

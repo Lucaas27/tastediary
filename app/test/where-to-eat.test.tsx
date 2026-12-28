@@ -509,6 +509,8 @@ it("offers the kinds that are here, with the liked ones near the start", () => {
     "Restaurant",
     "Pub or bar",
     "Bakery",
+    "Sweets and desserts",
+    "Drinks",
     "Takeaway",
     "indian",
   ]);

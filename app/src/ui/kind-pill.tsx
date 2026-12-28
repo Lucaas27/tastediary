@@ -3,6 +3,8 @@ import {
   ChevronDown,
   Coffee,
   Croissant,
+  CupSoda,
+  IceCreamCone,
   type LucideIcon,
   ShoppingBag,
   Utensils,
@@ -17,6 +19,8 @@ export const kindIcons: Record<Kind, LucideIcon> = {
   Restaurant: Utensils,
   "Pub or bar": Beer,
   Bakery: Croissant,
+  "Sweets and desserts": IceCreamCone,
+  Drinks: CupSoda,
   Takeaway: ShoppingBag,
 };
 
