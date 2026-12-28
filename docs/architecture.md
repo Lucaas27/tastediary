@@ -64,7 +64,7 @@ The code is in `app/src/sign-in.ts` and `app/src/account.ts`, and in `server/src
 ## Logging a visit
 
 1. The app finds the map square you're in, or the one you chose on the map, and the eight around it. It downloads any it doesn't have.
-2. The search runs on the phone, so what you type is never sent.
+2. The search runs on the phone, so what you type is never sent. So does "Same again" above it: `app/src/same-again.ts` works out the regular places from the diary and where the search looks, and keeps nothing.
 3. Photos are remade as small copies without location or camera details.
 4. The visit, the place's details and the photos are saved together, or not at all.
 

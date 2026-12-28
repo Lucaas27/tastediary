@@ -48,6 +48,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - People are only names, until you say whose account one is or you both agree to share a table. You type a name once, and it's offered again. The ten people most often with you come first, and typing finds anyone else. The app never reads your contacts.
 - "Good for" tags (a date, a group, a quick bite, working, a special occasion) come later, with the filters.
 - The app suggests places near you. You can also search by name, or add one by hand with a name and a pin.
+- **Same again:** above those are up to two places you've been to three times or more, the nearest first. Each shows its score and what you had there last. A tap opens the form with that dish filled in, and never a score. Without your location, the places you were at last come first. They go while you type, and aren't there for a visit from photos, for [past meals](#past-meals), or once the visit has a dish. If you change the place, the dish goes too, unless you rated it or said it. Closing the form asks nothing until you have added something yourself.
 - If the signal drops, the visit is kept on the phone and tried again later. Nothing shows for the first three days, because it nearly always mends itself. After that, a card on the profile says that it isn't backed up yet.
 - An account holds up to 10,000 visits and places to try, and 5,000 photos. When it is full, the diary still works on the phone, and a card on the profile says what isn't backed up. One person can put up to 500 of them in a list.
 

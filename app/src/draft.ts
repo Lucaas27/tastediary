@@ -32,6 +32,8 @@ export type WrittenVisit = {
   dishes: string[];
   /** Missing from one that an older version kept. */
   dishRatings?: DishRating[];
+  /** The one of them that only came from the last visit there: see `same-again.ts`. */
+  again?: string;
   /** What voice filled in, to learn from. Missing from one that an older version kept. */
   filled?: Filled[];
   price: string;
@@ -96,6 +98,7 @@ function isDraft(value: unknown): value is Draft & { layout: number } {
     ) &&
     (visit.invited === undefined || isListOf(visit.invited, isInvited)) &&
     (visit.guessed === undefined || isListOf(visit.guessed, isText)) &&
+    (visit.again === undefined || isText(visit.again)) &&
     (visit.dishRatings === undefined || isDishRatings(visit.dishRatings)) &&
     (visit.filled === undefined || isListOf(visit.filled, isFilled))
   );
