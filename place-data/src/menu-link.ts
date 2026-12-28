@@ -20,6 +20,11 @@ const other =
 const part =
   /\b(set|pre ?theatre|sunday|sundays|desserts?|puddings?|breakfast|brunch|lunch|early bird|specials?|offers?|deals?|tasting|vegan|vegetarian|halal|takeaway|take away|delivery|order)\b/;
 
+/** Whether a link says that it is about something else than an ordinary meal. */
+export const isOtherMeal = (says: string) => never.test(says) || other.test(says);
+
+export const isListOfPlaces = (site: string) => listsOfPlaces.test(site);
+
 /** The same for the folders above a page, where "/the-old-bell/menu" is only the name of a pub. */
 const neverFolder =
   /\b(book|bookings?|reservations?|allergens?|nutrition(al)?|gifts?|vouchers?|weddings?|functions?|jobs?|careers?|privacy|cookies?|terms|archive|blog|news|reviews?|gallery|basket|cart|checkout|account|recipes?|franchise|hire|conference|funerals?|wakes?|sample)\b/;
@@ -52,7 +57,7 @@ export function isFrontPage(address: string) {
   return front.test(pathname) && !search;
 }
 
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
@@ -62,10 +67,17 @@ const plain = (text: string) =>
     .trim();
 
 /** Words in an address: "/Food-Menu_2026.pdf" is "food menu 2026 pdf". */
-function wordsIn(address: string) {
+export function wordsIn(address: string) {
   const { pathname, search } = new URL(address);
   const text = `${pathname} ${search}`.replace(/%[0-9a-f]{2}/gi, " ");
   return plain(text.replace(/([a-z])([A-Z])/g, "$1 $2"));
+}
+
+/** Whether an address is about something else than a meal, such as a shop, bookings or Christmas. */
+export function isOtherThing(address: string) {
+  const path = wordsIn(address);
+  const last = wordsIn(lastPart(address)).replace(/\b(bar|coffee|tea|drinks?)\b/g, "");
+  return never.test(last) || other.test(last) || neverFolder.test(path) || shopFolder.test(path);
 }
 
 export const isFile = (address: string) => /\.pdf$/i.test(new URL(address).pathname);
@@ -126,7 +138,7 @@ const isOurs = (address: string, here: string) => {
 };
 
 /** "/our-menu/meat-dishes" is a page below the menu, and only its last part says what it is. */
-const lastPart = (address: string) =>
+export const lastPart = (address: string) =>
   address.replace(/\/$/, "").replace(/.*\/(?=[^/])/, "https://x.example/");
 
 function scoreOf(text: string, address: string, here: string) {
@@ -179,12 +191,16 @@ function guessOf(says: string, address: string, here: string) {
 /** Fewer prices than this can be an offer, or the cost of a booking. */
 const fewestPrices = 8;
 
+/** Whether a page is a menu itself. */
+export const showsMenu = (page: Page) =>
+  page.prices >= fewestPrices || /\bmenus?\b/i.test(page.title);
+
 /**
  * Whether a page that we only guessed at shows a menu, or has a link to one that the
  * front page hasn't.
  */
 export function looksLikeMenu(page: Page, { address, says }: MenuLink, home: Page) {
-  if (page.prices >= fewestPrices || /\bmenus?\b/i.test(page.title)) return true;
+  if (showsMenu(page)) return true;
   // The other links on an order page can be about anything, such as lunches for offices.
   if (order.test(says)) return false;
   if (plainlyMenu.test(says) && menuHosts.test(hostOf(address))) return true;

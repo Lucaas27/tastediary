@@ -10,6 +10,7 @@
 - **Our own server opens the websites, and GitHub only collects what it found.** GitHub's terms keep its machines for building, testing and publishing. They stand in only when our server has nothing new.
 - **The check runs apart from everything else, on a machine that never gets a key.** The next job reads what it found as if a stranger wrote it, and downloads it outside the folder with our code. The two share no cache, and a check that didn't finish counts for nothing.
 - If the check fails or runs out of time, the places still go out with the last good links.
+- **It looks at most one page deeper for a menu,** and only when a link gives a good reason. It takes a branch's menu only from a page with that place's postcode.
 - The check is polite: it follows `robots.txt`, opens one page at a time on each site, with a second between them, and says that it is a program. It doesn't say whose.
 
 ## Why
@@ -26,7 +27,8 @@ Anyone can put a website in Overture's sources, so the check opens pages that st
 
 ## Rejected
 
-- **Opening a second page to look for the menu, or running a browser.** In a sample, a second page would have found a menu on about 4% of the websites that work, and a browser on up to 9%. The check already takes two to three hours, and a browser takes many times as long for each page.
+- **Running a browser to see menus that a program draws.** In a sample, it would have found a menu on up to 9% of the websites that work, but it takes many times as long for each page.
+- **Opening more sites at once.** It doesn't end sooner, because one company's machines still get at most eight requests at once. On a slow server answers would wait so long that good websites look dead.
 - **A Menu button for a menu on the front page.** It would open the same page as Website.
 
 - **Checking on the phone when someone opens a place.** It would tell each website that someone looked at the place.
