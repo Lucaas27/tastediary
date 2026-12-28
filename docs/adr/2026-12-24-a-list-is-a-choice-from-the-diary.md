@@ -23,6 +23,7 @@
 - Someone who may not see a list gets the same answer as for one that doesn't exist.
 - People join by a link that lets one person in, once, within 14 days. Only a hash of its code is stored. The owner can stop every unused link of a list at once. They also stop, for good, when the list becomes "Only me" and when its owner removes someone. Afterwards, people who share a list can be asked straight into another.
 - A list has room for ten people, counting its owner and those who haven't answered yet.
+- **An owner can't work out a no.** Whoever says no to an invitation still shows and counts as invited, until the owner takes that back. For the one who said it the list is gone at once. The owner can invite them again only after taking the invitation back, with no wait. What they said in the list while it was public stays, as it does for anyone. Leaving after joining isn't a no, and shows. Changed on 28 December 2026.
 
 ## Why
 

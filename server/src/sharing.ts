@@ -7,6 +7,7 @@ import {
 	agreedToShow,
 	canJoinMore,
 	hasJoined,
+	hasPlace,
 	hasRoom as listHasRoom,
 	know,
 	shareAList,
@@ -103,8 +104,7 @@ const joinList = (asked: string) => `INSERT INTO list_people (list_id, person_id
 	FROM (SELECT person_id, list_id ${asked}) AS asker
 	JOIN lists ON lists.id = asker.list_id AND lists.owner_id = asker.person_id
 	WHERE lists.audience <> 'me' AND ${sharesWith("?2", "asker.person_id")} AND ${canJoinMore("?2")}
-		AND (${listHasRoom} OR EXISTS (
-			SELECT 1 FROM list_people WHERE list_id = lists.id AND person_id = ?2))
+		AND (${listHasRoom} OR ${hasPlace("lists.id", "?2")})
 	ON CONFLICT (list_id, person_id) DO UPDATE SET joined_at = excluded.joined_at, shown = excluded.shown
 		WHERE list_people.joined_at IS NULL`;
 
