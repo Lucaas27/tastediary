@@ -275,7 +275,7 @@ it("deletes the answers to a question it no longer asks, and nothing else", () =
   );
   for (const row of before.flat()) delete row.would_go_back;
   // A later step adds this, and asks for everything again.
-  for (const row of before[0]!) row.shared_with = "[]";
+  for (const row of before[0]!) Object.assign(row, { shared_with: "[]", joins: null });
   before.at(-1)![0]!.seen = 0;
   jest.isolateModules(() => {
     openWith(old);
@@ -290,6 +290,32 @@ it("deletes the answers to a question it no longer asks, and nothing else", () =
     { name: "draft", value: '{"layout":1,"visit":{"note":"Hm"}}' },
     { name: "look", value: "light" },
   ]);
+});
+
+it("takes in which meal a visit is part of, which an earlier version passed on", () => {
+  const old = justBefore("ADD COLUMN joins");
+  const joins = { person: "ana", visit: "one", agreement: "key" };
+  old.exec(`INSERT INTO places (id, name, kind) VALUES ('a', 'Test Café', 'Coffee');
+    INSERT INTO visits (id, place_id, visited_on, score, unknown) VALUES
+      ('v', 'a', '2026-01-02', 7, '${JSON.stringify({ mood: "happy", joins })}'),
+      ('w', 'a', '2026-01-01', 7, '{}'),
+      ('x', 'a', '2025-01-01', 7, '{"joins":"none"}');
+    INSERT INTO account_here VALUES (1, 'sam', 7);`);
+  jest.isolateModules(() => {
+    openWith(old);
+    const { readRecords } = require("../src/records") as typeof Records;
+    expect(readRecords().visits.map((visit) => [visit.id, visit.joins])).toEqual([
+      ["v", joins],
+      ["w", undefined],
+      ["x", undefined],
+    ]);
+  });
+  expect(old.prepare("SELECT unknown FROM visits ORDER BY id").all()).toEqual([
+    { unknown: '{"mood":"happy"}' },
+    { unknown: "{}" },
+    { unknown: "{}" },
+  ]);
+  expect(old.prepare("SELECT seen FROM account_here").all()).toEqual([{ seen: 0 }]);
 });
 
 it("takes in who a visit is shared with, which an earlier version passed on", () => {

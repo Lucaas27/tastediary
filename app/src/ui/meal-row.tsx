@@ -1,20 +1,22 @@
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
-import { groupAt, type Meal } from "../meals";
 import { capital, dateName, listed } from "../places";
-import type { Sharer } from "../sharing";
 import { useTheme } from "../theme";
+import { cupsAt, dishesAtMeal, type WholeMeal } from "../whole-meal";
 import { Drawing } from "./drawing";
-import { OtherCup } from "./score-pair";
+import { MyCup, OtherCup } from "./score-pair";
 import { SharedPhoto } from "./shared-photo";
 import { Text } from "./text";
 
-/** A meal that someone else logged, among your own visits. The face on the cup says whose it is. */
-export function MealRow({ meal, sharer, asOf }: { meal: Meal; sharer: Sharer; asOf?: number }) {
+const cup = 48;
+
+/** A meal that others see too, among your own visits. The faces on the cups say whose they are. */
+export function MealRow({ whole }: { whole: WholeMeal }) {
   const { colours } = useTheme();
   const router = useRouter();
-  const { personId, id, place, visit } = meal;
-  const group = groupAt(meal, [sharer], asOf);
+  const { personId, id, place, visitedOn, group, parts } = whole;
+  const { mine, other } = cupsAt(whole);
+  const dishes = listed(dishesAtMeal(parts).map(({ name }) => name));
   return (
     <Pressable
       accessibilityRole="button"
@@ -25,7 +27,9 @@ export function MealRow({ meal, sharer, asOf }: { meal: Meal; sharer: Sharer; as
     >
       <SharedPhoto
         group={group}
-        shots={visit.photos.map((photo) => ({ personId, id, photo }))}
+        shots={parts.flatMap((part) =>
+          part.visit.photos.map((photo) => ({ personId: part.personId, id: part.id, photo })),
+        )}
         fallback={<Drawing kind={place.kind} style={styles.picture} />}
         style={styles.picture}
       />
@@ -33,13 +37,18 @@ export function MealRow({ meal, sharer, asOf }: { meal: Meal; sharer: Sharer; as
         <Text weight={600} size={18}>
           {place.name}
         </Text>
-        {[listed(visit.dishes) || place.kind, capital(dateName(visit.visitedOn))].map((line) => (
+        {[dishes || place.kind, capital(dateName(visitedOn))].map((line) => (
           <Text key={line} size={15} colour={colours.muted} numberOfLines={3}>
             {line}
           </Text>
         ))}
       </View>
-      <OtherCup group={group} other={{ personId, score: visit.score }} size={48} />
+      <View style={{ flexDirection: "row", gap: 2 }}>
+        {mine === undefined ? null : (
+          <MyCup group={group} score={mine} size={cup} onAdd={() => undefined} addLabel="" />
+        )}
+        {other ? <OtherCup group={group} other={other} size={cup} /> : null}
+      </View>
     </Pressable>
   );
 }

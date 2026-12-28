@@ -23,6 +23,8 @@ export type Start = {
   having?: "yes";
   /** Starts with a surprise dinner whose lid is off, by its ID here: see `surprise-alerts.ts`. */
   surprise?: string;
+  /** Says how a meal was that someone else logged: whose visit it is, a slash and its ID. */
+  meal?: string;
 };
 
 export type WrittenVisit = {
@@ -103,6 +105,7 @@ export const startOf = ({
   entry,
   having,
   surprise,
+  meal,
 }: Start): Start => ({
   placeId,
   overtureId,
@@ -111,6 +114,7 @@ export const startOf = ({
   entry,
   having,
   surprise,
+  meal,
 });
 
 /** The draft that was started from the same place, if there is one. */

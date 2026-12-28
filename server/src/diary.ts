@@ -10,7 +10,7 @@ import {
 } from "./account-limits.ts";
 import { saveHeld } from "./held.ts";
 import { fileInLists, photoKeyOf } from "./list-entries.ts";
-import { fileMeals, tellGuests } from "./meals.ts";
+import { fileMeals, fileParts, tellGuests } from "./meals.ts";
 import { notTooManyChanges, notTooManyPhotos } from "./not-too-often.ts";
 import { checkPhotos, noteUpload } from "./photo-checks.ts";
 import { canAcceptRules } from "./rules.ts";
@@ -70,6 +70,8 @@ diary.post(
 			...changes.map((change) => keep(c.env.DB, personId, change)),
 			...fileInLists(c.env.DB, personId, ids, canAcceptRules(c)),
 			forgetPhotos(c.env.DB, personId, ids),
+			...fileParts(c.env.DB, personId, ids),
+			// Last, because whoever it tags hears of it below.
 			...fileMeals(c.env.DB, personId, ids),
 		]);
 		await noteWritten(c.env.DB, personId, results);

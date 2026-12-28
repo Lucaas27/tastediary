@@ -151,6 +151,13 @@ const migrations = [
     WHERE json_type(unknown, '$.sharedWith') = 'array';
   UPDATE visits SET unknown = json_remove(unknown, '$.sharedWith');
   UPDATE account_here SET seen = 0;`,
+  // Which meal a visit is part of, as JSON. See `Joins` in places.ts. It moves out of `unknown` in the
+  // same way.
+  `ALTER TABLE visits ADD COLUMN joins TEXT;
+  UPDATE visits SET joins = json_extract(unknown, '$.joins')
+    WHERE json_type(unknown, '$.joins') = 'object';
+  UPDATE visits SET unknown = json_remove(unknown, '$.joins');
+  UPDATE account_here SET seen = 0;`,
 ];
 
 /** The server takes no visit or place to try that names more. */

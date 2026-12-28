@@ -113,7 +113,8 @@ export const findPlace = (places: SharedPlace[], key: string) =>
 export const entriesOf = ({ visits, wants }: SharedPlace): SharedEntry[] => [...visits, ...wants];
 
 /** Everyone counts once, however often they went. */
-const averageOf = ({ scores }: SharedPlace) => mean(scores.map(({ score }) => score));
+const averageOf = ({ scores }: Pick<SharedPlace, "scores">) =>
+  mean(scores.map(({ score }) => score));
 
 const lastAdded = (entries: SharedEntry[]) => Math.max(...entries.map(({ addedAt }) => addedAt));
 
@@ -178,7 +179,7 @@ export type Cups = {
  * The two scores to show. One other person's is shown as theirs. With more, it is the average,
  * which counts this person's score too.
  */
-export function cupsOf(place: SharedPlace, me: string | undefined): Cups {
+export function cupsOf(place: Pick<SharedPlace, "scores">, me: string | undefined): Cups {
   const mine = place.scores.find(({ personId }) => personId === me);
   const others = place.scores.filter((one) => one !== mine);
   const [first] = others;

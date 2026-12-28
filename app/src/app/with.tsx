@@ -5,7 +5,7 @@ import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProfile } from "../account";
 import { useLists } from "../lists";
-import { refreshMeals, useMeals } from "../meals";
+import { refreshMeals } from "../meals";
 import { sameName } from "../names";
 import { sharerCalled, togetherWords, visitsWith } from "../people";
 import { countOf, type Entry, listed, useEntries } from "../places";
@@ -23,9 +23,11 @@ import { PersonFace } from "../ui/person-face";
 import { ProfileTop, useProfileHeight } from "../ui/profile-top";
 import { useReportOrBlock } from "../ui/report-or-block";
 import { PictureButton, StatusBarOverPicture, usePastPicture } from "../ui/rim";
+import { SameMeal } from "../ui/same-meal";
 import { ShareMealsSheet } from "../ui/share-meals";
 import { Text } from "../ui/text";
 import { useWork } from "../ui/work";
+import { firstToAsk, mealsWith, useAround, useNotSame } from "../whole-meal";
 
 /**
  * Someone you eat with, and your visits together. They are only a name in your diary until you both agree
@@ -44,18 +46,11 @@ export default function WithScreen() {
     () => visitsWith(entries, sharer?.names ?? [asked]),
     [entries, sharer, asked],
   );
-  const { meals, asOf } = useMeals();
+  const around = useAround();
   // Theirs are only here. They aren't in your diary, so they don't count as your visits.
-  const rows = useMemo(
-    () =>
-      [
-        ...together.map((entry) => ({ day: entry.visit.visitedOn, entry, meal: undefined })),
-        ...meals
-          .filter(({ personId }) => personId === sharer?.id)
-          .map((meal) => ({ day: meal.visit.visitedOn, entry: undefined, meal })),
-      ].sort((a, b) => b.day.localeCompare(a.day)),
-    [together, meals, sharer],
-  );
+  const rows = useMemo(() => mealsWith(sharer, together, around), [sharer, together, around]);
+  const notSame = useNotSame();
+  const same = useMemo(() => firstToAsk(rows, around, notSame), [rows, around, notSame]);
   const { isPast, onScroll } = usePastPicture(useProfileHeight());
   // As it was written last.
   const name = sharer
@@ -82,10 +77,10 @@ export default function WithScreen() {
         keyExtractor={({ entry, meal }) => (meal ? `${meal.personId}/${meal.id}` : entry.visit.id)}
         renderItem={({ item }) => (
           <View style={{ paddingHorizontal: 20 }}>
-            {item.entry ? (
+            {item.whole && (item.meal || item.whole.parts.length > 1) ? (
+              <MealRow whole={item.whole} />
+            ) : item.entry ? (
               <FoundVisit entry={item.entry} />
-            ) : sharer ? (
-              <MealRow meal={item.meal} sharer={sharer} asOf={asOf} />
             ) : null}
           </View>
         )}
@@ -133,6 +128,11 @@ export default function WithScreen() {
               <Earlier sharer={sharer} name={name} entries={together} />
             ) : null}
             {sharer ? <Names sharer={sharer} name={name} /> : null}
+            {same ? (
+              <View style={{ marginHorizontal: 20, marginTop: 12 }}>
+                <SameMeal {...same} />
+              </View>
+            ) : null}
             {rows.length > 0 ? (
               <Text accessibilityRole="header" weight={600} size={20} style={styles.title}>
                 {sharer && sharesMeals(sharer) ? "Meals together" : `Your visits with ${name}`}

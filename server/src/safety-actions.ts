@@ -59,11 +59,17 @@ const itsGuests = `(person_id, visit_id) = (SELECT person_id, entry_id FROM repo
 		AND comment_id IS NULL)
 	AND not_there = 0 AND EXISTS (SELECT 1 ${sameVisit} AND one.list_id IS NULL)`;
 
+/** The same visit, where its author joined it to a meal of someone else's. */
+const itsMeal = `(person_id, visit_id) = (SELECT person_id, entry_id FROM reports WHERE id = ?1
+		AND comment_id IS NULL)
+	AND taken_out = 0 AND EXISTS (SELECT 1 ${sameVisit} AND one.list_id IS NULL)`;
+
 const reported = `SELECT reports.*, people.name, people.photo,
 	(SELECT count(*) FROM list_comments WHERE id = reports.comment_id
 		AND author_id = reports.person_id) AS comments,
 	(SELECT count(*) FROM list_entries WHERE ${itsPlaces}) AS lists,
-	(SELECT count(*) FROM meal_people WHERE ${itsGuests}) AS guests,
+	(SELECT count(*) FROM meal_people WHERE ${itsGuests})
+		+ (SELECT count(*) FROM meal_parts WHERE ${itsMeal}) AS guests,
 	(SELECT name FROM lists WHERE ${itsList}) AS list_name,
 	(SELECT audience FROM lists WHERE ${itsList}) AS audience,
 	${howHeld}
@@ -195,7 +201,7 @@ export const commands: Record<string, Command> = {
 				? { cannot: "That report isn’t about a visit or a place to try." }
 				: guests !== 0
 					? {
-							will: `Takes this of ${tidy(name)}’s from the app of everyone they tagged in it, for good${lists === 0 ? "" : `, and out of ${lists === 1 ? "1 list" : `${lists} lists`}`}. It stays in their diary. The report is closed.${holdFirst(rest)}`,
+							will: `Takes this of ${tidy(name)}’s from the app of everyone else at that meal, for good${lists === 0 ? "" : `, and out of ${lists === 1 ? "1 list" : `${lists} lists`}`}. It stays in their diary. The report is closed.${holdFirst(rest)}`,
 						}
 					: lists === 0
 						? { cannot: "Nobody else sees that any more. Close the report instead." }
@@ -205,6 +211,7 @@ export const commands: Record<string, Command> = {
 		steps: [
 			`UPDATE list_entries SET taken_out = 1 WHERE ${itsPlaces}`,
 			`UPDATE meal_people SET not_there = 1 WHERE ${itsGuests}`,
+			`UPDATE meal_parts SET taken_out = 1 WHERE ${itsMeal}`,
 			handle,
 		],
 	},

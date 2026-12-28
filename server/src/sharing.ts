@@ -7,7 +7,7 @@ import { shareAList } from "./lists.ts";
 import { askedFrom, nearFrom } from "./near.ts";
 import { notTooMuch, notTooOften } from "./not-too-often.ts";
 import { faceFor } from "./photo-checks.ts";
-import { areApart, endMeals, isSuspended, sharesWith } from "./safety.ts";
+import { areApart, endMeals, endParts, isSuspended, sharesWith } from "./safety.ts";
 import { aDay, noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
@@ -391,6 +391,7 @@ sharing.delete("/sharing/people/:person", async (c) => {
 	await c.env.DB.batch(
 		[
 			endMeals,
+			endParts,
 			`DELETE FROM sharing WHERE (person_id = ?1 AND other_id = ?2)
 				OR (person_id = ?2 AND other_id = ?1)`,
 		].map((sql) => c.env.DB.prepare(sql).bind(...between)),

@@ -33,6 +33,7 @@ const meal = (id: string, more: object = {}, body: object = {}) => ({
   id,
   guests: [alex],
   others: 0,
+  parts: [],
   ...more,
   body: {
     place: { name: "Noodle Yard", kind: "Restaurant", address: "3 Test Street" },
@@ -81,6 +82,7 @@ beforeEach(async () => {
     "GET /lists": () => Response.json({ lists: [], invitations: [] }),
     "GET /sharing": () => Response.json({ ...nothing, ...sharing }),
     "GET /meals": () => Response.json({ meals, more: false }),
+    "GET /meals/mine": () => Response.json({ meals: [], more: false }),
   };
   jest.spyOn(globalThis, "fetch").mockImplementation(async (address, options) => {
     const path = String(address).replace(/^https:\/\/[^/]+/, "");
