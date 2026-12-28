@@ -29,7 +29,7 @@
         ]
       },
       "infoPlist": {
-        "LSApplicationQueriesSchemes": ["comgooglemaps", "tel"]
+        "LSApplicationQueriesSchemes": ["comgooglemaps"]
       }
     },
     "android": {

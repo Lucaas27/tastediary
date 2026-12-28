@@ -2,9 +2,10 @@
 
 ## Decision
 
-- The page of a place shows up to four buttons: Menu, Website, Call and one social link. So do the place chosen on a map, a place in a shared or public list, a visit that someone shared, and an idea from "Where should I eat?". They come from the place's row in the squares that are on the phone, found by its Overture ID. For a list or a shared visit, our server can give them too.
+- The page of a place shows up to three buttons: Menu, Website and Instagram. So do the place chosen on a map, a place in a shared or public list, a visit that someone shared, and an idea from "Where should I eat?". They come from the place's row in the squares that are on the phone, found by its Overture ID. For a list or a shared visit, our server can give them too.
 - **Menu and Website open over TasteDiary,** in the iPhone's own page (`SFSafariViewController`, through `openPage` in `app/src/link.ts`). It shows the site's name, a way to close it and one to open Safari. Changed on 28 December 2026: before, they opened in the person's own browser. Never use a web view of our own for them.
-- **Call goes to the phone, and Instagram and Facebook open outside,** in their own app if it is there, because that is where people are signed in.
+- **Instagram opens outside,** in its own app if it is there, because that is where people are signed in.
+- **There is no Call or Facebook button.** Changed on 28 December 2026, after a day with both, because Lucas asked for them to go. The place files no longer get phone numbers or Facebook pages, and the app leaves out those in older files. The help lines in the app and on the help page still call.
 - **Opening a place never downloads its square.** Until a search or a map brings the square to the phone, there are no buttons. They appear as soon as it arrives, also while the place is on the screen.
 - **For a shared list, a public list and shared visits, our server sends the links of all the places in it.** The phone asks after it has the list, and only says which list it is. For shared visits it asks about all of them at once. So we never hear which place someone opens. See `server/src/place-links.ts` and `app/src/shared-links.ts`.
   - The same people can ask as can read the list, by the same rules.
@@ -12,7 +13,7 @@
   - The phone keeps them in memory only. What is on the phone comes first. If the answer fails, or the server is older, the page is as it was without them.
 - A map brings squares only when it is close enough to tell places apart. Zoomed out, a place in the diary has buttons only if its square is on the phone already.
 - **After the update of 28 December 2026 the phone asks once, at the next search or map, whether there are newer files,** instead of waiting up to a day. The request names no area. Its old squares stay until newer ones arrive.
-- The phone checks each link again before it shows a button: only `http` or `https`, without a name or password before the site, and only digits in a phone number. See `app/src/place-links.ts`.
+- The phone checks each link again before it shows a button: only `http` or `https`, without a name or password before the site. See `app/src/place-links.ts`.
 - No link is saved with a visit or in an account, and none comes from what someone else wrote in a list. Their entry only says which place it is.
 - The pages of a surprise dinner have no buttons. The guest may be holding the phone.
 
@@ -30,7 +31,6 @@ Asking for a square when a page opens would tell our server the area of a place 
 - **Sending the links with the list itself.** Opening place files would make every list slower, and one bad file could stop it.
 - **Asking about the one shared visit that is open.** We would hear which one someone looks at.
 - **Saving the links with the place.** They go out of date, and the monthly check could no longer take a dead one away.
-- **Hiding Call where the phone can't call.** The number is still of use there, to call from another phone.
 
 ## The cost
 

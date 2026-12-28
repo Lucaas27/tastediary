@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { packLinks, readLinks, type Links } from "../../app/src/link-format.ts";
-import { linksOf, phoneNumber, socialAddress, webAddress } from "../src/links.ts";
+import { instagramPage, linksOf, webAddress } from "../src/links.ts";
 
-const none = { websites: null, phones: null, socials: null };
+const none = { websites: null, socials: null };
 
 test("writes links short, and reads the same ones back", () => {
   const cases: [Links, unknown][] = [
@@ -22,15 +22,18 @@ test("writes links short, and reads the same ones back", () => {
       { website: "https://example.com/", menu: "http://example.com/menu" },
       ["example.com", "http://example.com/menu"],
     ],
-    [{ phone: "+441610000000" }, ["", "", "1610000000"]],
-    [{ phone: "+35312345678" }, ["", "", "+35312345678"]],
-    [{ social: "https://www.facebook.com/123456" }, ["", "", "", "123456"]],
-    [{ social: "https://www.instagram.com/example" }, ["", "", "", "@example"]],
+    [{ instagram: "https://www.instagram.com/example" }, ["", "", "", "@example"]],
   ];
   for (const [links, packed] of cases) {
     assert.deepEqual(packLinks(links), packed);
     assert.deepEqual(readLinks(JSON.parse(JSON.stringify(packed ?? null))), links);
   }
+});
+
+test("reads no phone number or Facebook page from older files", () => {
+  assert.deepEqual(readLinks(["example.com", "", "1610000000", "123456"]), {
+    website: "https://example.com/",
+  });
 });
 
 test("reads nothing from what it doesn't understand", () => {
@@ -69,51 +72,29 @@ test("drops what only says where a click came from", () => {
   assert.equal(webAddress("https://example.com/?store=7&utm_a=b"), "https://example.com/?store=7");
 });
 
-test("finds someone's own page on Instagram or Facebook", () => {
+test("finds someone's own page on Instagram", () => {
   const cases: [string, string | undefined][] = [
-    ["https://facebook.com/123456789", "https://www.facebook.com/123456789"],
-    ["http://m.facebook.com/example.cafe/?ref=x", "https://www.facebook.com/example.cafe"],
-    ["https://www.facebook.com/pages/Example/123456789", "https://www.facebook.com/123456789"],
-    ["https://www.facebook.com/profile.php?id=123456789", "https://www.facebook.com/123456789"],
-    ["https://www.facebook.com/p/Example-Cafe-123456789/", "https://www.facebook.com/123456789"],
     ["https://www.instagram.com/Example_Cafe/?hl=en", "https://www.instagram.com/example_cafe"],
     ["https://www.instagram.com/p/abc123/", undefined],
-    ["https://www.facebook.com/", undefined],
-    ["https://www.facebook.com/groups/123", undefined],
-    ["https://www.facebook.com/sharer.php?u=x", undefined],
-    ["https://notfacebook.com/example", undefined],
-    ["https://twitter.com/example", undefined],
+    ["https://www.instagram.com/", undefined],
+    ["https://notinstagram.com/example", undefined],
+    ["https://www.facebook.com/example", undefined],
   ];
-  for (const [text, address] of cases) assert.equal(socialAddress(text), address, text);
+  for (const [text, address] of cases) assert.equal(instagramPage(text), address, text);
 });
 
-test("keeps British and Irish numbers that don't cost extra", () => {
-  assert.equal(phoneNumber("+44 (161) 000-0000"), "+441610000000");
-  assert.equal(phoneNumber("+353 1 234 5678"), "+35312345678");
-  for (const bad of [
-    "+449110000000",
-    "+447000000000",
-    "+2030000000",
-    "0161 000 0000",
-    "+44",
-    null,
-  ]) {
-    assert.equal(phoneNumber(bad), undefined, String(bad));
-  }
-});
-
-test("prefers Instagram, and never shows a Facebook page as a website", () => {
+test("keeps Instagram, and never shows a Facebook page as a website", () => {
   assert.deepEqual(
     linksOf({
-      websites: ["https://www.facebook.com/example"],
-      phones: [null, "+441610000000"],
-      socials: ["https://www.facebook.com/123456", "https://www.instagram.com/example"],
+      websites: ["https://www.facebook.com/example", "https://example.com/"],
+      socials: [null, "https://www.facebook.com/123456", "https://www.instagram.com/example"],
     }),
-    { phone: "+441610000000", social: "https://www.instagram.com/example" },
+    { website: "https://example.com/", instagram: "https://www.instagram.com/example" },
   );
-  assert.deepEqual(linksOf({ ...none, websites: ["https://facebook.com/example"] }), {
-    social: "https://www.facebook.com/example",
+  assert.deepEqual(linksOf({ ...none, websites: ["https://www.instagram.com/example"] }), {
+    instagram: "https://www.instagram.com/example",
   });
+  assert.deepEqual(linksOf({ ...none, websites: ["https://facebook.com/example"] }), {});
   assert.deepEqual(linksOf(none), {});
 });
 
@@ -121,7 +102,6 @@ test("does what the owner of a website asked", () => {
   const place = {
     ...none,
     websites: ["https://www.example.com/town"],
-    phones: ["+441610000000"],
     socials: ["https://www.instagram.com/example"],
   };
   assert.deepEqual(linksOf(place, { "example.com": "no links" }), {});
