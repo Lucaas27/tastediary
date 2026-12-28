@@ -12,7 +12,7 @@
 
 Strangers wrote these links, and some have no `https`. The person's own browser shows the address, warns about a bad one, and has their own blockers and sign-ins. A page over TasteDiary looks as if we stand behind it.
 
-Asking for a square when a page opens would tell our server the area of a place that someone looks at in their diary, wherever they are. Today it hears of an area only when they search, add photos or look at a map. A place that was just saved already has its square, so little is lost.
+Asking for a square when a page opens would tell our server the area of a place that someone looks at in their diary, wherever they are. Today it hears of an area when they look for a place there: in a search, on a map, near their photos or in "Where should I eat?". A place that was just saved already has its square, so little is lost.
 
 ## Rejected
 
