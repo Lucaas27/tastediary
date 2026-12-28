@@ -51,10 +51,10 @@ export const isGuestGone = (who: string) => `(lists.audience <> 'public' AND NOT
 		AND inside.person_id = ${who} AND inside.joined_at IS NOT NULL))`;
 
 /** Whether the list in `lists` has room. Those who were asked count too. */
-const hasRoom = `(SELECT count(*) FROM list_people WHERE list_id = lists.id) < ${mostPeople}`;
+export const hasRoom = `(SELECT count(*) FROM list_people WHERE list_id = lists.id) < ${mostPeople}`;
 
 /** Whether the person in `who` can be in one more list. */
-const canJoinMore = (who: string) => `(SELECT count(*) FROM list_people AS theirs
+export const canJoinMore = (who: string) => `(SELECT count(*) FROM list_people AS theirs
 	WHERE theirs.person_id = ${who} AND theirs.joined_at IS NOT NULL) < ${mostListsInAll}`;
 
 /** Every list person ?1 made or is in. Starting from these keeps everyone else's from being read. */
@@ -81,9 +81,23 @@ const news = `coalesce((SELECT ${newIn("list_entries", "person_id", "added_at", 
 		+ ${newIn("list_reactions", "author_id", "created_at", isTold)}
 	FROM list_people AS me WHERE me.list_id = lists.id AND me.person_id = ?1), 0)`;
 
-/** How many links to the list in `lists` nobody has used. Only its owner, person ?1, hears of them. */
+/**
+ * How many links to the list in `lists` nobody has used, those that are for a table too included. Only its
+ * owner, person ?1, hears of them.
+ */
 const unusedLinks = `iif(owner_id = ?1, (SELECT count(*) FROM list_links
+	WHERE list_id = lists.id AND expires_at > unixepoch()) + (SELECT count(*) FROM sharing_links
 	WHERE list_id = lists.id AND expires_at > unixepoch()), 0)`;
+
+/**
+ * Ends what `sharing.ts` made for the list ?1 and a table at once, while `when` holds. A link goes, because
+ * its message says that it is for both. A request stays for the table alone.
+ */
+const endInvites = (db: D1Database, list: string, when = "1", ...more: Array<string | number>) =>
+	[
+		`DELETE FROM sharing_links WHERE list_id = ?1 AND ${when}`,
+		`UPDATE sharing_requests SET list_id = NULL WHERE list_id = ?1 AND ${when}`,
+	].map((sql) => db.prepare(sql).bind(list, ...more));
 
 export const lists = new Hono<SignedIn>();
 lists.use(noStore);
@@ -188,6 +202,12 @@ lists.put("/lists/:list", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
 			`DELETE FROM list_links WHERE list_id = ?1 AND EXISTS (
 				SELECT 1 FROM lists WHERE id = ?1 AND owner_id = ?2 AND audience = 'me')`,
 		).bind(id, personId),
+		...endInvites(
+			c.env.DB,
+			id,
+			"EXISTS (SELECT 1 FROM lists WHERE id = ?1 AND owner_id = ?2 AND audience = 'me')",
+			personId,
+		),
 	]);
 	if (saved?.meta.changes) {
 		c.executionCtx.waitUntil(checkPhotos(c.env));
@@ -251,7 +271,10 @@ lists.delete("/lists/:list/links", async (c) => {
 	if (!(await ownList(c, id))) {
 		return noList(c);
 	}
-	await c.env.DB.prepare("DELETE FROM list_links WHERE list_id = ?").bind(id).run();
+	await c.env.DB.batch([
+		c.env.DB.prepare("DELETE FROM list_links WHERE list_id = ?").bind(id),
+		...endInvites(c.env.DB, id),
+	]);
 	return c.body(null, 204);
 });
 
@@ -290,7 +313,7 @@ lists.put("/lists/:list/people/:person", async (c) => {
  * Whether the phone told this person that everyone would see them in the list. Older apps promise
  * the opposite, and ask them afterwards. So does anyone who hasn't accepted the rules.
  */
-async function agreedToShow(c: Context<SignedIn>) {
+export async function agreedToShow(c: Context<SignedIn>) {
 	const sent: unknown = await c.req.json().catch(() => undefined);
 	return (
 		typeof sent === "object" &&
@@ -331,8 +354,15 @@ lists.delete("/lists/:list/people/:person", async (c) => {
 	if (!isOwner && other !== personId) {
 		return noList(c);
 	}
-	const [, left] = await c.env.DB.batch([
+	const [, , , left] = await c.env.DB.batch([
 		// Someone who was removed may still have an unused link, or know who does.
+		...endInvites(
+			c.env.DB,
+			id,
+			"?3 AND EXISTS (SELECT 1 FROM list_people WHERE list_id = ?1 AND person_id = ?2)",
+			other,
+			isOwner ? 1 : 0,
+		),
 		c.env.DB.prepare(
 			`DELETE FROM list_links WHERE list_id = ?1 AND ?3 AND EXISTS (
 				SELECT 1 FROM list_people WHERE list_id = ?1 AND person_id = ?2)`,
@@ -469,7 +499,7 @@ export async function shareAList(db: D1Database, personId: string, other: string
 }
 
 /** Whether both are in a list, as above, or share scores. */
-const know = async (db: D1Database, personId: string, other: string) =>
+export const know = async (db: D1Database, personId: string, other: string) =>
 	(await shareAList(db, personId, other)) ||
 	(await db
 		.prepare(`SELECT 1 WHERE ${sharesWith("?1", "?2")}`)
@@ -482,7 +512,7 @@ const isIn = (db: D1Database, listId: string, personId: string) =>
 		.bind(listId, personId)
 		.first();
 
-const hasJoined = (db: D1Database, listId: string, personId: string) =>
+export const hasJoined = (db: D1Database, listId: string, personId: string) =>
 	db
 		.prepare(
 			"SELECT 1 FROM list_people WHERE list_id = ? AND person_id = ? AND joined_at IS NOT NULL",
