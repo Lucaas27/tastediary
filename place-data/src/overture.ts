@@ -1,4 +1,5 @@
 import { DuckDBInstance } from "@duckdb/node-api";
+import { alsoFood, withoutJunk } from "./also-food.ts";
 import type { OverturePlace } from "./place.ts";
 import { uk } from "./uk.ts";
 
@@ -19,6 +20,7 @@ export async function ukFoodAndDrink(release: string): Promise<OverturePlace[]> 
   const database = await DuckDBInstance.create();
   const connection = await database.connect();
   await connection.run("INSTALL httpfs; LOAD httpfs; SET s3_region = 'us-west-2';");
+  const also = alsoFood.map((category) => `'${category}'`).join(", ");
   const reader = await connection.runAndReadAll(`
     SELECT
       id,
@@ -29,15 +31,18 @@ export async function ukFoodAndDrink(release: string): Promise<OverturePlace[]> 
       addresses[1].postcode AS postcode,
       bbox.xmin AS longitude,
       bbox.ymin AS latitude,
-      confidence
+      confidence,
+      websites,
+      phones,
+      socials
     FROM read_parquet('s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/*')
     WHERE bbox.xmin BETWEEN ${uk.west} AND ${uk.east}
       AND bbox.ymin BETWEEN ${uk.south} AND ${uk.north}
       AND addresses[1].country = 'GB'
-      AND taxonomy.hierarchy[1] = 'food_and_drink'
+      AND (taxonomy.hierarchy[1] = 'food_and_drink' OR taxonomy.hierarchy[-1] IN (${also}))
       AND operating_status IS DISTINCT FROM 'permanently_closed'
       AND confidence >= 0.5
       AND trim(names.primary) <> ''
     ORDER BY id`);
-  return reader.getRowObjectsJson() as OverturePlace[];
+  return withoutJunk(reader.getRowObjectsJson() as OverturePlace[]);
 }

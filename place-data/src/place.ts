@@ -1,4 +1,5 @@
 import type { Food, PlaceRow } from "../../app/src/squares.ts";
+import { packLinks, type Links } from "./link-format.ts";
 
 /** A food or drink place as Overture describes it. */
 export type OverturePlace = {
@@ -12,18 +13,26 @@ export type OverturePlace = {
   longitude: number;
   latitude: number;
   confidence: number;
+  websites: (string | null)[] | null;
+  phones: (string | null)[] | null;
+  socials: (string | null)[] | null;
 };
 
-// The app's own kinds. A test checks that they still match `kinds` in app/src/places.ts.
 const kindOf: Record<string, string> = {
   non_alcoholic_beverage_venue: "Coffee",
   cafe: "Coffee",
+  smoothie_juice_bar: "Drinks",
+  bubble_tea_shop: "Drinks",
   alcoholic_beverage_venue: "Pub or bar",
   gastropub: "Pub or bar",
   bakery: "Bakery",
   bagel_shop: "Bakery",
-  dessert_shop: "Bakery",
-  candy_store: "Bakery",
+  patisserie_cake_shop: "Bakery",
+  dessert_shop: "Sweets and desserts",
+  candy_store: "Sweets and desserts",
+  // Under desserts, but sold where bread and cakes are.
+  cupcake_shop: "Bakery",
+  pie_shop: "Bakery",
   fast_food_restaurant: "Takeaway",
   fish_and_chips_restaurant: "Takeaway",
   doner_kebab_restaurant: "Takeaway",
@@ -31,10 +40,23 @@ const kindOf: Record<string, string> = {
   delicatessen: "Takeaway",
   food_truck_stand: "Takeaway",
   food_court: "Takeaway",
+  food_delivery_service: "Takeaway",
 };
 const anythingElse = "Restaurant";
 
 export const kinds = [...new Set([...Object.values(kindOf), anythingElse])];
+
+/**
+ * A kind that versions of the app before 2027 don't know, and the old one that a row says in its place.
+ * Those versions would show an unknown kind as "Restaurant".
+ *
+ * The app keeps the same pairs in `app/src/exact-kind.ts` once it knows these kinds. Whoever adds that
+ * file compares the two in `test/place.test.ts`.
+ */
+export const oldKindOf: Record<string, string> = {
+  "Sweets and desserts": "Bakery",
+  Drinks: "Coffee",
+};
 
 /** The narrowest category we know decides. People can change it in the app. */
 export function toKind(categories: string[]) {
@@ -83,6 +105,7 @@ const foodOf: Record<string, Food | "none"> = {
   nepalese_restaurant: "nepalese",
   pakistani_restaurant: "pakistani",
   pizza_restaurant: "pizza",
+  pizza_delivery_service: "pizza",
   portuguese_restaurant: "portuguese",
   ramen_restaurant: "ramen",
   sandwich_shop: "sandwiches",
@@ -139,18 +162,27 @@ function saysTown(street: string, town: string) {
 
 const round = (value: number, places: number) => Number(value.toFixed(places));
 
-/** Five decimal places is about a metre. */
-export function toRow(place: OverturePlace): PlaceRow {
-  const food = toFood(place.categories);
+/**
+ * Five decimal places is about a metre. Values at the end are left out when there are none, and `null`
+ * in the middle.
+ */
+export function toRow(place: OverturePlace, links: Links = {}): PlaceRow {
+  const kind = toKind(place.categories);
+  const oldKind = oldKindOf[kind];
   const row: PlaceRow = [
     place.id,
     tidy(place.name),
-    toKind(place.categories),
+    oldKind ?? kind,
     toAddress(place),
     round(place.longitude, 5),
     round(place.latitude, 5),
     round(place.confidence, 2),
   ];
-  if (food) row[7] = food;
+  const extras = [toFood(place.categories), oldKind && kind, packLinks(links)] as const;
+  const last = extras.findLastIndex(Boolean);
+  for (const extra of extras.slice(0, last + 1)) (row as unknown[]).push(extra ?? null);
   return row;
 }
+
+/** The kind to count a row as, rather than the one older versions of the app see. */
+export const exactKind = (row: PlaceRow) => row[8] ?? row[2];

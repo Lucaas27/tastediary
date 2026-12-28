@@ -1,5 +1,6 @@
 import { foods, squaresAround } from "../../app/src/squares.ts";
 import type { Build, Version } from "./build.ts";
+import type { Links } from "./link-format.ts";
 import { kinds } from "./place.ts";
 import { towns, uk } from "./uk.ts";
 
@@ -51,6 +52,10 @@ export function problems({ about, rows, files }: Build, current?: Version, accep
     if (!counts[food]) found.push(`No places with the food "${food}".`);
   }
 
+  // Even without a version before it: a check of websites that went wrong must never empty them.
+  const links = Object.entries(about.links ?? {});
+  for (const [link, count] of links) if (count === 0) found.push(`No places with a ${link}.`);
+
   if (current && !acceptDrop) {
     if (about.places < current.places * 0.9) {
       found.push(`Places fell from ${current.places} to ${about.places}.`);
@@ -67,6 +72,12 @@ export function problems({ about, rows, files }: Build, current?: Version, accep
     for (const [food, before] of Object.entries(current.foods ?? {})) {
       const after = counts[food] ?? 0;
       if (after < before * 0.5) found.push(`The food "${food}" fell from ${before} to ${after}.`);
+    }
+    for (const [link, before] of Object.entries(current.links ?? {})) {
+      const after = about.links?.[link as keyof Links] ?? 0;
+      if (after < before * 0.8) {
+        found.push(`Places with a ${link} fell from ${before} to ${after}.`);
+      }
     }
   }
   return found;
