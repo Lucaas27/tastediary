@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, it, vi } from "vite-plus/test";
+import { exactKindOf } from "../src/exact-kind.ts";
 import { shownVisits } from "../src/public-lists.ts";
 import { isWaiting } from "../src/safety.ts";
 import { coverFor } from "../src/photo-checks.ts";
@@ -22,7 +23,14 @@ function dice(seed: number) {
 	};
 }
 const town = { latitude: 51.5, longitude: -0.12, km: 5 };
-const kinds = ["Coffee", "Bakery"];
+const kinds = [
+	{ kind: "Coffee" },
+	{ kind: "Bakery" },
+	{ kind: "Bakery", exactKind: "Bakery" },
+	{ kind: "Bakery", exactKind: "Sweets and desserts" },
+	// Changed by an older version of the app.
+	{ kind: "Coffee", exactKind: "Sweets and desserts" },
+];
 
 /** Puts rows in a table as they are, without the many requests that phones would send. */
 async function insert(
@@ -94,7 +102,7 @@ async function makeUp(eve: Person, seed: number) {
 							place: {
 								name: chance(0.9) ? `Place ${place}` : undefined,
 								overtureId: chance(0.7) ? `o${place}` : undefined,
-								kind: oneOf(kinds),
+								...oneOf(kinds),
 								position: {
 									latitude: town.latitude + (chance(0.9) ? 0.01 : 0.2),
 									longitude: town.longitude + (chance(0.9) ? 0.01 : 0.2),
@@ -198,6 +206,7 @@ type Seen = {
 	month: string;
 	place: string | null;
 	kind: string;
+	exact_kind: string | null;
 	latitude: number;
 	longitude: number;
 	photo: string | null;
@@ -214,6 +223,7 @@ const seenBy = async (eve: Person) =>
 				strftime('%Y-%m', entry.added_at, 'unixepoch') AS month,
 				coalesce(diary.body ->> '$.place.overtureId', lower(trim(diary.body ->> '$.place.name'))) AS place,
 				diary.body ->> '$.place.kind' AS kind,
+				diary.body ->> '$.place.exactKind' AS exact_kind,
 				diary.body ->> '$.place.position.latitude' AS latitude,
 				diary.body ->> '$.place.position.longitude' AS longitude,
 				iif(${isWaiting("entry.person_id", "entry.entry_id")}, NULL, ${coverFor("?1")}) AS photo
@@ -251,7 +261,8 @@ async function outsidersIn(eve: Person) {
 }
 
 /** What a search or, with `whose`, a profile should answer. */
-async function expected(eve: Person, { kind, whose }: { kind?: string; whose?: string }) {
+type Asked = { kind?: string; exactKind?: string; whose?: string };
+async function expected(eve: Person, { kind, exactKind, whose }: Asked) {
 	const all = await seenBy(eve);
 	const theirs = new Set(
 		(
@@ -268,7 +279,10 @@ async function expected(eve: Person, { kind, whose }: { kind?: string; whose?: s
 			? theirs.has(visit.list_id)
 			: Math.abs(visit.latitude - town.latitude) < 0.04 &&
 				Math.abs(visit.longitude - town.longitude) < 0.07 &&
-				(!kind || visit.kind === kind),
+				(!kind || visit.kind === kind) &&
+				(!exactKind ||
+					(exactKindOf({ kind: visit.kind, exactKind: visit.exact_kind }) ?? visit.kind) ===
+						exactKind),
 	);
 	const reactions = await outsidersIn(eve);
 	const popular = new Set(
@@ -349,11 +363,16 @@ it("finds the same lists, in the same order and with the same photos, as the rul
 	const seen = { lists: 0, photos: 0, full: 0 };
 	for (let seed = 1; seed <= 12; seed += 1) {
 		const people = await makeUp(eve, seed);
-		for (const kind of [undefined, "Bakery"]) {
+		for (const asked of [
+			{},
+			{ kind: "Bakery" },
+			{ kind: "Bakery", exactKind: "Bakery" },
+			{ kind: "Bakery", exactKind: "Sweets and desserts" },
+		]) {
 			const answer = await answerOf(
-				await eve.call("POST", "/public/lists/search", { ...town, kind }),
+				await eve.call("POST", "/public/lists/search", { ...town, ...asked }),
 			);
-			expect({ seed, kind, ...answer }).toEqual({ seed, kind, ...(await expected(eve, { kind })) });
+			expect({ seed, asked, ...answer }).toEqual({ seed, asked, ...(await expected(eve, asked)) });
 			seen.lists += answer.lists.length;
 			seen.photos += answer.lists.filter(({ photos }) => photos.length > 0).length;
 			seen.full += answer.more ? 1 : 0;
@@ -472,6 +491,8 @@ it("reads rows in step with the visits it finds, not with the lists times the vi
 	expect(twice).toBeLessThan(some * 2.1);
 	// It was about 21 for each visit when this was written, and 180 before.
 	expect(twice / (150 * each)).toBeLessThan(30);
+	const exact = { ...area, kind: "Coffee", exactKind: "Coffee" };
+	expect(await readBy(eve, "POST", "/public/lists/search", exact)).toBe(twice);
 	const scores = await readBy(eve, "POST", "/public/places/scores", area);
 	expect(twice).toBeLessThan(scores * 2);
 });

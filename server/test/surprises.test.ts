@@ -385,6 +385,23 @@ it("keeps only what it knows of a plan", async () => {
 	expect(kept?.place).toEqual(place);
 });
 
+it("keeps the exact kind of the place, and gives it to the guest only at dinner time", async () => {
+	const sam = await someone("Sam");
+	const drinks = { ...place, kind: "Coffee", exactKind: "Drinks" };
+	const { code } = await plan(sam, { place: drinks });
+	expect((await mine(sam))[0]?.place).toEqual(drinks);
+	expect(JSON.stringify(await see(code))).not.toMatch(/Coffee|Drinks/);
+	at("2027-02-13T19:30:00Z");
+	expect((await see(code)).place).toEqual(drinks);
+
+	at("2027-02-10T12:00:00Z");
+	for (const exactKind of [7, "Sweets and desserts", "x".repeat(500)]) {
+		const other = await plan(sam, { place: { ...drinks, exactKind } });
+		const kept = (await mine(sam)).find(({ id }) => id === other.id);
+		expect(kept?.place).toEqual({ ...place, kind: "Coffee" });
+	}
+});
+
 const count = () => env.DB.prepare("SELECT count(*) AS n FROM surprises").first<number>("n");
 const daily = () =>
 	app.scheduled(

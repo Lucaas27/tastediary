@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { exactKindOf } from "./exact-kind.ts";
 import { hashOf, newKey } from "./keys.ts";
 import { notTooMuch, notTooOften } from "./not-too-often.ts";
 import { isSuspended } from "./safety.ts";
@@ -28,6 +29,7 @@ type Place = {
 	name: string;
 	address?: string;
 	kind?: string;
+	exactKind?: string;
 	overtureId?: string;
 	position?: Position;
 };
@@ -288,6 +290,7 @@ type Sent = {
 	name?: unknown;
 	address?: unknown;
 	kind?: unknown;
+	exactKind?: unknown;
 	overtureId?: unknown;
 	position?: unknown;
 	longitude?: unknown;
@@ -357,6 +360,10 @@ function placeFrom(sent: unknown): Place | undefined {
 			}
 			place[field] = words;
 		}
+	}
+	const exactKind = exactKindOf({ kind: place.kind, exactKind: fields.exactKind });
+	if (exactKind !== undefined) {
+		place.exactKind = exactKind;
 	}
 	if (fields.position !== undefined) {
 		place.position = positionFrom(fields.position);

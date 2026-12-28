@@ -2,6 +2,7 @@ import { written } from "./account-code.ts";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { shownKind } from "./exact-kind.ts";
 import { hashOf } from "./keys.ts";
 import {
 	allTalk,
@@ -176,24 +177,25 @@ const smallBody = bodyLimit({ maxSize: 1024 });
 
 /**
  * Public lists with places around a town, by their `worth`. The phone names the kinds, so a kind that
- * nobody uses finds nothing.
+ * nobody uses finds nothing. Older versions of the app name only the `kind`, and get all that they show as one.
  */
 const findLists = async (c: Context<SignedIn>) => {
 	const asked = await askedFrom(c);
 	const near = nearFrom(asked);
-	const kind = asked.kind ?? null;
-	if (!near || (kind?.length ?? 0) > longestKind) {
+	const { kind = null, exactKind = null } = asked;
+	if (!near || [kind, exactKind].some((one) => (one?.length ?? 0) > longestKind)) {
 		return c.json({ error: "invalid_search" }, 400);
 	}
 	const { results } = await c.env.DB.prepare(
 		foundLists(
 			`AND diary.body ->> '$.place.position.latitude' BETWEEN ?2 AND ?3
 			AND diary.body ->> '$.place.position.longitude' BETWEEN ?4 AND ?5
-			AND (?6 IS NULL OR diary.body ->> '$.place.kind' = ?6)`,
+			AND (?6 IS NULL OR diary.body ->> '$.place.kind' = ?6)
+			AND (?7 IS NULL OR ${shownKind} = ?7)`,
 			{ ofOne: mostOfOne, first: worth },
 		),
 	)
-		.bind(c.get("personId"), near.south, near.north, near.west, near.east, kind)
+		.bind(c.get("personId"), near.south, near.north, near.west, near.east, kind, exactKind)
 		.all<FoundRow>();
 	return c.json(foundFrom(results));
 };

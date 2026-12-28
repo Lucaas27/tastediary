@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { itsExactKind } from "./exact-kind.ts";
 import { mayOpen } from "./lists.ts";
 import { notTooMuch } from "./not-too-often.ts";
 import { areApart, sharesWith } from "./safety.ts";
@@ -26,10 +27,12 @@ const maySeeTopThree = `(people.id <> ?1 AND people.top_three = 1 AND NOT ${areA
 
 /**
  * Only real places, because one added by hand could be somebody's home, and none with a hidden score. It
- * never says when they went or how often. The newest visit has the newest name and address.
+ * never says when they went or how often. The newest visit has the newest name and address. `json_patch`
+ * leaves `exactKind` out when there is none.
  */
-const bestPlaces = `SELECT (SELECT json_object('overtureId', best.place, 'score', best.score, 'name', ${placeIs("name")},
-		'kind', ${placeIs("kind")}, 'address', ${placeIs("address")}) FROM diary
+const bestPlaces = `SELECT (SELECT json_patch(json_object('overtureId', best.place, 'score', best.score, 'name', ${placeIs("name")},
+		'kind', ${placeIs("kind")}, 'address', ${placeIs("address")}),
+		json_object('exactKind', ${itsExactKind})) FROM diary
 		WHERE diary.person_id = ?2 AND diary.kind = 'visit' AND ${placeIs("overtureId")} = best.place
 		ORDER BY changed_at DESC, id LIMIT 1) AS place
 	FROM people CROSS JOIN (

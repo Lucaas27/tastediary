@@ -184,7 +184,7 @@ The server keeps lists and who is in them. The app shows them to people with an 
 3. Someone who already shares a list can be asked into another without a link, and says yes or no.
 
 4. Each visit or place to try names the lists it is in, inside its own row. The app offers them as ticks in `app/src/ui/list-ticks.tsx`. When the server keeps a change, it files it in those lists, if the person is in them.
-5. The others get only the place, day, score, dishes and photos. `forOthers` in `server/src/list-entries.ts` names what is shared, so anything new stays private.
+5. The others get only the place, day, score, dishes and photos. `forOthers` in `server/src/list-entries.ts` names what is shared, so anything new stays private. An older version of the app can't read a place whose `kind` it doesn't know, so `kind` keeps the first five kinds and `exactKind` beside it says the newer ones. `server/src/exact-kind.ts` knows which belongs with which. The server leaves out any other, for example after an older version changed the `kind`.
 6. When someone leaves, their visits leave the list with them. The owner can also take out a single visit, and then it stays out for good.
 
 7. Comments and reactions belong to one visit in one list. They go when the visit leaves the list, or when whoever wrote them does.
