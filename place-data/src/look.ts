@@ -23,7 +23,7 @@ export type Web = {
 export const realWeb: Web = { get: getOnce, gap: 1000 };
 
 /** Answers of sites that work, but turn down programs. */
-const refusals = new Set([401, 403, 405, 406, 418, 429, 451, 999]);
+const refusals = new Set([202, 401, 403, 405, 406, 418, 429, 451, 999]);
 const mostRedirects = 5;
 const longestGap = 30;
 
@@ -127,6 +127,8 @@ export function looker(web: Web) {
     for (const address of menuLinks(readPage(html, url), url)) {
       const opened = await open(address).catch(() => undefined);
       if (!opened || opened.answer.status !== 200) continue;
+      const type = String(opened.answer.headers["content-type"] ?? "text/html");
+      if (!/^\s*(text\/html|application\/(xhtml|pdf)|image\/)/i.test(type)) continue;
       // Sites often send an old link to their front page.
       if (isFrontPage(opened.url) || opened.url === url) continue;
       return address;
@@ -141,7 +143,7 @@ export function looker(web: Web) {
       const { status, headers, body } = opened.answer;
       if (refusals.has(status) || headers["cf-mitigated"]) return { url, found: "refused" };
       if (status !== 200) return { url, found: "failed", why: String(status) };
-      const menu = await menuOf(body, opened.url);
+      const menu = isSameName(url, opened.url) ? await menuOf(body, opened.url) : undefined;
       const to = samePage(url, opened.url) ? opened.url : undefined;
       return { url, found: "works", ...(to && to !== url && { to }), ...(menu && { menu }) };
     } catch (error) {
@@ -164,3 +166,18 @@ export function samePage(a: string, b: string) {
     other.protocol === "https:"
   );
 }
+
+/**
+ * Whether a site moved from "example.co.uk" to "example.com" at most. A place that has closed often sends
+ * people to another one, whose menu isn't its own.
+ */
+function isSameName(a: string, b: string) {
+  const [one, other] = [siteOf(a), siteOf(b)];
+  return (
+    one === other ||
+    other.endsWith(`.${one}`) ||
+    one.endsWith(`.${other}`) ||
+    named(one) === named(other)
+  );
+}
+const named = (site: string) => site.split(".")[0];

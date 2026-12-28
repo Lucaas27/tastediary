@@ -1,8 +1,9 @@
 import { Resolver } from "node:dns/promises";
 import { request as plainRequest } from "node:http";
-import { request as secureRequest } from "node:https";
+import { Agent as SecureAgent, request as secureRequest } from "node:https";
 import { BlockList } from "node:net";
 import type { Readable } from "node:stream";
+import { createSecureContext } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { webAddress } from "./links.ts";
 
@@ -44,8 +45,11 @@ for (const [network, bits] of [
 
 export const isPublic = (address: string) => !notPublic.check(address);
 
-/** Why there is no page. `gone` is only for a name that no longer exists. */
-export type Trouble = "gone" | "failed" | "unsafe";
+/** Why there is no page. `gone` is only for a name that no longer exists, `refused` for one that works. */
+export type Trouble = "gone" | "failed" | "unsafe" | "refused";
+
+/** A certificate with a part missing, which a phone looks up by itself. */
+const phonesCope = /^UNABLE_TO_(VERIFY_LEAF_SIGNATURE|GET_ISSUER_CERT(_LOCALLY)?)$/;
 
 export class NoPage extends Error {
   trouble: Trouble;
@@ -58,6 +62,9 @@ export class NoPage extends Error {
 const resolver = new Resolver({ timeout: 4 * seconds, tries: 3 });
 
 export type Lookup = (host: string) => Promise<string[]>;
+
+/** One set of trusted certificates for all: reading them again for each site took most of the time. */
+const secureAgent = new SecureAgent({ keepAlive: false, secureContext: createSecureContext() });
 
 /** Asks for IPv4 only: GitHub's machines have nothing else. */
 export const lookUp: Lookup = (host) => resolver.resolve4(host);
@@ -88,11 +95,12 @@ export type Answer = {
 export function getOnce(url: string, address: string): Promise<Answer> {
   return new Promise((resolve, reject) => {
     const fail = (why: string) => reject(new NoPage("failed", why));
-    const send = url.startsWith("https:") ? secureRequest : plainRequest;
+    const isSecure = url.startsWith("https:");
+    const send = isSecure ? secureRequest : plainRequest;
     const asked = send(
       url,
       {
-        agent: false,
+        agent: isSecure && secureAgent,
         family: 4,
         lookup: (_host, options, done) => {
           if (options.all) done(null, [{ address, family: 4 }]);
@@ -146,7 +154,8 @@ export function getOnce(url: string, address: string): Promise<Answer> {
     });
     asked.on("error", (error: NodeJS.ErrnoException) => {
       clearTimeout(limit);
-      fail(error.code ?? "no connection");
+      const why = error.code ?? "no connection";
+      reject(new NoPage(phonesCope.test(why) ? "refused" : "failed", why));
     });
     asked.end();
   });

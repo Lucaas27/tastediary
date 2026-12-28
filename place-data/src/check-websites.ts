@@ -74,11 +74,12 @@ const exists = (host: string) =>
   );
 const byMachine = new Map<string, string[]>();
 await each([...bySite], 100, async ([site, urls]) => {
+  let machine: string | undefined;
   for (const [host, those] of Map.groupBy(urls, hostOf)) {
     try {
       const address = await addressOf(host);
-      const sites = byMachine.get(address) ?? [];
-      if (!sites.includes(site)) byMachine.set(address, [...sites, site]);
+      // One lane for each site, also when "www." is on another machine, or it would be opened twice.
+      machine ??= address;
     } catch (error) {
       if (!(error instanceof NoPage)) throw error;
       // "www.example.com" can be missing by mistake while "example.com" is still there.
@@ -90,6 +91,10 @@ await each([...bySite], 100, async ([site, urls]) => {
       bySite.set(site, left);
     }
   }
+  if (!machine) return;
+  const others = byMachine.get(machine);
+  if (others) others.push(site);
+  else byMachine.set(machine, [site]);
 });
 console.log(`Looked up every name in ${since(started)}`, counts);
 

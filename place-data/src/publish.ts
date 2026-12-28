@@ -79,7 +79,7 @@ async function main() {
     largestKilobytes: Math.round(sizes.reduce((most, size) => Math.max(most, size), 0) / 1024),
   });
 
-  const found = problems(built, current, options["accept-drop"]);
+  const found = problems(built, current, options["accept-drop"], memory !== undefined);
   if (found.length > 0) throw new Error(`Not published:\n- ${found.join("\n- ")}`);
 
   if (bucket) {

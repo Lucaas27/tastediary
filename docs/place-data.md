@@ -3,24 +3,92 @@
 ## How it reaches the phone
 
 1. `.github/workflows/places.yml` runs on the 28th of each month, after Overture's monthly release, or by hand from the Actions tab.
-2. `place-data/` reads the UK's food and drink places and writes one compressed file per map square. The squares are standard web map tiles at zoom 13, about 3 km across.
-3. It stops, changing nothing, if the result looks wrong: too few places, places outside the UK, an empty town, kind or food, files too big, or a sudden drop. GitHub then opens an issue for Lucas, which closes itself after a run that works.
-4. It uploads everything as a new version, named by date and time, and reads the list back to check that every file arrived.
-5. Last, it switches `current.json` to the new version. Older versions stay in the bucket, about 20 MB each.
-6. The phone asks the server which version is current at most once a day, then downloads the squares around you. It does the same for the part of the map you look at. It never asks for a square it has, or for one already on its way. `app/src/uk-places.ts` keeps and searches them. A new version therefore reaches a phone within about a day: the server's answer may be kept for an hour, and the phone asks again after 24.
+2. A first job opens every website and looks for its menu, without any key. See [Links](#links). A second one does the rest.
+3. `place-data/` reads the UK's food and drink places and writes one compressed file per map square. The squares are standard web map tiles at zoom 13, about 3 km across.
+4. It stops, changing nothing, if the result looks wrong: too few places, places outside the UK, an empty town, kind, food or kind of link, files too big, or a sudden drop. GitHub then opens an issue for Lucas, which closes itself after a run that works.
+5. It uploads everything as a new version, named by date and time, and reads the list back to check that every file arrived.
+6. Last, it switches `current.json` to the new version. Older versions stay in the bucket, about 28 MB each.
+7. The phone asks the server which version is current at most once a day, then downloads the squares around you. It does the same for the part of the map you look at. It never asks for a square it has, or for one already on its way. `app/src/uk-places.ts` keeps and searches them. A new version therefore reaches a phone within about a day: the server's answer may be kept for an hour, and the phone asks again after 24.
 
 To run it from a computer, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, then use `npm run publish-places` in `place-data/`:
 
 | Option | Use it to |
 |---|---|
-| `--dry-run` | Build and check only. The files go to `place-data/out`, and no key is needed. |
+| `--dry-run` | Build and check only, and compare with the live version. The files go to `place-data/out`, and no key is needed. |
+| `--websites looks.ndjson` | Use what `npm run check-websites` wrote there. Without it, the links stay as they were last time. In a dry run without it, every website is in, dead ones too. |
 | `--again` | Publish an Overture release that is already live, after changing how files are built. |
 | `--accept-drop` | Publish although there are far fewer places than before, once you know why. |
 | `--use 2026-12-23-1015` | Go back to an older version. Phones follow within about a day. |
 
+## Kinds of place
+
+`toKind` in `place-data/src/place.ts` gives each place one of seven kinds. Versions of the app from before 2027 know only five, and show any other as "Restaurant". So the third value of a row keeps an old kind, and the ninth says the exact one when they differ:
+
+| Third value | Ninth value | UK places |
+|---|---|---|
+| Bakery | Sweets and desserts | 10,991 |
+| Coffee | Drinks | 2,172 |
+
+`oldKindOf` in `place.ts` holds the pairs. The app will have the same ones, and a test should then compare them.
+
+Overture files some takeaways and cake shops outside food and drink. `place-data/src/also-food.ts` adds some of these, by their narrowest category, and leaves out what we have already within 100 metres under the same name. Counts are from the release of 16 December 2026. On 28 December we read 200 random names of each of the first three:
+
+| Overture's category | In Overture | We add | What we saw |
+|---|---|---|---|
+| `pizza_delivery_service` | 679 | 662 | All looked like places that sell pizza. |
+| `food_delivery_service` | 3,418 | 675 | Nearly half are Evri parcel shops, and about a quarter of the rest sell milk, vegetable boxes or diet meals. So a name must say what it cooks, such as "tandoori". Of 200 of those, about 6 were junk. |
+| `patisserie_cake_shop` | 780 | 125 | Too many look like people who bake at home, and a pin could show where they live. So only chains that are shops are in, such as Cake Box and Cooplands. |
+| `custom_cakes_shop` | 2,190 | 0 | Left out for the same reason. |
+
+Takeaways whose names say nothing about food, and cake shops that aren't chains, are therefore still missing. People can add them by hand.
+
+## Links
+
+A row's tenth value holds up to four links, as `PackedLinks` in `app/src/squares.ts` describes: a website, a menu, a phone number, and one social link, Instagram before Facebook. Missing values at the end of a row are left out, and those in the middle are `null`. Older versions of the app ignore all of it.
+
+- **Only ordinary addresses:** `https` or `http`, with a real name, no password and no unusual port, and at most 300 characters. What only says where a click came from, such as `utm_source`, is cut off.
+- **Phone numbers** are British or Irish. Numbers that start with 09 or 070 are left out, because they can cost pounds a minute.
+- A website that is really a Facebook or Instagram page counts as the social link.
+
+### The monthly check
+
+`npm run check-websites` opens each website once, even if a whole chain shares it, and writes one line about each. `place-data/src/websites.ts` decides what that means:
+
+| What it finds | What happens |
+|---|---|
+| A page | Shown, with its menu if there is one |
+| Its name no longer exists, or leads to a private address | Gone at once |
+| An error or no answer, twice in one run | Stays, until it also fails on another day |
+| It turns programs down, or its `robots.txt` says no | Stays, with the last menu we knew |
+| No time to open it | Stays as it was. A new one is shown, because its name exists |
+
+- If more than 45% fail, the check itself is broken. The places then go out with the last good links, and the job fails, so that an issue opens. On the first run there are no links to keep, so nothing is published.
+- It has at most 200 sites open at once, one page at a time on each. From one machine it opens 2 at once, or up to 8 where hundreds of sites share it, as at Wix.
+- `menuLinks` in `place-data/src/menu-link.ts` picks the menu. It leaves out drinks, children's and Christmas menus, bookings, buttons, and other sites unless the link is a PDF called a menu. It opens the menu once to see that it is there. If the website now leads to another name, it saves no menu, because that is often another business.
+- It stops after 180 minutes. It opens websites in a random order, so a run that ends early leaves out different ones each month.
+
+### The trial
+
+On 28 December 2026, from one Mac, with 30 sites open at once:
+
+| | Boston | Manchester |
+|---|---|---|
+| Places | 411 | 10,466 |
+| Different websites | 219 | 5,445 |
+| Work | 132 (60%) | 3,201 (59%) |
+| Turn programs down | 25 (11%) | 613 (11%) |
+| Failed, twice in the run | 29 (13%) | 745 (14%) |
+| Name no longer exists | 33 (15%) | 886 (16%) |
+| Menus found | 51 | 1,248 |
+| Places with a menu | 58 (14%) | 1,687 (16%) |
+| Time | 1.9 minutes | 16.4 minutes |
+
+- **Menus:** of 50 random ones, 47 were right (94%), with the rules nearly as they are now. The other three were a zip file, which is now left out, an empty page and a placeholder. We judged them by their title and words, not by eye. The counts in the table are from slightly looser rules.
+- **All of the UK:** about 199,000 websites. At 200 at once that should take about an hour and a half. It hasn't been tried.
+
 ## Kinds of food
 
-Each place has one of the app's five kinds. When Overture knows more, it also has a kind of food, such as Indian or sushi. `foods` in `app/src/squares.ts` lists them, and `foodOf` in `place-data/src/place.ts` says which of Overture's categories lead to each. The food is the last value of a place's row, left out when there is none, so older versions of the app ignore it.
+When Overture knows more, it also has a kind of food, such as Indian or sushi. `foods` in `app/src/squares.ts` lists them, and `foodOf` in `place-data/src/place.ts` says which of Overture's categories lead to each. The food is the eighth value of a place's row.
 
 In the 16 December 2026 release, 124,935 of 389,944 places (32%) have one:
 
@@ -114,6 +182,14 @@ Overture counts use places it doesn't mark as permanently closed, with a confide
 | All places | 19.7 MB | 20.3 MB | +2.6% |
 | Largest square | 248 KB | 254 KB | +2.2% |
 | Central Manchester with its neighbours | 213 KB | 218 KB | +2.4% |
+
+- Measured again on 28 December 2026 with the same release, before and after adding exact kinds, the missing takeaways and links. The links outside Boston and Manchester are an estimate from what the trial found there:
+
+| Compressed size | Before | With kinds and places | With links too | Change |
+|---|---|---|---|---|
+| All places | 20.3 MB | 20.4 MB | 28.3 MB | +39% |
+| Largest square | 254 KB | 254 KB | 364 KB | +43% |
+| Central Manchester with its neighbours | 219 KB | 220 KB | 308 KB | +41% |
 
 ## Limits of the test
 

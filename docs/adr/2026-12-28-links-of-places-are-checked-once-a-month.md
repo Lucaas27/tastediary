@@ -1,0 +1,31 @@
+# Links of places are checked once a month, away from any key
+
+## Decision
+
+- A place's row in the place files can hold a website, a menu, a phone number and one social link: Instagram before Facebook. They come tenth and last, after the exact kind. `PackedLinks` in `app/src/squares.ts` says what each value means, and `place-data/src/link-format.ts` writes and reads them.
+- **A website goes in only once somebody looked at it.** The monthly job opens each one, and looks for a link to a menu on that page. It keeps the link, never the menu.
+- **A website goes when its name no longer exists, or after it fails on two different days.** One that only turns programs down stays.
+- What we know about each website is in `websites.json` in the `places` bucket, beside the versions. Only the job can read it.
+- **The check is a job of its own, on a machine that never gets a key.** The next job reads what it found as if a stranger wrote it, and downloads it outside the folder with our code.
+- If the check fails or runs out of time, the places still go out with the last good links.
+- The check is polite: it follows `robots.txt`, opens one page at a time on each site, with a second between them, and says that it is a program. It doesn't say whose.
+
+## Why
+
+About a quarter of the websites in Overture are dead, and most of those have a name that nobody owns any more. A button that leads nowhere, or to whoever bought the name, is worse than none.
+
+Anyone can put a website in Overture's sources, so the check opens pages that strangers chose. A page could try to reach a private address, never end, or attack the program that reads it. The check refuses private addresses, after redirects too, and stops at 1 MB and 20 seconds. If something still got through, it would find no key and could at most lie about links, which must still be ordinary web addresses.
+
+## What it can't do
+
+- A place that closed and whose name was sold to someone else still has a website that works. We only leave out its menu when the address now leads to another name.
+- Menus that a site shows without a link, or only with a program in the page, aren't found.
+- The check runs from GitHub's machines in other countries. A website that only answers in the UK looks dead, and goes after two months.
+
+## Rejected
+
+- **Checking on the phone when someone opens a place.** It would tell each website that someone looked at the place.
+- **Checking on our server.** It has a daily limit that people need, and would keep a record of what someone looked at.
+- **The check and the upload in one job, with the key only in the last step.** A page that broke out of the first step could wait for the second.
+- **Showing the menu itself.** It belongs to the place, and goes out of date.
+- **Showing every website that we haven't looked at.** A quarter would be dead.

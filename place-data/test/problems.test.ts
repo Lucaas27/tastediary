@@ -125,3 +125,10 @@ test("notices one kind of link falling, but not from a version without any", () 
   assert.deepEqual(problems(good, before, true), []);
   assert.deepEqual(problems(good, older), []);
 });
+
+test("asks for no menus in a dry run whose websites nobody checked", () => {
+  const { menu: _, ...others } = allLinks;
+  const built = build(wholeUk, "r", () => others);
+  assert.deepEqual(problems(built), ["No places with a menu."]);
+  assert.deepEqual(problems(built, good.about, false, false), []);
+});

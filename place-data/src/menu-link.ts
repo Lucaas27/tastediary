@@ -11,7 +11,7 @@ const never =
 
 /** A menu for something else than an ordinary meal. Worse than no link at all. */
 const other =
-  /\b(drinks?|wines?|cocktails?|beers?|ales?|gins?|whisk(e?)y|spirits|bar|coffees?|teas?|kids?|child(ren)?s?|little|junior|dogs?|christmas|xmas|festive|boxing|new years?|nye|valentines?|mothers?|fathers?|easter|halloween|burns|party|parties|group|buffet|catering|corporate|event|events|platters?|gluten|gf|coeliac|nut|dairy|hog|bbq hire|afternoon|high|cream|room service|download our app)\b/;
+  /\b(drinks?|wines?|cocktails?|beers?|ales?|gins?|whisk(e?)y|spirits|bar|coffees?|teas?|kids?|child(ren)?s?|little|junior|dogs?|christmas|xmas|festive|boxing|new years?|nye|valentines?|mothers?|fathers?|easter|halloween|burns|party|parties|group|buffet|catering|corporate|event|events|platters?|gluten|gf|coeliac|nut|dairy|hog|bbq hire|afternoon|high|cream|room service|kiosk|download our app)\b/;
 
 /** Part of what a place serves. Shown when there is nothing better. */
 const part =

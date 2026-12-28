@@ -7,8 +7,16 @@ import { towns, uk } from "./uk.ts";
 const megabyte = 1024 * 1024;
 const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0);
 
-/** Everything that makes a build unsafe to publish. Empty means it can go out. */
-export function problems({ about, rows, files }: Build, current?: Version, acceptDrop = false) {
+/**
+ * Everything that makes a build unsafe to publish. Empty means it can go out. In a dry run whose websites
+ * nobody checked, `isChecked` is false: then nobody has looked for menus either.
+ */
+export function problems(
+  { about, rows, files }: Build,
+  current?: Version,
+  acceptDrop = false,
+  isChecked = true,
+) {
   const found: string[] = [];
   const all = [...rows.values()].flat();
 
@@ -53,7 +61,7 @@ export function problems({ about, rows, files }: Build, current?: Version, accep
   }
 
   // Even without a version before it: a check of websites that went wrong must never empty them.
-  const links = Object.entries(about.links ?? {});
+  const links = Object.entries(about.links ?? {}).filter(([link]) => isChecked || link !== "menu");
   for (const [link, count] of links) if (count === 0) found.push(`No places with a ${link}.`);
   const websites = about.links?.website ?? 0;
   if (websites > 0 && websites < about.places * 0.3) {
@@ -77,8 +85,8 @@ export function problems({ about, rows, files }: Build, current?: Version, accep
       const after = counts[food] ?? 0;
       if (after < before * 0.5) found.push(`The food "${food}" fell from ${before} to ${after}.`);
     }
-    for (const [link, before] of Object.entries(current.links ?? {})) {
-      const after = about.links?.[link as keyof Links] ?? 0;
+    for (const [link, after] of links) {
+      const before = current.links?.[link as keyof Links] ?? 0;
       if (after < before * 0.8) {
         found.push(`Places with a ${link} fell from ${before} to ${after}.`);
       }

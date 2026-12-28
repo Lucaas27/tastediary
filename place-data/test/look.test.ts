@@ -45,6 +45,27 @@ test("finds a website that works, its https address and its menu", async () => {
   });
 });
 
+test("leaves out the menu of another business that took over the address", async () => {
+  const { lookAt } = web({
+    "https://old-name.example/": to("https://new-name.example/"),
+    "https://new-name.example/": `<a href="/menu">Menu</a>`,
+    "https://new-name.example/menu": "Soup £5",
+    "https://moved.co.uk/": to("https://www.moved.com/"),
+    "https://www.moved.com/": `<a href="/menu">Menu</a>`,
+    "https://www.moved.com/menu": "Soup £5",
+  });
+  assert.equal((await lookAt("https://old-name.example/")).menu, undefined);
+  assert.equal((await lookAt("https://moved.co.uk/")).menu, "https://www.moved.com/menu");
+});
+
+test("leaves out a menu that a phone can't show", async () => {
+  const { lookAt } = web({
+    "https://example.com/": `<a href="/menu.zip">Menu</a>`,
+    "https://example.com/menu.zip": { headers: { "content-type": "application/zip" } },
+  });
+  assert.equal((await lookAt("https://example.com/")).menu, undefined);
+});
+
 test("doesn't take another site's address, and leaves out a menu that is gone", async () => {
   const { lookAt } = web({
     "https://example.com/": to("https://example.org/"),
@@ -77,11 +98,13 @@ test("tells a site that turns programs down from one that is broken", async () =
   const { lookAt } = web({
     "https://example.com/": { status: 403 },
     "https://example.org/": { status: 503, headers: { "cf-mitigated": "challenge" } },
+    "https://example.gov/": { status: 202 },
     "https://example.net/": { status: 500 },
     "https://example.edu/": to("https://example.edu/"),
   });
   assert.equal((await lookAt("https://example.com/")).found, "refused");
   assert.equal((await lookAt("https://example.org/")).found, "refused");
+  assert.equal((await lookAt("https://example.gov/")).found, "refused");
   assert.equal((await lookAt("https://example.net/")).found, "failed");
   assert.equal((await lookAt("https://example.edu/")).found, "failed");
 });
