@@ -3,7 +3,7 @@ import { AppState, Linking, StyleSheet, Switch, View } from "react-native";
 import { useProfile } from "../account";
 import {
   type Allowed,
-  askToNotify,
+  askNow,
   quietly,
   readAllowed,
   readWanted,
@@ -13,6 +13,8 @@ import {
   type Wanted,
 } from "../notices";
 import { useInvited } from "../invitations";
+import { isReminderOn, readWhen, whenName } from "../reminder";
+import { changeWhen, turnReminder } from "../reminder-alerts";
 import { areAlertsOn, turnAlerts } from "../surprise-alerts";
 import { useIsSurpriseOn, usePlanned } from "../surprises";
 import { useTheme } from "../theme";
@@ -20,6 +22,7 @@ import { Button } from "../ui/button";
 import { ListsNeedAccount } from "../ui/lists-need-account";
 import { SettingsGroup, SettingsPage } from "../ui/settings-page";
 import { Text } from "../ui/text";
+import { ValueRow, WhenSheet } from "../ui/when-sheet";
 import { useWork } from "../ui/work";
 
 const kinds: { kind: keyof Wanted; label: string; about: string }[] = [
@@ -35,6 +38,7 @@ export default function NotificationsScreen() {
   const me = useProfile()?.id;
   const { busy, problem, run } = useWork();
   const [wanted, setWanted] = useState(readWanted);
+  const [isReminded, setIsReminded] = useState(isReminderOn);
   /** Undefined until the iPhone says. */
   const [allowed, setAllowed] = useState<Allowed>();
 
@@ -72,20 +76,38 @@ export default function NotificationsScreen() {
   const allow = () =>
     run(async () => {
       try {
-        await askToNotify();
+        await askNow();
       } finally {
         setAllowed(await readAllowed());
       }
     });
+  const remind = (on: boolean) => {
+    setIsReminded(on);
+    void turnReminder(on)
+      .then(async () => setAllowed(await readAllowed()))
+      .catch(quietly);
+  };
   // Not while the iPhone is still asking.
-  const isWaiting = !busy && Object.values(wanted).includes(true);
+  const isWaiting =
+    !busy && (isReminded || (me !== undefined && Object.values(wanted).includes(true)));
   const isOff = isWaiting && allowed === "no";
+  const permission = isOff ? (
+    <AreOff />
+  ) : isWaiting && allowed === "not asked" ? (
+    <Card
+      words="Your iPhone hasn’t asked you about notifications yet. None arrive until you say yes."
+      action="Allow notifications"
+      onPress={allow}
+    />
+  ) : null;
 
   if (!me) {
     return (
       <SettingsPage title="Notifications" backTo="/settings">
         <ListsNeedAccount />
-        <SurpriseAlerts isSaid={false} />
+        {permission}
+        <WeeklyReminder on={isReminded} onChange={remind} />
+        <SurpriseAlerts isSaid={isOff} />
       </SettingsPage>
     );
   }
@@ -96,14 +118,7 @@ export default function NotificationsScreen() {
           {problem}
         </Text>
       ) : null}
-      {isOff ? <AreOff /> : null}
-      {isWaiting && allowed === "not asked" ? (
-        <Card
-          words="Your iPhone hasn’t asked you about notifications yet. None arrive until you say yes."
-          action="Allow notifications"
-          onPress={allow}
-        />
-      ) : null}
+      {permission}
       <SettingsGroup>
         {kinds.map(({ kind, label, about }) => (
           <Choice
@@ -116,6 +131,7 @@ export default function NotificationsScreen() {
           />
         ))}
       </SettingsGroup>
+      <WeeklyReminder on={isReminded} onChange={remind} />
       <SurpriseAlerts isSaid={isOff} />
       <Text size={15} colour={colours.muted} style={{ lineHeight: 21 }}>
         Nothing else, and never adverts. They name the person and the list, not what was said. For a
@@ -187,6 +203,37 @@ function Choice({
         style={{ alignSelf: "center" }}
       />
     </View>
+  );
+}
+
+/** This phone sets it for itself, so it needs no account. */
+function WeeklyReminder({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const [when, setWhen] = useState(readWhen);
+  const [isChoosing, setIsChoosing] = useState(false);
+  return (
+    <>
+      <SettingsGroup>
+        <Choice
+          label="Weekly reminder"
+          about="Only in a week when you logged nothing"
+          on={on}
+          onChange={onChange}
+        />
+        {on ? (
+          <ValueRow label="When" value={whenName(when)} onPress={() => setIsChoosing(true)} />
+        ) : null}
+      </SettingsGroup>
+      {isChoosing ? (
+        <WhenSheet
+          when={when}
+          onWhen={(next) => {
+            setWhen(next);
+            void changeWhen(next);
+          }}
+          onClose={() => setIsChoosing(false)}
+        />
+      ) : null}
+    </>
   );
 }
 

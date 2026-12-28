@@ -69,4 +69,9 @@ appId: com.tastediary.app
 - extendedWaitUntil:
     notVisible: Done
     timeout: 30000
+# Only now the iPhone's own question about notifications.
+- extendedWaitUntil:
+    visible: Allow
+    timeout: 30000
+- tapOn: Allow
 - assertVisible: ".*Test Cafe.*"

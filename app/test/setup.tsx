@@ -79,7 +79,7 @@ jest.mock("expo-notifications", () => ({
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   useLastNotificationResponse: jest.fn(),
   clearLastNotificationResponse: jest.fn(),
-  SchedulableTriggerInputTypes: { DATE: "date" },
+  SchedulableTriggerInputTypes: { DATE: "date", CALENDAR: "calendar" },
   getAllScheduledNotificationsAsync: jest.fn(async () => []),
   scheduleNotificationAsync: jest.fn(async () => ""),
   cancelScheduledNotificationAsync: jest.fn(async () => undefined),

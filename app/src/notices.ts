@@ -46,6 +46,10 @@ function parse(saved: string): Record<string, unknown> {
   }
 }
 
+const whenTheySayYes = new Set<() => void>();
+/** Hears of a yes to the iPhone's question, whatever the reason to ask was. */
+export const whenAllowed = (listener: () => void) => whenTheySayYes.add(listener);
+
 /** Asks the first time only. After a no, only the iPhone's settings can change it. */
 export async function mayNotify(ask: boolean) {
   const { granted, canAskAgain } = await Notifications.getPermissionsAsync();
@@ -53,6 +57,7 @@ export async function mayNotify(ask: boolean) {
   const answer = await Notifications.requestPermissionsAsync({
     ios: { allowAlert: true, allowSound: true, allowBadge: false },
   });
+  if (answer.granted) for (const listener of whenTheySayYes) listener();
   return answer.granted;
 }
 
@@ -113,7 +118,10 @@ export const tellIfNew = () =>
  * a reason: see docs/adr/2026-12-28-notifications-start-on.md.
  */
 export async function askToNotify() {
-  if (!readAccount() || !wantsAny(readWanted())) return;
+  if (readAccount() && wantsAny(readWanted())) await askNow();
+}
+/** The same, for a reason that doesn't need an account. */
+export async function askNow() {
   if (await mayNotify(true)) await tellIfNew();
 }
 

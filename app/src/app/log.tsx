@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { X } from "lucide-react-native";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { showSaved } from "../after-saving";
@@ -36,6 +36,8 @@ import {
   PlacePicker,
   useChosenPlace,
 } from "../ui/place-picker";
+import { noteSaved } from "../ui/ask-to-notify";
+import { whenNoSheet } from "../ui/sheet";
 import { FromPhotosButton, StartPhotos } from "../ui/start-from-photos";
 import { Text } from "../ui/text";
 import { useAskBeforeClosing, useKeptDraft } from "../ui/unsaved";
@@ -108,7 +110,8 @@ function placesToSay(
 }
 
 export default function LogVisitScreen() {
-  const start = useLocalSearchParams<Start>();
+  // With `photos`, the photo library opens first: see `reminder.tsx`.
+  const { photos, ...start } = useLocalSearchParams<Start & { photos?: "yes" }>();
   const [kept] = useState(() => draftFrom(start));
   const [choice, setChoice] = useState(() => kept?.choice ?? firstChoice(start));
   const chosen = useChosenPlace(choice);
@@ -124,6 +127,15 @@ export default function LogVisitScreen() {
     joins,
     kept: kept?.visit ?? (meal && formFor(meal)),
   });
+  const choosePhotos = useRef(photos && !kept ? draft.addFirstPhotos : undefined);
+  useEffect(() => {
+    if (!choosePhotos.current) return;
+    // Only once this screen has come in, or the iPhone wouldn't open the library over it.
+    whenNoSheet(() => void choosePhotos.current?.());
+    return () => {
+      choosePhotos.current = undefined;
+    };
+  }, []);
   /** The form as they were having it. Closing that loses nothing, because the diary still has it. */
   const [asHaving] = useState(() => meal && JSON.stringify(draft.written));
   /** Another kind for a place that is already saved, kept until the visit is. */
@@ -214,6 +226,7 @@ export default function LogVisitScreen() {
     leave();
     close();
     showSaved(id);
+    noteSaved();
   };
 
   if (!chosen.place || choice.step === "search" || choice.step === "hand") {

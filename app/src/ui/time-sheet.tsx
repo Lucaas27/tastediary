@@ -8,7 +8,7 @@ const two = (value: number) => String(value).padStart(2, "0");
 const hours = Array.from({ length: 16 }, (_, index) => two(index + 8));
 const quarters = ["00", "15", "30", "45"];
 
-/** Pick a time to eat, to the nearest quarter of an hour: first the hour, then the quarter. */
+/** Pick a time for a meal or the weekly reminder, to the nearest quarter of an hour: first the hour, then the quarter. */
 export function TimeSheet({
   time,
   onTime,

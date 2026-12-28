@@ -38,7 +38,7 @@ The live server answers at `tastediary.app` and at a `workers.dev` address. The 
 
 ## What opens by itself
 
-When the app starts it may have several things to say: this version is too old, the rules have to be accepted, the account was suspended, something went wrong last time, or a visit was left half-written. `app/src/ui/start-questions.ts` shows them in that order, one at a time, and never over a form someone is in, except for the first. Add anything new that opens by itself there. The card after saving a visit (`app/src/ui/saved-card.tsx`) isn't one of these: it answers a tap. It is a layer above the screens, and the iPhone's own questions wait until it has closed.
+When the app starts it may have several things to say: this version is too old, the rules have to be accepted, the account was suspended, something went wrong last time, a visit was left half-written, or someone tapped the weekly reminder. `app/src/ui/start-questions.ts` shows them in that order, one at a time, and never over a form someone is in, except for the first. Add anything new that opens by itself there. The card after saving a visit (`app/src/ui/saved-card.tsx`) isn't one of these: it answers a tap. It is a layer above the screens, and the iPhone's own questions wait until it has closed.
 
 Something shared from another app opens before all of these, because the person is waiting for it. The rest wait until that screen closes.
 
@@ -281,6 +281,13 @@ Settings has a switch for each kind (`app/src/notices.ts`). All are on until som
 - The test server uses Apple's test service, which reaches only development builds. The live one reaches only TestFlight and App Store builds.
 
 Alerts about surprise dinners don't go through the server or Apple. The phone sets them for itself (`app/src/surprise-alerts.ts`), and corrects them each time the app is opened.
+
+The weekly reminder is the phone's own too. `app/src/reminder.ts` works out when it comes, and `app/src/reminder-alerts.ts` sets it.
+
+- No code of ours runs when one arrives, so only the next three are ever set. They are worked out again after every change to the diary, a change in Settings, a yes to the iPhone's question and each time the app opens.
+- Which three they are follows from when a visit was last saved (`created_at`, which the account keeps too) and from `weekly-reminder-since`: when the iPhone first allowed them, or when someone last changed the time or turned it on. Neither moves when the app is only opened, so three in a row really are the last.
+- Each is a day and time on the phone's clock, not a moment, so it still fits in another time zone and after the clocks change.
+- An iPhone keeps 64 waiting alerts for each app, and drops the rest without a word. Surprise dinners take up to 60 and this 3. Each has its own prefix and cancels only its own.
 
 ## Writing to us
 
