@@ -38,7 +38,7 @@ The live server answers at `tastediary.app` and at a `workers.dev` address. The 
 
 ## What opens by itself
 
-When the app starts it may have several things to say: this version is too old, the rules have to be accepted, the account was suspended, something went wrong last time, a visit was left half-written, or someone tapped the weekly reminder. `app/src/ui/start-questions.ts` shows them in that order, one at a time, and never over a form someone is in, except for the first. Add anything new that opens by itself there.
+When the app starts it may have several things to say: this version is too old, the rules have to be accepted, the account was suspended, something went wrong last time, a visit was left half-written, or someone tapped the weekly reminder. `app/src/ui/start-questions.ts` shows them in that order, one at a time, and never over a form someone is in, except for the first. Add anything new that opens by itself there. The card after saving a visit (`app/src/ui/saved-card.tsx`) isn't one of these: it answers a tap. It is a layer above the screens, and the iPhone's own questions wait until it has closed.
 
 Something shared from another app opens before all of these, because the person is waiting for it. The rest wait until that screen closes.
 

@@ -309,7 +309,7 @@ const writeVisit = () =>
 describe("when the iPhone asks", () => {
   beforeEach(() => allow(false, true));
 
-  it("is after the first visit is saved, also without an account, and never at the start", async () => {
+  it("is once the card about the first visit is closed, also without an account, and never at the start", async () => {
     answerTo(true);
     save();
     await open();
@@ -319,8 +319,12 @@ describe("when the iPhone asks", () => {
     writeVisit();
     await open("/log");
     await press("Save visit");
-    expect(asks()).toBe(0);
+    expect(await screen.findByText("Visit 2 in your diary")).toBeOnTheScreen();
     await aWhile();
+    expect(asks()).toBe(0);
+    await press("Done");
+    await aWhile();
+    expect(screen.queryByText("Visit 2 in your diary")).toBeNull();
     await waitFor(() => expect(asks()).toBe(1));
     await waitFor(() => expect(set()).toHaveLength(3));
     expect(requests).not.toContain("PUT /me/device");
@@ -331,6 +335,7 @@ describe("when the iPhone asks", () => {
     writeVisit();
     await open("/log");
     await press("Save visit");
+    await press("Done");
     await aWhile();
     expect(asks()).toBe(0);
   });
@@ -341,6 +346,7 @@ describe("when the iPhone asks", () => {
     writeVisit();
     await open("/log");
     await press("Save visit");
+    await press("Done");
     await aWhile();
     await waitFor(() => expect(requests).toContain("PUT /me/device"));
   });
