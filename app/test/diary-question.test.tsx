@@ -285,6 +285,30 @@ describe("foods that sound alike", () => {
   ])("%s", async (text, answer) => expect(await ask(text, diary)).toBe(answer));
 });
 
+describe("sweet shops and juice bars", () => {
+  const diary = askedDiary(
+    {
+      sweets: ["Test Fudge Co", "Sweets and desserts", york],
+      juice: ["Test Squeeze", "Drinks", york],
+      bar: ["Test Tap", "Pub or bar", york],
+    },
+    {
+      fudge: { place: "sweets", on: "2026-12-01", score: 7, pence: 500 },
+      juice: { place: "juice", on: "2026-11-01", score: 7, pence: 400 },
+      pint: { place: "bar", on: "2026-10-01", score: 7, pence: 600 },
+    },
+  );
+  it.each([
+    ["sweet shops in york", "Sweets and desserts, York | fudge"],
+    ["what did i spend at dessert places", "Price, Sweets and desserts | fudge"],
+    ["sweets and desserts", "Sweets and desserts | fudge"],
+    ["juice bars", "Drinks | juice"],
+    ["how many juice bars have i been to", "places, Drinks | juice"],
+    ["bubble tea shops in york", "Drinks, York | juice"],
+    ["bars in york", "Pub or bar, York | pint"],
+  ])("%s", async (text, answer) => expect(await ask(text, diary)).toBe(answer));
+});
+
 describe("words in another script", () => {
   const diary = askedDiary(
     { oak: ["Oak Grill", "Restaurant", york], ryu: ["龍麺", "Restaurant", leeds] },

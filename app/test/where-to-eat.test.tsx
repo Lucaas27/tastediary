@@ -516,6 +516,47 @@ it("offers the kinds that are here, with the liked ones near the start", () => {
   ]);
 });
 
+describe("sweets and desserts", () => {
+  const nearby = { here, metres: 3000, places: [], wants: [], shared: [] };
+  const picked = { kind: "Sweets and desserts" } as const;
+  // As the place files have it: an older kind, and the exact one at the end.
+  const sweets = row("Test Sweets", 20, undefined, "Bakery");
+  sweets[8] = picked.kind;
+  const rows = [
+    row("Test Parlour", 10, "desserts", "Bakery"),
+    sweets,
+    row("Test Ices", 30, "ice_cream"),
+    row("Test Buns", 40, undefined, "Bakery"),
+  ];
+  const found = (more: object) =>
+    findIdeas({ ...nearby, eating: [], rows, ...more })
+      .map(({ place }) => place.name)
+      .sort();
+
+  it("are one choice, not a kind of place and a food", () => {
+    const choices = fanciesHere({ ...nearby, rows });
+    expect(choices).toContainEqual(picked);
+    expect(choices).toContainEqual({ food: "ice_cream" });
+    expect(choices).not.toContainEqual({ food: "desserts" });
+  });
+
+  it("are found by that choice, however the place files say it", () => {
+    expect(found({ fancy: picked })).toEqual(["Test Parlour", "Test Sweets"]);
+    const mine = been("Test Waffles", 50, [visit(9)]);
+    expect(found({ fancy: picked, places: [mine] })).toContain("Test Waffles");
+  });
+
+  it("are still offered to someone who liked desserts before", () => {
+    const places = [1, 2].map((one) => been(`Dessert Place ${one}`, 90_000, [visit(9)]));
+    expect(found({ places })).toEqual(["Test Parlour"]);
+  });
+
+  it("are left out for someone who never eats desserts", () => {
+    const taste = { loves: [], notKeen: [], neverEats: ["Desserts"] };
+    expect(found({ fancy: picked, taste })).toEqual([]);
+  });
+});
+
 it("counts only people who joined a list that is shared, and each thing once", () => {
   const member = (id: string, joined = true) => ({
     id,

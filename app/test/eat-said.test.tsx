@@ -48,6 +48,21 @@ describe("what someone says", () => {
       "A pub near Leeds station with Ana",
       { town: "Leeds", eating: ["ana"], fancy: { kind: "Pub or bar" } },
     ],
+    ["We fancy sweets", { fancy: { kind: "Sweets and desserts" } }],
+    ["Chocolate in York", { town: "York", fancy: { kind: "Sweets and desserts" } }],
+    ["Some fudge", { fancy: { kind: "Sweets and desserts" } }],
+    ["A dessert", { fancy: { kind: "Sweets and desserts" } }],
+    ["Doughnuts please", { fancy: { kind: "Sweets and desserts" } }],
+    ["No dessert, a pizza", { fancy: { food: "pizza" } }],
+    ["Juice", { fancy: { kind: "Drinks" } }],
+    ["A juice bar in York", { town: "York", fancy: { kind: "Drinks" } }],
+    ["We want a smoothie", { fancy: { kind: "Drinks" } }],
+    ["Bubble tea in York", { town: "York", fancy: { kind: "Drinks" } }],
+    ["Cake", { fancy: { kind: "Bakery" } }],
+    ["Chocolate cake", { fancy: { kind: "Bakery" } }],
+    ["We fancy a drink", { fancy: { kind: "Pub or bar" } }],
+    ["Drinks in York", { town: "York", fancy: { kind: "Pub or bar" } }],
+    ["Ice cream", { fancy: { food: "ice_cream" } }],
   ])("%s", async (words, parts) => {
     const nothing = { town: undefined, eating: undefined, fancy: undefined, unclear: undefined };
     expect(await hear(words)).toEqual({ ...nothing, missed: [], ...parts });
