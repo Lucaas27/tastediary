@@ -17,8 +17,29 @@ export type PlaceRow = [
   longitude: number,
   latitude: number,
   confidence: number,
-  /** A key of `foods`. Left out when nobody knows, and in files from before December 2026. */
-  food?: string,
+  /** A key of `foods`. `null` or left out when nobody knows, and in files from before December 2026. */
+  food?: string | null,
+  /**
+   * "Sweets and desserts" when `kind` is "Bakery", or "Drinks" when it is "Coffee". `null` or left out
+   * when `kind` says it all. Not in files from before 2027.
+   */
+  exactKind?: string | null,
+  links?: PackedLinks,
+];
+
+/**
+ * The links of a place, short, because every phone nearby downloads them. "" stands for one that is
+ * missing before one that isn't. `place-data/src/link-format.ts` writes and reads them.
+ */
+export type PackedLinks = [
+  /** Without "https://". One that has no https keeps its "http://". */
+  website?: string,
+  /** The same, or from the first "/" on when it is on the website's own site. */
+  menu?: string,
+  /** The digits after +44, or all of it, with its "+", when it is from another country. */
+  phone?: string,
+  /** "@name" on Instagram, or what comes after "facebook.com/". */
+  social?: string,
 ];
 
 /**

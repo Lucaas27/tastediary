@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { kinds, toAddress, toFood, toKind, toRow } from "../src/place.ts";
+import { kinds, oldKindOf, toAddress, toFood, toKind, toRow } from "../src/place.ts";
 import { place } from "./fixtures.ts";
 
 const cases: [string, string][] = [
@@ -9,7 +9,18 @@ const cases: [string, string][] = [
   ["casual_eatery cafe", "Coffee"],
   ["alcoholic_beverage_venue bar pub", "Pub or bar"],
   ["casual_eatery gastropub", "Pub or bar"],
-  ["casual_eatery dessert_shop gelato_shop", "Bakery"],
+  ["non_alcoholic_beverage_venue tea_room", "Coffee"],
+  ["non_alcoholic_beverage_venue smoothie_juice_bar", "Drinks"],
+  ["non_alcoholic_beverage_venue bubble_tea_shop", "Drinks"],
+  ["casual_eatery bakery", "Bakery"],
+  ["casual_eatery bagel_shop", "Bakery"],
+  ["casual_eatery dessert_shop cupcake_shop", "Bakery"],
+  ["casual_eatery dessert_shop pie_shop", "Bakery"],
+  ["casual_eatery candy_store", "Sweets and desserts"],
+  ["casual_eatery candy_store chocolatier", "Sweets and desserts"],
+  ["casual_eatery dessert_shop", "Sweets and desserts"],
+  ["casual_eatery dessert_shop gelato_shop", "Sweets and desserts"],
+  ["casual_eatery dessert_shop donut_shop", "Sweets and desserts"],
   ["restaurant seafood_restaurant fish_and_chips_restaurant", "Takeaway"],
   ["restaurant asian_restaurant", "Restaurant"],
   ["a_category_overture_adds_later", "Restaurant"],
@@ -50,10 +61,33 @@ test("puts the food last, after everything an older app reads", () => {
   assert.equal(row[7], "thai");
 });
 
-test("uses the app's own kinds, no more and no fewer", async () => {
+test("puts the exact kind ninth, and only when an older app needs another one", () => {
+  const sweets = toRow(place({ categories: ["food_and_drink", "casual_eatery", "candy_store"] }));
+  assert.equal(sweets.length, 9);
+  assert.deepEqual([sweets[2], sweets[7], sweets[8]], ["Bakery", null, "Sweets and desserts"]);
+  const juice = toRow(place({ categories: ["food_and_drink", "smoothie_juice_bar"] }));
+  assert.deepEqual([juice[2], juice[7], juice[8]], ["Coffee", null, "Drinks"]);
+  assert.equal(toRow(place({ categories: ["food_and_drink", "bakery"] })).length, 7);
+});
+
+test("puts the links tenth, with nothing known before them as null", () => {
+  const row = toRow(place(), { phone: "+441610000000" });
+  assert.equal(row.length, 10);
+  assert.deepEqual(row.slice(7), [null, null, ["", "", "1610000000"]]);
+  assert.equal(toRow(place(), {}).length, 7);
+});
+
+// Once app/src/exact-kind.ts is there, compare its pairs with `oldKindOf` here.
+test("writes only kinds that every version of the app knows", async () => {
   const app = await readFile(new URL("../../app/src/places.ts", import.meta.url), "utf8");
-  const list = /export const kinds = (\[.*?\])/s.exec(app)?.[1];
-  assert.deepEqual(JSON.parse(list!).toSorted(), kinds.toSorted());
+  const known: string[] = JSON.parse(/export const kinds = (\[.*?\])/s.exec(app)![1]!);
+  const first = ["Coffee", "Restaurant", "Pub or bar", "Bakery", "Takeaway"];
+  const written = [...new Set(kinds.map((kind) => oldKindOf[kind] ?? kind))];
+  assert.deepEqual(written.toSorted(), first.toSorted());
+  assert.deepEqual(
+    known.filter((kind) => !kinds.includes(kind)),
+    [],
+  );
 });
 
 test("writes a short address that reads well", () => {

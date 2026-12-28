@@ -20,8 +20,13 @@ function fakeBucket() {
   return { bucket, files, written };
 }
 
-const first = build([place()], "r1", new Date("2026-12-23T10:15:00Z"));
-const second = build([place(), place({ latitude: 55 })], "r2", new Date("2027-01-23T10:15:00Z"));
+const first = build([place()], "r1", undefined, new Date("2026-12-23T10:15:00Z"));
+const second = build(
+  [place(), place({ latitude: 55 })],
+  "r2",
+  undefined,
+  new Date("2027-01-23T10:15:00Z"),
+);
 
 test("switches phones over last, and keeps the version before", async () => {
   const { bucket, files, written } = fakeBucket();

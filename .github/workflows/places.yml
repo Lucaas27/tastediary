@@ -15,6 +15,10 @@ on:
         description: Publish even if there are far fewer places than before
         type: boolean
         default: false
+      skip_websites:
+        description: Keep the links from last time instead of opening every website, which takes hours
+        type: boolean
+        default: false
       use:
         description: Go back to this older version instead, like 2026-12-23-1015
         type: string
@@ -29,8 +33,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Reads pages that strangers wrote, so it is a job of its own, on a machine that never sees a key.
+  websites:
+    if: github.ref == 'refs/heads/main' && !inputs.use && !inputs.skip_websites
+    runs-on: ubuntu-latest
+    # It stops by itself after about 200 minutes, with what it has.
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: place-data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: place-data/package-lock.json
+      - run: npm ci
+      - name: Open every website once
+        run: npm run check-websites -- --to looks.ndjson --minutes 180
+      # Also after a failure, to see what went wrong. The next job only uses a check that finished.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: looks
+          path: place-data/looks.ndjson
+          retention-days: 7
+
   publish:
-    if: github.ref == 'refs/heads/main'
+    # Also when the websites couldn't be checked: then the links stay as they were.
+    needs: websites
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Its key is only for main, and only opens the places bucket.
@@ -43,12 +78,20 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: place-data/package-lock.json
+          # No cache: the job that opens strangers' pages could have put something in it.
+          package-manager-cache: false
       - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.websites.result != 'skipped'
+        continue-on-error: true
+        # In a folder of its own, so that nothing in it can replace the code that gets the key.
+        with:
+          name: looks
+          path: ${{ runner.temp }}/looks
       - name: Build, check and publish
-        run: npm run publish-places -- $AGAIN $ACCEPT_DROP ${USE:+--use "$USE"}
+        run: npm run publish-places -- $AGAIN $ACCEPT_DROP $WEBSITES ${USE:+--use "$USE"}
         env:
+          WEBSITES: ${{ needs.websites.result != 'skipped' && format('--websites={0}/looks/looks.ndjson', runner.temp) || '' }}
           AGAIN: ${{ inputs.again && '--again' || '' }}
           ACCEPT_DROP: ${{ inputs.accept_drop && '--accept-drop' || '' }}
           USE: ${{ inputs.use }}
@@ -59,7 +102,7 @@ jobs:
   # hand and fixes nothing in the job, so it says nothing here.
   report:
     if: ${{ !cancelled() && needs.publish.result != 'skipped' && !inputs.use }}
-    needs: publish
+    needs: [websites, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -71,7 +114,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           TITLE: The monthly update of UK places failed
-          RESULT: ${{ needs.publish.result }}
+          # A check of websites that failed while the places went out still needs a look.
+          RESULT: ${{ needs.websites.result == 'failure' && 'failure' || needs.publish.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # Not `gh issue list --author`: it searches, and misses an issue opened minutes ago.
@@ -82,5 +126,6 @@ jobs:
           elif [ "$RESULT" != success ] && [ -z "$open" ]; then
             gh issue create --assignee "$OWNER" --title "$TITLE" --body "$(printf '%s\n' \
               "Phones keep getting the last good places, so nobody loses anything. See $RUN" "" \
+              "If only the websites failed, the places are new and their links are the last good ones." \
               "The run says why, and docs/place-data.md has the ways to run it again. This closes itself after one that works.")"
           fi

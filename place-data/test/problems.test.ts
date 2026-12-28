@@ -15,6 +15,7 @@ const categories = [
   "bakery",
   "alcoholic_beverage_venue",
   "food_court",
+  "bubble_tea_shop",
   ...foodCategories,
 ];
 
@@ -26,7 +27,13 @@ const wholeUk = Array.from({ length: 300_000 }, (_, index) => {
     categories: ["food_and_drink", categories[index % categories.length]!],
   });
 });
-const good = build(wholeUk, "2026-12-16.0");
+const allLinks = {
+  website: "https://example.com/",
+  menu: "https://example.com/menu",
+  phone: "+441610000000",
+  social: "https://www.instagram.com/example",
+};
+const good = build(wholeUk, "2026-12-16.0", () => allLinks);
 
 test("puts each place in the file for its own square", () => {
   const { files, about } = build([place({ id: "one" }), place({ id: "far", latitude: 55 })], "r");
@@ -78,9 +85,9 @@ test("lets through the first version with foods, after one without any", () => {
 test("stops a build whose foods have vanished, whatever came before", () => {
   const plain = wholeUk.map((one, index) => ({
     ...one,
-    categories: ["food_and_drink", categories[index % 6]!],
+    categories: ["food_and_drink", categories[index % 7]!],
   }));
-  const found = problems(build(plain, "r")).join("\n");
+  const found = problems(build(plain, "r", () => allLinks)).join("\n");
   assert.match(found, /Only 0 places say what food/);
   assert.match(found, /No places with the food "indian"/);
 });
@@ -94,4 +101,34 @@ test("notices one food emptying, but not an ordinary change", () => {
   assert.match(problems(good, before(thai * 3)).join("\n"), /The food "thai" fell/);
   assert.deepEqual(problems(good, before(thai * 3), true), []);
   assert.deepEqual(problems(good, before(Math.round(thai * 1.5))), []);
+});
+
+test("counts a sweet shop as what it is, not as what an older app sees", () => {
+  const sweets = place({ categories: ["food_and_drink", "casual_eatery", "candy_store"] });
+  assert.deepEqual(build([sweets], "r").about.kinds, { "Sweets and desserts": 1 });
+});
+
+test("stops a build that has lost its links, whatever came before", () => {
+  const { website: _, ...others } = allLinks;
+  const found = problems(build(wholeUk, "r", () => others));
+  assert.deepEqual(found, ["No places with a website."]);
+
+  let made = 0;
+  const few = build(wholeUk, "r", () => (++made % 5 === 0 ? allLinks : others));
+  assert.match(problems(few).join("\n"), /Only 60000 places have a website/);
+});
+
+test("notices one kind of link falling, but not from a version without any", () => {
+  const { links, ...older } = good.about;
+  const before: Version = { ...older, links: { ...links!, menu: 900_000 } };
+  assert.match(problems(good, before).join("\n"), /Places with a menu fell from 900000 to 300000/);
+  assert.deepEqual(problems(good, before, true), []);
+  assert.deepEqual(problems(good, older), []);
+});
+
+test("asks for no menus in a dry run whose websites nobody checked", () => {
+  const { menu: _, ...others } = allLinks;
+  const built = build(wholeUk, "r", () => others);
+  assert.deepEqual(problems(built), ["No places with a menu."]);
+  assert.deepEqual(problems(built, good.about, false, false), []);
 });
