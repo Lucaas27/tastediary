@@ -160,7 +160,9 @@ const claim = (db: D1Database, states: Array<string>) =>
 					WHERE entry.person_id = photo_checks.person_id AND entry.entry_id = photo_checks.visit_id
 						AND entry.taken_out = 0 AND lists.audience <> 'me')
 					OR EXISTS (SELECT 1 FROM meal_people AS meal WHERE meal.person_id = photo_checks.person_id
-						AND meal.visit_id = photo_checks.visit_id AND meal.not_there = 0)) AS isShared`,
+						AND meal.visit_id = photo_checks.visit_id AND meal.not_there = 0)
+					OR EXISTS (SELECT 1 FROM meal_parts AS part WHERE part.person_id = photo_checks.person_id
+						AND part.visit_id = photo_checks.visit_id AND part.taken_out = 0)) AS isShared`,
 		)
 		.first<Claimed>();
 

@@ -136,22 +136,45 @@ type OfAuthor = {
   /** The key that you both had when the server gave it. */
   agreement?: string | null;
 };
-export type KeptMeals<Meal extends OfAuthor = OfAuthor> = {
+export type KeptMeals<Meal extends OfAuthor = OfAuthor, Mine extends OfGuests = OfGuests> = {
   meals: Meal[];
+  /** Who was at your own. Missing from an answer kept by an older app. */
+  mine?: Mine[];
   asOf?: number;
 };
+
+type OfGuests = { guests: { id: string }[]; others: number; parts: { personId: string }[] };
+
+/** Takes someone out of a meal. They were still there, so they count without a name. */
+export function withoutGuests<T extends OfGuests>(meal: T, isOut: (id: string) => boolean): T {
+  const guests = meal.guests.filter(({ id }) => !isOut(id));
+  return {
+    ...meal,
+    guests,
+    others: meal.others + meal.guests.length - guests.length,
+    // One kept by an older app has none.
+    parts: (meal.parts ?? []).filter(({ personId }) => !isOut(personId)),
+  };
+}
 
 /** Whether its author still shares it. Agreeing again after a stop doesn't bring old meals back. */
 export const isStillShared = ({ personId, agreement }: OfAuthor, people: Sharer[]) =>
   people.some((one) => one.id === personId && sharesMeals(one) && one.agreement === agreement);
 
-/** Lets go of meals whose author no longer shares them. */
+/** Lets go of meals whose author no longer shares them, and of what people added to yours. */
 export function tidyMeals() {
   const kept = recall<KeptMeals>(mealsPath);
   if (!kept) return;
   const { people } = readSharing();
   const meals = kept.meals.filter((meal) => isStillShared(meal, people));
-  if (meals.length < kept.meals.length) keep(mealsPath, { ...kept, meals });
+  const isOut = (id: string) => !people.some((one) => one.id === id && sharesMeals(one));
+  const hasLeft = kept.mine?.some(({ guests }) => guests.some(({ id }) => isOut(id)));
+  if (meals.length === kept.meals.length && !hasLeft) return;
+  keep(mealsPath, {
+    ...kept,
+    meals,
+    mine: kept.mine?.map((meal) => withoutGuests(meal, isOut)),
+  });
 }
 
 // Counts every question and every change, in order. An answer to an older question than the last thing that

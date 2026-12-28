@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { AccountProblem, useProfile } from "../account";
 import { byUse, findsList } from "../list-order";
 import { refreshLists, type SharedList, useLists } from "../lists";
-import { listed, useEntries, useWants } from "../places";
+import { capital, listed, useEntries, useWants } from "../places";
 import { upToThree } from "../tagging";
 import { useTheme } from "../theme";
 import { Button } from "./button";
@@ -146,7 +146,7 @@ export function ListTicks({
   const inLists = lists.some(({ id }) => ticked.includes(id));
   const guests = upToThree(note?.seenBy ?? []);
   const canRead = !inLists
-    ? `${guests} can read it`
+    ? `${capital(guests)} can read it`
     : `People in these lists can read it${guests && `, and so can ${guests}`}`;
   const canMake = of === "visit";
   if (lists.length === 0 && !canMake) return null;

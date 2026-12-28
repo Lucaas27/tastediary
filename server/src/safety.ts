@@ -36,24 +36,48 @@ export const sharesMeals = (one: string, other: string) => `(EXISTS (SELECT 1 FR
 	WHERE sharing.person_id = ${one} AND sharing.other_id = ${other}
 		AND sharing.agreement IS NOT NULL) AND NOT ${areApart(one, other)})`;
 
+const isReportedVisit = (
+	visit: string,
+) => `EXISTS (SELECT 1 FROM reports WHERE reports.reporter_id = ?1
+	AND reports.person_id = ${visit}.person_id AND reports.entry_id = ${visit}.id
+	AND reports.comment_id IS NULL)`;
+const maySee = (meal: string) => `(${meal}.kind = 'visit' AND ${meal}.body IS NOT NULL
+	AND EXISTS (SELECT 1 FROM meal_people AS mine WHERE mine.other_id = ?1
+		AND mine.person_id = ${meal}.person_id AND mine.visit_id = ${meal}.id AND mine.not_there = 0)
+	AND ${sharesMeals("?1", `${meal}.person_id`)} AND NOT ${isReportedVisit(meal)})`;
+const isAt = (meal: string) => `(guest.not_there = 0
+	AND ${sharesMeals(`${meal}.person_id`, "guest.other_id")}
+	AND NOT ${areApart("?1", "guest.other_id")})`;
+
 /**
  * Whether person ?1 may see the visit in `diary` because its author tagged them. Everything that gives
  * someone a meal, or anything of it, must use this. Its author has it in their own diary.
  */
-export const maySeeMeal = `(diary.kind = 'visit' AND diary.body IS NOT NULL
-	AND EXISTS (SELECT 1 FROM meal_people AS mine WHERE mine.other_id = ?1
-		AND mine.person_id = diary.person_id AND mine.visit_id = diary.id AND mine.not_there = 0)
-	AND ${sharesMeals("?1", "diary.person_id")}
-	AND NOT EXISTS (SELECT 1 FROM reports WHERE reports.reporter_id = ?1
-		AND reports.person_id = diary.person_id AND reports.entry_id = diary.id
-		AND reports.comment_id IS NULL))`;
+export const maySeeMeal = maySee("diary");
 
 /**
  * Whether person ?1 may know that the one in `guest` was at the meal in `diary`. They needn't share
  * meals with each other, because they were at the same table. Both share them with its author.
  */
-export const isAtMeal = `(guest.not_there = 0 AND ${sharesMeals("diary.person_id", "guest.other_id")}
-	AND NOT ${areApart("?1", "guest.other_id")})`;
+export const isAtMeal = isAt("diary");
+
+/**
+ * Whether person ?1 may see the visit in `diary` because its author joined it to a meal that ?1 logged or
+ * may see. They see it for as long as they may know that its author was there. Only the first that someone
+ * joined to a meal counts.
+ */
+export const maySeePart = `(diary.kind = 'visit' AND diary.body IS NOT NULL AND EXISTS (
+	SELECT 1 FROM meal_parts AS part
+	JOIN diary AS whole ON whole.person_id = part.author_id AND whole.id = part.meal_id
+		AND whole.body IS NOT NULL
+	JOIN meal_people AS guest ON guest.person_id = part.author_id AND guest.visit_id = part.meal_id
+		AND guest.other_id = part.person_id
+	WHERE part.person_id = diary.person_id AND part.visit_id = diary.id AND part.taken_out = 0
+		AND ${isAt("whole")} AND (part.author_id = ?1 OR ${maySee("whole")})
+		AND part.visit_id = (SELECT visit_id FROM meal_parts AS one WHERE one.author_id = part.author_id
+			AND one.meal_id = part.meal_id AND one.person_id = part.person_id AND one.taken_out = 0
+			ORDER BY added_at, visit_id LIMIT 1))
+	AND NOT ${isReportedVisit("diary")})`;
 
 /** Whether these two were at one meal, and may see each other there. */
 export const wereTogether = async (db: D1Database, personId: string, other: string) =>
@@ -121,6 +145,9 @@ const inEachOthers = (who: string) => `(${who} = ?2 AND list_id IN (
 /** Takes the meals of ?1 and ?2 from each other. That they weren't at one stays, or it could come back. */
 export const endMeals = `DELETE FROM meal_people WHERE not_there = 0
 	AND ((other_id = ?1 AND person_id = ?2) OR (other_id = ?2 AND person_id = ?1))`;
+/** The same for what one of them joined to a meal of the other's. */
+export const endParts = `DELETE FROM meal_parts WHERE taken_out = 0
+	AND ((author_id = ?1 AND person_id = ?2) OR (author_id = ?2 AND person_id = ?1))`;
 
 /** Rows between ?1 and ?2, whoever of them it was. */
 const betweenThem = `(person_id = ?1 AND other_id = ?2) OR (person_id = ?2 AND other_id = ?1)`;
@@ -138,6 +165,7 @@ safety.put("/blocks/:person", async (c) => {
 		[
 			"INSERT INTO blocks (person_id, blocked_id) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
 			endMeals,
+			endParts,
 			`DELETE FROM sharing WHERE ${betweenThem}`,
 			`DELETE FROM sharing_requests WHERE ${betweenThem}`,
 			`DELETE FROM list_people WHERE ${inEachOthers("person_id")}`,

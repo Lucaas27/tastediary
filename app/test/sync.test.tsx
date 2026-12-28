@@ -1598,13 +1598,35 @@ describe("lists", () => {
       expect(inAccount()).not.toHaveProperty("sharedWith");
     });
 
+    it("is part of their meal until it is taken out, whatever else changes", async () => {
+      const [one, two] = [newPhone("sam"), newPhone("sam")];
+      const joins = { person: "ana-1", visit: "one", agreement: "key" };
+      one.saveVisit({ place: cafe, score: 5, joins });
+      await one.sync();
+      await two.sync();
+      expect(inAccount().joins).toEqual(joins);
+      const { id } = visits(two)[0]!;
+      expect(visits(two)[0]!.joins).toEqual(joins);
+      two.changeVisit(id, { ...edit, score: 8 });
+      await two.sync();
+      expect(inAccount()).toMatchObject({ score: 8, joins });
+      two.joinMeal(id);
+      await two.sync();
+      expect(inAccount()).not.toHaveProperty("joins");
+      two.joinMeal(id, joins);
+      await two.sync();
+      expect(inAccount().joins).toEqual(joins);
+    });
+
     it("isn't passed to the next person's account", async () => {
       const phone = newPhone("priya");
-      phone.saveVisit({ place: cafe, score: 5, people: ["Ana"], tagged: [ana] });
+      const joins = { person: "ana-1", visit: "one", agreement: "key" };
+      phone.saveVisit({ place: cafe, score: 5, people: ["Ana"], tagged: [ana], joins });
       phone.setAccountHere({ personId: "sam", seen: 7 });
       await phone.sync();
       expect(inAccount()).toMatchObject({ people: ["Ana"] });
       expect(inAccount()).not.toHaveProperty("sharedWith");
+      expect(inAccount()).not.toHaveProperty("joins");
     });
   });
 

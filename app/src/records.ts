@@ -2,7 +2,15 @@ import { type DishRating, type Rating, ratingOf, ratings } from "./dish-ratings"
 import { db, fromLists, mostLists, toLists } from "./db";
 import { plainName } from "./names";
 import { maxPhotos } from "./photos";
-import { type Kind, kinds, readDishRatings, type SharedWith, toSharedWith } from "./places";
+import {
+  type Joins,
+  type Kind,
+  kinds,
+  readDishRatings,
+  type SharedWith,
+  toJoins,
+  toSharedWith,
+} from "./places";
 import { isWebLink } from "./web-link";
 
 // How places and visits are written outside this phone's database, in accounts. Those live for years, so never change what these fields mean. Only add to them.
@@ -34,6 +42,8 @@ export type SavedVisit = {
   people: string[];
   /** Who sees it because they were there. Missing means nobody does. */
   sharedWith?: SharedWith[];
+  /** The meal of someone else's that it is part of. Missing means none. */
+  joins?: Joins;
   photos: string[];
   /** The IDs of the lists it is in. Missing from what was saved before there were any: in none. */
   lists?: string[];
@@ -77,6 +87,7 @@ const knownInVisit: Record<keyof VisitBody | "wouldGoBack", true> = {
   dishRatings: true,
   people: true,
   sharedWith: true,
+  joins: true,
   photos: true,
 };
 
@@ -155,6 +166,7 @@ export function readRecords() {
         note: string | null;
         note_shared: number;
         shared_with: string;
+        joins: string | null;
         lists: string;
         created_at: string;
       }>("SELECT * FROM visits ORDER BY rowid")
@@ -170,6 +182,7 @@ export function readRecords() {
         dishRatings: dishRatings(row.id),
         people: people(row.id),
         sharedWith: toSharedWith(row.shared_with),
+        joins: toJoins(row.joins),
         photos: photos(row.id),
         lists: toLists(row.lists),
         createdAt: row.created_at,
@@ -265,9 +278,9 @@ export function insertRecord(
 ) {
   db.runSync(
     `INSERT INTO visits
-       (id, place_id, visited_on, score, price_pence, note, note_shared, shared_with, lists,
+       (id, place_id, visited_on, score, price_pence, note, note_shared, shared_with, joins, lists,
         created_at, changed_at, unknown)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       visit.id,
       placeId,
@@ -277,6 +290,7 @@ export function insertRecord(
       visit.note ?? null,
       Number(visit.noteShared ?? false),
       JSON.stringify(visit.sharedWith ?? []),
+      visit.joins ? JSON.stringify(visit.joins) : null,
       fromLists(visit.lists),
       visit.createdAt,
       changedAt,
@@ -316,6 +330,8 @@ export const isDishRatings = (value: unknown): value is DishRating[] =>
   isListOf(value, isDishRating);
 const isSharedWith = (value: unknown): value is SharedWith =>
   isRecord(value) && isText(value.id) && isText(value.name) && isText(value.agreement);
+const isJoins = (value: unknown): value is Joins =>
+  isRecord(value) && isText(value.person) && isText(value.visit) && isText(value.agreement);
 const isMissingOr = <T>(value: unknown, isOne: (item: unknown) => item is T) =>
   value === undefined || isOne(value);
 const isId = (value: unknown): value is string =>
@@ -361,6 +377,7 @@ export const isVisit = (value: unknown): value is SavedVisit =>
   isMissingOr(value.dishRatings, isDishRatings) &&
   isListOf(value.people, isText) &&
   isMissingOr(value.sharedWith, (all) => isListOf(all, isSharedWith)) &&
+  isMissingOr(value.joins, isJoins) &&
   isListOf(value.photos, isPhotoName) &&
   value.photos.length <= maxPhotos &&
   // Each is one file on this phone. The database refuses one that another visit has.

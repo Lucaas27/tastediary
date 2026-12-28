@@ -46,8 +46,25 @@ export function upToThree(names: string[], others = 0) {
   return more > 0 ? `${shown.join(", ")} and ${countOf(more, "other")}` : listed(shown);
 }
 
+/** Those of `names` who see a visit only because it tags them, and not as part of the meal. */
+export const notAtMeal = (names: string[], atMeal: string[], sharers: Sharer[]) =>
+  sharers
+    .filter((one) => !atMeal.includes(one.id) && names.includes(nameOnPhone(one)))
+    .map(nameOnPhone);
+
 /** Says who will see a visit, or nothing when nobody else does. */
-export function seenWords({ names, others }: Pick<ReturnType<typeof whoSees>, "names" | "others">) {
+export function seenWords({
+  names,
+  others,
+  isPart = false,
+}: Pick<ReturnType<typeof whoSees>, "names" | "others"> & {
+  /** Whether it is part of someone's meal. `names` are then those who weren't at that. */
+  isPart?: boolean;
+}) {
+  if (isPart) {
+    const more = names.length > 0 ? `, and so will ${upToThree(names)}` : "";
+    return `Everyone at this meal will see it${more}.`;
+  }
   if (names.length === 0) return undefined;
   const rest =
     others.length === 0

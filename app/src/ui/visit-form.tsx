@@ -31,9 +31,10 @@ import { firstDetails } from "../photo-details";
 import { draftPhotoName, photoUri } from "../photos";
 import { sameName } from "../names";
 import { useSharing } from "../sharing";
-import { seenWords, whoSees } from "../tagging";
+import { notAtMeal, seenWords, whoSees } from "../tagging";
 import {
   dayName,
+  type Joins,
   type Kind,
   type PlaceInfo,
   toPence,
@@ -44,6 +45,7 @@ import {
 import { onPicture, useTheme } from "../theme";
 import type { CheckedField, Said } from "../voice";
 import { checkWords, noteTooLong } from "../voice-words";
+import { useAtMeal } from "../whole-meal";
 import { AboveKeyboard } from "./above-keyboard";
 import { Button } from "./button";
 import { CheckTag, spokenCheck } from "./check-tag";
@@ -72,11 +74,12 @@ const checkPeople = "Check who was there to save";
 
 /**
  * Everything typed and picked so far, for a new visit or one being changed. A list is ticked for
- * someone only when they started from that list. `kept` is one that is picked up again.
+ * someone only when they started from that list. `kept` is one that is picked up again. `joins` is the
+ * meal that a new one adds to.
  */
 export function useVisitDraft(
   visit?: Visit,
-  { fromList, kept }: { fromList?: string; kept?: WrittenVisit } = {},
+  { fromList, kept, joins }: { fromList?: string; kept?: WrittenVisit; joins?: Joins } = {},
 ) {
   const [score, setScore] = useState(kept?.score ?? visit?.score);
   const dishes = useDraftDishes(
@@ -105,7 +108,12 @@ export function useVisitDraft(
     setIsDaySettled(true);
   };
   const lists = useListTicks(visit?.lists, fromList, kept?.ticked);
-  const seenBy = whoSees(people, useSharing().people, visit);
+  const sharers = useSharing().people;
+  const seenBy = whoSees(people, sharers, visit);
+  const atMeal = useAtMeal(visit?.joins ?? joins);
+  const others = atMeal ? notAtMeal(seenBy.names, atMeal, sharers) : seenBy.names;
+  /** Who may read the note once it is shared, apart from those in its lists. */
+  const readers = atMeal ? ["everyone at this meal", ...others] : others;
 
   const [checks, setChecks] = useState<Checks>({ ...noChecks, people: kept?.guessed ?? [] });
   /** Whether saving would show the visit to someone whose name was only guessed. */
@@ -163,8 +171,9 @@ export function useVisitDraft(
     },
     people,
     setPeople,
-    /** Who sees the visit once it is saved, because they were there. */
-    seenBy,
+    /** Says who sees the visit once it is saved, because they were there. */
+    seen: seenWords({ names: others, others: seenBy.others, isPart: atMeal !== undefined }),
+    readers,
     note,
     setNote: (next: string) => {
       setNote(next);
@@ -290,7 +299,7 @@ export function useVisitDraft(
       tagged: seenBy.tagged,
       note,
       // When nobody else sees the visit, it must be switched on again for the next who does.
-      noteShared: lists.ticked.length + seenBy.names.length > 0 ? shareNote : false,
+      noteShared: lists.ticked.length + readers.length > 0 ? shareNote : false,
     },
   };
 }
@@ -628,9 +637,9 @@ export function VisitForm({
                 )}
               </Tile>
             </View>
-            {seenWords(draft.seenBy) ? (
+            {draft.seen ? (
               <Text size={15} colour={colours.muted} style={{ lineHeight: 21 }}>
-                {seenWords(draft.seenBy)}
+                {draft.seen}
               </Text>
             ) : null}
 
@@ -681,7 +690,7 @@ export function VisitForm({
                   : {
                       isShared: draft.noteShared,
                       onShare: draft.setShareNote,
-                      seenBy: draft.seenBy.names,
+                      seenBy: draft.readers,
                     }
               }
             />
@@ -743,7 +752,7 @@ export function VisitForm({
       {open === "people" ? (
         <PeopleSheet
           people={people}
-          who={seenWords(draft.seenBy)}
+          who={draft.seen}
           toCheck={checks.people}
           onPeople={draft.setPeople}
           onClose={() => {

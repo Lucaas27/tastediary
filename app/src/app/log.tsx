@@ -7,6 +7,7 @@ import { draftFrom, type Start, startOf } from "../draft";
 import { forgetHaving, formFor, readHaving } from "../having";
 import { dishesHad, learnFromVisit } from "../learned-dishes";
 import { readListContent } from "../lists";
+import { useMeals } from "../meals";
 import {
   changeKind,
   type Kind,
@@ -25,6 +26,7 @@ import { dinnerToLog, setAlerts } from "../surprise-alerts";
 import { whoSees } from "../tagging";
 import { useTheme } from "../theme";
 import { metresBetween, searchUkPlaces } from "../uk-places";
+import { joinsFor, mealAt, mealToAdd, namesAt } from "../whole-meal";
 import { Button, RoundButton } from "../ui/button";
 import {
   choiceFromMap,
@@ -41,8 +43,13 @@ import { useVisitDraft, type VisitDraft, VisitForm } from "../ui/visit-form";
 import { VoiceFoot, VoiceProblem, VoiceSheets } from "../ui/voice-parts";
 
 /** What the form starts with when it was opened for a meal that the phone knows about. */
-const mealFrom = ({ having, surprise }: Start) => {
+const mealFrom = ({ having, surprise, meal }: Start) => {
   if (having) return readHaving();
+  const theirs = mealToAdd(meal);
+  if (theirs) {
+    const { place, visit } = theirs;
+    return { place, day: visit.visitedOn, dishes: [], people: namesAt(theirs) };
+  }
   const dinner = surprise ? dinnerToLog(surprise) : undefined;
   if (!dinner) return undefined;
   // It is only a first name, so it may be someone else than the one who would see the visit.
@@ -106,8 +113,14 @@ export default function LogVisitScreen() {
   const chosen = useChosenPlace(choice);
   // Kept here, so that changing the place loses nothing else.
   const [meal] = useState(() => (kept ? undefined : mealFrom(start)));
+  const { meals } = useMeals();
+  const theirs = mealAt(meals, start.meal);
+  // Without it, or at another place, this is a visit like any other.
+  const joins =
+    theirs && chosen.place && samePlace(theirs.place, chosen.place) ? joinsFor(theirs) : undefined;
   const draft = useVisitDraft(undefined, {
     fromList: start.listId,
+    joins,
     kept: kept?.visit ?? (meal && formFor(meal)),
   });
   /** The form as they were having it. Closing that loses nothing, because the diary still has it. */
@@ -182,6 +195,7 @@ export default function LogVisitScreen() {
         score: draft.score,
         photos: draft.photos.photos,
         lists: draft.lists.added,
+        joins,
       });
     } catch (error) {
       console.error(error);
@@ -229,11 +243,16 @@ export default function LogVisitScreen() {
           ? setNewKind({ id: known.id, kind })
           : setChoice({ step: "found", place: { ...place, kind } })
       }
-      onChangePlace={() => {
-        setChoice(
-          isNew && !place.overtureId ? { step: "hand", ...place } : { step: "search", text: "" },
-        );
-      }}
+      onChangePlace={
+        joins
+          ? undefined
+          : () =>
+              setChoice(
+                isNew && !place.overtureId
+                  ? { step: "hand", ...place }
+                  : { step: "search", text: "" },
+              )
+      }
       onClose={close}
       action="Save visit"
       onSave={save}

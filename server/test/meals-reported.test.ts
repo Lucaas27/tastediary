@@ -124,7 +124,7 @@ it("takes a visit from a list and from a meal, whichever of the two reports we a
 		expect([fromList.status, fromMeal.status]).toEqual([204, 204]);
 		expect(await seen(ana)).toBe(1);
 		const { id } = isFromList ? fromList : fromMeal;
-		expect(await type(`live take-out ${id}`)).toMatch(/everyone they tagged in it.*1 list/s);
+		expect(await type(`live take-out ${id}`)).toMatch(/everyone else at that meal.*1 list/s);
 		expect(await seen(ana)).toBe(0);
 		const out = "SELECT taken_out FROM list_entries WHERE list_id = ?";
 		expect(await env.DB.prepare(out).bind(list).first("taken_out")).toBe(1);

@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { CircleDashed, Pencil } from "lucide-react-native";
+import { ChevronRight, CircleDashed, Pencil } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { type Rating, ratingOf, ratingWords } from "../dish-ratings";
@@ -14,6 +14,7 @@ import {
   type Visit,
 } from "../places";
 import { useTheme } from "../theme";
+import { othersLine, useAround, type WholeMeal, wholeOf } from "../whole-meal";
 import { HiddenPhoto } from "./hidden-photo";
 import { OwnPhotos } from "./own-photos";
 import { Photo } from "./photo";
@@ -27,6 +28,7 @@ import { WhoWith } from "./who-with";
 /** Every visit to a place, newest first, on a line with the time between them. */
 export function VisitTimeline({ place }: { place: Place }) {
   const { colours } = useTheme();
+  const around = useAround();
   const hasUnrated = place.visits.some(({ dishes, dishRatings }) =>
     dishes.some((dish) => !ratingOf(dishRatings, dish)),
   );
@@ -44,13 +46,25 @@ export function VisitTimeline({ place }: { place: Place }) {
           visit={visit}
           place={place}
           before={place.visits[index + 1]}
+          whole={wholeOf({ place, visit }, around)}
         />
       ))}
     </>
   );
 }
 
-function TimelineVisit({ visit, place, before }: { visit: Visit; place: Place; before?: Visit }) {
+function TimelineVisit({
+  visit,
+  place,
+  before,
+  whole,
+}: {
+  visit: Visit;
+  place: Place;
+  before?: Visit;
+  /** The meal it is, or is part of, when others see it. */
+  whole?: WholeMeal;
+}) {
   const { colours } = useTheme();
   const router = useRouter();
   const [opened, setOpened] = useState<string>();
@@ -58,6 +72,7 @@ function TimelineVisit({ visit, place, before }: { visit: Visit; place: Place; b
   const date = toDate(visit.visitedOn);
   const year = date.getFullYear();
   const price = visit.pricePence === undefined ? undefined : toPounds(visit.pricePence);
+  const others = whole && othersLine(whole);
   const isBare = visit.dishes.length === 0 && visit.people.length === 0 && !price && !visit.note;
   return (
     <View style={{ flexDirection: "row", gap: 12 }}>
@@ -104,6 +119,23 @@ function TimelineVisit({ visit, place, before }: { visit: Visit; place: Place; b
               </Text>
             ) : null}
             {visit.note ? <Text style={{ marginTop: 3 }}>{visit.note}</Text> : null}
+            {others ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push({
+                    pathname: "/meal/[person]/[visit]",
+                    params: { person: whole.personId, visit: whole.id },
+                  })
+                }
+                style={styles.others}
+              >
+                <Text weight={600} size={15} colour={colours.accent} style={{ flexShrink: 1 }}>
+                  {others}
+                </Text>
+                <ChevronRight size={18} color={colours.accent} />
+              </Pressable>
+            ) : null}
           </View>
           <Pressable
             accessibilityRole="button"
@@ -204,6 +236,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
+  others: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4 },
   date: { width: 34, alignItems: "center", paddingTop: 2 },
   line: { position: "absolute", left: 21, top: 0, bottom: 0, width: 2 },
   dot: { height: 48, borderRadius: 22 },

@@ -30,12 +30,24 @@ const theirEntries = (more = "") => `FROM held_reports AS held
 		AND diary.body IS NOT NULL ${more}
 	WHERE held.id = ?1 AND (${inTime("entry.added_at")} OR ${inTime("diary.changed_at / 1000")})`;
 
+/**
+ * Who saw this visit because they were there, and since when. Each part looks for the visit by itself, or
+ * it would read everyone's meals.
+ */
+const seenBy = (person: string, visit: string) => `(SELECT other_id, added_at FROM meal_people
+		WHERE person_id = ${person} AND visit_id = ${visit}
+	UNION ALL SELECT author_id, added_at FROM meal_parts
+		WHERE person_id = ${person} AND visit_id = ${visit}
+	UNION ALL SELECT there.other_id, max(part.added_at, there.added_at)
+		FROM meal_parts AS part JOIN meal_people AS there ON there.person_id = part.author_id
+			AND there.visit_id = part.meal_id AND there.other_id <> part.person_id
+		WHERE part.person_id = ${person} AND part.visit_id = ${visit})`;
+
 /** Their visits that others saw because they were there, shared or changed in that time. */
 const theirMeals = (more = "") => `FROM held_reports AS held
 	JOIN diary ON diary.person_id = held.person_id AND diary.body IS NOT NULL ${more}
-	WHERE held.id = ?1 AND EXISTS (SELECT 1 FROM meal_people AS guest
-		WHERE guest.person_id = diary.person_id AND guest.visit_id = diary.id
-			AND (${inTime("guest.added_at")} OR ${inTime("diary.changed_at / 1000")}))`;
+	WHERE held.id = ?1 AND EXISTS (SELECT 1 FROM ${seenBy("diary.person_id", "diary.id")} AS guest
+		WHERE ${inTime("guest.added_at")} OR ${inTime("diary.changed_at / 1000")})`;
 
 /** What is there already stays as it is, because the first copy is the closest to what was reported. */
 const hold = (what: string, body: string, from: string) =>
@@ -128,10 +140,10 @@ export const holdByItself = [
 				JOIN diary ON diary.person_id = entry.person_id AND diary.id = entry.entry_id
 				WHERE entry.list_id = reports.list_id AND entry.person_id = reports.person_id
 					AND entry.entry_id = reports.entry_id AND reports.comment_id IS NULL),
-			(SELECT max(max(guest.added_at), diary.changed_at / 1000) FROM meal_people AS guest
-				JOIN diary ON diary.person_id = guest.person_id AND diary.id = guest.visit_id
-				WHERE reports.list_id IS NULL AND guest.person_id = reports.person_id
-					AND guest.visit_id = reports.entry_id GROUP BY diary.id),
+			(SELECT max((SELECT max(added_at) FROM ${seenBy("diary.person_id", "diary.id")}),
+					diary.changed_at / 1000)
+				FROM diary WHERE reports.list_id IS NULL AND diary.person_id = reports.person_id
+					AND diary.id = reports.entry_id),
 			reports.created_at)), reports.created_at + ${daysByItself} * 86400
 	FROM reports WHERE id = ?1 ON CONFLICT DO NOTHING`,
 	hold(
@@ -199,8 +211,8 @@ export const holdSteps = [
 	),
 	hold(
 		"meal",
-		`json_object('id', diary.id, 'people', (SELECT json_group_array(other_id) FROM meal_people
-				WHERE person_id = diary.person_id AND visit_id = diary.id), ${seenByOthers},
+		`json_object('id', diary.id, 'people', (SELECT json_group_array(DISTINCT other_id)
+				FROM ${seenBy("diary.person_id", "diary.id")}), ${seenByOthers},
 			'dishRatings', json(${itsRatings}), 'checks', ${itsChecks})`,
 		theirMeals(),
 	),

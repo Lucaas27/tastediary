@@ -37,6 +37,15 @@ export type SharedWith = {
   agreement: string;
 };
 
+/** The meal that a visit is part of: someone else's visit, which they tagged this person in. */
+export type Joins = {
+  /** Whose it is. */
+  person: string;
+  visit: string;
+  /** The key that the server gave the two of you, as in `SharedWith`. */
+  agreement: string;
+};
+
 export type Visit = {
   id: string;
   /** The day of the visit, like 2026-12-23. */
@@ -51,6 +60,8 @@ export type Visit = {
   people: string[];
   /** Those of them who see it. Missing when nobody does. */
   sharedWith?: SharedWith[];
+  /** Everyone named at that meal sees this visit. Missing when it is a meal of its own. */
+  joins?: Joins;
   pricePence?: number;
   note?: string;
   /** Whether people in its lists may read the note. */
@@ -106,6 +117,7 @@ type VisitDetails = Omit<
   | "dishRatings"
   | "people"
   | "sharedWith"
+  | "joins"
   | "lists"
   | "noteShared"
 > & {
@@ -127,6 +139,7 @@ export type NewVisit = VisitDetails & {
   photos?: string[];
   /** Only lists that someone ticked for this visit. It is in none unless it says so. */
   lists?: string[];
+  joins?: Joins;
 };
 
 export type ChangedVisit = VisitDetails & {
@@ -173,6 +186,7 @@ type Row = PlaceColumns & {
   note: string | null;
   note_shared: number;
   shared_with: string;
+  joins: string | null;
   lists: string;
 };
 
@@ -180,6 +194,9 @@ export function toSharedWith(column: string) {
   const all = JSON.parse(column) as SharedWith[];
   return all.length > 0 ? all : undefined;
 }
+
+export const toJoins = (column: string | null) =>
+  column === null ? undefined : (JSON.parse(column) as Joins);
 
 type Extras = Pick<Visit, "dishes" | "dishRatings" | "people" | "photos" | "flaggedPhotos">;
 
@@ -191,6 +208,7 @@ const toVisit = (row: Row, extras: Extras): Visit => ({
   note: row.note ?? undefined,
   noteShared: row.note_shared === 1,
   sharedWith: toSharedWith(row.shared_with),
+  joins: toJoins(row.joins),
   lists: toLists(row.lists),
   ...extras,
 });
@@ -535,6 +553,18 @@ export function shareVisits(ids: string[], tagsFor: (visit: Visit) => SharedWith
   reloadPlaces();
 }
 
+/** Makes a saved visit part of a meal, or takes it out of one, and changes nothing else about it. */
+export function joinMeal(visitId: string, joins?: Joins) {
+  db.withTransactionSync(() =>
+    db.runSync("UPDATE visits SET joins = ?, changed_at = ? WHERE id = ?", [
+      joins ? JSON.stringify(joins) : null,
+      noteChange("visit", visitId),
+      visitId,
+    ]),
+  );
+  reloadPlaces();
+}
+
 /** Says how a dish on a saved visit was, or takes that back, and changes nothing else about it. */
 export function rateDish(visitId: string, dish: string, rating?: Rating) {
   db.withTransactionSync(() => {
@@ -631,12 +661,13 @@ function insertVisit(visit: NewVisit, files: string[]) {
     takeOffWants(placeId);
     db.runSync(
       `INSERT INTO visits (id, place_id, visited_on, score, price_pence, note, note_shared,
-          shared_with, lists, changed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          shared_with, joins, lists, changed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         visitId,
         placeId,
         ...visitValues(visit),
+        visit.joins ? JSON.stringify(visit.joins) : null,
         fromLists(visit.lists),
         noteChange("visit", visitId),
       ],
