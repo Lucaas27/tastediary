@@ -132,3 +132,20 @@ test("notices that the check itself went wrong", () => {
   assert.match(whatIsWrong(some(40, 60))!, /60% of websites failed/);
   assert.match(whatIsWrong([])!, /found nothing/);
 });
+
+test("shows a chain's menu when its website turns us down, but not when the website is dead", () => {
+  const website = "https://www.zizzi.co.uk/somewhere";
+  const looked = (found: Look["found"], own?: string) =>
+    shown(
+      { website },
+      learn(
+        emptyMemory(),
+        [{ url: website, found, ...(own && { menu: own }) }],
+        today,
+        new Set([website]),
+      ),
+    );
+  assert.deepEqual(looked("refused"), { website, menu: "https://www.zizzi.co.uk/menus" });
+  assert.deepEqual(looked("works", menu), { website, menu });
+  assert.deepEqual(looked("gone"), {});
+});

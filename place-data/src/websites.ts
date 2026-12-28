@@ -1,5 +1,6 @@
 import type { Bucket } from "./bucket.ts";
 import type { Links } from "../../app/src/link-format.ts";
+import { chainMenu } from "./chain-menus.ts";
 import { webAddress } from "./links.ts";
 import { samePage } from "./look.ts";
 
@@ -145,5 +146,6 @@ function after(known: Known, { found, to, menu, isMenuUnsure }: Look, day: strin
 export function shown({ website, ...others }: Links, memory: Memory): Links {
   const known = website ? memory[website] : undefined;
   if (!website || !known || known.isDead) return others;
-  return { ...others, website: known.to ?? website, ...(known.menu && { menu: known.menu }) };
+  const menu = known.menu ?? chainMenu(website);
+  return { ...others, website: known.to ?? website, ...(menu && { menu }) };
 }

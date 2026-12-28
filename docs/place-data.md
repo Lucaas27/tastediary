@@ -78,6 +78,7 @@ Each version has all of these links once more, in two files that phones never ge
   - **A link that says "menu"** is enough. It leaves out drinks, children's and Christmas menus, bookings, buttons, and a page with nothing on it but an error.
   - **Other words are a guess:** "Food", "Eat & drink", "À la carte" or "Order online", and "Menu" on another site. A guess counts only if its page shows at least eight prices, has "menu" in its title or, unless it is an order page, has a link to a menu that the front page hasn't. "Menu" on a site that only shows menus, such as `square.site`, counts too. It opens two guesses at most.
   - **A front page without links** is drawn by a program. It then tries `/menu`, once. Of 40 such sites in the samples below, 18 answered with a page that wasn't a menu, so the page must say that it is one where the front page doesn't. None of the 40 had one there, so this finds few.
+- **Some chains turn every program down.** `place-data/src/chain-menus.ts` has the menus of 13, looked up by hand. A menu that the check finds itself comes first. Look at them again now and then: nothing notices when one moves.
 - If the website leads to another name, that is often another business. It saves a menu only when the two names start with the same seven letters, or when the name is in the address of a page on a group's site. Then only what is below that page, or a file, counts.
 - It stops after 180 minutes. It opens websites in a random order, so a run that ends early leaves out different ones each month.
 
