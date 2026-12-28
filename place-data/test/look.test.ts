@@ -328,7 +328,7 @@ async function serve(t: TestContext, answer: RequestListener) {
   return `http://example.com:${(server.address() as AddressInfo).port}/`;
 }
 
-test("connects to the checked address, says nothing about us and unpacks the page", async (t) => {
+test("connects to the checked address, says who we are and unpacks the page", async (t) => {
   let headers: Record<string, unknown> = {};
   const url = await serve(t, (request, response) => {
     ({ headers } = request);
@@ -337,7 +337,10 @@ test("connects to the checked address, says nothing about us and unpacks the pag
   });
   const { status, body } = await getOnce(url, "127.0.0.1");
   assert.deepEqual([status, body], [200, "<p>Hello</p>"]);
-  assert.equal(headers["user-agent"], "Mozilla/5.0 (compatible; LinkCheck/1.0)");
+  assert.equal(
+    headers["user-agent"],
+    "Mozilla/5.0 (compatible; TasteDiaryBot/1.0; +https://tastediary.app/bot)",
+  );
 });
 
 test("stops reading a page that never ends, also a packed one", async (t) => {

@@ -412,6 +412,6 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Messages from Contact us | 3 a minute from one internet address, and 20 in all. What the first turns down doesn't count for the second. |
 | Codes for signing in | 10 a minute from one internet address |
 | Files of UK places | 300 a minute from one internet address. A move of the map asks for up to nine |
-| `/health`, `/join`, `/surprise`, `/together`, `/privacy`, `/help`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
+| `/health`, `/join`, `/surprise`, `/together`, `/privacy`, `/help`, `/bot`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
 
 A whole IPv6 network, a /64, counts as one internet address. The server reads the address to count and never logs or saves it. Cloudflare counts in each of its locations separately, and only roughly. We tried it on the test server: a steady stream over one connection was held back, but hundreds of requests over new connections all got through. So these slow a careless script down, and don't stop a determined one.

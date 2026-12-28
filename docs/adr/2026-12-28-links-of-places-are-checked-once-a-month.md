@@ -11,7 +11,7 @@
 - **The check runs apart from everything else, on a machine that never gets a key.** The next job reads what it found as if a stranger wrote it, and downloads it outside the folder with our code. The two share no cache, and a check that didn't finish counts for nothing.
 - If the check fails or runs out of time, the places still go out with the last good links.
 - **It looks at most one page deeper for a menu,** and only when a link gives a good reason. It takes a branch's menu only from a page with that place's postcode.
-- The check is polite: it follows `robots.txt`, opens one page at a time on each site, with a second between them, and says that it is a program. It doesn't say whose.
+- The check is polite: it follows `robots.txt`, opens one page at a time on each site, with a second between them, and calls itself TasteDiaryBot. `https://tastediary.app/bot` says what it does and how to stop it.
 
 ## Why
 

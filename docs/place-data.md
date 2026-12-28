@@ -72,6 +72,8 @@ Each version has all of these links once more, in two files that phones never ge
 | No time to open it | Stays as it was. A new one is shown, because its name exists |
 
 - If more than 45% fail, or the check didn't come to its end, or it is more than a week old, it counts for nothing. The places then go out with the last good links, and the job fails, so that an issue opens. On the first run there are no links to keep, so nothing is published.
+- **It says who it is:** TasteDiaryBot, with a link to `https://tastediary.app/bot` (`server/src/bot-page.ts`). That page tells owners what it does and how to stop it. Its sentences are promises, so change it with the check.
+- **When an owner writes to us,** make sure that they write from an address at that business. Then add their site to `place-data/src/owners-wishes.ts`, to remove its links or put them right, and publish with `again` and `skip_websites`. That file is public, so never write who asked.
 - It has at most 200 sites open at once, one page at a time on each. From one machine it opens 2 at once, or up to 8 where hundreds of sites share it, as at Wix.
 - **More sites at once don't make it faster.** What takes longest is Wix's queue, and on a slow machine reading the pages. Each minute the log says how busy the program was. Above about 70%, try a lower `--at-once`.
 - **The longest queues come first,** so that nothing is left to wait for at the end.

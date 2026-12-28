@@ -1,4 +1,5 @@
 import type { Links } from "../../app/src/link-format.ts";
+import { ownersWishes, type Wish } from "./owners-wishes.ts";
 import type { OverturePlace } from "./place.ts";
 
 /** Names in an address that only say where a click came from. */
@@ -65,14 +66,27 @@ export function phoneNumber(text: string | null | undefined) {
   return /^\+(44(?!9|70)[1-9]\d{8,9}|353[1-9]\d{7,8})$/.test(number) ? number : undefined;
 }
 
-/** What Overture says. Nobody has looked yet whether the website still works. */
-export function linksOf(place: Pick<OverturePlace, "websites" | "phones" | "socials">): Links {
+/** What the owner of this website asked us, if they did. */
+export const wishFor = (website: string, wishes = ownersWishes): Wish | undefined =>
+  Object.entries(wishes).find(([site]) => isOn(website, site))?.[1];
+
+/**
+ * What Overture says, unless the website's owner asked for something else. Nobody has looked yet whether
+ * the website still works.
+ */
+export function linksOf(
+  place: Pick<OverturePlace, "websites" | "phones" | "socials">,
+  wishes = ownersWishes,
+): Links {
   const websites = (place.websites ?? []).flatMap((text) => webAddress(text) ?? []);
+  if (websites.some((address) => wishFor(address, wishes) === "no links")) return {};
   // Many have their Facebook page as their website.
   const social = [...(place.socials ?? []), ...websites].flatMap(
     (text) => socialAddress(text) ?? [],
   );
-  const website = websites.find((address) => !isSocial(address));
+  const listed = websites.find((address) => !isSocial(address));
+  const wish = listed ? wishFor(listed, wishes) : undefined;
+  const website = (typeof wish === "object" && wish.website) || listed;
   const phone = (place.phones ?? []).map(phoneNumber).find(Boolean);
   const best = social.find((address) => isOn(address, "instagram.com")) ?? social[0];
   return { ...(website && { website }), ...(phone && { phone }), ...(best && { social: best }) };

@@ -149,3 +149,9 @@ test("shows a chain's menu when its website turns us down, but not when the webs
   assert.deepEqual(looked("works", menu), { website, menu });
   assert.deepEqual(looked("gone"), {});
 });
+
+test("shows the menu that a website's owner gave us before the one we found", () => {
+  const right = "https://example.com/new-menu";
+  const memory = learn(emptyMemory(), [works], today, asked);
+  assert.equal(shown({ website: url }, memory, { "example.com": { menu: right } }).menu, right);
+});

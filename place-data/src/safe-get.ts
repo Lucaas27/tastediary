@@ -10,10 +10,10 @@ import { webAddress } from "./links.ts";
 // Opens a page that a stranger chose. It only ever reads, from public addresses, a limited amount and for
 // a limited time. Nothing it reads is run or trusted.
 
-/** Generic on purpose: it says that this is a program, and nothing about whose. */
-const userAgent = "Mozilla/5.0 (compatible; LinkCheck/1.0)";
+/** Says whose program this is, and where to read what it does: server/src/bot-page.ts. */
+const userAgent = "Mozilla/5.0 (compatible; TasteDiaryBot/1.0; +https://tastediary.app/bot)";
 /** The name that a site's robots.txt can use for it. */
-export const robotName = "linkcheck";
+export const robotName = "tastediarybot";
 
 const seconds = 1000;
 const silence = 10 * seconds;

@@ -11,7 +11,9 @@ test("follows the rules for everyone when there are none for us", () => {
 });
 
 test("follows our own rules instead when we are named", () => {
-  const robots = readRobots("User-agent: *\nDisallow:\n\nUser-Agent: LinkCheck\nDisallow: / # all");
+  const robots = readRobots(
+    "User-agent: *\nDisallow:\n\nUser-Agent: TasteDiaryBot\nDisallow: / # all",
+  );
   assert.ok(!robots.allows("/"));
 });
 
