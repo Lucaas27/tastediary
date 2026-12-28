@@ -2,6 +2,7 @@ import * as Notifications from "expo-notifications";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { askNow, isAllowed, mayNotify, whenAllowed } from "./notices";
+import { addAlerts, onTheClock, setPhoneAlerts } from "./phone-alerts";
 import { today, watchPlaces } from "./places";
 import { isRecapOn } from "./recap";
 import { isRecord } from "./records";
@@ -13,7 +14,6 @@ import { forgetSetting, readSetting, saveSetting } from "./settings";
 
 export const question = "Eat anywhere good this week?";
 
-/** An iPhone keeps 64 alerts for each app. Surprise dinners take up to 60: see `surprise-alerts.ts`. */
 const prefix = "weekly reminder ";
 const isReminder = (data: unknown) => isRecord(data) && data.reminder === "weekly";
 
@@ -26,7 +26,10 @@ function countedFrom(isStarting: boolean) {
   return now;
 }
 
-async function set(isStarting: boolean) {
+/** With this, the three start again the next time they are worked out. */
+let isStarting = false;
+
+addAlerts(prefix, async () => {
   const mayShow = await isAllowed();
   const saved = lastSaved();
   const isWanted = mayShow && saved !== undefined && isReminderOn();
@@ -39,47 +42,26 @@ async function set(isStarting: boolean) {
         since: countedFrom(isStarting),
       })
     : [];
-  const next = new Map(
-    all.map((at) => [`${prefix}${today(at)} ${at.toTimeString().slice(0, 5)}`, at]),
-  );
-  const were = await Notifications.getAllScheduledNotificationsAsync();
-  for (const { identifier } of were) {
-    if (!identifier.startsWith(prefix)) continue;
-    // One that is right already stays.
-    if (!next.delete(identifier)) {
-      await Notifications.cancelScheduledNotificationAsync(identifier);
-    }
-  }
-  for (const [identifier, at] of next) {
-    await Notifications.scheduleNotificationAsync({
-      identifier,
-      content: {
-        title: question,
-        body: "Pick a photo, and it fills in the day and finds places nearby.",
-        data: { reminder: "weekly" },
-      },
-      // What the phone's clock says and not a moment, so that it is still right in another time zone.
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
-        repeats: false,
-        year: at.getFullYear(),
-        month: at.getMonth() + 1,
-        day: at.getDate(),
-        hour: at.getHours(),
-        minute: at.getMinutes(),
-      },
-    });
-  }
-}
+  isStarting = false;
+  return all.map((at) => ({
+    id: `${prefix}${today(at)} ${at.toTimeString().slice(0, 5)}`,
+    at: at.getTime(),
+    // Its name says all there is to it.
+    stays: true,
+    content: {
+      title: question,
+      body: "Pick a photo, and it fills in the day and finds places nearby.",
+      data: { reminder: "weekly" },
+    },
+    // What the phone's clock says and not a moment, so that it is still right in another time zone.
+    trigger: onTheClock(at),
+  }));
+});
 
-let last = Promise.resolve();
-/**
- * Makes the reminders fit the diary and what someone chose. With `isStarting`, the three start again. One
- * at a time, so that an older run can't put back what a newer one took away.
- */
-export function setReminders(isStarting = false) {
-  last = last.then(() => set(isStarting)).catch((error: unknown) => console.error(error));
-  return last;
+/** Makes the reminders fit the diary and what someone chose. With `starting`, the three start again. */
+export function setReminders(starting = false) {
+  isStarting ||= starting;
+  return setPhoneAlerts();
 }
 
 // A visit that is saved or deleted, here or on another phone, or signing out.

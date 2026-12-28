@@ -7,7 +7,7 @@ import { type Area, areaMapStart, distance, type OnArea, useSearchArea } from ".
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
 import { placeWords } from "../voice-words";
-import { finds, savePlacesAround, searchUkPlaces } from "../uk-places";
+import { finds, metresBetween, savePlacesAround, searchUkPlaces } from "../uk-places";
 import { AreaPicker } from "./area-picker";
 import { Button } from "./button";
 import { Field } from "./field";
@@ -89,12 +89,24 @@ function options(
       };
 }
 
+/** The first few places to try, the nearest first once we know where to look. */
+const nearestWants = (wants: Want[], here?: Position): Option[] =>
+  wants
+    .map((place) => ({
+      saved: place,
+      place,
+      metresAway: here && place.position ? metresBetween(here, place.position) : undefined,
+    }))
+    .sort((a, b) => (here ? (a.metresAway ?? Infinity) - (b.metresAway ?? Infinity) || 0 : 0))
+    .slice(0, 4);
+
 /** Find a place: one of your own, a real one nearby, or go on to add it by hand. */
 export function PlaceSearch({
   label,
   text,
   lookFirst,
   onArea,
+  wantsFirst = false,
   onText,
   onPick,
   onHand,
@@ -108,6 +120,8 @@ export function PlaceSearch({
   lookFirst?: Area;
   /** Hears where it is looking, once it is. */
   onArea?: OnArea;
+  /** Offers the places they want to try before the ones nearby, until they type. */
+  wantsFirst?: boolean;
   onText: (text: string) => void;
   onPick: (place: PlaceInfo, saved?: Place | Want) => void;
   onHand: () => void;
@@ -115,7 +129,8 @@ export function PlaceSearch({
   const [choosingArea, setChoosingArea] = useState(false);
   const { colours } = useTheme();
   const router = useRouter();
-  const saved = [...usePlaces(), ...useWants()];
+  const wants = useWants();
+  const saved = [...usePlaces(), ...wants];
   const { area, location, locate, choose } = useSearchArea(lookFirst);
   const typed = text.trim();
   // Until you answer about location, there's no point downloading Manchester unless you search.
@@ -129,7 +144,11 @@ export function PlaceSearch({
   const search = JSON.stringify([typed, searched?.position]);
   const [asked, setAsked] = useState({ of: search, limit: firstFew });
   const limit = asked.of === search ? asked.limit : firstFew;
-  const { options: shown, anyFound, hasMore } = options(text, saved, searched, limit);
+  const tries = wantsFirst && !typed ? nearestWants(wants, searched?.position) : [];
+  const { options: found, anyFound, hasMore } = options(text, saved, searched, limit);
+  // Nothing is offered twice.
+  const shown = found.filter(({ saved: known }) => !tries.some((one) => one.saved === known));
+  const showDistance = (area?.around === "you" && !area.rough) || area?.around === "photos";
   const near =
     area &&
     {
@@ -154,6 +173,22 @@ export function PlaceSearch({
         clearButtonMode="while-editing"
         maxLength={100}
       />
+
+      {tries.length > 0 ? (
+        <View style={{ gap: 4 }}>
+          <Text accessibilityRole="header" size={15} colour={colours.muted}>
+            Want to try
+          </Text>
+          {tries.map((option) => (
+            <OptionRow
+              key={option.saved?.id}
+              option={option}
+              showDistance={showDistance}
+              onPress={() => onPick(option.place, option.saved)}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {location === "ask" ? (
         <View style={[styles.card, { backgroundColor: colours.card }]}>
@@ -198,7 +233,7 @@ export function PlaceSearch({
             <OptionRow
               key={option.saved?.id ?? option.place.overtureId}
               option={option}
-              showDistance={(area?.around === "you" && !area.rough) || area?.around === "photos"}
+              showDistance={showDistance}
               onPress={() => onPick(option.place, option.saved)}
             />
           ))}
@@ -232,7 +267,7 @@ export function PlaceSearch({
         />
       ) : (
         <>
-          {shown.length > 0 ? null : (
+          {found.length > 0 ? null : (
             <Text accessibilityLiveRegion="polite" size={15} colour={colours.muted}>
               {typed
                 ? `No “${typed}” ${near}. Change the area, or add it by hand.`

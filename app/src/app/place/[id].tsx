@@ -21,6 +21,7 @@ import { OwnPhotos } from "../../ui/own-photos";
 import { Photo } from "../../ui/photo";
 import { actionsHeight, PlaceActions } from "../../ui/place-actions";
 import { PlaceLinks } from "../../ui/place-links";
+import { PlanVisit } from "../../ui/plan-lines";
 import {
   PictureButton,
   RimWithSeat,
@@ -139,6 +140,7 @@ function PlaceDetails({ place }: { place: Place }) {
         <View style={styles.body}>
           <PlaceLinks place={place} />
           <DishesHad place={place} />
+          <PlanVisit place={place} />
           <PlanSurprise placeId={place.id} />
           <View>
             <Text accessibilityRole="header" weight={600} size={20} style={{ marginBottom: 16 }}>

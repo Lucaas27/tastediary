@@ -23,6 +23,8 @@ import { whatToOrder } from "./order-limits.ts";
 import { ownerReports } from "./owner-reports.ts";
 import { checkOnTime, everyMinute, photoChecks } from "./photo-checks.ts";
 import { places } from "./places.ts";
+import { planPage } from "./plan-page.ts";
+import { forgetPlanLinks, plans } from "./plans.ts";
 import { privacyPage } from "./privacy-page.ts";
 import { placeLinks } from "./place-links.ts";
 import { publicLists } from "./public-lists.ts";
@@ -51,6 +53,7 @@ const webPages = new Set([
 	"/join",
 	"/together",
 	"/surprise",
+	"/plan",
 	"/privacy",
 	"/terms",
 	"/rules",
@@ -91,6 +94,7 @@ app.route("/places", places);
 app.route("/diary", diary);
 app.route("/", joinPage);
 app.route("/", surprisePage);
+app.route("/", planPage);
 app.route("/", appLinks);
 app.use("/privacy", notTooManyPages);
 app.route("/", privacyPage);
@@ -119,6 +123,7 @@ app.route("/", notices);
 app.route("/", voice);
 app.route("/", order);
 app.route("/", surprises);
+app.route("/", plans);
 
 app.notFound((c) => (isBrowsing(c) ? missing(c) : c.json({ error: "not_found" }, 404)));
 
@@ -154,6 +159,7 @@ const scheduled: ExportedHandlerScheduledHandler<Cloudflare.Env> = async (contro
 	for (const job of [
 		// First, because the privacy policy says within a day.
 		() => forgetSurprises(env.DB),
+		() => forgetPlanLinks(env.DB),
 		remindUs,
 		// Early, because the privacy policy says how long that stays at most.
 		clearHeld,

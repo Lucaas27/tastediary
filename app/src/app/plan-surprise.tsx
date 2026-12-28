@@ -1,16 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { CalendarDays, Clock, X } from "lucide-react-native";
-import { type ReactNode, useEffect, useState } from "react";
-import {
-  AppState,
-  Keyboard,
-  Platform,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  View,
-} from "react-native";
+import { useEffect, useState } from "react";
+import { AppState, Keyboard, Platform, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProfile } from "../account";
 import { isListOf, isRecord } from "../records";
@@ -37,6 +28,7 @@ import { Button, RoundButton } from "../ui/button";
 import { ClueFields } from "../ui/clue-fields";
 import { DaySheet } from "../ui/day-sheet";
 import { Field } from "../ui/field";
+import { FormTile } from "../ui/form-tile";
 import { isTyped, type PlaceChoice, PlacePicker, useChosenPlace } from "../ui/place-picker";
 import { useNow } from "../ui/surprise-lines";
 import { Text } from "../ui/text";
@@ -214,17 +206,19 @@ export default function PlanSurpriseScreen() {
           maxLength={longest.guest}
         />
         <View style={styles.tiles}>
-          <Tile
+          <FormTile
             label="When"
             value={when?.day ?? "Choose a day"}
+            icon={CalendarDays}
             isEmpty={!when}
             onPress={() => openSheet("day")}
-          >
-            <CalendarDays size={20} color={colours.muted} />
-          </Tile>
-          <Tile label="Time" value={timeName(at)} onPress={() => openSheet("time")}>
-            <Clock size={20} color={colours.muted} />
-          </Tile>
+          />
+          <FormTile
+            label="Time"
+            value={timeName(at)}
+            icon={Clock}
+            onPress={() => openSheet("time")}
+          />
         </View>
         <Field
           label="Where will you meet?"
@@ -290,57 +284,9 @@ export default function PlanSurpriseScreen() {
   );
 }
 
-function Tile({
-  label,
-  value,
-  isEmpty = false,
-  onPress,
-  children,
-}: {
-  label: string;
-  value: string;
-  isEmpty?: boolean;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  const { colours } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${value}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.tile,
-        { backgroundColor: colours.card, opacity: pressed ? 0.8 : 1 },
-      ]}
-    >
-      <View style={{ flex: 1 }}>
-        <Text size={14} colour={colours.muted}>
-          {label}
-        </Text>
-        <Text weight={600} colour={isEmpty ? colours.accent : colours.ink}>
-          {value}
-        </Text>
-      </View>
-      {children}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
   // One above the other when large text leaves no room.
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: {
-    flexGrow: 1,
-    flexBasis: 140,
-    minHeight: 64,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
   foot: { gap: 12, paddingHorizontal: 20, paddingTop: 14 },
 });

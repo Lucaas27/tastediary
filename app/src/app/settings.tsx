@@ -8,7 +8,8 @@ import { useMyTaste } from "../my-taste";
 import { useCanOrder } from "../order";
 import { eachTimeWords } from "../order-words";
 import { type Status, useStatus } from "../outbox";
-import { countOf, useTotals } from "../places";
+import { countOf, listed, useTotals } from "../places";
+import { plansUnsent } from "../plans";
 import { helpAddress, rulesAddress } from "../rules";
 import { readBlocked } from "../safety";
 import { serverAddress } from "../server";
@@ -311,9 +312,13 @@ function DeleteSheet({
 
 /** What the account doesn't have yet, in words. */
 const waiting = ({ unsent, photosToSend }: Status) =>
-  [unsent > 0 && countOf(unsent, "change"), photosToSend > 0 && countOf(photosToSend, "photo")]
-    .filter(Boolean)
-    .join(" and ");
+  listed(
+    [
+      unsent > 0 && countOf(unsent, "change"),
+      photosToSend > 0 && countOf(photosToSend, "photo"),
+      plansUnsent() > 0 && countOf(plansUnsent(), "change to your plans", "changes to your plans"),
+    ].filter((words) => words !== false),
+  );
 
 /** Why to update, for someone whose version is too old. */
 function whatWaits(status: Status, isSignedIn: boolean) {
@@ -321,7 +326,7 @@ function whatWaits(status: Status, isSignedIn: boolean) {
     return "This version is too old to find places. Your diary is safe on this phone.";
   const why = "This version is too old to reach your account.";
   if (isAllSaved(status)) return `${why} Your diary is safe on this phone.`;
-  const isOne = status.unsent + status.photosToSend === 1;
+  const isOne = status.unsent + status.photosToSend + plansUnsent() === 1;
   return `${why} ${waiting(status)} ${isOne ? "is" : "are"} saved on this phone, and ${isOne ? "goes" : "go"} to your account after you update.`;
 }
 

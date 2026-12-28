@@ -47,6 +47,7 @@ it.each([
 	"If you say no to an invitation, we keep that until the list’s owner takes the invitation back, and don’t tell them.",
 	"They also see the places to try you put there, and which ones you say you’re interested in. Nobody outside the list sees either.",
 	"An unused invitation link is kept as a scrambled code, works for one person once, and expires after 14 days. A list can have up to 20 unused links.",
+	"<strong>Planned visits.</strong> The place, the day and time, and who you’re going with. If you send someone a link, anyone with it can see the place, day, time and your name, but not who else is going. The link stops working a week after the day. A plan stays in your diary until you log that visit or remove it.",
 	"<strong>Surprise dinners.</strong> If you plan one, we keep your guest’s name, the place, when and where you’ll meet, your clues and their guesses. Anyone with the link can see these and your name, but the place only from dinner time. The link stops working a week after the dinner, and we delete everything within a day of that.",
 	"<strong>Notifications.</strong> If you say yes when your iPhone asks, a code from Apple that lets us reach your phone. We delete it when you switch them all off in TasteDiary or sign out.",
 	"and delivers notifications if you allow them.",

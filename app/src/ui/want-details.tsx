@@ -9,6 +9,7 @@ import { ListTicks } from "./list-ticks";
 import { actionsHeight, PlaceActions } from "./place-actions";
 import { SawThis } from "./saw-this";
 import { PlaceLinks } from "./place-links";
+import { PlanVisit } from "./plan-lines";
 import { ScoreCup } from "./score-cup";
 import { RimWithSeat, StatusBarOverPicture, usePastPicture } from "./rim";
 import { PlanSurprise } from "./surprise-lines";
@@ -75,6 +76,7 @@ export function WantDetails({ want, onRemoved }: { want: Want; onRemoved: () => 
           {known ? <KnownScoreRow {...known} /> : null}
           {want.link ? <SawThis link={want.link} /> : null}
           <ListTicks of="want" ticked={want.lists} onTick={tick} />
+          <PlanVisit place={want} />
           <PlanSurprise placeId={want.id} />
           <Pressable accessibilityRole="button" onPress={confirm} style={styles.remove}>
             <Text weight={600} colour={colours.muted}>

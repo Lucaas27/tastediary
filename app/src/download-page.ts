@@ -3,6 +3,7 @@ import type { Download } from "./download";
 import { readKind } from "./exact-kind";
 import type { Audience } from "./lists";
 import { countOf, listed, toDate, toPounds } from "./places";
+import { timeName } from "./uk-time";
 
 const audiences: Record<Audience, string> = {
   me: "Only me",
@@ -37,7 +38,7 @@ const withWords = (dish: string, rating?: Rating) =>
   rating ? `${dish} (${ratingWords[rating]})` : dish;
 
 /** The diary as a page that opens in any browser, with its photos in the folder beside it. */
-export function diaryPage({ madeOn, places, visits, wants, lists }: Download) {
+export function diaryPage({ madeOn, places, visits, wants, lists, plans }: Download) {
   const placeOf = new Map(places.map((place) => [place.id, place]));
   const listNames = (ids: string[] = []) =>
     listed(lists.filter(({ id }) => ids.includes(id)).map(({ name }) => name));
@@ -106,6 +107,21 @@ ${line("In my lists:", listNames(want.lists))}
 </article>`,
   )
   .join("\n")}
+${
+  plans.length > 0
+    ? `<h2>Planned visits</h2>
+${plans
+  .map(
+    ({ place, on, at, people }) => `<article>
+<h3>${safe(place.name)}</h3>
+<p class="quiet">${safe([readKind(place), place.address].filter(Boolean).join(" · "))}</p>
+<p>${dayOf(on)}, ${timeName(at)}</p>
+${line("With:", listed(people))}
+</article>`,
+  )
+  .join("\n")}`
+    : ""
+}
 ${
   lists.length > 0
     ? `<h2>My lists</h2>

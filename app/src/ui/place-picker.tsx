@@ -76,6 +76,7 @@ export function PlacePicker({
   photosTakenAt,
   said,
   onArea,
+  wantsFirst,
 }: {
   label: string;
   choice: PlaceChoice;
@@ -90,6 +91,8 @@ export function PlacePicker({
   said?: SaidArea & { turn: number };
   /** Hears where the search is looking. */
   onArea?: OnArea;
+  /** Offers places that they want to try before the ones nearby. */
+  wantsFirst?: boolean;
 }) {
   const { saved } = useChosenPlace(choice);
   const search = (text = "") => onChoice({ step: "search", text });
@@ -107,6 +110,7 @@ export function PlacePicker({
         text={text}
         lookFirst={first}
         onArea={onArea}
+        wantsFirst={wantsFirst}
         onText={search}
         onPick={(place, known) =>
           onChoice(known ? { step: "saved", id: known.id } : { step: "found", place })
