@@ -17,10 +17,20 @@ export async function nextVersion(last, commits) {
 const headings = { feat: "New", fix: "Fixed", perf: "Fixed" };
 const title = "# What's new in TasteDiary\n";
 
+/** Without those that another one took back, by the line that `git revert` writes. */
+function withoutTakenBack(commits) {
+  const isTakenBack = ({ hash }) =>
+    commits.some(
+      (one) =>
+        one.message.split("\n").includes(`This reverts commit ${hash}.`) && !isTakenBack(one),
+    );
+  return commits.filter((commit) => !isTakenBack(commit));
+}
+
 /** What people see in a release: the app's new features and fixes, in words that suit the App Store. */
 export function notes(commits) {
   const found = { New: [], Fixed: [] };
-  for (const { message } of commits) {
+  for (const { message } of withoutTakenBack(commits)) {
     const [, type, scope, summary] = message.match(/^(\w+)(?:\(([^)]*)\))?!?: (.+)/) ?? [];
     if (Object.hasOwn(headings, type ?? "") && !elsewhere.includes(scope)) {
       found[headings[type]].push(`- ${sentence(summary)}`);

@@ -44,6 +44,49 @@ test("the notes list what changed in the app, in plain words, and nothing else",
   );
 });
 
+// `commits` numbers them, and the newest comes first, as in `git log`.
+const hashOf = (index) => String(index).padStart(40, "0");
+const takesBack = (index) => `This reverts commit ${hashOf(index)}.`;
+
+test("the notes leave out what a later commit in the same version took back", () => {
+  const text = notes(
+    commits(
+      `build: leave out a fix\n\nWhy.\n\n${takesBack(2)}`,
+      "fix: ask every time",
+      "fix: never ask again",
+      "feat: a map",
+    ),
+  );
+  assert.equal(text, "### New\n\n- A map\n\n### Fixed\n\n- Ask every time\n");
+});
+
+test("what was taken back and then put back is in the notes", () => {
+  const text = notes(
+    commits(
+      `revert: put it back\n\n${takesBack(1)}`,
+      `revert: a map\n\n${takesBack(2)}`,
+      "feat: a map",
+    ),
+  );
+  assert.equal(text, "### New\n\n- A map\n");
+});
+
+test("only git's own line with a whole hash takes something back", () => {
+  for (const body of [
+    takesBack(9), // From an earlier version, so it isn't among these.
+    `This reverts commit ${hashOf(1).slice(0, 12)}.`,
+    `It isn't true that this reverts commit ${hashOf(1)}.`,
+  ]) {
+    assert.equal(notes(commits(`docs: a\n\n${body}`, "fix: b")), "### Fixed\n\n- B\n", body);
+  }
+});
+
+test("leaving something out of the notes doesn't change the version", async () => {
+  const all = commits(`build: a\n\n${takesBack(1)}`, "fix: b");
+  assert.equal(await nextVersion("1.2.3", all), "1.2.4");
+  assert.equal(notes(all), "Small improvements.\n");
+});
+
 test("a version always has some notes", () => {
   assert.equal(notes(commits("refactor!: a new shape")), "Small improvements.\n");
 });
