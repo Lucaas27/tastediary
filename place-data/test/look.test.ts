@@ -60,6 +60,93 @@ test("leaves out the menu of another business that took over the address", async
   assert.equal((await lookAt("https://moved.co.uk/")).menu, "https://www.moved.com/menu");
 });
 
+test("knows a place that moved to a name like its own, or to its page on a group's site", async () => {
+  const { lookAt } = web({
+    "https://oldbellpub.example/": to("https://oldbell-london.example/"),
+    "https://oldbell-london.example/": `<a href="/menu">Menu</a>`,
+    "https://oldbell-london.example/menu": "Soup £5",
+    "https://theredfox.example/": to("https://group.example/pubs/the-red-fox"),
+    "https://group.example/pubs/the-red-fox": `<a href="/menus">Menus</a>
+      <a href="/pubs/the-red-fox/menu">Food menu</a>`,
+    "https://group.example/menus": "Soup £5",
+    "https://group.example/pubs/the-red-fox/menu": "Soup £5",
+    "https://thebluecat.example/": to("https://group.example/pubs/the-blue-cat"),
+    "https://group.example/pubs/the-blue-cat": `<a href="/menus">Menus</a>`,
+  });
+  const menuOf = async (url: string) => (await lookAt(url)).menu;
+  assert.equal(await menuOf("https://oldbellpub.example/"), "https://oldbell-london.example/menu");
+  assert.equal(
+    await menuOf("https://theredfox.example/"),
+    "https://group.example/pubs/the-red-fox/menu",
+  );
+  // Only the menus of the whole group.
+  assert.equal(await menuOf("https://thebluecat.example/"), undefined);
+});
+
+test("takes a page called something else only if it shows a menu", async () => {
+  const { lookAt } = web({
+    "https://example.com/": `<a href="/food">Food</a>`,
+    "https://example.com/food": "<p>Soup £5</p>".repeat(8),
+    "https://example.org/": `<a href="/food">Food</a>`,
+    "https://example.org/food": "We love food.",
+    "https://example.net/": `<a href="/food">Food</a>`,
+    "https://example.net/food": { status: 403 },
+    "https://example.edu/": `<a href="/order">Order</a>`,
+    "https://example.edu/order": to("https://example.edu/"),
+  });
+  assert.equal((await lookAt("https://example.com/")).menu, "https://example.com/food");
+  for (const site of ["org", "edu"]) {
+    const url = `https://example.${site}/`;
+    assert.deepEqual(await lookAt(url), { url, found: "works" });
+  }
+  // It may have been one last month.
+  assert.equal((await lookAt("https://example.net/")).isMenuUnsure, true);
+});
+
+test("leaves out a menu page with nothing on it but an error", async () => {
+  const { lookAt } = web({
+    "https://example.com/": `<a href="/menu">Menu</a>`,
+    "https://example.com/menu": "Error",
+    "https://example.org/": `<a href="/menu">Menu</a>`,
+    "https://example.org/menu": `<script src="/app.js"></script>`,
+  });
+  assert.equal((await lookAt("https://example.com/")).menu, undefined);
+  assert.equal((await lookAt("https://example.org/")).menu, "https://example.org/menu");
+});
+
+test("tries one address when the front page is drawn by a program, within robots.txt", async () => {
+  const drawn = (name: string) =>
+    `<script></script><div data-page="{&quot;component&quot;:&quot;${name}&quot;}"></div>`;
+  const { lookAt, asked } = web({
+    "https://example.com/": drawn("Home/index"),
+    "https://example.com/menu": drawn("Menu/index"),
+    "https://example.org/": drawn("Home/index"),
+    "https://example.org/menu": drawn("Home/index"),
+    "https://example.net/robots.txt": "User-agent: *\nDisallow: /menu",
+    "https://example.net/": drawn("Home/index"),
+  });
+  assert.equal((await lookAt("https://example.com/")).menu, "https://example.com/menu");
+  assert.equal((await lookAt("https://example.org/")).menu, undefined);
+  assert.equal((await lookAt("https://example.net/")).menu, undefined);
+  assert.ok(!asked.includes("https://example.net/menu"));
+});
+
+test("asks again for a name that got no answer", async () => {
+  let asked = 0;
+  const { addressOf } = looker({
+    gap: 0,
+    get: getOnce,
+    lookUp: async () => {
+      if (++asked === 1) throw Object.assign(new Error(), { code: "ETIMEOUT" });
+      return ["93.184.216.34"];
+    },
+  });
+  await assert.rejects(addressOf("example.com"));
+  assert.equal(await addressOf("example.com"), "93.184.216.34");
+  await addressOf("example.com");
+  assert.equal(asked, 2);
+});
+
 test("leaves out a menu that a phone can't show", async () => {
   const { lookAt } = web({
     "https://example.com/": `<a href="/menu.zip">Menu</a>`,

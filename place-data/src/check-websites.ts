@@ -75,26 +75,40 @@ const exists = (host: string) =>
     () => false,
   );
 const machines = new Map<string, string>();
-await each([...bySite], 100, async ([site, urls]) => {
-  let machine: string | undefined;
-  for (const [host, those] of Map.groupBy(urls, hostOf)) {
-    try {
-      const address = await addressOf(host);
-      // One lane for each site, also when "www." is on another machine, or it would be opened twice.
-      machine ??= address;
-    } catch (error) {
-      if (!(error instanceof NoPage)) throw error;
-      // "www.example.com" can be missing by mistake while "example.com" is still there.
-      const other = host.startsWith("www.") ? host.slice(4) : `www.${host}`;
-      const isMistake = error.trouble === "gone" && (await exists(other));
-      const found = isMistake ? "failed" : error.trouble;
-      for (const url of those) write({ url, found, why: error.message });
-      const left = (bySite.get(site) ?? []).filter((url) => hostOf(url) !== host);
-      bySite.set(site, left);
+/** Finds the machine of each site. Returns the sites with a name that got no answer, unless it's the last try. */
+async function lookUpNames(sites: [string, string[]][], most: number, isLast: boolean) {
+  const unanswered: [string, string[]][] = [];
+  await each(sites, most, async ([site, urls]) => {
+    let machine: string | undefined;
+    for (const [host, those] of Map.groupBy(urls, hostOf)) {
+      try {
+        const address = await addressOf(host);
+        // One lane for each site, also when "www." is on another machine, or it would be opened twice.
+        machine ??= address;
+      } catch (error) {
+        if (!(error instanceof NoPage)) throw error;
+        if (error.trouble === "failed" && !isLast) {
+          unanswered.push([site, bySite.get(site)!]);
+          return;
+        }
+        // "www.example.com" can be missing by mistake while "example.com" is still there.
+        const other = host.startsWith("www.") ? host.slice(4) : `www.${host}`;
+        const isMistake = error.trouble === "gone" && (await exists(other));
+        const found = isMistake ? "failed" : error.trouble;
+        for (const url of those) write({ url, found, why: error.message });
+        const left = (bySite.get(site) ?? []).filter((url) => hostOf(url) !== host);
+        bySite.set(site, left);
+      }
     }
-  }
-  if (machine) machines.set(site, machine);
-});
+    if (machine) machines.set(site, machine);
+  });
+  return unanswered;
+}
+// On GitHub's machines about one name in fifteen got no answer in time, and on a Mac one in a thousand. Each
+// is a website that nobody would open, so ask again, more slowly.
+const unanswered = await lookUpNames([...bySite], 100, false);
+console.log(`${since(started)}: asking for ${unanswered.length} names again`);
+await lookUpNames(unanswered, 50, true);
 console.log(`Looked up every name in ${since(started)}`, counts);
 
 // Then the pages. Each lane is a few sites of one machine, one after another, so that no machine gets many
