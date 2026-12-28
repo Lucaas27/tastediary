@@ -30,8 +30,8 @@ const accept = (who: Person, { code }: { code: string }, more: object = {}) =>
 	who.status("POST", "/sharing/join", { ...both, code, ...more });
 const byCode = async (who: Person, other: Person, invite?: unknown, more: object = {}) =>
 	who.status("POST", "/sharing/codes", { ...both, code: await codeOf(other), invite, ...more });
-const ask = (who: Person, other: Person, invite?: unknown) =>
-	who.status("PUT", `/sharing/requests/${other.id}`, { ...both, invite });
+const ask = (who: Person, other: Person, invite?: unknown, more: object = {}) =>
+	who.status("PUT", `/sharing/requests/${other.id}`, { ...both, invite, ...more });
 const yes = (who: Person, other: Person, more: object = {}) =>
 	who.status("POST", `/sharing/requests/${other.id}/yes`, { ...both, ...more });
 const meals = (who: Person, to: Person, invite?: string) =>
@@ -156,4 +156,95 @@ it("treats an ID it can't use as none, the same for each code", async () => {
 	}
 	await yes(ana, sam);
 	expect(await invites(sam)).toEqual({ [ana.id]: undefined });
+});
+
+it("keeps the list of a request when asking again without one", async () => {
+	const [sam, ana] = await three();
+	await inOneList(sam, ana);
+	const list = await sam.make("New");
+	await ask(sam, ana, undefined, { list });
+	expect(await ask(sam, ana, "later")).toBe(204);
+	expect((await sharing(sam)).asked).toMatchObject([{ id: ana.id, list }]);
+});
+
+type Again = { list?: "same" | "other"; invite?: string };
+type Before = Again & { byCode?: boolean; isFull?: boolean };
+
+/**
+ * Asks Ana, who then says no or nothing, and asks her again. Gives all that whoever asked can see of it,
+ * with each random ID by what it is of.
+ */
+async function askTwice(saysNo: boolean, before: Before, again: Again) {
+	const [sam, ana] = [await person("Sam"), await person("Ana")];
+	await inOneList(sam, ana);
+	const lists = { same: await sam.make("Same"), other: await sam.make("Other") };
+	const plain = (text: string) =>
+		[
+			[sam.id, "sam"],
+			[ana.id, "ana"],
+			[lists.same, "same"],
+			[lists.other, "other"],
+		].reduce((all, [id, name]) => all.replaceAll(id, name), text);
+	const body = ({ list, invite }: Again) => ({ ...both, invite, list: list && lists[list] });
+	const path = `/sharing/requests/${ana.id}`;
+	expect(
+		before.byCode
+			? await byCode(sam, ana, before.invite, body(before))
+			: await sam.status("PUT", path, body(before)),
+	).toBe(204);
+	if (saysNo) {
+		expect(await ana.status("DELETE", `/sharing/requests/${sam.id}`)).toBe(204);
+		// A while ago, so that a new start of the 30 days would show.
+		await env.DB.prepare(
+			"UPDATE sharing_requests SET declined_at = declined_at - 86400 WHERE person_id = ?",
+		)
+			.bind(sam.id)
+			.run();
+	}
+	if (before.isFull) {
+		while ("code" in (await link(sam))) {
+			// Until no more can wait.
+		}
+	}
+	const row = () =>
+		env.DB.prepare(
+			"SELECT created_at, declined_at, withdrawn FROM sharing_requests WHERE person_id = ?",
+		)
+			.bind(sam.id)
+			.first();
+	const [rowBefore, anaBefore] = [await row(), await sharing(ana)];
+	const response = await sam.call("PUT", path, body(again));
+	const seen = {
+		status: response.status,
+		body: await response.text(),
+		headers: [...response.headers].toSorted(([a], [b]) => a.localeCompare(b)),
+		sharing: plain(JSON.stringify(await sharing(sam))),
+		next: Object.keys(await link(sam)),
+	};
+	expect(await row()).toEqual(rowBefore);
+	if (saysNo) {
+		expect(await sharing(ana)).toEqual(anaBefore);
+		expect(anaBefore.requests).toEqual([]);
+		expect(await yes(ana, sam, { list: true })).toBe(404);
+	}
+	return seen;
+}
+
+const invitesSent = [
+	{},
+	{ invite: "first" },
+	{ again: "second" },
+	{ invite: "first", again: "second" },
+];
+it.each(
+	[{}, { list: "same" as const }, { byCode: true }, { isFull: true }].flatMap((before) =>
+		([undefined, "same", "other"] as const).flatMap((list) =>
+			invitesSent.map(({ invite, again }) => ({
+				before: { ...before, invite },
+				again: { list, invite: again },
+			})),
+		),
+	),
+)("answers $again after $before the same whether or not it got a no", async ({ before, again }) => {
+	expect(await askTwice(true, before, again)).toEqual(await askTwice(false, before, again));
 });
