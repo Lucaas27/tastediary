@@ -68,7 +68,9 @@ beforeEach(() => {
   db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
   reloadPlaces();
   jest.mocked(openBrowserAsync).mockClear();
+  jest.mocked(Linking.openURL).mockClear();
   opened = jest.spyOn(Linking, "openURL").mockResolvedValue();
+  jest.spyOn(Linking, "canOpenURL").mockResolvedValue(true);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -155,12 +157,19 @@ describe("a button", () => {
     expect(openBrowserAsync).not.toHaveBeenCalled();
   });
 
-  it("says the number on a phone that can't call", async () => {
+  // A simulated iPhone showed that opening the number can seem to work there, and do nothing.
+  it.each([
+    ["knows it", false],
+    ["finds out", true],
+  ])("says the number on a phone that can't call and %s", async (_when, saysItCan) => {
     await filesSay(everything);
     await open(save);
-    opened.mockRejectedValue(new Error("no phone"));
+    jest.mocked(Linking.canOpenURL).mockResolvedValue(saysItCan);
+    if (saysItCan) opened.mockRejectedValue(new Error("no phone"));
     const alert = jest.spyOn(Alert, "alert").mockImplementation();
     await press(/^Call/);
+    expect(opened).toHaveBeenCalledTimes(saysItCan ? 1 : 0);
+    expect(alert).toHaveBeenCalledTimes(1);
     expect(alert).toHaveBeenCalledWith(
       "This phone can’t make calls",
       "The number is +441610000000.",
