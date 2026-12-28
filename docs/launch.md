@@ -59,6 +59,6 @@ Everything with the name in it waits for the first line: the address, the store 
 - [x] The web page that explains the app: `tastediary.app`.
 - [x] On the website, the App Store badge is a link, and nothing says "coming soon".
 - [ ] When the app is out, check that the badge opens it. "Where should I eat?" and "Surprise dinner" must work in the app by then, because the website describes both.
-- [ ] On the website, replace the pictures of those two with the app's real screens. Today's come from the approved designs.
+- [ ] On the website, replace the picture of "Surprise dinner" with the app's real screen. Today's comes from the approved design. "Where should I eat?" already shows the real one.
 - [x] Send `www.tastediary.app` to `tastediary.app`, in Cloudflare. It is a redirect rule, and a `www` record that only the rule uses.
 - [x] Add `tastediary.app` to Google Search Console, and give it `https://tastediary.app/sitemap.xml`. Keep the `google-site-verification` record in Cloudflare, or Google forgets that the site is ours.
