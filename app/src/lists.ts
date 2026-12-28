@@ -73,9 +73,11 @@ export type SharedEntry = {
   place: SharedPlace;
   /**
    * Missing for a place to try. Its note is there only if its author shares it. For someone outside a
-   * public list, `visitedOn` is only the month, such as 2026-12.
+   * public list, `visitedOn` is only the month, such as 2026-12. Its score is missing while it is hidden.
    */
-  visit?: Pick<SavedVisit, "visitedOn" | "score" | "dishes" | "photos" | "note">;
+  visit?: Pick<SavedVisit, "visitedOn" | "dishes" | "photos" | "note"> & { score?: number };
+  /** The meal to add your own score to before you see this one. Never from the server: see hidden-scores.ts. */
+  hiddenIn?: string;
   /** In a visit of one's own: why people outside the list don't see its photos yet. */
   photosWait?: PhotosWait;
   /** In a visit of one's own: the photos that a check keeps from others, by their names. */
@@ -282,6 +284,18 @@ export const readListContent = (listId: string) => recall<ListContent>(contentPa
 export const useListContent = (listId: string) =>
   useSyncExternalStore(subscribe, () => readListContent(listId));
 
+let hearBefore: (entries: SharedEntry[]) => Promise<void> = async () => undefined;
+/** Waits for this before visits that are new to this phone show. For `hidden-scores.ts`. */
+export const beforeVisitsShow = (listener: typeof hearBefore) => {
+  hearBefore = listener;
+};
+/** As `ask`, it gives up if whoever is signed in changes on the way. */
+async function hear(entries: SharedEntry[]) {
+  const key = readAccount()?.key;
+  await hearBefore(entries);
+  if (readAccount()?.key !== key) throw new AccountProblem("You’ve been signed out.");
+}
+
 export async function refreshListContent(listId: string) {
   const entries: SharedEntry[] = [];
   let guests: Member[] = [];
@@ -302,6 +316,10 @@ export async function refreshListContent(listId: string) {
     if (!page.more || !last) break;
     after = `?person=${encodeURIComponent(last.personId)}&after=${encodeURIComponent(last.id)}`;
   }
+  const had = new Set(
+    readListContent(listId)?.entries.map(({ personId, id }) => `${personId}/${id}`),
+  );
+  await hear(entries.filter(({ personId, id }) => !had.has(`${personId}/${id}`)));
   keep(contentPath(listId), { entries, guests, asOf });
   // A list hears of a flagged photo first, and the diary has to leave it out too.
   const isNew = (hidden: HiddenPhoto & { photo: string }) =>
@@ -479,6 +497,7 @@ export async function readPublicList(listId: string) {
     if (!page.more || !last) {
       const people = page.people.map((one) => ({ ...one, name: one.name ?? "Someone" }));
       const guests = guestsFrom(page.guests);
+      await hear(entries);
       return { name: page.name, ownerId: page.ownerId, asOf: page.asOf, people, guests, entries };
     }
     after = `?person=${encodeURIComponent(last.personId)}&after=${encodeURIComponent(last.id)}`;

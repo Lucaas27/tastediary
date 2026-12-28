@@ -1,6 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { AccountProblem, useProfile } from "../account";
+import { useHidden } from "../hidden-scores";
 import { type Group, groupPlaces } from "../list-places";
 import { type PublicList, readPublicList } from "../lists";
 import { hearLinks } from "../shared-links";
@@ -48,6 +49,7 @@ export function usePublicList(id: string) {
     }),
     [id, me, list, load],
   );
-  const places = useMemo(() => groupPlaces(list?.entries ?? []), [list]);
+  const hidden = useHidden();
+  const places = useMemo(() => groupPlaces(list?.entries ?? [], hidden), [list, hidden]);
   return { me, list, group, places, problem, isGone, load };
 }

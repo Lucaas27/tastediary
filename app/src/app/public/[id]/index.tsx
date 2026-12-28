@@ -5,9 +5,9 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   arrange,
+  cupsOf,
   type Group,
   nameOf,
-  rounded,
   type SharedPlace,
   shotsOf,
 } from "../../../list-places";
@@ -31,6 +31,7 @@ import {
 } from "../../../ui/rim";
 import { ReportSheet } from "../../../ui/report-sheet";
 import { ScoreCup } from "../../../ui/score-cup";
+import { otherScoreLabel } from "../../../ui/score-pair";
 import { SharedPhoto, type Shot, sourceOf } from "../../../ui/shared-photo";
 import { Text } from "../../../ui/text";
 import { WantToTry } from "../../../ui/want-to-try";
@@ -184,7 +185,7 @@ export default function PublicListScreen() {
 
 function PublicPlace({
   group,
-  place: { place, visits, scores, ...rest },
+  place: { place, visits, scores, hidden },
   onPhoto,
   onOpen,
 }: {
@@ -196,7 +197,8 @@ function PublicPlace({
 }) {
   const { colours } = useTheme();
   const comments = visits.reduce((sum, one) => sum + one.comments.length, 0);
-  const score = rounded(scores.reduce((sum, one) => sum + one.score, 0) / scores.length);
+  // Nobody's here is yours, so this is their one score, their average, or "?" while it is hidden.
+  const { other } = cupsOf({ scores, hidden }, undefined);
   const several = group.people.length > 1;
   const latest = visits[0]!.visit.visitedOn;
   const dishes = [...new Set(visits.flatMap(({ visit }) => visit.dishes))].slice(0, 4);
@@ -206,7 +208,7 @@ function PublicPlace({
       <View style={styles.head}>
         <SharedPhoto
           group={group}
-          shots={shotsOf({ place, visits, scores, ...rest })}
+          shots={shotsOf({ visits })}
           fallback={drawing}
           label={`Photos of ${place.name}`}
           onPress={onPhoto}
@@ -226,16 +228,14 @@ function PublicPlace({
             </Text>
           ) : null}
         </Pressable>
-        <ScoreCup
-          score={score}
-          size={46}
-          tone="highlight"
-          label={
-            scores.length > 1
-              ? `Average of ${scores.length} people, ${score} out of 10`
-              : `${nameOf(group, scores[0]!.personId)}’s score, ${score} out of 10`
-          }
-        />
+        {other ? (
+          <ScoreCup
+            score={"hidden" in other ? "?" : other.score}
+            size={46}
+            tone="highlight"
+            label={otherScoreLabel(group, other)}
+          />
+        ) : null}
       </View>
       {dishes.length > 0 ? <Text size={15}>{capital(dishes.join(", "))}</Text> : null}
       {visits.map(({ id, personId, visit }) =>

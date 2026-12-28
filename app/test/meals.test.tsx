@@ -117,7 +117,9 @@ describe("the page of someone you share meals with", () => {
     await screen.findAllByRole("button", { name: /Noodle Yard/ });
     const names = screen.getAllByText(/^(Old Cup|New Cup|Noodle Yard)$/).map(textOf);
     expect(names).toEqual(["New Cup", "Noodle Yard", "Old Cup", "Noodle Yard"]);
-    expect(screen.getAllByLabelText("Ana’s score, 9 out of 10").length).toBeGreaterThan(0);
+    // Alex hasn't said how either was.
+    expect(screen.getAllByLabelText(/^Ana’s score, hidden/).length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText(/Ana’s score, \d/)).toBeNull();
     await fireEvent.press(screen.getAllByRole("button", { name: /Noodle Yard/ })[0]!);
     expect(screen).toHavePathname("/meal/ana/one");
   });
@@ -173,9 +175,17 @@ describe("a meal", () => {
         },
       ),
     ];
+    saveVisit({
+      place: { name: "Noodle Yard", kind: "Restaurant" },
+      score: 7,
+      visitedOn: "2026-12-12",
+      people: [],
+      joins: { person: "ana", visit: "one", agreement: "key" },
+    });
     await openMeal();
     expect(await screen.findByRole("header", { name: "Noodle Yard" })).toBeOnTheScreen();
     expect(screen.getByText("12 December, 3 Test Street")).toBeOnTheScreen();
+    await press("Ana, 9 out of 10");
     expect(screen.getByLabelText("Ana’s score, 9 out of 10")).toBeOnTheScreen();
     expect(screen.getByText("Ana, you, Tommy and 2 others")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "What Ana had" })).toBeOnTheScreen();

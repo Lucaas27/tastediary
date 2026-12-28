@@ -4,12 +4,18 @@ import { type ReactNode, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ratingOf, ratingWords } from "../dish-ratings";
-import { nameOf, namesOf } from "../list-places";
-import type { Part } from "../meals";
+import { nameOf, namesOf, whoseCup } from "../list-places";
 import { capital, dateName, listed } from "../places";
 import { upToThree } from "../tagging";
 import { useTheme } from "../theme";
-import { averageAt, cupsAt, dishesAtMeal, type SharedDish, type WholeMeal } from "../whole-meal";
+import {
+  averageAt,
+  cupsAt,
+  dishesAtMeal,
+  type SharedDish,
+  type ShownPart,
+  type WholeMeal,
+} from "../whole-meal";
 import { KindPicture } from "./kind-picture";
 import { FaceStack, MemberFace } from "./member-face";
 import { PhotoViewer } from "./photo-viewer";
@@ -34,6 +40,7 @@ export function MealDetails({
   picked,
   onPick,
   onAdd,
+  isSame = false,
   notice,
   children,
 }: {
@@ -42,6 +49,8 @@ export function MealDetails({
   onPick: (personId?: string) => void;
   /** Says how it was for you. */
   onAdd: () => void;
+  /** It asks below whether a visit of yours is this one, which also shows what the others gave it. */
+  isSame?: boolean;
   notice?: ReactNode;
   /** What can be done about it, at the end. */
   children: ReactNode;
@@ -61,6 +70,7 @@ export function MealDetails({
     visit.photos.map((photo) => ({ personId, id, photo })),
   );
   const { mine, other } = cupsAt(whole);
+  const whoseOther = whoseCup(other);
   const ids = group.people.map((one) => one.id);
   const names = ids.map((one) => (one === group.me ? "you" : nameOf(group, one)));
   const faces = [
@@ -108,7 +118,7 @@ export function MealDetails({
                   group={group}
                   other={other}
                   size={cup}
-                  onPress={"personId" in other ? () => onPick(other.personId) : undefined}
+                  onPress={whoseOther === undefined ? undefined : () => onPick(whoseOther)}
                 />
               ) : null}
             </View>
@@ -122,6 +132,18 @@ export function MealDetails({
         </RimWithSeat>
         <View style={{ height: 16 }} />
         {notice}
+        {whole.isHidden ? (
+          <View style={styles.hidden}>
+            <Text accessibilityRole="header" weight={600} size={24} style={styles.centred}>
+              {`What did ${whoseOther === undefined ? "everyone" : nameOf(group, whoseOther)} think?`}
+            </Text>
+            <Text colour={colours.muted} style={[styles.centred, { lineHeight: 24 }]}>
+              {isSame
+                ? "Say if it was the same visit to find out."
+                : "Add how it was for you to find out."}
+            </Text>
+          </View>
+        ) : null}
         <PlaceLinks place={place} style={styles.links} />
         <View style={[styles.part, { marginBottom: 12 }]}>
           <Text accessibilityRole="header" weight={600} size={20}>
@@ -137,7 +159,7 @@ export function MealDetails({
           {parts.length > 1 ? (
             <Face
               name="Everyone"
-              score={averageAt(whole)}
+              score={averageAt(whole) ?? "?"}
               isPicked={!who}
               onPress={() => onPick(undefined)}
             >
@@ -150,7 +172,7 @@ export function MealDetails({
             <Face
               key={one}
               name={nameOf(group, one)}
-              score={parts.find(({ personId }) => personId === one)?.visit.score}
+              score={scoreOf(parts.find(({ personId }) => personId === one))}
               isPicked={who === one}
               onPress={() => onPick(one)}
             >
@@ -199,6 +221,8 @@ export function MealDetails({
   );
 }
 
+const scoreOf = (part?: ShownPart) => part && (part.visit.score ?? "Has scored");
+
 /** Someone at the meal, or everyone, with their score. A tap shows what they had. */
 function Face({
   name,
@@ -208,16 +232,25 @@ function Face({
   children,
 }: {
   name: string;
-  score?: number;
+  /** "Has scored" for someone whose score is hidden, and "?" for everyone's. */
+  score?: number | "Has scored" | "?";
   isPicked: boolean;
   onPress: () => void;
   children: ReactNode;
 }) {
   const { colours } = useTheme();
+  const spokenScore =
+    score === undefined
+      ? "not yet"
+      : score === "?"
+        ? "scores hidden"
+        : score === "Has scored"
+          ? "has scored"
+          : `${score} out of 10`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${score === undefined ? "not yet" : `${score} out of 10`}`}
+      accessibilityLabel={`${name}, ${spokenScore}`}
       accessibilityState={{ selected: isPicked }}
       onPress={onPress}
       style={({ pressed }) => [styles.person, { opacity: pressed ? 0.8 : 1 }]}
@@ -294,7 +327,7 @@ function EveryonesDishes({ whole: { parts, group } }: { whole: WholeMeal }) {
   );
 }
 
-function OnesDishes({ part: { visit }, name }: { part: Part; name: string }) {
+function OnesDishes({ part: { visit }, name }: { part: ShownPart; name: string }) {
   const { colours } = useTheme();
   if (visit.dishes.length === 0 && !visit.note) return null;
   return (
@@ -339,6 +372,8 @@ function OnesDishes({ part: { visit }, name }: { part: Part; name: string }) {
 }
 
 const styles = StyleSheet.create({
+  hidden: { paddingHorizontal: 20, marginBottom: 24, gap: 6 },
+  centred: { textAlign: "center" },
   links: { marginHorizontal: 20, marginBottom: 24 },
   part: { paddingHorizontal: 20, marginBottom: 24, gap: 10 },
   name: {

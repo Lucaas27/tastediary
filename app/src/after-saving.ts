@@ -1,14 +1,17 @@
 import { useSyncExternalStore } from "react";
+import { closeEnough } from "./compare-tastes";
+import { type Cups, type Group, nameOf, rounded } from "./list-places";
 import { eachPerson, namesOf, readNamed, visitsWith } from "./people";
-import { type Entry, type Kind, readEntries, today } from "./places";
+import { type Entry, type Kind, today } from "./places";
 import type { Sharer } from "./sharing";
 import { enoughVisits } from "./taste";
 import type { Town } from "./towns";
 import { whereIs } from "./towns-been";
 import { metresBetween } from "./uk-places";
+import { aroundNow, cupsAt, openedBy, type WholeMeal } from "./whole-meal";
 
 // The card after a new visit is saved. It has one fact from the diary, and that is worked out on the phone,
-// sent nowhere and not kept.
+// sent nowhere and not kept. When someone tagged you in it, what they gave it takes the place of the fact.
 
 export type Saved = {
   /** The visit's. */
@@ -21,6 +24,15 @@ export type Saved = {
   place: string;
   dish?: string;
   photo?: string;
+  /** What the others gave it, which was hidden until now. */
+  theirs?: Theirs;
+};
+export type Theirs = {
+  group: Group;
+  /** One person's score, or everyone's average. */
+  other: Exclude<NonNullable<Cups["other"]>, { hidden: string[] }>;
+  /** Everyone else, when there are several, with their score once they have one. */
+  people: { personId: string; score?: number }[];
 };
 
 /** Below this there is nothing to cheer about. */
@@ -35,14 +47,17 @@ export function afterSaving(
   id: string,
   day: string,
   sharers: Sharer[] = [],
+  opened?: WholeMeal,
 ): Saved | undefined {
   const entry = entries.find(({ visit }) => visit.id === id);
   if (!entry) return undefined;
   const { visit, place } = entry;
+  const theirs = opened && theirsAt(opened);
   return {
     id,
-    words:
-      visit.score < good
+    words: theirs
+      ? besideTheirs(visit.score, theirs)
+      : visit.score < good
         ? "Saved to your diary"
         : (roundVisit(entries, entry) ??
           highestThisYear(entries, entry, day) ??
@@ -54,7 +69,42 @@ export function afterSaving(
     place: place.name,
     dish: visit.dishes[0],
     photo: visit.photos[0],
+    ...(theirs && { theirs }),
   };
+}
+
+function theirsAt(whole: WholeMeal): Theirs | undefined {
+  const { group, parts } = whole;
+  const { other } = cupsAt(whole);
+  if (!other || "hidden" in other) return undefined;
+  const others = group.people.filter(({ id }) => id !== group.me);
+  return {
+    group,
+    other,
+    people:
+      others.length > 1
+        ? others.map(({ id }) => ({
+            personId: id,
+            score: parts.find(({ personId }) => personId === id)?.visit.score,
+          }))
+        : [],
+  };
+}
+
+/** How your score compares with theirs. */
+function besideTheirs(mine: number, { group, other, people }: Theirs) {
+  // From the scores as they are shown, so that anyone can check it.
+  const isClose = (score: number) => rounded(Math.abs(mine - score)) <= closeEnough;
+  if ("personId" in other) {
+    const name = nameOf(group, other.personId);
+    if (isClose(other.score)) return "You two agree";
+    return mine > other.score ? `You liked it more than ${name}` : `${name} liked it more than you`;
+  }
+  const scores = people.flatMap(({ score }) => score ?? []);
+  if (scores.every(isClose)) return "You all agree";
+  if (scores.every((score) => mine > score)) return "You liked it the most";
+  if (scores.every((score) => mine < score)) return "Everyone liked it more than you";
+  return "Here’s what everyone thought";
 }
 
 /** The hundredth is the one with 99 before it, so one written down after later visits isn't. */
@@ -112,6 +162,11 @@ function show(next: Saved | undefined) {
 }
 
 /** Call this once the form of a new visit has closed. */
-export const showSaved = (id: string) => show(afterSaving(readEntries(), id, today(), readNamed()));
+export function showSaved(id: string) {
+  const around = aroundNow();
+  const entry = around.entries.find(({ visit }) => visit.id === id);
+  const opened = entry && openedBy(entry, around);
+  show(afterSaving(around.entries, id, today(), readNamed(), opened));
+}
 export const closeSaved = () => show(undefined);
 export const useSaved = () => useSyncExternalStore(subscribe, () => saved);
