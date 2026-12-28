@@ -1,5 +1,17 @@
 # What's new in TasteDiary
 
+## 1.49.0 (2026-12-28)
+
+### New
+
+- Open the menu and website of places in shared lists from other towns
+- Open the menu and website of a place over the app, so you never lose your place
+- Open the menu, website or phone of places in lists, shared visits and new ideas
+
+### Fixed
+
+- “What should I order?” always starts by asking what you like, so you can say it or tap
+
 ## 1.48.0 (2026-12-28)
 
 ### New
