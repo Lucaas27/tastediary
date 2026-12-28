@@ -66,9 +66,9 @@ it("gives the three best averages of the whole diary, and nothing about the visi
 		{ overtureId: "good", name: "At good", kind: "Ramen", address: "1 High St", score: 9 },
 		{ overtureId: "third", name: "At third", kind: "Ramen", address: "1 High St", score: 8 },
 	]);
-	// Sam hasn't been told yet, so Ana sees nothing of Sam's.
+	// Sam never chose, so they show to Ana too.
 	await went(sam, "mine", 9);
-	expect(await seen(ana, sam)).toEqual([]);
+	expect(await names(ana, sam)).toEqual(["mine"]);
 });
 
 const at = (overtureId: string, kind: string, exactKind?: unknown) => ({
@@ -117,32 +117,33 @@ it("leaves out a place added by hand, a hidden score, a deleted visit and a scor
 	expect(await names(sam, ana)).toEqual(["secret", "tile"]);
 });
 
-it("shows them to whoever shares scores or visits, until they stop", async () => {
+it("shows them at the table only, not to someone who shares just scores, until they stop", async () => {
 	const [ana, sam, tom] = [await withPlace(), await person("Sam"), await person("Tom")];
 	expect(await seen(sam, ana)).toEqual([]);
 	await shareScores(sam, ana);
 	await shareMeals(tom, ana);
-	expect(await names(sam, ana)).toEqual(["tile"]);
+	expect(await seen(sam, ana)).toEqual([]);
 	expect(await names(tom, ana)).toEqual(["tile"]);
+	// One yes to a table isn't enough, whoever says it first.
+	expect(await sam.status("PUT", `/sharing/people/${ana.id}/meals`)).toBe(204);
+	expect(await seen(sam, ana)).toEqual([]);
+	expect(await seen(ana, sam)).toEqual([]);
+	expect(await ana.status("PUT", `/sharing/people/${sam.id}/meals`)).toBe(204);
+	expect(await names(sam, ana)).toEqual(["tile"]);
 	expect(await sam.status("DELETE", `/sharing/people/${ana.id}`)).toBe(204);
 	expect(await seen(sam, ana)).toEqual([]);
 });
 
-it("shows them to everyone in a list together, but not while it is only its owner's", async () => {
+it("isn't for people who are only in a list together", async () => {
 	const [ana, sam, tom] = [await withPlace(), await person("Sam"), await person("Tom")];
 	const list = await sam.make();
-	const code = await sam.link(list);
-	expect(await seen(sam, ana)).toEqual([]);
-	await join(ana, code);
+	await join(ana, await sam.link(list));
 	await join(tom, await sam.link(list));
-	expect(await names(sam, ana)).toEqual(["tile"]);
-	expect(await names(tom, ana)).toEqual(["tile"]);
-	await sam.status("PUT", `/lists/${list}`, { name: "Us", audience: "me" });
 	expect(await seen(sam, ana)).toEqual([]);
 	expect(await seen(tom, ana)).toEqual([]);
-	await sam.status("PUT", `/lists/${list}`, { name: "Us", audience: "people" });
-	expect(await sam.status("DELETE", `/lists/${list}/people/${ana.id}`)).toBe(204);
-	expect(await seen(sam, ana)).toEqual([]);
+	await shareMeals(sam, ana);
+	expect(await names(sam, ana)).toEqual(["tile"]);
+	expect(await seen(tom, ana)).toEqual([]);
 });
 
 it("isn't for someone who was only asked to join, or who only reads a public list", async () => {
@@ -194,20 +195,40 @@ it("stops at a block and a suspension, whichever of the two it is", async () => 
 	}
 });
 
-it("shares nothing until someone was told, and can be turned off, also while suspended", async () => {
+const mine = async (who: Person) => {
+	const { topThree, topThreeChosen } = await (
+		await who.call("GET", "/me")
+	).json<{ topThree: boolean; topThreeChosen: boolean }>();
+	return [topThree, topThreeChosen];
+};
+
+it("counts as on for whoever never chose, and can be turned off, also while suspended", async () => {
 	const { sam, ana } = await pair();
 	await went(ana, "tile", 9);
-	const mine = async () =>
-		(await (await ana.call("GET", "/me")).json<{ topThree: boolean | null }>()).topThree;
-	expect(await mine()).toBeNull();
-	expect(await seen(sam, ana)).toEqual([]);
+	// An older app asks again at a null, as if nobody saw them yet, so it never gets one.
+	expect(await mine(ana)).toEqual([true, false]);
+	expect(await names(sam, ana)).toEqual(["tile"]);
 	await show(ana, true);
-	expect(await mine()).toBe(true);
+	expect(await mine(ana)).toEqual([true, true]);
 	expect(await names(sam, ana)).toEqual(["tile"]);
 	await suspend(ana);
 	await show(ana, false);
 	await env.DB.prepare("DELETE FROM suspensions").run();
-	expect(await mine()).toBe(false);
+	expect(await mine(ana)).toEqual([false, true]);
+	expect(await seen(sam, ana)).toEqual([]);
+});
+
+it("remembers that someone was told, and never undoes a no", async () => {
+	const { sam, ana } = await pair();
+	await went(ana, "tile", 9);
+	const told = () => ana.status("PUT", "/me/top-three", { told: true });
+	expect(await told()).toBe(204);
+	expect(await mine(ana)).toEqual([true, true]);
+	expect(await names(sam, ana)).toEqual(["tile"]);
+	// Another phone of theirs may still show the note after they turned it off here.
+	await show(ana, false);
+	expect(await told()).toBe(204);
+	expect(await mine(ana)).toEqual([false, true]);
 	expect(await seen(sam, ana)).toEqual([]);
 });
 
@@ -221,7 +242,7 @@ it("answers the same for a stranger, for nobody and for yourself", async () => {
 	expect(await seen(ana, ana)).toEqual([]);
 	expect((await request("GET", `/people/${ana.id}/top-three`)).status).toBe(401);
 	expect((await request("PUT", "/me/top-three", undefined, { shown: true })).status).toBe(401);
-	for (const wrong of [{}, { shown: "yes" }, null, []]) {
+	for (const wrong of [{}, { shown: "yes" }, { told: false }, null, []]) {
 		expect(await ana.status("PUT", "/me/top-three", wrong)).toBe(400);
 	}
 });

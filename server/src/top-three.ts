@@ -1,29 +1,25 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { itsExactKind } from "./exact-kind.ts";
-import { mayOpen } from "./lists.ts";
 import { notTooMuch } from "./not-too-often.ts";
-import { areApart, sharesWith } from "./safety.ts";
+import { sharesMeals } from "./safety.ts";
 import { noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
 // The three places someone scored highest, on their profile. They come from the whole diary, so only the
-// people they share something with see them. See docs/adr/2026-12-28-three-best-places-on-a-profile.md.
+// people at their table see them. See docs/adr/2026-12-28-three-best-places-on-a-profile.md.
 
 const longestPlace = 100;
 
 const placeIs = (field: string) => `diary.body ->> '$.place.${field}'`;
 
 /**
- * Whether person ?1 may see the three best places of the one in `people`. They share scores, which those
- * at each other's table do too, or both are in a list that isn't "Only me". One meal isn't enough, and
- * neither is a public list that ?1 only reads. Whoever hasn't been told of this yet shares nothing.
+ * Whether person ?1 may see the three best places of the one in `people`: only at each other's table, which
+ * a block or a suspension ends. Being in a list together or sharing only scores isn't enough. Null is someone
+ * who never chose, and counts as on.
  */
-const maySeeTopThree = `(people.id <> ?1 AND people.top_three = 1 AND NOT ${areApart("?1", "people.id")}
-	AND (${sharesWith("?1", "people.id")} OR EXISTS (
-		SELECT 1 FROM list_people AS them JOIN lists ON lists.id = them.list_id
-		WHERE them.person_id = people.id AND them.joined_at IS NOT NULL AND lists.audience <> 'me'
-			AND ${mayOpen})))`;
+const maySeeTopThree = `(people.id <> ?1 AND people.top_three IS NOT 0
+	AND ${sharesMeals("?1", "people.id")})`;
 
 /**
  * Only real places, because one added by hand could be somebody's home, and none with a hidden score. It
@@ -63,15 +59,26 @@ topThree.get("/people/:person/top-three", signedIn, notTooMuch, async (c) => {
 	});
 });
 
-/** Turns them on or off for everyone. It is also how the app says that it has told this person. */
+/**
+ * `shown` turns them on or off for everyone. `told` says that someone has read that they show, so that no
+ * phone of theirs says so again. It never undoes a no.
+ */
 topThree.put("/me/top-three", signedIn, bodyLimit({ maxSize: 1024 }), async (c) => {
 	const sent: unknown = await c.req.json().catch(() => undefined);
-	const shown = typeof sent === "object" && sent !== null && "shown" in sent ? sent.shown : null;
-	if (typeof shown !== "boolean") {
+	const { shown, told }: { shown?: unknown; told?: unknown } =
+		typeof sent === "object" && sent !== null ? sent : {};
+	if (typeof shown !== "boolean" && told !== true) {
 		return c.json({ error: "invalid_choice" }, 400);
 	}
-	await c.env.DB.prepare("UPDATE people SET top_three = ? WHERE id = ?")
-		.bind(Number(shown), c.get("personId"))
-		.run();
+	await (
+		typeof shown === "boolean"
+			? c.env.DB.prepare("UPDATE people SET top_three = ? WHERE id = ?").bind(
+					Number(shown),
+					c.get("personId"),
+				)
+			: c.env.DB.prepare("UPDATE people SET top_three = 1 WHERE id = ? AND top_three IS NULL").bind(
+					c.get("personId"),
+				)
+	).run();
 	return c.body(null, 204);
 });

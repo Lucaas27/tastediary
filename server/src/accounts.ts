@@ -339,8 +339,11 @@ async function profileOf(db: D1Database, personId: string) {
 		flaggedPhotos: typeof person?.flagged === "string" ? readRows(person.flagged) : [],
 		// Whether we stopped them from sharing, and if it is for good.
 		suspended: person?.suspended ?? null,
-		// Whether others see their three best places. Null until the app tells them. See `top-three.ts`.
-		topThree: typeof person?.top_three === "number" ? person.top_three === 1 : null,
+		// Whether people at their table see their three best places. See `top-three.ts`. On for whoever never
+		// chose, and never null: version 1.47.0 would ask as if nobody saw them yet.
+		topThree: person?.top_three !== 0,
+		// Whether they chose, or read that it is on.
+		topThreeChosen: typeof person?.top_three === "number",
 		signIns: signIns?.results.map(({ provider }) => provider) ?? [],
 		// The rules they still have to accept. A new account can't be used until they do.
 		rules: person?.accepted ? null : { version: rulesVersion, isNew: person?.isNew === 1 },
