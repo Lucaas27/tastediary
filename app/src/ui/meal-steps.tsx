@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { onPicture, useTheme } from "../theme";
 import { Text } from "./text";
@@ -7,14 +8,17 @@ export function MealBar({
   at,
   of,
   isOverPicture = false,
+  ref,
 }: {
   at: number;
   of: number;
   isOverPicture?: boolean;
+  ref?: Ref<ComponentRef<typeof View>>;
 }) {
   const { colours } = useTheme();
   return (
     <View
+      ref={ref}
       accessible
       accessibilityLabel={`Meal ${at + 1} of ${of}`}
       style={[styles.bar, { gap: of > 12 ? 2 : 5 }]}
@@ -54,7 +58,10 @@ export function SkipMeal({
       onPress={onSkip}
       style={({ pressed }) => [
         styles.skip,
-        isOverPicture && { backgroundColor: onPicture.button, paddingHorizontal: 14 },
+        // Without a button behind it, the word ends where everything below it does.
+        isOverPicture
+          ? { backgroundColor: onPicture.button, paddingHorizontal: 14 }
+          : { alignItems: "flex-end" },
         { opacity: pressed ? 0.7 : 1 },
       ]}
     >

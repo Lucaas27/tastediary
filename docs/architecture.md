@@ -76,7 +76,7 @@ Closing a form with something in it asks first. A new visit is also kept as a dr
 
 1. The diary or the form opens the library and leaves what was picked in `app/src/past-meals.ts`, in memory only.
 2. The screen makes all the small copies, deletes the originals, and sorts the photos into meals.
-3. Each meal has a form of its own (`app/src/ui/past-meal.tsx`), with the same place search and visit form as any other. Each is saved by itself, so it goes to the account like any visit.
+3. Each meal has a form of its own (`app/src/ui/past-meal.tsx`), with the same first step (`app/src/ui/which-place.tsx`, which holds voice for both) and the same visit form as any other. Each is saved by itself, so it goes to the account like any visit.
 4. The summary comes at the end. Closing the screen deletes the copies that weren't used, and only then may the iPhone ask about notifications.
 
 ## Logging a visit by voice

@@ -78,11 +78,12 @@ People who enjoy eating and drinking out and want their own record, not stranger
 
 - For logging several past meals in one go: "Choose past meals" in an empty diary, and later "From photos" on the form. It opens the iPhone's own picker for up to 30 photos. The app sees only those, and never asks for the whole library.
 - The app sorts them into meals by day and place, the latest first. Someone goes through them one at a time, and a bar shows how far they are.
-- **Where was this?** shows the meal's photos, its day and the places near them. Someone picks the place, searches for it or adds it by hand.
-- Then comes the same form as for any visit, with the day filled in. A score is enough. **Save and next** saves it and goes on.
+- **Each meal starts like any visit started from photos,** on the same "Log a visit" screen: a card with its photos and their day, and the places near them. When they don't say where, the search starts near you, and offers "Use my location" first if you haven't answered about that. Only the bar and Skip are extra, under the title. The photos are sorted already, so none can be added or removed here, and there is no microphone on this step.
+- Then comes the same form as for any visit, with the day filled in and its microphone. A score is enough. **Save and next** saves it and goes on.
+- What someone says fills in only the meal on the screen. Saving, skipping or closing it stops listening.
 - **Skip** leaves a meal out. It asks first only when something was written about it.
 - When the photos don't say the day, someone has to pick it. It is never taken for today.
-- A visit holds six photos. When a meal has more, the first six are ticked, and a tap swaps them for others.
+- A visit holds six photos. When a meal has more, the card shows all of them with the first six ticked, and a tap swaps them for others.
 - Closing halfway asks first. What was saved stays, and the other meals aren't kept.
 - **One summary** at the end, instead of a card after each visit: how many visits, from which months, and a calendar with their photos. **See your diary** goes there, and **Add more photos** starts again.
 - The iPhone's question about notifications comes at most once, after the summary. The visits count for the weekly reminder from the day they were saved, not the day of the meal.

@@ -1,28 +1,15 @@
-import { Check, X } from "lucide-react-native";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
-import {
-  AccessibilityInfo,
-  Image,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { dishesHad, learnFromVisit } from "../learned-dishes";
 import type { PastMeal } from "../past-meals";
-import { maxPhotos } from "../photos";
-import { changeKind, dayName, type Kind, saveVisit } from "../places";
-import { useTheme } from "../theme";
-import { Button, RoundButton } from "./button";
+import { changeKind, type Kind, saveVisit, usePlaces, useWants } from "../places";
 import { useConfirm } from "./confirm";
 import { MealBar, SkipMeal } from "./meal-steps";
-import { PhotoProblem } from "./photo-picker";
-import { type PlaceChoice, PlacePicker, useChosenPlace } from "./place-picker";
-import { Text } from "./text";
-import { useVisitDraft, type VisitDraft, VisitForm } from "./visit-form";
+import { type PlaceChoice, useChosenPlace } from "./place-picker";
+import { useVisitDraft, VisitForm } from "./visit-form";
+import { useSayVisit, WhichPlace } from "./which-place";
 
-/** One of several past meals: which place it was, and then the form of any visit. */
+/** One of several past meals, in the same two steps as any visit: which place it was, and the form. */
 export function OnePastMeal({
   meal,
   at,
@@ -48,6 +35,15 @@ export function OnePastMeal({
   const [newKind, setNewKind] = useState<{ id: string; kind: Kind }>();
   const [failed, setFailed] = useState(false);
   const confirm = useConfirm();
+  const mine = [...usePlaces(), ...useWants()];
+  // It stops with this meal, because the next one is another `OnePastMeal`.
+  const { voice, town, onArea } = useSayVisit({
+    draft,
+    choice,
+    chosen,
+    onChoice: setChoice,
+    meal,
+  });
 
   const { written } = draft;
   const isWritten =
@@ -91,23 +87,23 @@ export function OnePastMeal({
     } catch (error) {
       console.error(error);
     }
+    learnFromVisit(draft.filled, draft.dishes.names, dishesHad(mine));
     onSaved(id);
   };
 
   if (!chosen.place || choice.step === "search" || choice.step === "hand") {
     return (
-      <WhereWasThis
-        meal={meal}
+      <WhichPlace
         draft={draft}
-        at={at}
-        of={of}
-        failedPhotos={failedPhotos}
         choice={choice}
         onChoice={setChoice}
         missing={chosen.missing}
+        voice={voice}
+        town={town}
+        onArea={onArea}
         onUse={() => chosen.place && setChoice({ step: "found", place: chosen.place })}
-        onSkip={skip}
         onClose={onClose}
+        past={{ meal, failedPhotos, steps: <MealSteps at={at} of={of} onSkip={skip} /> }}
       />
     );
   }
@@ -135,6 +131,7 @@ export function OnePastMeal({
       action={at + 1 < of ? "Save and next" : "Save visit"}
       onSave={save}
       failed={failed}
+      voice={voice}
       steps={{
         bar: <MealBar at={at} of={of} isOverPicture />,
         skip: <SkipMeal isOverPicture onSkip={skip} />,
@@ -143,183 +140,25 @@ export function OnePastMeal({
   );
 }
 
-function WhereWasThis({
-  meal,
-  draft,
-  at,
-  of,
-  failedPhotos,
-  choice,
-  onChoice,
-  missing,
-  onUse,
-  onSkip,
-  onClose,
-}: {
-  meal: PastMeal;
-  draft: VisitDraft;
-  at: number;
-  of: number;
-  failedPhotos: boolean;
-  choice: PlaceChoice;
-  onChoice: (choice: PlaceChoice) => void;
-  missing: string | undefined;
-  onUse: () => void;
-  onSkip: () => void;
-  onClose: () => void;
-}) {
-  const { colours } = useTheme();
-  const insets = useSafeAreaInsets();
-  const title = useRef<ComponentRef<typeof View>>(null);
+/** How far they are, and leaving this meal out. */
+function MealSteps({ at, of, onSkip }: { at: number; of: number; onSkip: () => void }) {
+  const bar = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     // VoiceOver would stay where the last meal's button was.
     const timer = setTimeout(
-      () => title.current && AccessibilityInfo.sendAccessibilityEvent(title.current, "focus"),
+      () => bar.current && AccessibilityInfo.sendAccessibilityEvent(bar.current, "focus"),
       400,
     );
     return () => clearTimeout(timer);
   }, []);
-  // On iPhone the screen is a card that already starts below the status bar.
-  const top = Platform.OS === "ios" ? 16 : insets.top + 12;
-  const day = draft.visitedOn;
   return (
-    <View style={{ flex: 1, backgroundColor: colours.background }}>
-      <View style={[styles.top, { paddingTop: top }]}>
-        <RoundButton label="Close" icon={X} onPress={onClose} />
-        <MealBar at={at} of={of} />
-        <SkipMeal onSkip={onSkip} />
-      </View>
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 20, paddingTop: 12, gap: 18 }}
-      >
-        <MealPhotos meal={meal} draft={draft} />
-        <PhotoProblem problem={failedPhotos ? "failed" : undefined} />
-        <View ref={title} accessible accessibilityRole="header" style={{ gap: 4 }}>
-          <Text weight={600} size={24}>
-            Where was this?
-          </Text>
-          <Text colour={colours.muted}>
-            {day
-              ? `${dayName(day)}${draft.dayFromPhotos ? ", from your photos" : ""}`
-              : "Your photos don’t say when. You can pick the day next."}
-          </Text>
-        </View>
-        <PlacePicker
-          label="Find the place"
-          photosTakenAt={meal.position}
-          choice={choice}
-          onChoice={onChoice}
-          savedNote="This is already on your list, so the visit will be added to it."
-        />
-      </ScrollView>
-      {choice.step === "hand" ? (
-        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 8 }}>
-          <Button
-            label={missing ?? "Next"}
-            tone={missing ? "card" : "accent"}
-            disabled={missing !== undefined}
-            onPress={onUse}
-            style={{ borderRadius: 18 }}
-          />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-const pickedWords = (count: number) => `${count} of ${maxPhotos} photos picked`;
-
-/** The meal's photos. When there are more than a visit holds, a tap says which ones go on it. */
-function MealPhotos({ meal, draft }: { meal: PastMeal; draft: VisitDraft }) {
-  const { colours } = useTheme();
-  const { photos, spare, swap } = draft.photos;
-  const isTooMany = meal.photos.length > maxPhotos;
-  // Those that were removed on the form are gone.
-  const shown = meal.photos
-    .map(({ uri }) => uri)
-    .filter((uri) => [...photos, ...spare].includes(uri));
-  if (shown.length === 0) return null;
-  const inRow = isTooMany ? 4 : Math.min(shown.length, 3);
-  const isFull = photos.length >= maxPhotos;
-  return (
-    <View style={{ gap: 10 }}>
-      <View style={styles.photos}>
-        {shown.map((uri, index) => {
-          const isOn = photos.includes(uri);
-          const picture = (
-            <Image
-              source={{ uri }}
-              accessible={!isTooMany}
-              accessibilityRole="image"
-              accessibilityLabel={`Photo ${index + 1}`}
-              style={[styles.photo, { opacity: isOn ? 1 : 0.4 }]}
-            />
-          );
-          const size = { width: `${100 / inRow}%`, height: inRow === 1 ? 210 : undefined } as const;
-          return (
-            <View
-              key={uri}
-              style={[styles.cell, size, inRow === 1 ? undefined : { aspectRatio: 1 }]}
-            >
-              {isTooMany ? (
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={`Photo ${index + 1}`}
-                  accessibilityState={{ checked: isOn, disabled: !isOn && isFull }}
-                  disabled={!isOn && isFull}
-                  onPress={() => {
-                    swap(uri);
-                    // An iPhone doesn't read out words that change by themselves.
-                    if (Platform.OS === "ios") {
-                      AccessibilityInfo.announceForAccessibility(
-                        pickedWords(photos.length + (isOn ? -1 : 1)),
-                      );
-                    }
-                  }}
-                  style={{ flex: 1 }}
-                >
-                  {picture}
-                  {isOn ? (
-                    <View style={[styles.tick, { backgroundColor: colours.accent }]}>
-                      <Check size={15} color={colours.onAccent} strokeWidth={3} />
-                    </View>
-                  ) : null}
-                </Pressable>
-              ) : (
-                picture
-              )}
-            </View>
-          );
-        })}
-      </View>
-      {isTooMany ? (
-        <Text accessibilityLiveRegion="polite" size={15} colour={colours.muted}>
-          {isFull
-            ? `A visit holds ${maxPhotos} photos. Tap one to take it off, then pick another.`
-            : pickedWords(photos.length)}
-        </Text>
-      ) : null}
+    <View style={styles.steps}>
+      <MealBar ref={bar} at={at} of={of} />
+      <SkipMeal onSkip={onSkip} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
-  // The gap between photos is room around each, so that they always fill the row.
-  photos: { flexDirection: "row", flexWrap: "wrap", margin: -4 },
-  cell: { padding: 4 },
-  photo: { flex: 1, borderRadius: 18 },
-  tick: {
-    position: "absolute",
-    right: 6,
-    top: 6,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  steps: { flexDirection: "row", alignItems: "center", gap: 12 },
 });

@@ -147,11 +147,11 @@ describe("going through past meals", () => {
   it("saves each with its own day, place and photos, then sums up once", async () => {
     await start(taken("2025-03-02", arch), taken("2025-12-12", grill), taken("2025-12-12", grill));
     expect(await screen.findByLabelText("Meal 1 of 2")).toBeOnTheScreen();
-    expect(screen.getByText(/^Friday,? 12 December 2025, from your photos$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Friday,? 12 December 2025$/)).toBeOnTheScreen();
     await score(/^Near Me Grill/, "9");
 
     expect(await screen.findByLabelText("Meal 2 of 2")).toBeOnTheScreen();
-    expect(screen.getByText(/^Sunday,? 2 March 2025, from your photos$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Sunday,? 2 March 2025$/)).toBeOnTheScreen();
     await score(/^Noodle Arch/, "7", "Save visit");
 
     expect(await screen.findByText("2 visits in your diary")).toBeOnTheScreen();
@@ -172,6 +172,44 @@ describe("going through past meals", () => {
     expect(screen.queryByRole("button", { name: "Choose past meals" })).toBeNull();
     expect(filesIn("ImagePicker")).toBe(0);
     expect(filesIn("ImageManipulator")).toBe(0);
+  });
+
+  it("starts each meal like any visit, without what makes no sense there", async () => {
+    await start(taken("2025-12-12", grill), taken("2025-12-12", grill), taken("2025-03-02", arch));
+    expect(await screen.findByLabelText("Meal 1 of 2")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Log a visit" })).toBeOnTheScreen();
+    expect(screen.getByText("Day and place from your photos")).toBeOnTheScreen();
+    expect(screen.getAllByRole("image", { name: /^Photo \d$/ })).toHaveLength(2);
+    expect(screen.getByLabelText("Where did you go?")).toBeOnTheScreen();
+    for (const name of ["From photos", "Add more photos", "Remove the photos", /^Say it instead/]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(await button("Close")).toBeOnTheScreen();
+    expect(await button("Skip this meal")).toBeOnTheScreen();
+  });
+
+  it("asks for your location only when the photos don't say where", async () => {
+    const allowed = { granted: false, canAskAgain: true };
+    jest
+      .mocked(Location.getForegroundPermissionsAsync)
+      .mockImplementation(async () => ({ ...allowed }) as never);
+    const ask = jest
+      .mocked(Location.requestForegroundPermissionsAsync)
+      .mockImplementation(async () => {
+        allowed.granted = true;
+        return { ...allowed } as never;
+      });
+    await start(taken("2025-12-12", arch), taken("2025-03-02"));
+    expect(await screen.findByText("Places near your photos")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Use my location" })).toBeNull();
+    await press("Skip this meal");
+    await screen.findByLabelText("Meal 2 of 2");
+    expect(screen.getByText("Day from your photos")).toBeOnTheScreen();
+    expect(ask).not.toHaveBeenCalled();
+    await press("Use my location");
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Places near you")).toBeOnTheScreen();
+    expect(await button(/^Near Me Grill/)).toBeOnTheScreen();
   });
 
   it("saves a meal once, even when telling who was invited fails", async () => {
@@ -239,7 +277,7 @@ describe("going through past meals", () => {
     await press("Skip this meal");
     await screen.findByLabelText("Meal 2 of 3");
     await press("Skip this meal");
-    await screen.findByText(/^Your photos don’t say when/);
+    await screen.findByText("They don’t say when or where they were taken");
     await press(/^Near Me Grill/);
     expect(await button("When, Pick the day")).toBeOnTheScreen();
     await press("7");
