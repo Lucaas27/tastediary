@@ -32,10 +32,12 @@ export type Profile = {
   /** Photos of their visits that were flagged. Missing from an answer kept by an older app. */
   flaggedPhotos?: Flagged[];
   /**
-   * Whether the people they share with see their three best places. Null until they have been told of it,
-   * and missing from a server or an answer that knows nothing of it. See top-three.ts.
+   * Whether the people at their table see their three best places. Missing from a server or an answer that
+   * knows nothing of it. Null is from an answer kept by an older app, and counts as on. See top-three.ts.
    */
   topThree?: boolean | null;
+  /** Whether they chose that, or read that it is on. Missing from an answer kept by an older app. */
+  topThreeChosen?: boolean;
   /**
    * The rules this person still has to accept, and whether they are making their account now. Null
    * once they have, and missing from an answer kept by an older app.
@@ -170,12 +172,20 @@ export async function signIn(provider: Provider, mayOpen?: (personId: string) =>
 
 export const saveName = (name: string) => update("PATCH", "/me", { name });
 
-/** Shows this person's three best places to the people they share with, or stops. */
-export async function showTopThree(shown: boolean) {
+/** Shows this person's three best places to the people at their table, or stops. */
+export const showTopThree = (shown: boolean) => saveTopThree({ shown }, { topThree: shown });
+
+/** They read that these show. It never turns them on for someone who said no on another phone. */
+export const noteToldOfTopThree = () => saveTopThree({ told: true });
+
+async function saveTopThree(sent: object, change: Pick<Profile, "topThree"> = {}) {
   const key = account?.key;
-  await call("PUT", "/me/top-three", { shown });
+  await call("PUT", "/me/top-three", sent);
   if (account && account.key === key)
-    await keep({ ...account, profile: { ...account.profile, topThree: shown } });
+    await keep({
+      ...account,
+      profile: { ...account.profile, ...change, topThreeChosen: true },
+    });
 }
 
 /** Accepts the rules, and says that this person is 13 or over. */

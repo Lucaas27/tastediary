@@ -135,7 +135,7 @@ export default function WithScreen() {
                 </Text>
                 <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
                   {invited === "waiting"
-                    ? `If ${name} says yes, you both see the visits you tag each other in, and each other’s average scores. Until then, nothing is shared.`
+                    ? `If ${name} says yes, you both see the visits you tag each other in, and each other’s average scores and top three places. Until then, nothing is shared.`
                     : invited === "ended"
                       ? "Nothing was shared, and your visits stay as you wrote them."
                       : "When one of you tags the other in a visit, you both see it. You also see each other’s average score for every place, and top three places. You both agree first, and only once."}
@@ -224,7 +224,7 @@ function MealsToo({
         {meals.theirs ? `${name} wants to share a table with you` : "Share a table too?"}
       </Text>
       <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
-        When one of you tags the other in a visit, you both see it.
+        You’ll both see visits you tag each other in, and each other’s top three places.
       </Text>
       <Button
         label={meals.theirs ? "See what you’d share" : "Add to your table"}

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Check, Globe, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { AccountProblem, readAccount, showTopThree, useProfile } from "../account";
+import { AccountProblem, useProfile } from "../account";
 import { facePhoto } from "../lists";
 import { linkedNames } from "../linked";
 import { eachName, sameName } from "../names";
@@ -233,8 +233,6 @@ function Agree({
       onGone();
       return;
     }
-    // They were just told of it. The yes worked by now, and their profile asks again if this doesn't.
-    if (readAccount()?.profile.topThree === null) await showTopThree(true).catch(() => undefined);
     router.replace(pageOf(names[0] ?? name, id));
   };
   const say = (names: string[]) => run(() => yes(names));
@@ -313,14 +311,14 @@ function Agree({
                 Each other’s average score for every place, and new ones as you go
               </Text>
             </View>
-            {/* Missing while the server knows nothing of it. */}
-            {profile && profile.topThree === undefined ? null : (
+            {/* Only for a table. Missing while the server knows nothing of it. */}
+            {!meals || (profile && profile.topThree === undefined) ? null : (
               <View style={styles.line}>
                 <Check size={20} color={colours.accent} />
                 <Text style={styles.words}>
                   {profile?.topThree === false
-                    ? "Each other’s top three places, once you both show them. You turned yours off in Settings"
-                    : "Each other’s top three places. People in a list with you see yours too, unless you turn that off in Settings"}
+                    ? "Each other’s top three places, if they’re on. You turned yours off in Settings"
+                    : "Each other’s top three places. You can turn yours off in Settings"}
                 </Text>
               </View>
             )}
