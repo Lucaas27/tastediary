@@ -410,6 +410,8 @@ type Asking = {
  * Person `me` asks `other`. If the other one asked too, that is two times yes. All in one step, so that it
  * also works when both ask at once, and nothing is left waiting between two who share or are blocked by now.
  * One by code doesn't count towards those that may wait, or that number would say that the code was right.
+ * Asking again does the same to a request that got a no as to an open one, or the answer would tell of the
+ * no. It stays a no, for as long as it would have.
  */
 async function ask(
 	db: D1Database,
@@ -433,10 +435,9 @@ async function ask(
 					AND NOT EXISTS (SELECT 1 FROM sharing WHERE person_id = ?1 AND other_id = ?2)
 					AND NOT EXISTS (SELECT 1 FROM sharing_requests
 						WHERE person_id = ?2 AND other_id = ?1 AND declined_at IS NULL)
-				ON CONFLICT DO UPDATE SET list_id = excluded.list_id, by_code = min(by_code, excluded.by_code),
+				ON CONFLICT DO UPDATE SET list_id = coalesce(excluded.list_id, list_id), by_code = min(by_code, excluded.by_code),
 					invite_id = coalesce(invite_id, excluded.invite_id)
-					WHERE (declined_at IS NULL AND excluded.list_id IS NOT NULL
-							AND list_id IS NOT excluded.list_id)
+					WHERE (excluded.list_id IS NOT NULL AND list_id IS NOT excluded.list_id)
 						OR by_code > excluded.by_code
 						OR (invite_id IS NULL AND excluded.invite_id IS NOT NULL)`,
 			)
