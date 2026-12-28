@@ -3,7 +3,7 @@
 ## How it reaches the phone
 
 1. `.github/workflows/places.yml` runs on the 28th of each month, after Overture's monthly release, or by hand from the Actions tab.
-2. The day before, our own server has opened every website and looked for its menu, without any key of ours. See [the server that opens them](#the-server-that-opens-them). A first job collects what it found, and a second one does the rest.
+2. A first job opens every website and looks for its menu, without any key. See [Links](#links). A second one does the rest.
 3. `place-data/` reads the UK's food and drink places and writes one compressed file per map square. The squares are standard web map tiles at zoom 13, about 3 km across.
 4. It stops, changing nothing, if the result looks wrong: too few places, places outside the UK, an empty town, kind, food or kind of link, files too big, or a sudden drop. GitHub then opens an issue for Lucas, which closes itself after a run that works.
 5. It uploads everything as a new version, named by date and time, and reads the list back to check that every file arrived.
@@ -94,22 +94,6 @@ Each version has all of these links once more, in two files that phones never ge
 - If the website leads to another name, that is often another business. It saves a menu only when the two names start with the same seven letters, or when the name is in the address of a page on a group's site. Then only what is below that page, or a file, counts.
 - It stops after 180 minutes. Apart from the longest queues, websites come in a random order, so a run that ends early leaves out different ones each month.
 
-### The server that opens them
-
-A small Oracle server in London opens the websites on the 27th at 2 in the morning, UK time, because GitHub's machines are only meant for building and publishing. `place-data/vps/` has its files:
-
-| File | On the server | What it does |
-|---|---|---|
-| `tastediary-check.timer`, `.service` | `/etc/systemd/system/` | Starts the check each month, in an account of its own that can't read other files there, or reach the server itself or its private network |
-| `tastediary-update` | `/usr/local/sbin/` | Fetches the code from `main` before each check |
-| `tastediary-results` | `/usr/local/bin/` | Prints what the last check found. GitHub's key can do nothing but this |
-
-- **To check now,** run `sudo systemctl start tastediary-check` there, and follow it with `journalctl -fu tastediary-check`. Then start **UK places** by hand within a week.
-- **If the server has nothing new,** the monthly run opens the websites from GitHub instead, and opens an issue. A run by hand only does that with `open_on_github`.
-- Its address, its host key and GitHub's key to it are secrets of the `websites` environment, which only `main` can use.
-- On 28 December 2026, 84 of 149 websites around Boston worked from there, and 82 from GitHub.
-- Oracle may take back a free server that stays idle. Nothing is lost then, because everything on it can be made again from these files.
-
 ### The trial
 
 On 28 December 2026, from one Mac, with 30 sites open at once:
@@ -127,7 +111,7 @@ On 28 December 2026, from one Mac, with 30 sites open at once:
 | Time | 1.9 minutes | 16.4 minutes |
 
 - **Menus:** of 50 random ones, 47 were right (94%), with the rules nearly as they are now. The other three were a zip file, which is now left out, an empty page and a placeholder. We judged them by their title and words, not by eye. The counts in the table are from slightly looser rules: Boston again, with the rules as they are now, gave 43 menus instead of 51. What went were menus for drinks and children, and links to a front page. Expect about as large a fall in Manchester.
-- **All of the UK:** about 198,000 websites took 125 minutes from GitHub on 28 December. As the check works now, a calculation from that run gives about two hours on our server, or two and a half if it is slower than we think. It hasn't been tried.
+- **All of the UK:** about 198,000 websites took 125 minutes from GitHub on 28 December. As the check works now, a calculation from that run gave about two hours on a small server. It hasn't been tried.
 
 ### Menus we miss
 
