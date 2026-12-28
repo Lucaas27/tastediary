@@ -29,7 +29,7 @@ export function useReportOrBlock(
   const askToBlock = () =>
     confirm(
       `Block ${name}?`,
-      `You won’t see each other’s lists, visits, meals, scores or comments anywhere in TasteDiary.\n\n${name} leaves your lists, and you leave ${name}’s.${sharer ? ` You stop sharing ${sharesMeals(sharer) ? "meals and scores" : "scores"}.` : ""} Unblocking doesn’t undo that.`,
+      `You won’t see each other’s lists, visits, scores or comments anywhere in TasteDiary.\n\n${name} leaves your lists, and you leave ${name}’s.${sharer ? (sharesMeals(sharer) ? " You leave each other’s table." : " You stop sharing scores.") : ""} Unblocking doesn’t undo that.`,
       "Block",
       () =>
         run(async () => {

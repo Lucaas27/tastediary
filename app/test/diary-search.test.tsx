@@ -37,7 +37,7 @@ const textOf = (node: any): string =>
 it("finds a meal by place, dish, person, note or kind, however it's typed", async () => {
   await renderRouter("./src/app", { initialUrl: "/" });
   await fireEvent.press(await screen.findByRole("button", { name: "Search your diary" }));
-  expect(await screen.findByText(/^Find a meal/)).toBeOnTheScreen();
+  expect(await screen.findByText(/^Find a visit/)).toBeOnTheScreen();
   expect(await type("cafe")).toEqual(["Test Café"]);
   expect(await type("BRULEE")).toEqual(["Test Café"]);
   expect(await type("zoe")).toEqual(["Test Café"]);
@@ -51,7 +51,7 @@ it("finds a meal by place, dish, person, note or kind, however it's typed", asyn
   expect(screen.getByText("1 visit")).toBeOnTheScreen();
   expect(await type("alex's")).toEqual(["Ramen Test"]);
   await fireEvent.press(screen.getByRole("button", { name: "Clear" }));
-  expect(screen.getByText(/^Find a meal/)).toBeOnTheScreen();
+  expect(screen.getByText(/^Find a visit/)).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
   expect(screen).toHavePathname("/");
 });

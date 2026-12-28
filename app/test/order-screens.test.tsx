@@ -788,7 +788,7 @@ describe("having these", () => {
     );
     expect(lineOf(["Daal"], "2020-01-01")).toBe("How was Corner Curry? Tap to log your visit");
     expect(havingLine({ dishes: ["Daal"], day: "2020-01-01" })).toBe(
-      "How was your meal? Tap to log your visit",
+      "How was it? Tap to log your visit",
     );
   });
 

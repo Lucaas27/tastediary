@@ -195,9 +195,9 @@ it("shows this person's lists and the people in them", async () => {
   expect(await screen.findByRole("button", { name: "Us, With Priya" })).toBeOnTheScreen();
   expect(screen.getByRole("button", { name: "Best flat whites, Public" })).toBeOnTheScreen();
   // Someone in two lists shows once, and someone who hasn't answered doesn't show.
-  expect(screen.getAllByRole("button", { name: "Priya" })).toHaveLength(1);
-  expect(screen.queryByRole("button", { name: "Tom" })).toBeNull();
-  await press("Priya");
+  await press("See everyone you eat with");
+  expect(screen.getAllByTestId("person")).toHaveLength(1);
+  await press(/^Priya, In /);
   expect(screen).toHavePathname("/person/priya");
 });
 

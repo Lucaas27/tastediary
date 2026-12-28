@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { ChevronRight, Download } from "lucide-react-native";
 import { type ReactNode, useCallback, useState } from "react";
 import { Alert, Pressable, StyleSheet, Switch, View } from "react-native";
-import { confirmsWith, useProfile } from "../account";
+import { confirmsWith, showTopThree, useProfile } from "../account";
 import { openPage } from "../link";
 import { useMyTaste } from "../my-taste";
 import { useCanOrder } from "../order";
@@ -129,6 +129,26 @@ export default function SettingsScreen() {
                 accessibilityLabel={turnOnWords.title}
                 value={isVoiceOn}
                 onValueChange={(on) => (on ? setAskingVoice(true) : turnVoice(false))}
+                trackColor={{ true: colours.accent, false: colours.saucer }}
+                ios_backgroundColor={colours.saucer}
+                style={{ alignSelf: "center" }}
+              />
+            </View>
+          ) : null}
+          {profile && profile.topThree !== undefined ? (
+            <View style={styles.row}>
+              <View style={{ flexShrink: 1, gap: 2 }}>
+                <Text weight={500}>Show my top three places</Text>
+                <Text size={14} colour={colours.muted} style={{ lineHeight: 20 }}>
+                  On your profile, for people at your table, in a list with you, or who you share
+                  scores with.
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Show my top three places"
+                value={profile.topThree === true}
+                disabled={busy}
+                onValueChange={(on) => run(() => showTopThree(on))}
                 trackColor={{ true: colours.accent, false: colours.saucer }}
                 ios_backgroundColor={colours.saucer}
                 style={{ alignSelf: "center" }}

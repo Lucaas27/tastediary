@@ -14,6 +14,8 @@ import { useTheme } from "../../../theme";
 import { Choices } from "../../../ui/choices";
 import { ListNotice } from "../../../ui/list-notice";
 import { MemberFace } from "../../../ui/member-face";
+import { FaceLink } from "../../../ui/person-link";
+import { useCupLink } from "../../../ui/profile-link";
 import { MyCup, myScoreLabel, OtherCup, otherScoreLabel } from "../../../ui/score-pair";
 import { SettingsPage } from "../../../ui/settings-page";
 import { useSharedList } from "../../../ui/shared-list";
@@ -102,12 +104,13 @@ function Compared({
   );
   const name = nameOf(group, them);
   const isEnough = shared >= fewestShared;
+  const link = useCupLink(group, { personId: them, score: 0 });
   return (
     <>
-      <View accessible style={[styles.card, { backgroundColor: colours.card }]}>
+      <View accessible {...link?.row} style={[styles.card, { backgroundColor: colours.card }]}>
         <View style={styles.faces}>
           <MemberFace group={group} personId={me} size={40} />
-          <MemberFace group={group} personId={them} size={40} />
+          <FaceLink group={group} personId={them} size={40} isInRow />
         </View>
         <Text weight={600} size={22}>
           {isEnough
@@ -130,13 +133,19 @@ function Compared({
                 key={place.key}
                 group={group}
                 place={place}
+                them={them}
                 label={[
                   myScoreLabel(mine),
                   otherScoreLabel(group, { personId: them, score: theirs }),
                 ].join(", ")}
               >
                 <MyCup group={group} score={mine} size={cup} onAdd={() => undefined} addLabel="" />
-                <OtherCup group={group} other={{ personId: them, score: theirs }} size={cup} />
+                <OtherCup
+                  group={group}
+                  other={{ personId: them, score: theirs }}
+                  size={cup}
+                  isInRow
+                />
               </Row>
             ))
           )}
@@ -158,9 +167,15 @@ function Compared({
               <Row
                 group={group}
                 place={place}
+                them={them}
                 label={otherScoreLabel(group, { personId: them, score: theirs })}
               >
-                <OtherCup group={group} other={{ personId: them, score: theirs }} size={cup} />
+                <OtherCup
+                  group={group}
+                  other={{ personId: them, score: theirs }}
+                  size={cup}
+                  isInRow
+                />
               </Row>
               <WantToTry place={place.place} />
             </View>
@@ -203,22 +218,27 @@ function Row({
   group,
   place,
   label,
+  them,
   children,
 }: {
   group: Group;
   place: SharedPlace;
+  /** Whose score is beside yours. */
+  them: string;
   /** The scores in words. */
   label: string;
   children: ReactNode;
 }) {
   const { colours } = useTheme();
   const router = useRouter();
+  const link = useCupLink(group, { personId: them, score: 0 });
   const { name, kind, address } = place.place;
   const about = [kind, place.sharesName ? address : undefined].filter(Boolean).join(", ");
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[name, about, label].join(", ")}
+      {...link?.row}
       onPress={() => router.push(sharedPlaceLink(group.listId, place))}
       style={styles.row}
     >

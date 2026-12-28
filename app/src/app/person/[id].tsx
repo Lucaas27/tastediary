@@ -7,6 +7,7 @@ import { useProfile } from "../../account";
 import type { Group } from "../../list-places";
 import {
   entryPhoto,
+  facePhoto,
   type PublicPerson,
   readListContent,
   readPublicPerson,
@@ -14,6 +15,8 @@ import {
 } from "../../lists";
 import { countOf, monthAndYear } from "../../places";
 import { onPicture, useTheme } from "../../theme";
+import { useFaceViewer } from "../../ui/face-viewer";
+import { TopThree } from "../../ui/favourites";
 import { ListNotice } from "../../ui/list-notice";
 import { FoundListRow, ListRow } from "../../ui/list-row";
 import { ListsNeedAccount } from "../../ui/lists-need-account";
@@ -65,6 +68,10 @@ export default function PersonScreen() {
         isPublic: open?.lists[0] !== undefined,
       };
   const photo = photoOf(id, together, found);
+  const { viewer, ...face } = useFaceViewer(
+    person?.name ?? "",
+    person && facePhoto(person, group.isPublic ? group.listId : undefined),
+  );
   // Someone can have the same name as another person. A list kept by an older app doesn't have it yet.
   const code = person?.code ?? open?.person.code;
 
@@ -99,6 +106,7 @@ export default function PersonScreen() {
             ) : undefined
           }
           face={person ? <MemberFace group={group} personId={id} size={76} /> : undefined}
+          {...face}
         />
         {notBlocked ? (
           <Text accessibilityRole="alert" weight={600} style={{ margin: 20 }}>
@@ -118,6 +126,7 @@ export default function PersonScreen() {
               ) : null}
             </View>
           ) : null}
+          {person ? <TopThree personId={id} /> : null}
           {together.length + found.length > 0 ? (
             <View style={{ gap: 18 }}>
               <Text accessibilityRole="header" weight={600} size={20}>
@@ -156,6 +165,7 @@ export default function PersonScreen() {
         <View style={{ position: "absolute", right: 16, top: insets.top + 4 }}>{button}</View>
       ) : null}
       {person ? sheet : null}
+      {viewer}
     </View>
   );
 }

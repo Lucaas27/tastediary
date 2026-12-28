@@ -113,7 +113,7 @@ export function useVisitDraft(
   const atMeal = useAtMeal(visit?.joins ?? joins);
   const others = atMeal ? notAtMeal(seenBy.names, atMeal, sharers) : seenBy.names;
   /** Who may read the note once it is shared, apart from those in its lists. */
-  const readers = atMeal ? ["everyone at this meal", ...others] : others;
+  const readers = atMeal ? ["everyone who was there", ...others] : others;
 
   const [checks, setChecks] = useState<Checks>({ ...noChecks, people: kept?.guessed ?? [] });
   /** Whether saving would show the visit to someone whose name was only guessed. */

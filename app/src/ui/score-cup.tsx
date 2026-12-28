@@ -15,8 +15,8 @@ export function ScoreCup({
   quiet?: boolean;
   /** Blue for you, and amber for the others in a list. */
   tone?: "accent" | "highlight";
-  /** For screen readers, when they need to hear whose score it is. */
-  label?: string;
+  /** For screen readers, when they need to hear whose score it is. Null in a button that says it. */
+  label?: string | null;
 }) {
   const { colours } = useTheme();
   const isLong = String(score).length > 2;
@@ -26,9 +26,9 @@ export function ScoreCup({
       width={size}
       height={size}
       viewBox="0 0 48 48"
-      accessible
+      accessible={label !== null}
       accessibilityRole="image"
-      accessibilityLabel={label}
+      accessibilityLabel={label ?? undefined}
     >
       <Circle cx={24} cy={24} r={23.5} fill={quiet ? colours.pinSaucer : colours.saucer} />
       <Rect x={34} y={19.5} width={13} height={9} rx={4.5} fill={cup} />

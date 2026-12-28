@@ -8,7 +8,7 @@ import { countOf, dateName, type Entry, listed, toPounds } from "./places";
 
 export const askWords = {
   placeholder: "Search or ask a question",
-  about: "Find a meal by where it was, what you had, who was there or what you wrote.",
+  about: "Find a visit by where it was, what you had, who was there or what you wrote.",
   orAsk: "Or ask:",
   /** While a question is typed that no visit has word for word. */
   tapSearch: "To ask this as a question, tap Search.",

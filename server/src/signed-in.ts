@@ -20,11 +20,12 @@ export const noStore: MiddlewareHandler = async (c, next) => {
 
 /**
  * What someone suspended can still change: their own diary, which nobody else sees meanwhile, how
- * they sign in and where, their answer to the terms, whom they stop sharing scores with, what they hide, and whether they stay. Anything new is closed
+ * they sign in and where, their answer to the terms, whom they stop sharing scores with, what they hide, whether
+ * their best places show, and whether they stay. Anything new is closed
  * to them until it is added here.
  */
 const staysOpen =
-	/^\/(?:sign-out(?:\/others)?|me\/(?:delete|sign-ins|device|devices\/\w+|rules|refuse-rules)|diary\/.+|sharing\/(?:people\/[^/]+|hidden)|meals\/[^/]+\/[^/]+\/not-there)$/;
+	/^\/(?:sign-out(?:\/others)?|me\/(?:delete|sign-ins|device|devices\/\w+|rules|refuse-rules|top-three)|diary\/.+|sharing\/(?:people\/[^/]+|hidden)|meals\/[^/]+\/[^/]+\/not-there)$/;
 
 /** These read too. What they ask for is private, so it comes in a body and not in the address. */
 const readsWithBody = new Set([

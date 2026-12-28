@@ -35,6 +35,7 @@ import { isBrowsing, missing, site } from "./site.ts";
 import { siteFilm } from "./site-film.ts";
 import { surprisePage } from "./surprise-page.ts";
 import { forgetSurprises, surprises } from "./surprises.ts";
+import { topThree } from "./top-three.ts";
 import { voice } from "./voice.ts";
 import { byVoice } from "./voice-limits.ts";
 
@@ -107,6 +108,7 @@ app.route("/", listTalk);
 app.route("/", publicLists);
 app.route("/", sharing);
 app.route("/", meals);
+app.route("/", topThree);
 app.route("/", safety);
 app.route("/", reports);
 app.route("/", photoChecks);

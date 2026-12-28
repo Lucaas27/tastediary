@@ -15,13 +15,15 @@ export function ProfileTop({
   photo,
   face,
   onFace,
+  faceLabel = "Change your name and photo",
 }: {
   name?: string;
   text?: string;
   photo?: ReactNode;
   face?: ReactNode;
-  /** Makes the face a button, for changing your own. */
+  /** Makes the face a button, for changing your own or seeing someone else's large. */
   onFace?: () => void;
+  faceLabel?: string;
 }) {
   const { colours } = useTheme();
   const height = useProfileHeight();
@@ -51,7 +53,7 @@ export function ProfileTop({
         {!face ? null : onFace ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Change your name and photo"
+            accessibilityLabel={faceLabel}
             onPress={onFace}
             style={({ pressed }) => [ring, { opacity: pressed ? 0.8 : 1 }]}
           >

@@ -12,13 +12,14 @@ import { Face } from "../../ui/face";
 import { Favourites } from "../../ui/favourites";
 import { useFreshLists } from "../../ui/fresh-lists";
 import { ListCard } from "../../ui/list-card";
-import { PeopleShown, usePeopleShown } from "../../ui/people-part";
+import { AtYourTable } from "../../ui/people-part";
 import { Photo } from "../../ui/photo";
 import { TextButton } from "../../ui/place-search";
 import { ProfileTop, useProfileHeight } from "../../ui/profile-top";
 import { PictureButton, StatusBarOverPicture, usePastPicture } from "../../ui/rim";
 import { suspensions } from "../../ui/suspension";
 import { Text } from "../../ui/text";
+import { TopThreeCard } from "../../ui/top-three-card";
 import { openUpdate, useIsTooOld } from "../../version";
 
 /** The person holding the phone: their favourites, their lists and the people they eat with. */
@@ -32,7 +33,6 @@ export default function ProfileScreen() {
   const pictured = usePlaces().find((place) => photosOf(place).length > 0);
   const photo = pictured && photosOf(pictured)[0];
   const { isPast, onScroll } = usePastPicture(useProfileHeight());
-  const people = usePeopleShown();
 
   return (
     <View style={{ flex: 1, backgroundColor: colours.background }}>
@@ -68,6 +68,7 @@ export default function ProfileScreen() {
           {profile?.suspended ? <Card {...suspensions[profile.suspended]} /> : null}
           {profile ? <NotSaved /> : null}
           {profile ? <NotShown /> : null}
+          {profile && !profile.suspended ? <TopThreeCard /> : null}
           {profile ? null : (
             <Button
               label="Sign in or create an account"
@@ -80,11 +81,7 @@ export default function ProfileScreen() {
             <Favourites />
           </Part>
           {profile ? <Lists /> : null}
-          {people ? (
-            <Part title="People">
-              <PeopleShown people={people} />
-            </Part>
-          ) : null}
+          <YourTable />
         </View>
       </ScrollView>
       <View style={{ position: "absolute", right: 16, top: insets.top + 4 }}>
@@ -217,6 +214,24 @@ function Lists() {
         )}
       </Part>
     </>
+  );
+}
+
+function YourTable() {
+  const router = useRouter();
+  return (
+    <Part
+      title="Your table"
+      action={
+        <TextButton
+          label="See all"
+          accessibilityLabel="See everyone you eat with"
+          onPress={() => router.push("/your-table")}
+        />
+      }
+    >
+      <AtYourTable />
+    </Part>
   );
 }
 

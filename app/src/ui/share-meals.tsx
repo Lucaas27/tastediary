@@ -1,6 +1,8 @@
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Share, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Pressable, Share, StyleSheet, View } from "react-native";
 import { facePhoto, peopleYouKnow, useLists } from "../lists";
+import { useEveryone } from "../people";
 import { countOf } from "../places";
 import {
   askToShare,
@@ -11,6 +13,7 @@ import {
   useSharing,
 } from "../sharing";
 import { similarNames } from "../similar-names";
+import { namesToAskWith } from "../table-people";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { CodeToScan } from "./code-to-scan";
@@ -24,11 +27,13 @@ import { useWork } from "./work";
 /** How often to look for a yes while someone may be scanning the code. */
 const lookEvery = 4000;
 
-/** The ways to ask someone in your diary to share meals. */
-export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () => void }) {
+/** The ways to ask someone to your table: a name in your diary, or anyone without `name`. */
+export function ShareMealsSheet({ name, onClose }: { name?: string; onClose: () => void }) {
   const { colours } = useTheme();
+  const router = useRouter();
   const { lists } = useLists();
   const { people, asked, links } = useSharing();
+  const codeLabel = name ? `A code for ${name} to scan` : "A code to scan";
   const waiting = links + asked.length;
   const { busy, problem, run } = useWork();
   const confirm = useConfirm();
@@ -39,7 +44,8 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
   const left = peopleYouKnow("", { lists })
     .filter(({ id }) => !people.some((one) => one.id === id))
     .map((member) => ({ ...member, visits: 0 }));
-  const alike = similarNames(name, left);
+  const everyone = useEveryone();
+  const alike = name ? similarNames(name, left) : [];
   const known = [...alike, ...left.filter((one) => !alike.includes(one))];
 
   useEffect(() => {
@@ -54,7 +60,7 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
       // With fewer than there were, one was used. It may be this one, and a new one always works.
       if (readSharing().links >= invite.links) return invite.link;
     }
-    const link = await makeInvite([name]);
+    const link = await makeInvite(name ? [name] : []);
     setInvite({ link, links: readSharing().links });
     return link;
   };
@@ -62,14 +68,14 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
     run(async () => {
       const link = await inviteOnce();
       await Share.share({
-        message: `Share meals with me in TasteDiary. It needs the newest version: ${link}`,
+        message: `Join my table in TasteDiary, so we both see the visits we were at. It needs the newest version: ${link}`,
       });
     });
   const show = () =>
     run(async () => {
       await inviteOnce();
       setIsShowing(true);
-      AccessibilityInfo.announceForAccessibility(`A code for ${name} to scan`);
+      AccessibilityInfo.announceForAccessibility(codeLabel);
     });
   const askToStop = () =>
     confirm(
@@ -85,7 +91,11 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
     );
 
   return (
-    <Sheet title={`Share meals with ${name}`} onClose={onClose}>
+    <Sheet
+      title={name ? `Add ${name} to your table` : "Add to your table"}
+      about="You’ll both see visits you tag each other in, and each other’s average scores and top three places. You both agree first."
+      onClose={onClose}
+    >
       {problem ? (
         <Text accessibilityRole="alert" weight={600}>
           {problem}
@@ -94,7 +104,7 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
       {known.length > 0 ? (
         <View style={{ gap: 6 }}>
           <Text accessibilityRole="header" weight={600} size={17}>
-            {`Is ${name} in your lists?`}
+            {name ? `Is ${name} in your lists?` : "In your lists"}
           </Text>
           {known.map((person) => {
             const shared = lists.filter((list) =>
@@ -103,7 +113,17 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
             const more = shared.length - 1;
             return (
               <View key={person.id} style={styles.row}>
-                <Face name={person.name} photo={facePhoto(person)} size={42} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${person.name}’s profile`}
+                  hitSlop={1}
+                  onPress={() => {
+                    onClose();
+                    router.push({ pathname: "/person/[id]", params: { id: person.id } });
+                  }}
+                >
+                  <Face name={person.name} photo={facePhoto(person)} size={42} />
+                </Pressable>
                 <View style={{ flex: 1, gap: 1 }}>
                   <Text weight={600} size={17}>
                     {person.name}
@@ -125,7 +145,10 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
                     disabled={busy}
                     onPress={() =>
                       run(async () => {
-                        await askToShare(person.id, [name]);
+                        await askToShare(
+                          person.id,
+                          name ? [name] : namesToAskWith(person.name, everyone),
+                        );
                         AccessibilityInfo.announceForAccessibility(`Asked ${person.name}`);
                       })
                     }
@@ -138,11 +161,11 @@ export function ShareMealsSheet({ name, onClose }: { name: string; onClose: () =
       ) : null}
       <View style={{ gap: 12 }}>
         <Text accessibilityRole="header" weight={600} size={17}>
-          {`${known.length > 0 ? "Or let" : "Let"} ${name} scan a code, or send an invite`}
+          {`${known.length > 0 ? "Or let" : "Let"} ${name ?? "someone"} scan a code, or send an invite`}
         </Text>
         {isShowing && invite ? (
           <View style={{ alignItems: "center" }}>
-            <CodeToScan link={invite.link} label={`A code for ${name} to scan`} size={220} />
+            <CodeToScan link={invite.link} label={codeLabel} size={220} />
           </View>
         ) : (
           <Button

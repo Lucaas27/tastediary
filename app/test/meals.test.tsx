@@ -113,7 +113,7 @@ describe("the page of someone you share meals with", () => {
     mine("New Cup", "2026-12-20");
     meals = [meal("one"), meal("two", {}, { visitedOn: "2026-10-01", score: 6 })];
     await open("/with?name=Ana");
-    expect(await screen.findByRole("header", { name: "Meals together" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Visits together" })).toBeOnTheScreen();
     await screen.findAllByRole("button", { name: /Noodle Yard/ });
     const names = screen.getAllByText(/^(Old Cup|New Cup|Noodle Yard)$/).map(textOf);
     expect(names).toEqual(["New Cup", "Noodle Yard", "Old Cup", "Noodle Yard"]);
@@ -211,7 +211,7 @@ describe("a meal", () => {
     delete answers["GET /meals"];
     await openMeal();
     expect(screen.getByRole("header", { name: "Noodle Yard" })).toBeOnTheScreen();
-    expect(await screen.findByRole("alert")).toHaveTextContent(/This is the meal from today/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/This is the visit from today/);
     answers["GET /meals"] = () => Response.json({ meals, more: false });
     await press("Try again");
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
@@ -226,7 +226,7 @@ describe("a meal", () => {
     expect(keptMeals()).toEqual([]);
     await openMeal();
     expect(
-      await screen.findByRole("header", { name: "You can’t see this meal any more" }),
+      await screen.findByRole("header", { name: "You can’t see this visit any more" }),
     ).toBeOnTheScreen();
   });
 
@@ -362,8 +362,8 @@ describe("someone who wasn't there", () => {
   });
 
   it("can be reported, and is gone afterwards", async () => {
-    await press("Report this meal");
-    await choose("Report this meal");
+    await press("Report this visit");
+    await choose("Report this visit");
     await fireEvent.press(screen.getByRole("radio", { name: "Unkind or bullying" }));
     asked = [];
     const put = jest.mocked(globalThis.fetch).getMockImplementation()!;

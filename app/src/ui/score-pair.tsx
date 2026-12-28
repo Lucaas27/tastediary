@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { type Cups, type Group, nameOf } from "../list-places";
 import { useTheme } from "../theme";
 import { MemberFace } from "./member-face";
+import { useCupLink } from "./profile-link";
 import { ScoreCup } from "./score-cup";
 
 /** Whose scores they are, in words. On screen only the badges say it. */
@@ -63,19 +64,27 @@ export function MyCup({
   );
 }
 
-/** One other person's score, or everyone's average, in amber. */
+/** One other person's score, which opens their profile, or everyone's average. Both in amber. */
 export function OtherCup({
   group,
   other,
   size,
+  isInRow = false,
+  onPress,
 }: {
   group: Group;
   other: NonNullable<Cups["other"]>;
   size: number;
+  /** The row around it is a button, which says this score and has an action for the profile. */
+  isInRow?: boolean;
+  /** Instead of opening the profile. */
+  onPress?: () => void;
 }) {
   const { colours } = useTheme();
   const small = badgeSize(size);
-  return (
+  const link = useCupLink(group, other);
+  const press = onPress ?? link?.open;
+  const cup = (
     <Badged
       size={size}
       badge={
@@ -104,9 +113,23 @@ export function OtherCup({
         score={other.score}
         size={size}
         tone="highlight"
-        label={otherScoreLabel(group, other)}
+        label={press && !isInRow ? null : otherScoreLabel(group, other)}
       />
     </Badged>
+  );
+  if (!press) return cup;
+  return (
+    <Pressable
+      testID="other-cup"
+      accessible={!isInRow}
+      accessibilityRole="button"
+      accessibilityLabel={isInRow ? undefined : otherScoreLabel(group, other)}
+      accessibilityHint={onPress ? "Shows what they had" : "Opens their profile"}
+      onPress={press}
+      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+    >
+      {cup}
+    </Pressable>
   );
 }
 

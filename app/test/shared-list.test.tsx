@@ -416,6 +416,30 @@ describe("a place in the list", () => {
     expect(await screen.findByRole("button", { name: /^Sam, / })).toBeOnTheScreen();
   });
 
+  it("opens a profile from the face on a cup and beside a comment", async () => {
+    entries = [
+      entry("alex", "a1", "Noodle Arch", { score: 8 }),
+      {
+        ...entry("sam", "s1", "Noodle Arch", { score: 9 }),
+        comments: [{ id: "c", personId: "sam", words: "Go!", at: 60 }],
+      },
+    ];
+    await open();
+    const [row] = await screen.findAllByRole("button", { name: /^Noodle Arch, .*Sam’s score/ });
+    expect(row!.props.accessibilityActions).toEqual([
+      { name: "profile", label: "Open Sam’s profile" },
+    ]);
+    await fireEvent.press(within(row!).getByTestId("other-cup"));
+    expect(screen).toHavePathname("/person/sam");
+    await open(placeUrl("Noodle Arch"));
+    await press("Sam’s score, 9 out of 10");
+    expect(screen).toHavePathname("/person/sam");
+    await open(placeUrl("Noodle Arch"));
+    await press(/^1 comment/);
+    await press("Sam’s profile");
+    expect(screen).toHavePathname("/person/sam");
+  });
+
   it("starts someone's visit with four dishes, and opens the rest in the same place", async () => {
     entries = [
       entry("sam", "s1", "Noodle Arch", { dishes: ["D1", "D2", "D3", "D4", "D5", "D6"] }),

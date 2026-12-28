@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Check, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { AccountProblem, useProfile } from "../account";
+import { AccountProblem, readAccount, showTopThree, useProfile } from "../account";
 import { facePhoto } from "../lists";
 import { eachName, sameName } from "../names";
 import { pageOf, sharerCalled } from "../people";
@@ -195,13 +195,14 @@ function Agree({
   const { colours } = useTheme();
   const router = useRouter();
   const close = useClose();
-  const isSignedIn = useProfile() !== undefined;
+  const profile = useProfile();
+  const isSignedIn = profile !== undefined;
   const everyone = usePeople();
   const { busy, problem, run } = useWork();
   const [alike, setAlike] = useState<Person[]>();
   /** Who you shared with before the first yes here. */
   const before = useRef<Sharer[]>(undefined);
-  const what = meals ? "meals" : "scores";
+  const what = meals ? "a table" : "scores";
 
   const yes = async (names: string[]) => {
     let id: string;
@@ -218,6 +219,8 @@ function Agree({
       onGone();
       return;
     }
+    // They were just told of it. The yes worked by now, and their profile asks again if this doesn't.
+    if (readAccount()?.profile.topThree === null) await showTopThree(true).catch(() => undefined);
     router.replace(pageOf(names[0] ?? name, id));
   };
   const say = (names: string[]) => run(() => yes(names));
@@ -257,7 +260,7 @@ function Agree({
     );
   return (
     <MessagePage
-      title={isMine ? `Share meals with ${name}` : `${name} wants to share ${what} with you`}
+      title={isMine ? `Add ${name} to your table` : `${name} wants to share ${what} with you`}
       problem={problem}
       seat={<Face name={name} photo={person && facePhoto(person)} size={84} />}
       no={{ label: "Not now", onPress: close }}
@@ -270,7 +273,7 @@ function Agree({
             <View style={styles.line}>
               <Check size={20} color={colours.accent} />
               <Text style={styles.words}>
-                The meals you tag each other in: the place, day, score, dishes and how they were,
+                The visits you tag each other in: the place, day, score, dishes and how they were,
                 photos, and who was there
               </Text>
             </View>
@@ -281,6 +284,17 @@ function Agree({
               Each other’s average score for every place, and new ones as you go
             </Text>
           </View>
+          {/* Missing while the server knows nothing of it. */}
+          {profile && profile.topThree === undefined ? null : (
+            <View style={styles.line}>
+              <Check size={20} color={colours.accent} />
+              <Text style={styles.words}>
+                {profile?.topThree === false
+                  ? "Each other’s top three places, once you both show them. You turned yours off in Settings"
+                  : "Each other’s top three places. People in a list with you see yours too, unless you turn that off in Settings"}
+              </Text>
+            </View>
+          )}
           <View style={styles.line}>
             <Check size={20} color={colours.accent} />
             <Text style={styles.words}>Each other’s name, photo and account code</Text>
@@ -296,7 +310,7 @@ function Agree({
           </View>
           <Text colour={colours.muted}>
             {meals
-              ? "Everyone tagged in a meal sees it. You can stop at any time."
+              ? "Everyone tagged in a visit sees it. You can stop at any time."
               : "Places you added by hand aren’t shared. You can stop at any time."}
           </Text>
         </View>

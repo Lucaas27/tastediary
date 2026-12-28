@@ -221,6 +221,8 @@ Two people can agree to share scores, without a list. The server's part is `serv
 
 ## Sharing meals
 
+People read "at your table" and "visit" for this. The code and the database say "meal".
+
 People who share scores can agree to share meals too. The server's part is `server/src/meals.ts`. See [the decision](adr/2026-12-27-tagging-someone-shares-the-meal.md).
 
 1. Both say yes, with the first yes from a new app or later through `PUT /sharing/people/:person/meals`. The server then gives both the same `agreement`, a random key.
@@ -230,6 +232,10 @@ People who share scores can agree to share meals too. The server's part is `serv
 5. `GET /meals` gives someone the meals they are tagged in, and `GET /meals/mine` who was at their own, 100 at a time. Both have what others added, in `parts`. `PUT /meals/:person/:visit/not-there` takes them off one, and off what others added to it. The app puts the visits of one meal together in `app/src/whole-meal.ts`.
 
 `maySeeMeal` in `server/src/safety.ts` is the one rule for who sees a meal, its photos and the faces at it, and `maySeePart` for what someone added to one ([the decision](adr/2026-12-28-what-you-add-joins-the-meal.md)). `forGuests` picks what they get.
+
+## Three best places
+
+`GET /people/:person/top-three` gives the three places someone scored highest, to the people they share something with. `maySeeTopThree` in `server/src/top-three.ts` is the one rule, and the answer is the same empty one whatever the reason. `people.top_three` is null until the app has told someone, and then nobody sees theirs. The app never saves the answer. See [the decision](adr/2026-12-28-three-best-places-on-a-profile.md).
 
 ## Surprise dinners
 

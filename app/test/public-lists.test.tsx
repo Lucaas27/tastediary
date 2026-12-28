@@ -321,7 +321,9 @@ describe("someone else's public list", () => {
     );
     // Only the owner and those they invite can add a visit, and only whoever wrote a comment, or
     // the owner, can delete it.
-    expect(screen.queryByRole("button", { name: /been|Log a visit|score|Delete|Take/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /been|Log a visit|your score|Delete|Take/i }),
+    ).toBeNull();
 
     const path = "/lists/flat/people/sam/entries/s1";
     answers[`PUT ${path}/reactions/yum`] = () => {

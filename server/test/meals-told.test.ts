@@ -39,7 +39,7 @@ it("tells someone of a meal they are tagged in, and not where, when or how it wa
 	const { sam, body } = await withPhone();
 	await save(sam, "v1", body({ note: "Shared words", noteShared: true }));
 	expect(sent).toHaveLength(1);
-	expect(sent[0]?.aps.alert).toEqual({ title: "TasteDiary", body: "Sam added a meal with you" });
+	expect(sent[0]?.aps.alert).toEqual({ title: "TasteDiary", body: "Sam added a visit with you" });
 	expect(sent[0]?.body).toMatchObject({ kind: "meals", person: sam.id, visit: "v1" });
 	for (const secret of ["Noodle", "ramen", "Shared words", "uk-1", daysAgo(0)]) {
 		expect(JSON.stringify(sent)).not.toContain(secret);

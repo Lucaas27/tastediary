@@ -112,7 +112,7 @@ it.each(["{not json", "null", '{"comments":"yes"}'])(
     await signIn("apple");
     saveSetting("notices", damaged);
     await open();
-    for (const name of ["Invitations", "Comments", "Reactions", "Meals with you"]) {
+    for (const name of ["Invitations", "Comments", "Reactions", "Visits with you"]) {
       expect(screen.getByRole("switch", { name })).toHaveProp("value", false);
     }
   },
@@ -122,17 +122,17 @@ it("starts with meals on for someone who had others on before there were any", a
   allow(true);
   saveSetting("notices", JSON.stringify({ invitations: false, comments: true, reactions: false }));
   await open();
-  expect(screen.getByRole("switch", { name: "Meals with you" })).toHaveProp("value", true);
+  expect(screen.getByRole("switch", { name: "Visits with you" })).toHaveProp("value", true);
   // The server hears of it without a tap.
   await waitFor(() => expect(devices).toEqual([expect.objectContaining({ meals: true })]));
-  await toggle("Meals with you", false);
+  await toggle("Visits with you", false);
   await waitFor(() => expect(readWanted()).toMatchObject({ comments: true, meals: false }));
 });
 
 it("keeps meals off for someone who had them all off", async () => {
   saveSetting("notices", JSON.stringify({ invitations: false, comments: false, reactions: false }));
   await open();
-  expect(screen.getByRole("switch", { name: "Meals with you" })).toHaveProp("value", false);
+  expect(screen.getByRole("switch", { name: "Visits with you" })).toHaveProp("value", false);
 });
 
 it("opens the meal that someone added with you", async () => {

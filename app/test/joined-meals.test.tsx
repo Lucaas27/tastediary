@@ -194,12 +194,28 @@ describe("a meal with everyone's scores", () => {
     expect(screen.getByRole("header", { name: "What everyone had" })).toBeOnTheScreen();
   });
 
-  it("shows the other's own score when only two have one", async () => {
+  it("opens someone's profile from their name after the tap, but not another guest's or yours", async () => {
+    dinner();
+    await open("/meal/ana/one");
+    await press("Kim Lee, not yet");
+    expect(screen.queryByRole("button", { name: /profile$/ })).toBeNull();
+    await press("You, 7 out of 10");
+    expect(screen.queryByRole("button", { name: /profile$/ })).toBeNull();
+    await press("Tom, 3 out of 10");
+    await press("Tom’s profile");
+    expect(screen).toHavePathname("/with");
+  });
+
+  it("shows the other's own score when only two have one, and what they had after a tap on it", async () => {
     log({ joins });
     theirs = [meal()];
     await open("/meal/ana/one");
     expect(await screen.findByLabelText("Your score, 7 out of 10")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Ana’s score, 9 out of 10")).toBeOnTheScreen();
+    await press("Ana’s score, 9 out of 10");
+    expect(screen).toHavePathname("/meal/ana/one");
+    expect(screen.getByRole("button", { name: "Ana, 9 out of 10" })).toBeSelected();
+    await press("Ana’s profile");
+    expect(screen).toHavePathname("/with");
   });
 
   it("opens from your own visit, with what others added, also by the address of their part", async () => {
@@ -226,6 +242,10 @@ describe("a meal with everyone's scores", () => {
     await open("/with?name=Ana");
     expect(await screen.findByLabelText(/Ana’s score, 9/)).toBeOnTheScreen();
     expect(rows()).toHaveLength(1);
+    // Screen readers can't reach the cup in the row.
+    expect(rows()[0]!.props.accessibilityActions).toEqual([
+      { name: "profile", label: "Open Ana’s profile" },
+    ]);
     await fireEvent.press(rows()[0]!);
     expect(screen).toHavePathname("/meal/ana/one");
   });
@@ -337,7 +357,7 @@ describe("adding how it was", () => {
     await openForm();
     expect(screen.getByText("Noodle Yard")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: /Change place|Change/ })).toBeNull();
-    expect(screen.getByText("Everyone at this meal will see it.")).toBeOnTheScreen();
+    expect(screen.getByText("Everyone who was there will see it.")).toBeOnTheScreen();
     await save();
     await waitFor(() => expect(screen).toHavePathname("/meal/ana/one"));
     expect(visits()).toHaveLength(1);
@@ -349,7 +369,7 @@ describe("adding how it was", () => {
     expect(screen.queryByRole("button", { name: "Add how it was" })).toBeNull();
     expect(screen.queryByRole("button", { name: "I wasn’t there" })).toBeNull();
     await press("Change how it was");
-    expect(await screen.findByText("Everyone at this meal will see it.")).toBeOnTheScreen();
+    expect(await screen.findByText("Everyone who was there will see it.")).toBeOnTheScreen();
   });
 
   it("never fills in a guest under the name of someone else you share with", async () => {
@@ -365,7 +385,7 @@ describe("adding how it was", () => {
     await openForm();
     theirs = [];
     await act(refreshMeals);
-    expect(screen.queryByText("Everyone at this meal will see it.")).toBeNull();
+    expect(screen.queryByText("Everyone who was there will see it.")).toBeNull();
     await save();
     await waitFor(() => expect(visits()).toHaveLength(1));
     expect(visits()[0]!.joins).toBeUndefined();
@@ -381,7 +401,7 @@ describe("adding how it was", () => {
     await act(refreshMeals);
     await open(`/visit/${id}`);
     expect(
-      await screen.findByText("Everyone at this meal will see it, and so will Tom."),
+      await screen.findByText("Everyone who was there will see it, and so will Tom."),
     ).toBeOnTheScreen();
   });
 
@@ -389,7 +409,7 @@ describe("adding how it was", () => {
     const id = log({ joins, people: [] });
     answers["GET /meals"] = () => new Promise(() => undefined);
     await open(`/visit/${id}`);
-    expect(await screen.findByText(/^Everyone at this meal will see it/)).toBeOnTheScreen();
+    expect(await screen.findByText(/^Everyone who was there will see it/)).toBeOnTheScreen();
   });
 
   it("stops saying so once the server answers without that meal", async () => {
@@ -403,13 +423,13 @@ describe("adding how it was", () => {
     theirs = [meal({ canJoin: false })];
     await open("/meal/ana/one");
     await press("Add how it was");
-    expect(await screen.findByText("Ana will see this meal.")).toBeOnTheScreen();
+    expect(await screen.findByText("Ana will see this visit.")).toBeOnTheScreen();
     await save();
     await waitFor(() => expect(visits()).toHaveLength(1));
     expect(visits()[0]!.joins).toBeUndefined();
     // It isn't asked for twice.
     expect(await screen.findByRole("button", { name: "Change how it was" })).toBeOnTheScreen();
-    expect(screen.queryByRole("header", { name: "Same meal?" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "Same visit?" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add how it was" })).toBeNull();
   });
 
@@ -417,8 +437,8 @@ describe("adding how it was", () => {
     log({ joins, tagged: shared });
     await open("/meal/ana/one");
     await press("More");
-    await choose("Take mine out of this meal");
-    await agree(/Take yours out of this meal\?/);
+    await choose("Take mine out of this visit");
+    await agree(/Take yours out of this visit\?/);
     expect(visits()).toHaveLength(1);
     expect(visits()[0]!.joins).toBeUndefined();
     expect(visits()[0]!.sharedWith).toEqual(shared);
@@ -433,12 +453,12 @@ describe("two visits that may be one meal", () => {
   it("are joined after a yes on their page", async () => {
     log({ tagged: shared });
     await open("/with?name=Ana");
-    expect(await screen.findByRole("header", { name: "Same meal?" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Same visit?" })).toBeOnTheScreen();
     expect(screen.getAllByText("Noodle Yard")).toHaveLength(2);
     expect(visits()[0]!.joins).toBeUndefined();
-    await press("Yes, one meal");
+    await press("Yes, one visit");
     expect(visits()[0]!.joins).toEqual(joins);
-    expect(screen.queryByRole("header", { name: "Same meal?" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "Same visit?" })).toBeNull();
     expect(screen.getAllByText("Noodle Yard")).toHaveLength(1);
   });
 
@@ -455,10 +475,10 @@ describe("two visits that may be one meal", () => {
   it("are asked about on the meal's page, and not again after a no", async () => {
     log({ people: [] });
     await open("/meal/ana/one");
-    expect(await screen.findByRole("header", { name: "Same meal?" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Same visit?" })).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Add how it was" })).toBeNull();
     await press("No");
-    expect(screen.queryByRole("header", { name: "Same meal?" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "Same visit?" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add how it was" })).toBeOnTheScreen();
     expect(visits()[0]!.joins).toBeUndefined();
   });
@@ -472,7 +492,7 @@ describe("two visits that may be one meal", () => {
     theirs.push(meal({ ...part("ana", "two", { visitedOn: "2026-01-01" }) }));
     await open("/meal/ana/one");
     expect(await screen.findByRole("button", { name: "Add how it was" })).toBeOnTheScreen();
-    expect(screen.queryByRole("header", { name: "Same meal?" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "Same visit?" })).toBeNull();
   });
 
   it("aren't asked about when others already added to yours", async () => {
@@ -482,7 +502,7 @@ describe("two visits that may be one meal", () => {
     await screen.findByRole("button", { name: "I wasn’t there" });
     await waitFor(() => expect(asked.some(({ path }) => path === "/meals/mine")).toBe(true));
     await act(refreshMeals);
-    expect(screen.queryByRole("header", { name: "Same meal?" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "Same visit?" })).toBeNull();
   });
 });
 
@@ -490,7 +510,7 @@ it("says what stays when you stop sharing meals", async () => {
   await open("/with?name=Ana");
   await press("Stop sharing");
   expect(jest.mocked(Alert.alert).mock.lastCall![1]).toBe(
-    "You won’t see each other’s meals and scores any more, except what each of you added to someone else’s meal. Your own visits stay as they are.",
+    "You won’t see each other’s visits and scores any more, except in lists you share and what each of you added to someone else’s visit. Your own visits stay as they are.",
   );
 });
 

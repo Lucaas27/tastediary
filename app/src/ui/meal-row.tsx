@@ -4,6 +4,7 @@ import { capital, dateName, listed } from "../places";
 import { useTheme } from "../theme";
 import { cupsAt, dishesAtMeal, type WholeMeal } from "../whole-meal";
 import { Drawing } from "./drawing";
+import { useCupLink } from "./profile-link";
 import { MyCup, OtherCup } from "./score-pair";
 import { SharedPhoto } from "./shared-photo";
 import { Text } from "./text";
@@ -16,10 +17,12 @@ export function MealRow({ whole }: { whole: WholeMeal }) {
   const router = useRouter();
   const { personId, id, place, visitedOn, group, parts } = whole;
   const { mine, other } = cupsAt(whole);
+  const link = useCupLink(group, other);
   const dishes = listed(dishesAtMeal(parts).map(({ name }) => name));
   return (
     <Pressable
       accessibilityRole="button"
+      {...link?.row}
       onPress={() =>
         router.push({ pathname: "/meal/[person]/[visit]", params: { person: personId, visit: id } })
       }
@@ -47,7 +50,7 @@ export function MealRow({ whole }: { whole: WholeMeal }) {
         {mine === undefined ? null : (
           <MyCup group={group} score={mine} size={cup} onAdd={() => undefined} addLabel="" />
         )}
-        {other ? <OtherCup group={group} other={other} size={cup} /> : null}
+        {other ? <OtherCup group={group} other={other} size={cup} isInRow /> : null}
       </View>
     </Pressable>
   );

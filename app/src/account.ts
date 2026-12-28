@@ -32,6 +32,11 @@ export type Profile = {
   /** Photos of their visits that were flagged. Missing from an answer kept by an older app. */
   flaggedPhotos?: Flagged[];
   /**
+   * Whether the people they share with see their three best places. Null until they have been told of it,
+   * and missing from a server or an answer that knows nothing of it. See top-three.ts.
+   */
+  topThree?: boolean | null;
+  /**
    * The rules this person still has to accept, and whether they are making their account now. Null
    * once they have, and missing from an answer kept by an older app.
    */
@@ -164,6 +169,14 @@ export async function signIn(provider: Provider, mayOpen?: (personId: string) =>
 }
 
 export const saveName = (name: string) => update("PATCH", "/me", { name });
+
+/** Shows this person's three best places to the people they share with, or stops. */
+export async function showTopThree(shown: boolean) {
+  const key = account?.key;
+  await call("PUT", "/me/top-three", { shown });
+  if (account && account.key === key)
+    await keep({ ...account, profile: { ...account.profile, topThree: shown } });
+}
 
 /** Accepts the rules, and says that this person is 13 or over. */
 export const acceptRules = (version: string) => update("POST", "/me/rules", { version });
@@ -366,7 +379,7 @@ const words: Record<string, string> = {
   no_surprise: "This surprise isn’t there any more.",
   no_list: "You can’t open this list. It was deleted or made private, or you’re no longer in it.",
   no_invitation: "This invitation doesn’t work any more. Ask for a new one.",
-  own_invitation: "This is your own invite. Send it to the person you want to share meals with.",
+  own_invitation: "This is your own invite. Send it to the person you want at your table.",
   too_many_people:
     "One of you already shares scores with 20 people, which is the most there’s room for.",
   too_many_invites:

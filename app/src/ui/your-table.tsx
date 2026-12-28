@@ -32,7 +32,7 @@ export function YourTable({
     <View style={{ gap: 18 }}>
       <View style={{ gap: 2 }}>
         <Text accessibilityRole="header" weight={600} size={20}>
-          {period === "all" ? "Your table" : `Your ${period} table`}
+          {period === "all" ? "Your plates" : `Your ${period} plates`}
         </Text>
         <Text size={15} colour={colours.muted}>
           {countOf(visits, "visit")} to {countOf(table.length, "place")}.

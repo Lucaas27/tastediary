@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProfile } from "../account";
-import { useLists } from "../lists";
+import { facePhoto, useLists } from "../lists";
 import { refreshMeals } from "../meals";
 import { sameName } from "../names";
 import { sharerCalled, togetherWords, visitsWith } from "../people";
@@ -15,6 +15,8 @@ import { onPicture, useTheme } from "../theme";
 import { Button } from "../ui/button";
 import { useConfirm } from "../ui/confirm";
 import { EarlierSheet } from "../ui/earlier-sheet";
+import { useFaceViewer } from "../ui/face-viewer";
+import { TopThree } from "../ui/favourites";
 import { FoundVisit } from "../ui/found-row";
 import { ListRow } from "../ui/list-row";
 import { MealRow } from "../ui/meal-row";
@@ -60,6 +62,7 @@ export default function WithScreen() {
   // They said yes while this was open. It mustn't come back when the sharing stops.
   if (sharer && isAsking) setIsAsking(false);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const { viewer, ...face } = useFaceViewer(name, sharer && facePhoto(sharer));
   const count = together.length > 0 ? togetherWords(together.length) : undefined;
 
   useFocusEffect(
@@ -94,12 +97,13 @@ export default function WithScreen() {
               name={name}
               text={
                 sharer
-                  ? [sharesMeals(sharer) ? "Sharing meals" : "Sharing scores", count]
+                  ? [sharesMeals(sharer) ? "At your table" : "Sharing scores", count]
                       .filter(Boolean)
                       .join(". ")
                   : count
               }
               face={<PersonFace person={{ name, visits: together.length, sharer }} size={76} />}
+              {...face}
             />
             {sharer ? null : (
               <View style={[styles.card, { backgroundColor: colours.card }]}>
@@ -107,11 +111,13 @@ export default function WithScreen() {
                   {`Does ${name} use TasteDiary?`}
                 </Text>
                 <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
-                  When one of you tags the other in a visit, you both see that meal. You also see
-                  each other’s average score for every place. You only agree once.
+                  When one of you tags the other in a visit, you both see it. You also see each
+                  other’s average score for every place, and top three places. You both agree first,
+                  and only once.
                 </Text>
                 <Button
-                  label={`Share meals with ${name}`}
+                  label="Add to your table"
+                  accessibilityLabel={`Add ${name} to your table`}
                   onPress={() =>
                     isSignedIn
                       ? setIsAsking(true)
@@ -127,6 +133,11 @@ export default function WithScreen() {
             {sharer && sharesMeals(sharer) ? (
               <Earlier sharer={sharer} name={name} entries={together} />
             ) : null}
+            {sharer ? (
+              <View style={{ marginHorizontal: 20, marginTop: 12 }}>
+                <TopThree personId={sharer.id} />
+              </View>
+            ) : null}
             {sharer ? <Names sharer={sharer} name={name} /> : null}
             {same ? (
               <View style={{ marginHorizontal: 20, marginTop: 12 }}>
@@ -135,7 +146,7 @@ export default function WithScreen() {
             ) : null}
             {rows.length > 0 ? (
               <Text accessibilityRole="header" weight={600} size={20} style={styles.title}>
-                {sharer && sharesMeals(sharer) ? "Meals together" : `Your visits with ${name}`}
+                {sharer && sharesMeals(sharer) ? "Visits together" : `Your visits with ${name}`}
               </Text>
             ) : null}
           </>
@@ -153,6 +164,7 @@ export default function WithScreen() {
         </PictureButton>
       </View>
       {sharer ? <More sharer={sharer} name={name} onLeft={goBack} /> : null}
+      {viewer}
       {isAsking && !sharer ? (
         <ShareMealsSheet name={name} onClose={() => setIsAsking(false)} />
       ) : null}
@@ -175,19 +187,20 @@ function MealsToo({
   if (meals.mine)
     return (
       <Text colour={colours.muted} style={styles.waiting}>
-        {`You said yes to sharing meals. ${name} hasn’t yet.`}
+        {`You said yes to sharing a table. ${name} hasn’t yet.`}
       </Text>
     );
   return (
     <View style={[styles.card, { backgroundColor: colours.card }]}>
       <Text accessibilityRole="header" weight={600} size={17}>
-        {meals.theirs ? `${name} wants to share meals with you` : "Share meals too?"}
+        {meals.theirs ? `${name} wants to share a table with you` : "Share a table too?"}
       </Text>
       <Text colour={colours.muted} size={15} style={{ lineHeight: 22 }}>
-        When one of you tags the other in a visit, you both see that meal.
+        When one of you tags the other in a visit, you both see it.
       </Text>
       <Button
-        label={meals.theirs ? "See what you’d share" : `Share meals with ${name}`}
+        label={meals.theirs ? "See what you’d share" : "Add to your table"}
+        accessibilityLabel={meals.theirs ? undefined : `Add ${name} to your table`}
         onPress={() => router.push({ pathname: "/together", params: { from: id } })}
         style={{ borderRadius: 18, marginTop: 6 }}
       />
@@ -209,7 +222,7 @@ function Earlier({ sharer, name, entries }: { sharer: Sharer; name: string; entr
         style={({ pressed }) => [styles.names, { opacity: pressed ? 0.8 : 1 }]}
       >
         <Text weight={600} colour={colours.accent} style={{ flex: 1, lineHeight: 24 }}>
-          {`Share ${countOf(earlier.length, "earlier meal")} with ${name}?`}
+          {`Share ${countOf(earlier.length, "earlier visit")} with ${name}?`}
         </Text>
         <ChevronRight size={20} color={colours.accent} />
       </Pressable>
@@ -254,12 +267,12 @@ function Names({ sharer, name }: { sharer: Sharer; name: string }) {
 }
 
 function useStop(sharer: Sharer, name: string) {
-  const what = sharesMeals(sharer) ? "meals" : "scores";
+  const what = sharesMeals(sharer) ? "a table" : "scores";
   const confirm = useConfirm();
   const { busy, problem, run } = useWork();
   const ends =
-    what === "meals"
-      ? "meals and scores any more, except what each of you added to someone else’s meal"
+    what === "a table"
+      ? "visits and scores any more, except in lists you share and what each of you added to someone else’s visit"
       : "scores any more";
   const ask = () =>
     confirm(

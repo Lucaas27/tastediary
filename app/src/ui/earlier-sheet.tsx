@@ -43,13 +43,13 @@ export function EarlierSheet({
   };
   return (
     <Sheet
-      title={`Share earlier meals with ${name}`}
+      title={`Share earlier visits with ${name}`}
       about={`${name} will see the place, day, score, dishes and how they were, photos, and who was there. Your note only where you’ve shared it. Never the price.`}
       onClose={onClose}
       footer={
         <Button
           label={
-            picked.length > 0 ? `Share ${countOf(picked.length, "meal")}` : "Pick meals to share"
+            picked.length > 0 ? `Share ${countOf(picked.length, "visit")}` : "Pick visits to share"
           }
           disabled={picked.length === 0}
           onPress={share}

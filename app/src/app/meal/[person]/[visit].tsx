@@ -95,9 +95,9 @@ export default function MealScreen() {
     whole?.parts.filter((part) => part.personId !== around.me && !isAuthors(part)) ?? [];
   const choices = [
     ...(meal && whole.mine
-      ? [{ text: "Take mine out of this meal", onPress: () => takeOut(meal, whole.mine!) }]
+      ? [{ text: "Take mine out of this visit", onPress: () => takeOut(meal, whole.mine!) }]
       : []),
-    ...(meal ? [{ text: "Report this meal", onPress: () => setReporting(meal) }] : []),
+    ...(meal ? [{ text: "Report this visit", onPress: () => setReporting(meal) }] : []),
     // The one on the screen, or everyone's while that shows.
     ...added
       .filter(({ personId }) => !picked || picked === personId)
@@ -108,7 +108,7 @@ export default function MealScreen() {
   ];
   const takeOut = (from: Meal, mine: Entry) =>
     confirm(
-      "Take yours out of this meal?",
+      "Take yours out of this visit?",
       ["It stays in your diary.", stillSeen(mine, around.sharers)].filter(Boolean).join(" "),
       "Take it out",
       () => {
@@ -134,7 +134,7 @@ export default function MealScreen() {
           notice={
             notHeard ? (
               <ListNotice
-                what="meal"
+                what="visit"
                 problem={notHeard}
                 asOf={around.asOf}
                 onRetry={() => void refresh()}
@@ -169,7 +169,7 @@ export default function MealScreen() {
               onPress={() =>
                 confirm(
                   "You weren’t there?",
-                  `This meal goes from your app, and you no longer show on it. ${nameFor(meal.personId)} can’t add you to it again. This can’t be undone.`,
+                  `This visit goes from your app, and you no longer show on it. ${nameFor(meal.personId)} can’t add you to it again. This can’t be undone.`,
                   "I wasn’t there",
                   () => run(() => leave(() => sayNotThere(meal))),
                 )
@@ -184,12 +184,12 @@ export default function MealScreen() {
             <ListsNeedAccount />
           ) : hasHeard ? (
             <Text accessibilityRole="header" weight={700} size={24} style={{ padding: 20 }}>
-              You can’t see this meal any more
+              You can’t see this visit any more
             </Text>
           ) : notHeard ? (
             <ListNotice problem={notHeard} onRetry={() => void refresh()} />
           ) : (
-            <ActivityIndicator accessibilityLabel="Opening the meal" color={colours.muted} />
+            <ActivityIndicator accessibilityLabel="Opening the visit" color={colours.muted} />
           )}
         </View>
       )}
@@ -212,7 +212,7 @@ export default function MealScreen() {
         <ReportSheet
           title={
             isAuthors(reporting)
-              ? `Report ${nameFor(reporting.personId)}’s meal`
+              ? `Report ${nameFor(reporting.personId)}’s visit`
               : `Report what ${nameFor(reporting.personId)} added`
           }
           name={nameFor(reporting.personId)}
@@ -239,6 +239,6 @@ export default function MealScreen() {
 function stillSeen({ visit }: Entry, sharers: Sharer[]) {
   const names = sharers.filter((one) => isSharedWith(visit, one)).map(nameOnPhone);
   return names.length > 0
-    ? `${upToThree(names)} will still see it, as a meal of its own.`
+    ? `${upToThree(names)} will still see it, as a visit of its own.`
     : undefined;
 }

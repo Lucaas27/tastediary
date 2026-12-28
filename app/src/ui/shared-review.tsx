@@ -18,7 +18,7 @@ import { useTheme } from "../theme";
 import { Dots } from "./dots";
 import { HiddenPhoto } from "./hidden-photo";
 import { MemberFace } from "./member-face";
-import { PersonLink } from "./person-link";
+import { FaceLink, PersonLink } from "./person-link";
 import { ReportSheet } from "./report-sheet";
 import { waitFrom } from "./photos-wait";
 import { ScoreCup } from "./score-cup";
@@ -414,7 +414,7 @@ function Comment({
     ]);
   return (
     <View style={{ flexDirection: "row", gap: 10 }}>
-      <MemberFace group={group} personId={personId} size={30} />
+      <FaceLink group={group} personId={personId} size={30} />
       <View
         accessible
         accessibilityLabel={`${name}, ${long}, ${words}`}
