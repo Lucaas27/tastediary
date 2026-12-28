@@ -2,8 +2,8 @@ import type { PlaceRow } from "../src/squares";
 import { squareAt } from "../src/squares";
 import { filesFood } from "../src/where-to-eat";
 
-// Place files grow a row's end: the exact kind is ninth, and the links tenth. An app that reads neither
-// must lose nothing and show nothing odd.
+// Place files grow a row's end: the exact kind is ninth, and the links tenth. This app reads the ninth. It
+// must lose nothing for the tenth, and nothing where a row is short.
 
 const here = { longitude: -2.2374, latitude: 53.4809 };
 const short: PlaceRow[] = [
@@ -52,6 +52,8 @@ async function whatAPhoneSays(places: PlaceRow[]) {
     near: phone.ukPlacesNear(here, 100),
     bakeries: phone.ukPlacesWithin(box, "Bakery"),
     coffee: phone.ukPlacesWithin(box, "Coffee"),
+    sweets: phone.ukPlacesWithin(box, "Sweets and desserts"),
+    drinks: phone.ukPlacesWithin(box, "Drinks"),
     recent: phone.recentUkPlace("juice"),
     foods: [...filesFood((await phone.allPlacesAround(here, 1000)).rows)],
   };
@@ -59,11 +61,46 @@ async function whatAPhoneSays(places: PlaceRow[]) {
 
 afterEach(() => jest.restoreAllMocks());
 
-it("reads longer rows exactly as it reads short ones", async () => {
-  const says = await whatAPhoneSays(long);
-  expect(says).toEqual(await whatAPhoneSays(short));
-  expect(says.all).toHaveLength(4);
-  expect(says.bakeries.map(({ name }) => name).sort()).toEqual(["Example Fudge", "Example Ices"]);
-  expect(says.coffee.map(({ name }) => name)).toEqual(["Example Juice"]);
+it("reads the exact kind at the end of a longer row, and all else as in a short one", async () => {
+  const [says, before] = [await whatAPhoneSays(long), await whatAPhoneSays(short)];
+  const kinds = (all: { name: string; kind: string }[]) =>
+    Object.fromEntries(all.map(({ name, kind }) => [name, kind]));
+  expect(kinds(says.all)).toEqual({
+    "Example Fudge": "Sweets and desserts",
+    "Example Juice": "Drinks",
+    "Example Ices": "Sweets and desserts",
+    "Example Arms": "Pub or bar",
+  });
+  expect(kinds(before.all)).toEqual({
+    "Example Fudge": "Bakery",
+    "Example Juice": "Coffee",
+    "Example Ices": "Bakery",
+    "Example Arms": "Pub or bar",
+  });
+  const withoutKind = (all: { kind: string }[]) => all.map((one) => ({ ...one, kind: undefined }));
+  expect(withoutKind(says.all)).toEqual(withoutKind(before.all));
+  // Each button on the map shows only its own.
+  expect(says.bakeries).toEqual([]);
+  expect(says.coffee).toEqual([]);
+  expect(says.sweets.map(({ name }) => name).sort()).toEqual(["Example Fudge", "Example Ices"]);
+  expect(says.drinks.map(({ name }) => name)).toEqual(["Example Juice"]);
+  expect(says.recent?.kind).toBe("Drinks");
   expect(says.foods).toEqual([["ices", "ice_cream"]]);
+});
+
+it("shows a place whose exact kind makes no sense by the kind that it can read", async () => {
+  const row = (id: string, kind: string, exact: unknown) =>
+    [id, id, kind, "", here.longitude, here.latitude, 0.9, null, exact] as unknown as PlaceRow;
+  const { all } = await whatAPhoneSays([
+    row("later", "Bakery", "Fudge"),
+    row("number", "Bakery", 7),
+    row("elsewhere", "Restaurant", "Drinks"),
+    row("unknown", "Something later", null),
+  ]);
+  expect(Object.fromEntries(all.map(({ name, kind }) => [name, kind]))).toEqual({
+    later: "Bakery",
+    number: "Bakery",
+    elsewhere: "Restaurant",
+    unknown: "Restaurant",
+  });
 });

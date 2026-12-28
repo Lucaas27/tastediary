@@ -49,6 +49,7 @@ import {
 import { clearLeftoverPhotos, deletePhoto, photoFinder, photoUri, writePhoto } from "./photos";
 import { reloadPlaces } from "./places";
 import { forgetSetting } from "./settings";
+import { correctByOldSquares } from "./uk-places";
 import { turnVoice } from "./voice-choice";
 import {
   insertRecord,
@@ -93,6 +94,7 @@ let isListening = false;
 /** Starts keeping the account and this phone the same, when the app starts or starts afresh. */
 export function startSync() {
   if (!isListening) listen();
+  void correctByOldSquares();
   void sync();
 }
 
@@ -150,6 +152,8 @@ async function run() {
     failures = 0;
     noteTry();
     refreshStatus("quiet");
+    // It waits for the account the first time.
+    void correctByOldSquares();
     // Only now, so that a server in trouble isn't asked twice as often.
     if (isBack) void refreshAccount();
     isBack = false;
@@ -222,6 +226,8 @@ function settleIn(personId: string) {
       db.runSync("INSERT OR IGNORE INTO photo_jobs (file, job) SELECT file, 'send' FROM photos");
     }
     db.runSync("DELETE FROM unread");
+    // An older app may have saved what is about to arrive.
+    forgetSetting("kinds-corrected");
     setAccountHere({ personId, seen: 0 });
   });
 }
