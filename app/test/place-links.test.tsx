@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import { openBrowserAsync } from "expo-web-browser";
 import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
-import { Alert, Linking } from "react-native";
+import { Alert, Dimensions, Linking } from "react-native";
 import { db } from "../src/db";
 import { type PlaceInfo, reloadPlaces, saveVisit, saveWant } from "../src/places";
 import { type PlaceRow, squareAt } from "../src/squares";
@@ -120,6 +120,22 @@ it("shows the row once its square has come to the phone", async () => {
   await filesSay(everything);
   await act(async () => router.back());
   expect(shown()).toEqual(["Menu", "Website", "Call", "Instagram"]);
+});
+
+it.each([
+  [1, 375, [4]],
+  [2, 375, [2, 2]],
+  [3.1, 440, [2, 2]],
+])("with text %s times as large, on %s points, has rows of %j", async (fontScale, width, sizes) => {
+  const before = Dimensions.get("window");
+  await filesSay(everything);
+  Dimensions.set({ window: { ...before, width, fontScale } });
+  await open(pages["a place to try"]);
+  const rows = screen.getByTestId("place-links").children as { children: unknown[] }[];
+  expect(rows.map(({ children }) => children.length)).toEqual(sizes);
+  expect(shown()).toEqual(["Menu", "Website", "Call", "Instagram"]);
+  await screen.unmount();
+  Dimensions.set({ window: before });
 });
 
 describe("a button", () => {

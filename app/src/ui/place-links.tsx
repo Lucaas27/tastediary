@@ -9,37 +9,50 @@ import type { PlaceInfo } from "../places";
 import { useTheme } from "../theme";
 import { growth, Text } from "./text";
 
-const labelSize = 15;
+const labelSize = 14;
+const gap = 8;
 /** Room for "Instagram", so that four fit beside each other on the smallest iPhone. */
 const narrowest = 76;
+/** What the page leaves free on both sides together. */
+const margins = 40;
+
+/** All in one row, or in twos where the text is too large for that. */
+function rowsOf(links: PlaceLink[], width: number, fontScale: number) {
+  const each = narrowest * Math.max(1, Math.min(fontScale, growth(labelSize)));
+  const fits = links.length * (each + gap) - gap <= width - margins;
+  return fits ? [links] : [links.slice(0, 2), links.slice(2)].filter((row) => row.length > 0);
+}
 
 /** Opens a place's menu, website, phone and social page, outside the app. Nothing at all without any. */
 export function PlaceLinks({ place }: { place: PlaceInfo }) {
   const { colours } = useTheme();
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const [links, setLinks] = useState(() => placeLinks(place));
   // A search or a map may have brought the place's square to the phone since.
   useFocusEffect(useCallback(() => setLinks(placeLinks(place)), [place]));
   if (links.length === 0) return null;
-  const minWidth = narrowest * Math.max(1, Math.min(fontScale, growth(labelSize)));
   return (
-    <View testID="place-links" style={styles.row}>
-      {links.map((link) => (
-        <Pressable
-          key={link.name}
-          accessibilityRole="link"
-          accessibilityLabel={`${link.name}, ${leaves[link.name]}`}
-          onPress={() => void open(link)}
-          style={({ pressed }) => [
-            styles.button,
-            { minWidth, backgroundColor: colours.card, opacity: pressed ? 0.8 : 1 },
-          ]}
-        >
-          <Icon name={link.name} colour={colours.accent} />
-          <Text weight={600} size={labelSize} numberOfLines={1}>
-            {link.name}
-          </Text>
-        </Pressable>
+    <View testID="place-links" style={{ gap }}>
+      {rowsOf(links, width, fontScale).map((row) => (
+        <View key={row[0]!.name} style={styles.row}>
+          {row.map((link) => (
+            <Pressable
+              key={link.name}
+              accessibilityRole="link"
+              accessibilityLabel={`${link.name}, ${leaves[link.name]}`}
+              onPress={() => void open(link)}
+              style={({ pressed }) => [
+                styles.button,
+                { backgroundColor: colours.card, opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <Icon name={link.name} colour={colours.accent} />
+              <Text weight={600} size={labelSize} numberOfLines={1}>
+                {link.name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       ))}
     </View>
   );
@@ -86,7 +99,7 @@ function Icon({ name, colour }: { name: PlaceLink["name"]; colour: string }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  row: { flexDirection: "row", gap },
   button: {
     flex: 1,
     minHeight: 68,
