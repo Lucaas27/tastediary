@@ -1,5 +1,15 @@
 # What's new in TasteDiary
 
+## 1.46.0 (2026-12-28)
+
+### New
+
+- Add how a meal was for you, and see everyone's scores in one place
+
+### Fixed
+
+- Say truthfully who sees what you add to a meal
+
 ## 1.45.0 (2026-12-28)
 
 ### New
