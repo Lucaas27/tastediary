@@ -13,7 +13,7 @@ TasteDiary is an iPhone-first app for logging the places you eat and drink. `doc
 - `app/`: Expo app. Screens are in `src/app/`, shared parts in `src/ui/`, colours in `src/theme.tsx`, saved places and visits in `src/places.ts`, the people on them in `src/people.ts`, names that stand for an account in `src/linked.ts`, agreeing to share meals with them in `src/sharing.ts`, invites that wait in `src/invited.ts`, account codes in `src/account-code.ts`, everyone on the "Your table" page in `src/table-people.ts`, who sees a visit in `src/tagging.ts`, the meals others tagged you in in `src/meals.ts`, the search for real places in `src/uk-places.ts`, location in `src/search-area.ts`, what other apps share in `src/from-other-apps.ts`, the account in `src/account.ts`, saving to it in `src/sync.ts`, reading menus in `src/menu.ts` with its native part in `modules/menu-reader/`, logging by voice in `src/voice.ts`, and the towns that someone says in `src/spoken-town.ts`, with its native part in `modules/visit-listener/`.
 - `place-data/`: the job that copies UK places from Overture Maps to the `places` bucket. See `docs/place-data.md`.
 - `release/`: works out the app's version from commit messages, and checks how they are written.
-- `.claude/hooks/guard.mjs`: stops Claude Code from editing a database step that is on `main`, using the `booted` simulated iPhone, running heavy work outside the queue, and putting AI attribution on a pull request. The rules hold for every agent, with or without it. Its tests are in `release/`.
+- `.claude/hooks/guard.mjs`: stops Claude Code from editing a database step that is on `main`, using the `booted` simulated iPhone, running the full checks here instead of on GitHub, running other heavy work outside the queue, and putting AI attribution on a pull request. The rules hold for every agent, with or without it. Its tests are in `release/`.
 - `docs/privacy-promises.md`: what each promise on the privacy page (`server/src/privacy-page.ts`) rests on. Read it before changing what is kept, shared, logged or sent to another company, and change the page first.
 - `docs/launch.md`: everything that must happen before launch. Tick it there.
 - `docs/our-own-address.md`: the live server's two addresses, and what may never be part of one. Read it before adding a route.
@@ -25,6 +25,7 @@ TasteDiary is an iPhone-first app for logging the places you eat and drink. `doc
 
 - `npm run setup`: install all four. `npm run check`: format, lint, types and tests for all of them.
 - `npm run check` or `npm run format` inside `server/`, `app/` or `place-data/` for one of them.
+- Only the tests for what you changed: `npx jest --findRelatedTests FILE...` in `app/`, `npx vp test run FILE...` in `server/`, `node --test FILE...` in `place-data/` and `release/`.
 - `cd place-data && npm run publish-places -- --dry-run`: build and check the place files without uploading them. Needs no key.
 - `cd app && npm run ios`: build and open on a simulated iPhone. Expo Go can't run it, because the map needs native code.
 - `cd app && npm run test:main-path` or `npm run test:upgrade`: try the real app on a simulated iPhone of its own, on this Mac and through the queue below. See `docs/testflight.md`.
@@ -48,7 +49,7 @@ TasteDiary is an iPhone-first app for logging the places you eat and drink. `doc
 - `app/src/squares.ts` and `app/src/postcode-pack.ts` are shared with `place-data/`, which runs them in Node, so they must not import anything.
 - Published place files never change. To fix one, publish a new version with `--again`.
 - TestFlight builds start by hand, from `main`. See `docs/testflight.md`. The part that builds must never get a secret.
-- Several sessions share this Mac. Start every iPhone build, simulator and whole test suite, `npm run check` too, through `scripts/one-at-a-time.sh`. Never use it inside itself: it would wait forever. Name a simulated iPhone by its ID, never `booted`, which can be the one with Lucas's own entries.
+- Several sessions share this Mac. Start every iPhone build and simulator, and a whole test suite if you need one here, through `scripts/one-at-a-time.sh`. Never use it inside itself: it would wait forever. Name a simulated iPhone by its ID, never `booted`, which can be the one with Lucas's own entries.
 - Finished app changes from all sessions share one TestFlight build, tested once. Between the start of its phone tests and the start of the build, nobody merges anything into `app/`.
 - Installing fails if a package wants to run a script that `allowScripts` in that `package.json` doesn't name. Look at what the script does, then `npm approve-scripts <package>`, or name it with `false` if it works without.
 - Every action in a workflow is pinned to a full commit ID, with its version in a comment.
@@ -79,4 +80,4 @@ Write every commit as `type(scope): summary`. A check on each pull request enfor
 
 ## Validation
 
-Run `npm run check` before every commit, through `scripts/one-at-a-time.sh`. For a change people can see, also look at it on a simulated iPhone in dark and light.
+GitHub runs the full checks on every pull request, so don't run them on this Mac before a commit. Here, run `npm run format`, `npm run typecheck` where there is one, and the tests for what you changed. Nothing merges until GitHub's checks pass. Phone tests and iPhone builds stay on this Mac. For a change people can see, also look at it on a simulated iPhone in dark and light.

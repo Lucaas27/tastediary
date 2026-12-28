@@ -48,21 +48,24 @@ test("a simulated iPhone is named by its ID", () => {
   assert.equal(command("xcrun simctl install 1234-ABCD a.app"), null);
 });
 
-test("heavy work goes through the queue", () => {
+test("heavy work goes through the queue, and the full checks to GitHub", () => {
   for (const line of [
-    "npm run check",
     "cd app && npm run ios",
-    "CI=1 npm test",
     "npm run test:upgrade 2>&1 | tail -5",
-    "npm --prefix server run check",
+    "npm --prefix app run test:main-path",
     "npx expo run:ios --device X",
     "xcodebuild build -scheme A",
   ]) {
     assert.match(command(line), /queue/, line);
   }
+  for (const line of ["npm run check", "CI=1 npm test", "cd app && npm test", "npm --prefix server run check"]) {
+    assert.match(command(line), /^GitHub runs the full checks/, line);
+  }
   for (const line of [
     "scripts/one-at-a-time.sh npm run check",
     "cd app && ../scripts/one-at-a-time.sh npm run ios",
+    "npm test -- test/account.test.ts",
+    "npm run typecheck",
     "npm run checkout",
     "npm run format",
     "xcodebuild -version",
@@ -72,7 +75,7 @@ test("heavy work goes through the queue", () => {
   ]) {
     assert.equal(command(line), null, line);
   }
-  assert.equal(command("npm run check", tmpdir()), null, "only where there is a queue");
+  assert.equal(command("npm run ios", tmpdir()), null, "only where there is a queue");
 });
 
 test("a pull request carries no AI attribution", () => {
