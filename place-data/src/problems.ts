@@ -55,6 +55,10 @@ export function problems({ about, rows, files }: Build, current?: Version, accep
   // Even without a version before it: a check of websites that went wrong must never empty them.
   const links = Object.entries(about.links ?? {});
   for (const [link, count] of links) if (count === 0) found.push(`No places with a ${link}.`);
+  const websites = about.links?.website ?? 0;
+  if (websites > 0 && websites < about.places * 0.3) {
+    found.push(`Only ${websites} places have a website. Expected about half of them.`);
+  }
 
   if (current && !acceptDrop) {
     if (about.places < current.places * 0.9) {

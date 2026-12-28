@@ -112,6 +112,10 @@ test("stops a build that has lost its links, whatever came before", () => {
   const { website: _, ...others } = allLinks;
   const found = problems(build(wholeUk, "r", () => others));
   assert.deepEqual(found, ["No places with a website."]);
+
+  let made = 0;
+  const few = build(wholeUk, "r", () => (++made % 5 === 0 ? allLinks : others));
+  assert.match(problems(few).join("\n"), /Only 60000 places have a website/);
 });
 
 test("notices one kind of link falling, but not from a version without any", () => {
