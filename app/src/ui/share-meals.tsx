@@ -34,6 +34,16 @@ import { useWork } from "./work";
 const whatBoth =
   "You’ll both see visits you tag each other in, and each other’s average scores and top three places. You both agree first.";
 
+/** It may be the first that someone hears of TasteDiary. `list` is the name of a list that it is for too. */
+const messageFor = (link: string, list?: string) =>
+  [
+    "I keep a diary of the places I eat and drink in TasteDiary.",
+    `Join my table, and we’ll both see the visits we tag each other in, and each other’s scores.${
+      list ? ` You’ll also join my list “${list}” and see what’s in it.` : ""
+    }`,
+    link,
+  ].join("\n\n");
+
 /**
  * The ways to ask someone to your table: a name in your diary, or anyone without `name`. With a `list` of
  * yours, one yes is for both. The app never says who has an account, so whoever asks chooses the way.
@@ -109,12 +119,8 @@ export function ShareMealsSheet({
         one = { ...(await makeInvite(names, list?.id, id)), links: readSharing().links, id };
         setInvite(one);
       }
-      const what =
-        list && one.isForList
-          ? `Join my table and my list “${list.name}” in TasteDiary, so we both see the visits we were at and what’s in the list.`
-          : "Join my table in TasteDiary, so we both see the visits we were at.";
       const { action } = await Share.share({
-        message: `${what} It needs the newest version: ${one.link}`,
+        message: messageFor(one.link, one.isForList ? list?.name : undefined),
       });
       if (action === Share.dismissedAction) return;
       // The next one is for somebody else.

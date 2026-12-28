@@ -116,7 +116,9 @@ describe("someone who is only a name", () => {
     await press("Send a link");
     await waitFor(() => expect(Share.share).toHaveBeenCalledTimes(1));
     expect(jest.mocked(Share.share).mock.lastCall?.[0]).toEqual({
-      message: expect.stringMatching(/^Join my table in .*newest version.*\/together#a-code$/),
+      message: expect.stringMatching(
+        /^I keep a diary of the places I eat and drink in TasteDiary\.\n\nJoin my table, and we’ll both see the visits we tag each other in, and each other’s scores\.\n\nhttps:\S+\/together#a-code$/,
+      ),
     });
     expect(sent("POST", "/sharing/links")).toEqual([
       { names: ["Mum"], meals: true, invite: expect.any(String) },
