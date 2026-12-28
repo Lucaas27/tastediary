@@ -100,7 +100,9 @@ describe("someone who is only a name", () => {
     expect(screen.getAllByText("In Best ramen")).toHaveLength(2);
     await press("Ask Ana Reed");
     expect(await screen.findByText("Asked")).toBeOnTheScreen();
-    expect(sent("PUT", "/sharing/requests/ana")).toEqual([{ names: ["Ana"], meals: true }]);
+    expect(sent("PUT", "/sharing/requests/ana")).toEqual([
+      { names: ["Ana"], meals: true, invite: expect.any(String) },
+    ]);
     expect(screen.queryByRole("button", { name: "Ask Ana Reed" })).toBeNull();
   });
 
@@ -116,7 +118,9 @@ describe("someone who is only a name", () => {
     expect(jest.mocked(Share.share).mock.lastCall?.[0]).toEqual({
       message: expect.stringMatching(/^Join my table in .*newest version.*\/together#a-code$/),
     });
-    expect(sent("POST", "/sharing/links")).toEqual([{ names: ["Mum"], meals: true }]);
+    expect(sent("POST", "/sharing/links")).toEqual([
+      { names: ["Mum"], meals: true, invite: expect.any(String) },
+    ]);
   });
 
   it("uses an invite that wasn't sent the next time", async () => {

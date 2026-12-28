@@ -5,11 +5,12 @@ import { Alert, Share } from "react-native";
 import { codeIn, scanned } from "../src/account-code";
 import { signIn } from "../src/account";
 import { db } from "../src/db";
-import { invitedWords, inviteToVisit, noteInvited } from "../src/invited";
+import { invitedWords, inviteId, inviteToVisit, noteInvited } from "../src/invited";
 import { recall, refreshLists } from "../src/lists";
-import { readEntries, reloadPlaces, saveVisit } from "../src/places";
-import { refreshSharing } from "../src/sharing";
+import { changeVisit, readEntries, reloadPlaces, saveVisit } from "../src/places";
+import { refreshSharing, setNames } from "../src/sharing";
 import { signOutAndClear } from "../src/sync";
+import { shareEarlier } from "../src/tagging";
 
 /** A stand-in for our server. Each answer is worked out when it is asked for. */
 let answers: Record<string, () => Response | Promise<Response>>;
@@ -31,8 +32,11 @@ const signedIn = () =>
     await signIn("apple");
     await Promise.all([refreshLists(), refreshSharing()]);
   });
-const saysYes = async (as = ana) => {
-  sharing.people = [{ ...as, ...both }];
+/** Says yes to the last invite that was sent, or to none of them. */
+const saysYes = async (as: object = ana) => {
+  const asks = [...sent("POST", "/sharing/codes"), ...sent("POST", "/sharing/links")];
+  const { invite } = (asks.at(-1) ?? {}) as { invite?: string };
+  sharing.people = [{ ...ana, ...both, invite, ...as }];
   await act(refreshSharing);
 };
 /** Who sees each visit, the latest first. */
@@ -53,6 +57,10 @@ const logWithAna = async () => {
   await press("8");
   await press("With, Add people");
   await press("Ana");
+};
+const inviteFrom = (visitId: string, id: string) => {
+  noteInvited({ id, name: "Ana", by: "link" });
+  inviteToVisit(visitId, [id]);
 };
 const later = (days: number) => {
   const now = Date.now();
@@ -107,7 +115,7 @@ describe("inviting from a visit", () => {
     await press("Invite Ana");
     await byCode();
     expect(sent("POST", "/sharing/codes")).toEqual([
-      { code: "K7F2-9QD4", names: ["Ana"], meals: true },
+      { code: "K7F2-9QD4", names: ["Ana"], meals: true, invite: expect.any(String) },
     ]);
     expect(await screen.findByText("Invited, not answered yet")).toBeOnTheScreen();
     expect(
@@ -167,12 +175,10 @@ describe("inviting from a visit", () => {
 });
 
 describe("an invite that waits", () => {
-  const [visit] = [() => readEntries()[0]!.visit.id];
   beforeEach(async () => {
     await signedIn();
     await act(async () => {
-      noteInvited("Ana", "link");
-      inviteToVisit(visit(), ["Ana"]);
+      inviteFrom(readEntries()[0]!.visit.id, "first");
     });
   });
 
@@ -182,20 +188,7 @@ describe("an invite that waits", () => {
     expect(await screen.findByText("Your invite has ended")).toBeOnTheScreen();
     expect(screen.getByText(/Nothing was shared/)).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Invite Ana again" })).toBeOnTheScreen();
-    await saysYes();
-    expect(seenBy()).toEqual([[]]);
-  });
-
-  it("shares nothing with someone at your table who gets that name later", async () => {
-    const bo = { ...ana, id: "bo", name: "Bo", names: ["Bo"] };
-    sharing.people = [{ ...bo, ...both }];
-    await act(refreshSharing);
-    await act(async () => {
-      noteInvited("Ana", "link");
-      inviteToVisit(visit(), ["Ana"]);
-    });
-    await open("/");
-    await saysYes({ ...bo, names: ["Bo", "Ana"] });
+    await saysYes({ invite: "first" });
     expect(seenBy()).toEqual([[]]);
   });
 
@@ -216,6 +209,102 @@ describe("an invite that waits", () => {
     await waitFor(() => expect(sent("POST", "/sharing/requests/ana/yes")).toHaveLength(1));
     expect(await screen.findByText("Share 1 earlier visit with Ana?")).toBeOnTheScreen();
     expect(seenBy()).toEqual([[]]);
+  });
+});
+
+describe("a visit goes only to whoever said yes to the invite it was sent from", () => {
+  const visits: string[] = [];
+  const bo = { ...ana, id: "bo", name: "Ana Bell", code: "R6DN-4WX9", names: ["Ana"] };
+  /** Who sees the first visit, and who sees the second. */
+  const seen = () =>
+    visits.map((id) =>
+      (readEntries().find(({ visit }) => visit.id === id)?.visit.sharedWith ?? []).map(
+        (one) => one.id,
+      ),
+    );
+  const answersWith = async (...people: object[]) => {
+    sharing.people = people.map((one) => ({ ...one, ...both }));
+    await act(refreshSharing);
+  };
+  beforeEach(async () => {
+    visited("Noodle Arch", "2026-03-02", ["Ana"]);
+    visits.splice(0, 2, ...readEntries().map(({ visit }) => visit.id));
+    await signedIn();
+    await open("/");
+  });
+
+  it("keeps two invites to people of one name apart", async () => {
+    await act(async () => inviteFrom(visits[0]!, "first"));
+    await act(async () => inviteFrom(visits[1]!, "second"));
+    await answersWith({ ...ana, invite: "first" });
+    expect(seen()).toEqual([["ana"], []]);
+    // The name is taken on this phone by now. The second one is still theirs.
+    await answersWith({ ...ana, invite: "first" }, { ...bo, invite: "second" });
+    expect(seen()).toEqual([["ana"], ["bo"]]);
+  });
+
+  it("shares nothing with someone else who gets the name while it waits", async () => {
+    await act(async () => inviteFrom(visits[0]!, "first"));
+    await answersWith({ ...bo, names: ["Bell"] });
+    answers["PUT /sharing/people/bo"] = () => {
+      Object.assign(sharing, { people: [{ ...bo, ...both }] });
+      return done();
+    };
+    await act(() => setNames("bo", ["Bell", "Ana"]));
+    expect(seen()).toEqual([[], []]);
+    await answersWith(bo, { ...ana, invite: "first" });
+    expect(seen()).toEqual([["ana"], []]);
+  });
+
+  it("shares nothing with someone new whose account that name stands for", async () => {
+    sharing.linked = [{ id: "bo", names: ["Ana"] }];
+    await act(refreshSharing);
+    await act(async () => inviteFrom(visits[0]!, "first"));
+    answers["PUT /sharing/people/bo"] = () => {
+      Object.assign(sharing, { people: [{ ...bo, ...both }] });
+      return done();
+    };
+    await answersWith({ ...bo, names: [] });
+    expect(sent("PUT", "/sharing/people/bo")).toEqual([{ names: ["Ana"] }]);
+    expect(seen()).toEqual([[], []]);
+  });
+
+  it("shares both visits when one person was asked from both", async () => {
+    await act(async () => {
+      for (const visitId of visits) {
+        const id = inviteId("K7F2-9QD4");
+        noteInvited({ id, name: "Ana", by: "request", to: "K7F2-9QD4" });
+        inviteToVisit(visitId, [id]);
+      }
+    });
+    expect(inviteId("R6DN-4WX9")).not.toBe(inviteId("K7F2-9QD4"));
+    await answersWith({ ...ana, invite: inviteId("K7F2-9QD4") });
+    expect(seen()).toEqual([["ana"], ["ana"]]);
+  });
+
+  it("leaves out a visit that lost the name, or shows it to somebody else by it", async () => {
+    await act(async () => inviteFrom(visits[0]!, "first"));
+    await act(async () => inviteFrom(visits[1]!, "first"));
+    await answersWith(bo);
+    const { visit } = readEntries().find((one) => one.visit.id === visits[0])!;
+    await act(async () => {
+      shareEarlier([visits[1]!], { ...bo, ...both });
+      changeVisit(visit.id, { ...visit, people: ["Kit"], removedPhotos: [], newPhotos: [] });
+    });
+    await answersWith(bo, { ...ana, invite: "first" });
+    expect(seen()).toEqual([[], ["bo"]]);
+  });
+
+  it("shares nothing after a yes to somebody else on another phone", async () => {
+    await act(async () => inviteFrom(visits[0]!, "first"));
+    await answersWith({ ...bo, invite: null });
+    expect(seen()).toEqual([[], []]);
+  });
+
+  it("shares nothing when an older server doesn't say which invite it was", async () => {
+    await act(async () => inviteFrom(visits[0]!, "first"));
+    await answersWith(ana);
+    expect(seen()).toEqual([[], []]);
   });
 });
 
@@ -266,6 +355,13 @@ describe("account codes", () => {
       expect(codeIn(text)).toBeUndefined();
     expect(scanned("K7F2-9QD4")).toEqual({ code: "K7F2-9QD4" });
     expect(scanned("https://tastediary.app/together#ab_c-1")).toEqual({ invite: "ab_c-1" });
+    // Only our own servers make them.
+    for (const text of [
+      "https://example.com/together#abc",
+      "https://tastediary.app.example.com/together#abc",
+      "https://example.com/tastediary.app/together#abc",
+    ])
+      expect(scanned(text)).toBeUndefined();
     for (const text of ["https://tastediary.app/join#abc", "hello", "http://x.example/together#a"])
       expect(scanned(text)).toBeUndefined();
   });

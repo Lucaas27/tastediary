@@ -1,3 +1,5 @@
+import { ourAddresses } from "./server";
+
 // What people type or scan to ask someone to their table. The QR code of an account is its code as text and
 // nothing else, so it says no more than the code beside it. Only the server knows whose a code is, and it
 // never says whether there is anyone.
@@ -11,8 +13,13 @@ export function codeIn(text: string) {
   return isCode.test(plain) ? `${plain.slice(0, 4)}-${plain.slice(4)}` : undefined;
 }
 
-/** The secret part of an invite, when this is one of our links to a table. */
-const inviteIn = (text: string) => /^https:\/\/[^/]+\/together#([\w-]+)$/.exec(text.trim())?.[1];
+/** The secret part of an invite, when this is a link to a table from one of our own servers. */
+function inviteIn(text: string) {
+  const start = ourAddresses
+    .map((one) => `${one}/together#`)
+    .find((one) => text.trim().startsWith(one));
+  return start && /^[\w-]+$/.exec(text.trim().slice(start.length))?.[0];
+}
 
 /** What a scanned QR code holds: an account code, an invite to a table, or neither. */
 export function scanned(text: string) {

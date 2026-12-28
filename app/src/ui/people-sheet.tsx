@@ -63,7 +63,7 @@ export function PeopleSheet({
   toCheck?: string[];
   onPeople: (people: string[]) => void;
   /** Someone on the visit was asked to your table. Without it, nobody can be. */
-  onInvited?: (name: string) => void;
+  onInvited?: (name: string, id: string) => void;
   onClose: () => void;
 }) {
   const known = useEveryone();
@@ -304,7 +304,7 @@ export function PeopleSheet({
       {inviting ? (
         <ShareMealsSheet
           name={inviting}
-          onInvited={() => onInvited?.(inviting)}
+          onInvited={(id) => onInvited?.(inviting, id)}
           onClose={() => setInviting(undefined)}
         />
       ) : null}

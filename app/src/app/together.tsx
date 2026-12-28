@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { AccountProblem, readAccount, showTopThree, useProfile } from "../account";
 import { facePhoto } from "../lists";
-import { answerThem } from "../invited";
 import { linkedNames } from "../linked";
 import { eachName, sameName } from "../names";
 import { pageOf, readNamed, sharerCalled } from "../people";
@@ -55,9 +54,6 @@ export default function TogetherScreen() {
   // Another link starts afresh.
   return <Invite key={one} code={one} />;
 }
-
-/** What you call someone you share with already. */
-const namesNow = (id: string) => readSharing().people.find((one) => one.id === id)?.names ?? [];
 
 function useClose() {
   const router = useRouter();
@@ -225,9 +221,7 @@ function Agree({
   const yes = async (names: string[]) => {
     let id: string;
     try {
-      const say = () => onYes(names, before.current ?? []);
-      const theirs = isKnown && person ? namesNow(person.id) : names;
-      id = isMine ? await say() : await answerThem(theirs, say);
+      id = await onYes(names, before.current ?? []);
       // An invite can be from someone you share scores with. The server then keeps their old names.
       const had = before.current?.find((one) => one.id === id)?.names;
       if (had && names.length > 0) {

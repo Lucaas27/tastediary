@@ -31,7 +31,8 @@ import { firstDetails } from "../photo-details";
 import { draftPhotoName, photoUri } from "../photos";
 import { sameName } from "../names";
 import { invitedWords, inviteToVisit, useInvited } from "../invited";
-import { useSharing } from "../sharing";
+import { sharerCalled } from "../people";
+import { sharesMeals, useSharing } from "../sharing";
 import { notAtMeal, seenWords, whoSees } from "../tagging";
 import {
   dayName,
@@ -110,13 +111,16 @@ export function useVisitDraft(
   };
   const lists = useListTicks(visit?.lists, fromList, kept?.ticked);
   const sharers = useSharing().people;
-  /** Those invited from this form. */
+  /** Those invited from this form, each with the ID of the invite. */
   const [invited, setInvited] = useState(kept?.invited ?? []);
   const inviteState = useInvited();
   const seenBy = whoSees(people, sharers, visit);
-  const waitingFor = people.filter(
-    (name) => invited.some((one) => sameName(one, name)) && inviteState(name) === "waiting",
-  );
+  // Whoever has that name at your table by now isn't who the invite waits for.
+  const waiting = invited.filter(({ name, id }) => {
+    const sharer = sharerCalled(name, sharers);
+    return inviteState(name, id) === "waiting" && !(sharer && sharesMeals(sharer));
+  });
+  const waitingFor = people.filter((name) => waiting.some((one) => sameName(one.name, name)));
   const atMeal = useAtMeal(visit?.joins ?? joins);
   const others = atMeal ? notAtMeal(seenBy.names, atMeal, sharers) : seenBy.names;
   /** Who may read the note once it is shared, apart from those in its lists. */
@@ -185,13 +189,19 @@ export function useVisitDraft(
       lists.ticked.length === 0,
     ),
     /** Someone on it was asked to your table from here. */
-    onInvited: (name: string) => {
-      setInvited((all) => [...all, name]);
+    onInvited: (name: string, id: string) => {
+      setInvited((all) => [...all, { name, id }]);
       // One that is saved with their name on it is theirs to see, even if this form is closed.
-      if (visit?.people.some((one) => sameName(one, name))) inviteToVisit(visit.id, [name]);
+      if (visit?.people.some((one) => sameName(one, name))) inviteToVisit(visit.id, [id]);
     },
     /** Call this once it is saved. */
-    shareWithInvited: (visitId: string) => inviteToVisit(visitId, waitingFor),
+    shareWithInvited: (visitId: string) =>
+      inviteToVisit(
+        visitId,
+        waiting
+          .filter((one) => people.some((name) => sameName(one.name, name)))
+          .map(({ id }) => id),
+      ),
     readers,
     note,
     setNote: (next: string) => {

@@ -30,18 +30,23 @@ export function linkNames(id: string, names: string[]) {
   void sendLinks();
 }
 
+const toText = ({ id, names }: Link) => JSON.stringify([id, names]);
 let isSending = false;
 /** Sends what the server doesn't have. What fails is tried again when the app next asks who shares. */
 async function sendLinks() {
   if (isSending) return;
   isSending = true;
+  // Each goes once here, whatever happens to the list meanwhile, so that this always ends.
+  const sent = new Set<string>();
   try {
     for (;;) {
-      const link = readLinks().find(({ isUnsent }) => isUnsent);
+      const link = readLinks().find((one) => one.isUnsent && !sent.has(toText(one)));
       if (!link) return;
+      sent.add(toText(link));
       await ask("PUT", `${path}/${encodeURIComponent(link.id)}`, { names: link.names });
       // It may have changed while this was on its way.
-      if (readLinks().includes(link)) put({ id: link.id, names: link.names });
+      if (readLinks().some((one) => toText(one) === toText(link)))
+        put({ id: link.id, names: link.names });
     }
   } catch {
     // Without signal, or a server from before this. The phone still has it.

@@ -29,6 +29,8 @@ export type Sharer = Account & {
   meals?: { mine: boolean; theirs: boolean };
   /** The key that a tag needs, once both said yes. See `SharedWith` in places.ts. */
   agreement?: string | null;
+  /** The ID of your own invite that they said yes to. Missing if it was you who said yes, or from an older server. */
+  invite?: string;
   /** Only you said that the names are theirs, and you share neither a table nor scores. See `linked.ts`. */
   isLinked?: boolean;
 };
@@ -293,13 +295,15 @@ export const nameOnPhone = ({ name, names }: Pick<Sharer, "name" | "names">) => 
 
 /**
  * A link that lets one person say yes, once, within 14 days. With the ID of a `list` of yours, that yes is
- * for both, unless `isForList` is false: an older server knows only the table.
+ * for both, unless `isForList` is false: an older server knows only the table. `invite` is an ID from
+ * `invited.ts`, here and below.
  */
-export async function makeInvite(names: string[], list?: string) {
+export async function makeInvite(names: string[], list?: string, invite?: string) {
   const { code, list: isForList = false } = (await ask("POST", `${path}/links`, {
     names,
     meals: true,
     ...(list && { list }),
+    ...(invite && { invite }),
   })) as { code: string; list?: boolean };
   // For the number of unused invites. There is one by now, so nothing may look as if there wasn't.
   await refreshSharing().catch(() => undefined);
@@ -364,8 +368,13 @@ const yesToList = (list?: ForList) => list && { list: true, shown: list.audience
  * Asks someone in a list with you. `list` is one of yours that a yes lets them into too. If they had asked
  * you, they are at your table by now, and only the list is left to ask for.
  */
-export async function askToShare(id: string, names: string[], list?: string) {
-  await change("PUT", `/requests/${id}`, { names, meals: true, ...(list && { list }) });
+export async function askToShare(id: string, names: string[], list?: string, invite?: string) {
+  await change("PUT", `/requests/${id}`, {
+    names,
+    meals: true,
+    ...(list && { list }),
+    ...(invite && { invite }),
+  });
   if (list && readSharing().people.some((one) => one.id === id && sharesMeals(one)))
     await askToJoin(list, id);
 }
@@ -374,8 +383,14 @@ export async function askToShare(id: string, names: string[], list?: string) {
  * Asks whoever has this account code. The server never says whether anyone does. Someone this phone knows to
  * be at your table is asked to the list itself, and nobody is told that either.
  */
-export async function askByCode(code: string, names: string[], list?: string) {
-  await change("POST", "/codes", { code, names, meals: true, ...(list && { list }) });
+export async function askByCode(code: string, names: string[], list?: string, invite?: string) {
+  await change("POST", "/codes", {
+    code,
+    names,
+    meals: true,
+    ...(list && { list }),
+    ...(invite && { invite }),
+  });
   const known = readSharing().people.find((one) => one.code === code && sharesMeals(one));
   // Asking someone who is in it, or was asked, changes nothing.
   if (list && known) await askToJoin(list, known.id).catch(() => undefined);
@@ -397,7 +412,8 @@ export async function answerRequest(
 }
 
 /** Says yes to meals with someone you share scores with. It starts once both have. */
-export const agreeToMeals = (id: string) => change("PUT", `/people/${id}/meals`);
+export const agreeToMeals = (id: string, invite?: string) =>
+  change("PUT", `/people/${id}/meals`, invite ? { invite } : undefined);
 
 export async function setNames(id: string, names: string[]) {
   await change("PUT", `/people/${id}`, { names });

@@ -3,7 +3,7 @@ import { ChevronRight, type LucideIcon, ScanLine, Send, Smartphone } from "lucid
 import { useState } from "react";
 import { AccessibilityInfo, Pressable, Share, StyleSheet, View } from "react-native";
 import { codeIn } from "../account-code";
-import { noteInvited, takeBackInvites } from "../invited";
+import { inviteId, noteInvited, takeBackInvites } from "../invited";
 import { linkedNames, linkNames } from "../linked";
 import { type Audience, facePhoto, useLists } from "../lists";
 import { eachName, sameName } from "../names";
@@ -49,8 +49,8 @@ export function ShareMealsSheet({
   list?: { id: string; name: string; audience: Audience };
   /** An account code that was just scanned. */
   code?: string;
-  /** Someone called `name` was asked. */
-  onInvited?: () => void;
+  /** Someone called `name` was asked, by the invite with this ID. */
+  onInvited?: (id: string) => void;
   onClose: () => void;
 }) {
   const { colours } = useTheme();
@@ -62,7 +62,12 @@ export function ShareMealsSheet({
   const everyone = useEveryone();
   const [isTyping, setIsTyping] = useState(given !== undefined);
   // One that was made and not sent is used the next time, so that trying again doesn't use up another.
-  const [invite, setInvite] = useState<{ link: string; isForList: boolean; links: number }>();
+  const [invite, setInvite] = useState<{
+    link: string;
+    isForList: boolean;
+    links: number;
+    id?: string;
+  }>();
 
   // For a name, only those that could be them: whoever you said they are, or anyone you haven't named.
   const isIn = useLists().lists.find(({ id }) => id === list?.id)?.people ?? [];
@@ -84,10 +89,12 @@ export function ShareMealsSheet({
     isThem.length > 0 ? isThem : [...alike, ...left.filter((one) => !alike.includes(one))];
 
   const names = name ? [name] : [];
-  const wasInvited = (by: "link" | "request") => {
-    if (!name) return;
-    noteInvited(name, by);
-    onInvited?.();
+  /** Only an invite to a name is noted, so any other has no ID. */
+  const newId = (to?: string) => (name ? inviteId(to) : undefined);
+  const wasInvited = (id: string | undefined, by: "link" | "request", to?: string) => {
+    if (!name || !id) return;
+    noteInvited({ id, name, by, to });
+    onInvited?.(id);
   };
   const send = () =>
     run(async () => {
@@ -98,7 +105,8 @@ export function ShareMealsSheet({
         if (readSharing().links < one.links) one = undefined;
       }
       if (!one) {
-        one = { ...(await makeInvite(names, list?.id)), links: readSharing().links };
+        const id = newId();
+        one = { ...(await makeInvite(names, list?.id, id)), links: readSharing().links, id };
         setInvite(one);
       }
       const what =
@@ -111,17 +119,19 @@ export function ShareMealsSheet({
       if (action === Share.dismissedAction) return;
       // The next one is for somebody else.
       setInvite(undefined);
-      wasInvited("link");
+      wasInvited(one.id, "link");
     });
   const askThem = ({ account, isSharer }: AccountHere) =>
     run(async () => {
-      if (isSharer) await agreeToMeals(account.id);
+      const to = account.code ?? account.id;
+      const id = newId(to);
+      if (isSharer) await agreeToMeals(account.id, id);
       else {
         // Asking under this name says that it is theirs.
         if (name) linkNames(account.id, eachName([...linkedNames(account.id), name]));
-        await askToShare(account.id, namesToAskWith(account, everyone), list?.id);
+        await askToShare(account.id, namesToAskWith(account, everyone), list?.id, id);
       }
-      wasInvited("request");
+      wasInvited(id, "request", to);
       AccessibilityInfo.announceForAccessibility(`Asked ${account.name}`);
     });
   const askToStop = () =>
@@ -151,8 +161,11 @@ export function ShareMealsSheet({
         title={title}
         name={name}
         given={given}
-        onSend={(code) => askByCode(code, names, list?.id)}
-        onSent={() => wasInvited("request")}
+        onSend={async (code) => {
+          const id = newId(code);
+          await askByCode(code, names, list?.id, id);
+          wasInvited(id, "request", code);
+        }}
         onBack={given ? undefined : () => setIsTyping(false)}
         onClose={onClose}
       />
@@ -238,7 +251,6 @@ function ByCode({
   name,
   given = "",
   onSend,
-  onSent,
   onBack,
   onClose,
 }: {
@@ -246,7 +258,6 @@ function ByCode({
   name?: string;
   given?: string;
   onSend: (code: string) => Promise<void>;
-  onSent: () => void;
   onBack?: () => void;
   onClose: () => void;
 }) {
@@ -261,7 +272,6 @@ function ByCode({
       if (!code) return;
       await onSend(code);
       setIsSent(true);
-      onSent();
       AccessibilityInfo.announceForAccessibility(sentWords);
     });
   if (isSent)

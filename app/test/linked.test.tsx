@@ -5,7 +5,7 @@ import { Alert } from "react-native";
 import { signIn } from "../src/account";
 import { db } from "../src/db";
 import { linkedNames, linkNames, readLinks } from "../src/linked";
-import { refreshLists } from "../src/lists";
+import { keep, refreshLists } from "../src/lists";
 import { readEntries, reloadPlaces, saveVisit } from "../src/places";
 import { block, leaveBehind } from "../src/safety";
 import { refreshSharing } from "../src/sharing";
@@ -146,6 +146,32 @@ describe("saying whose account a name is", () => {
     answers["PUT /sharing/linked/lottie"] = done;
     await act(refreshSharing);
     expect(readLinks()).toEqual([{ id: "lottie", names: ["Char"] }]);
+  });
+
+  it("sends each change once, also when the phone reads its list anew meanwhile", async () => {
+    await signedIn();
+    answers["PUT /sharing/linked/lottie"] = () => {
+      if (sent("PUT", "/sharing/linked/lottie").length > 5) throw new Error("endless");
+      keep("/sharing/linked", JSON.parse(JSON.stringify(readLinks())));
+      return done();
+    };
+    await act(async () => linkNames("lottie", ["Char"]));
+    expect(sent("PUT", "/sharing/linked/lottie")).toEqual([{ names: ["Char"] }]);
+    expect(readLinks()).toEqual([{ id: "lottie", names: ["Char"] }]);
+  });
+
+  it("sends a name that changed while the last one was on its way", async () => {
+    await signedIn();
+    answers["PUT /sharing/linked/lottie"] = () => {
+      if (sent("PUT", "/sharing/linked/lottie").length === 1) linkNames("lottie", ["Lottie"]);
+      return done();
+    };
+    await act(async () => linkNames("lottie", ["Char"]));
+    expect(sent("PUT", "/sharing/linked/lottie")).toEqual([
+      { names: ["Char"] },
+      { names: ["Lottie"] },
+    ]);
+    expect(readLinks()).toEqual([{ id: "lottie", names: ["Lottie"] }]);
   });
 
   it("stays on the phone with an older server, and comes to a new phone from a newer one", async () => {

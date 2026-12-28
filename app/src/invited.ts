@@ -1,24 +1,27 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { newId } from "./db";
 import { keep, recall, subscribe } from "./lists";
 import { sameName } from "./names";
-import { sharerCalled } from "./people";
-import { listed, readEntries } from "./places";
-import { readSharing, type Sharer, sharesMeals, stopInvites, useSharing } from "./sharing";
-import { isSharedWith, shareEarlier } from "./tagging";
+import { listed } from "./places";
+import { type Sharer, sharesMeals, stopInvites, useSharing } from "./sharing";
+import { shareWhereNamed } from "./tagging";
 
 // Whom you invited by a name in your diary, and from which visit. Only this phone knows: the server never
 // says whether a code was right, or that someone said no, so neither can this. A visit that an invite was
-// sent from is shared once they say yes. Nothing else is.
+// sent from is shared with the account that said yes to that very invite, and nothing else is. The invite's
+// ID tells which account that is. A name can't: two people can have one, and it can change.
 
 type Invited = {
+  /** A random ID, which the server gives back with whoever says yes. */
+  id: string;
   name: string;
   /** A link works for 14 days. A request may be answered later, but shares no visit by itself then. */
   by: "link" | "request";
+  /** The account that a request went to, by its code. A link is for anyone. */
+  to?: string;
   at: number;
   /** The visits it was sent from. */
   visits: string[];
-  /** Who was at your table already, so that giving one of them this name shares nothing. */
-  before: string[];
 };
 
 const path = "/sharing/invited";
@@ -33,38 +36,44 @@ const endedFor = 30 * day;
 
 const isWaiting = ({ by, at }: Invited) => Math.abs(Date.now() - at) < lasts[by];
 const isKept = (one: Invited) => Math.abs(Date.now() - one.at) < lasts[one.by] + endedFor;
-const atTable = () => readSharing().people.filter(sharesMeals);
 
 /** What to say of an invite to someone by this name. The same whether a code was right or a no came. */
 export type InviteState = "waiting" | "ended" | undefined;
 
+/** Of all invites to that name, or only of the one with that ID. */
 export function useInvited() {
   const all = useSyncExternalStore(subscribe, read);
   return useMemo(
     () =>
-      (name: string): InviteState => {
-        const one = all.find((other) => sameName(other.name, name));
-        return !one || !isKept(one) ? undefined : isWaiting(one) ? "waiting" : "ended";
+      (name: string, id?: string): InviteState => {
+        const theirs = all.filter(
+          (one) => sameName(one.name, name) && (id === undefined || one.id === id) && isKept(one),
+        );
+        return theirs.some(isWaiting) ? "waiting" : theirs.length > 0 ? "ended" : undefined;
       },
     [all],
   );
 }
 
-export function noteInvited(name: string, by: Invited["by"]) {
-  const [same, others] = [
-    read().find((one) => sameName(one.name, name)),
-    read().filter((one) => !sameName(one.name, name) && isKept(one)),
-  ];
-  const visits = same && isWaiting(same) ? same.visits : [];
-  save([...others, { name, by, at: Date.now(), visits, before: atTable().map(({ id }) => id) }]);
+/**
+ * An ID for a new invite. The server keeps one request to each person, with its first ID, so asking the same
+ * account again has the ID of the one that waits.
+ */
+export const inviteId = (to?: string) =>
+  (to && read().find((one) => one.to === to && isWaiting(one))?.id) || newId();
+
+/** Call this once it is sent. */
+export function noteInvited({ id, name, by, to }: Pick<Invited, "id" | "name" | "by" | "to">) {
+  const isSame = (one: Invited) => one.id === id && sameName(one.name, name);
+  const visits = read().find(isSame)?.visits ?? [];
+  const others = read().filter((one) => !isSame(one) && isKept(one));
+  save([...others, { id, name, by, ...(to && { to }), at: Date.now(), visits }]);
 }
 
-/** Says that these people were invited from this visit. It is theirs to see once they say yes. */
-export function inviteToVisit(visitId: string, names: string[]) {
+/** Says that these invites were sent from this visit. It is for whoever says yes to one of them. */
+export function inviteToVisit(visitId: string, ids: string[]) {
   const isNew = (one: Invited) =>
-    isWaiting(one) &&
-    !one.visits.includes(visitId) &&
-    names.some((name) => sameName(name, one.name));
+    ids.includes(one.id) && isWaiting(one) && !one.visits.includes(visitId);
   if (!read().some(isNew)) return;
   save(read().map((one) => (isNew(one) ? { ...one, visits: [...one.visits, visitId] } : one)));
 }
@@ -75,36 +84,17 @@ export async function takeBackInvites() {
   save([]);
 }
 
-/**
- * Says yes to someone who asked, with what you call them. An invite you sent them under that name is over
- * then: it shares nothing, because this wasn't their yes to it.
- */
-export async function answerThem<T>(names: string[], yes: () => Promise<T>) {
-  const isTheirs = (one: Invited) => names.some((name) => sameName(name, one.name));
-  const held = read().filter(isTheirs);
-  if (held.length > 0) save(read().filter((one) => !isTheirs(one)));
-  try {
-    return await yes();
-  } catch (error) {
-    if (held.length > 0) save([...read(), ...held]);
-    throw error;
-  }
-}
-
-/** Shares the visits of those who said yes since they were invited, once, and lets go of old invites. */
+/** Shares the visits of each invite that got a yes, once, and lets go of old ones. */
 function shareInvited(table: Sharer[]) {
   const left: Invited[] = [];
   for (const one of read()) {
-    const sharer = sharerCalled(one.name, table);
+    const sharer = table.find(({ invite }) => invite !== undefined && invite === one.id);
     if (!sharer) {
       if (isKept(one)) left.push(isWaiting(one) ? one : { ...one, visits: [] });
       continue;
     }
-    if (one.before.includes(sharer.id) || !isWaiting(one)) continue;
-    const ids = readEntries()
-      .filter(({ visit }) => one.visits.includes(visit.id) && !isSharedWith(visit, sharer))
-      .map(({ visit }) => visit.id);
-    if (ids.length > 0) shareEarlier(ids, sharer);
+    if (!isWaiting(one)) continue;
+    if (one.visits.length > 0) shareWhereNamed(one.visits, sharer, one.name);
   }
   if (JSON.stringify(left) !== JSON.stringify(read())) save(left);
 }
