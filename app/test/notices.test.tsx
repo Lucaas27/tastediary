@@ -101,8 +101,8 @@ it("asks the iPhone at the first switch, and tells the server what this phone wa
   await waitFor(() => expect(devices).toHaveLength(2));
   expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
   expect(devices).toEqual([
-    { token: "abc123", invitations: false, comments: true, reactions: false },
-    { token: "abc123", invitations: true, comments: true, reactions: false },
+    { token: "abc123", invitations: false, comments: true, reactions: false, meals: false },
+    { token: "abc123", invitations: true, comments: true, reactions: false, meals: false },
   ]);
 });
 
@@ -112,11 +112,34 @@ it.each(["{not json", "null", '{"comments":"yes"}'])(
     await signIn("apple");
     saveSetting("notices", damaged);
     await open();
-    for (const name of ["Invitations", "Comments", "Reactions"]) {
+    for (const name of ["Invitations", "Comments", "Reactions", "Meals with you"]) {
       expect(screen.getByRole("switch", { name })).toHaveProp("value", false);
     }
   },
 );
+
+it("starts with meals on for someone who had others on before there were any", async () => {
+  allow(true);
+  saveSetting("notices", JSON.stringify({ invitations: false, comments: true, reactions: false }));
+  await open();
+  expect(screen.getByRole("switch", { name: "Meals with you" })).toHaveProp("value", true);
+  // The server hears of it without a tap.
+  await waitFor(() => expect(devices).toEqual([expect.objectContaining({ meals: true })]));
+  await toggle("Meals with you", false);
+  await waitFor(() => expect(readWanted()).toMatchObject({ comments: true, meals: false }));
+});
+
+it("keeps meals off for someone who had them all off", async () => {
+  saveSetting("notices", JSON.stringify({ invitations: false, comments: false, reactions: false }));
+  await open();
+  expect(screen.getByRole("switch", { name: "Meals with you" })).toHaveProp("value", false);
+});
+
+it("opens the meal that someone added with you", async () => {
+  tap({ kind: "meals", person: "ana", visit: "v1" });
+  await open("/");
+  await waitFor(() => expect(screen).toHavePathname("/meal/ana/v1"));
+});
 
 it("leaves the switch off after a no, and says where to change it", async () => {
   answerTo(false);

@@ -13,12 +13,14 @@ function whenName(at: number) {
     : day;
 }
 
-/** Why the list can't be brought up to date, and how old what's here is. */
+/** Why the list, or a meal, can't be brought up to date, and how old what's here is. */
 export function ListNotice({
+  what = "list",
   problem,
   asOf,
   onRetry,
 }: {
+  what?: "list" | "meal";
   problem: string;
   asOf?: number;
   onRetry: () => void;
@@ -36,7 +38,7 @@ export function ListNotice({
       }}
     >
       <Text accessibilityRole="alert">
-        {asOf === undefined ? problem : `${problem} This is the list from ${whenName(asOf)}.`}
+        {asOf === undefined ? problem : `${problem} This is the ${what} from ${whenName(asOf)}.`}
       </Text>
       <Button
         label="Try again"

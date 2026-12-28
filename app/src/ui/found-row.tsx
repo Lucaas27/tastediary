@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { lovedMatches, noteAround } from "../diary-search";
 import { ratingWords } from "../dish-ratings";
-import { addressToTellApart, capital, dateName, type Entry, visitLine, type Want } from "../places";
+import { useVisitLine } from "../people";
+import { addressToTellApart, capital, dateName, type Entry, type Want } from "../places";
 import { useTheme } from "../theme";
 import { EntryPicture } from "./entry-row";
 import { Marked } from "./marked";
@@ -22,6 +23,7 @@ export function FoundVisit({
   end?: ReactNode;
 }) {
   const { place, visit } = entry;
+  const visitLine = useVisitLine();
   const note = noteAround(visit.note, typed);
   // Says why it comes before the others.
   const loved = lovedMatches(typed, entry);

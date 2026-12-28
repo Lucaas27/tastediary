@@ -7,6 +7,7 @@ import { useProfile } from "../../account";
 import { byUse, findsList } from "../../list-order";
 import { acceptInvitation, type Invitation, type SharedList, takeOut } from "../../lists";
 import { useEntries } from "../../places";
+import { useRequests } from "../../sharing";
 import { useTheme } from "../../theme";
 import { Button } from "../../ui/button";
 import { DiscoverTop } from "../../ui/discover-top";
@@ -16,6 +17,7 @@ import { ListRow } from "../../ui/list-row";
 import { ListsNeedAccount } from "../../ui/lists-need-account";
 import { NewListRow } from "../../ui/new-list";
 import { TextButton } from "../../ui/place-search";
+import { MealsCard, RequestCard } from "../../ui/request-card";
 import { StatusBarOverPicture } from "../../ui/rim";
 import { SearchBox } from "../../ui/search-bar";
 import { Text } from "../../ui/text";
@@ -32,6 +34,7 @@ export default function ListsScreen() {
   const router = useRouter();
   const me = useProfile()?.id;
   const { lists, invitations, asking, problem, refresh } = useFreshLists();
+  const { requests, forMeals } = useRequests();
   const entries = useEntries();
   const [text, setText] = useState("");
   const [whose, setWhose] = useState<Whose>("All");
@@ -53,7 +56,8 @@ export default function ListsScreen() {
       ...shared,
     );
   }
-  const isEmpty = lists.length === 0 && invitations.length === 0;
+  const isEmpty =
+    lists.length === 0 && invitations.length === 0 && requests.length + forMeals.length === 0;
   const makeOne = () => router.push({ pathname: "/share/[id]", params: { id: "new" } });
 
   return (
@@ -96,6 +100,12 @@ export default function ListsScreen() {
               </View>
             ) : null}
             {/* The results go above the keyboard instead. */}
+            {(isSearching ? [] : requests).map((from) => (
+              <RequestCard key={from.id} from={from} />
+            ))}
+            {(isSearching ? [] : forMeals).map((from) => (
+              <MealsCard key={from.id} from={from} />
+            ))}
             {(isSearching ? [] : invitations).map((invitation) => (
               <Waiting key={invitation.id} invitation={invitation} />
             ))}
@@ -148,8 +158,8 @@ export default function ListsScreen() {
               <ListsNeedAccount />
             ) : !isEmpty ? (
               <Text size={15} colour={colours.muted} style={{ lineHeight: 22 }}>
-                Everything you log goes in your diary, which only you see. You choose what goes in
-                the other lists.
+                Everything you log goes in your diary, which only you see, apart from meals you tag
+                someone in. You choose what goes in the other lists.
               </Text>
             ) : asking ? (
               <Text accessibilityLiveRegion="polite" colour={colours.muted}>

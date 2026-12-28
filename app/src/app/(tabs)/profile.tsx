@@ -1,11 +1,9 @@
 import { useRouter } from "expo-router";
 import { SlidersHorizontal, UserRound } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { profilePhotoUri, useProfile } from "../../account";
-import type { Group } from "../../list-places";
-import { peopleYouKnow } from "../../lists";
 import { useStatus } from "../../outbox";
 import { countOf, photosOf, usePlaces, useTotals } from "../../places";
 import { onPicture, useTheme } from "../../theme";
@@ -14,7 +12,7 @@ import { Face } from "../../ui/face";
 import { Favourites } from "../../ui/favourites";
 import { useFreshLists } from "../../ui/fresh-lists";
 import { ListCard } from "../../ui/list-card";
-import { MemberFace } from "../../ui/member-face";
+import { PeopleShown, usePeopleShown } from "../../ui/people-part";
 import { Photo } from "../../ui/photo";
 import { TextButton } from "../../ui/place-search";
 import { ProfileTop, useProfileHeight } from "../../ui/profile-top";
@@ -23,7 +21,7 @@ import { suspensions } from "../../ui/suspension";
 import { Text } from "../../ui/text";
 import { openUpdate, useIsTooOld } from "../../version";
 
-/** The person holding the phone: their favourites, their lists and who they share them with. */
+/** The person holding the phone: their favourites, their lists and the people they eat with. */
 export default function ProfileScreen() {
   const { colours } = useTheme();
   const insets = useSafeAreaInsets();
@@ -34,6 +32,7 @@ export default function ProfileScreen() {
   const pictured = usePlaces().find((place) => photosOf(place).length > 0);
   const photo = pictured && photosOf(pictured)[0];
   const { isPast, onScroll } = usePastPicture(useProfileHeight());
+  const people = usePeopleShown();
 
   return (
     <View style={{ flex: 1, backgroundColor: colours.background }}>
@@ -80,7 +79,12 @@ export default function ProfileScreen() {
           <Part title="Your favourites">
             <Favourites />
           </Part>
-          {profile ? <Lists me={profile.id} /> : null}
+          {profile ? <Lists /> : null}
+          {people ? (
+            <Part title="People">
+              <PeopleShown people={people} />
+            </Part>
+          ) : null}
         </View>
       </ScrollView>
       <View style={{ position: "absolute", right: 16, top: insets.top + 4 }}>
@@ -174,13 +178,11 @@ function whenStuck(newVisits?: number) {
   };
 }
 
-function Lists({ me }: { me: string }) {
+function Lists() {
   const { colours } = useTheme();
   const router = useRouter();
   // Without signal, these are the lists as the phone last saw them.
   const { lists, invitations, asking } = useFreshLists();
-  const people = peopleYouKnow("", { lists });
-  const everyone: Group = { listId: "", me, people };
   return (
     <>
       <Part
@@ -214,27 +216,6 @@ function Lists({ me }: { me: string }) {
           </Text>
         )}
       </Part>
-      {people.length > 0 ? (
-        <Part title="You share with">
-          <View style={styles.people}>
-            {people.map(({ id, name }) => (
-              <Pressable
-                key={id}
-                accessibilityRole="button"
-                accessibilityLabel={name}
-                accessibilityHint="Opens their profile"
-                onPress={() => router.push({ pathname: "/person/[id]", params: { id } })}
-                style={({ pressed }) => [styles.person, { opacity: pressed ? 0.8 : 1 }]}
-              >
-                <MemberFace group={everyone} personId={id} size={56} />
-                <Text size={14} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-                  {name}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </Part>
-      ) : null}
     </>
   );
 }
@@ -266,6 +247,4 @@ const styles = StyleSheet.create({
   card: { borderRadius: 22, padding: 18, gap: 6 },
   heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   nobody: { width: 76, height: 76, alignItems: "center", justifyContent: "center" },
-  people: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
-  person: { width: 64, alignItems: "center", gap: 6 },
 });

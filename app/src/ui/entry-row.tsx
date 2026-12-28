@@ -9,7 +9,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useIsComing, useIsMissing } from "../outbox";
-import { addressToTellApart, type Entry, toDate, today, visitLine } from "../places";
+import { useVisitLine } from "../people";
+import { addressToTellApart, type Entry, toDate, today } from "../places";
 import { onPicture, useTheme } from "../theme";
 import { Drawing } from "./drawing";
 import { OwnPhotos } from "./own-photos";
@@ -172,6 +173,7 @@ function Words({
   withNote?: boolean;
 }) {
   const { colours } = useTheme();
+  const visitLine = useVisitLine();
   const address = addressToTellApart(place);
   return (
     <View style={{ flex: 1, gap: 3 }}>

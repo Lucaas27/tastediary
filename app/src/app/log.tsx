@@ -20,7 +20,9 @@ import {
 import { type Area, manchester, type OnArea } from "../search-area";
 import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
+import { readSharing } from "../sharing";
 import { dinnerToLog, setAlerts } from "../surprise-alerts";
+import { whoSees } from "../tagging";
 import { useTheme } from "../theme";
 import { metresBetween, searchUkPlaces } from "../uk-places";
 import { Button, RoundButton } from "../ui/button";
@@ -42,7 +44,10 @@ import { VoiceFoot, VoiceProblem, VoiceSheets } from "../ui/voice-parts";
 const mealFrom = ({ having, surprise }: Start) => {
   if (having) return readHaving();
   const dinner = surprise ? dinnerToLog(surprise) : undefined;
-  return dinner && { ...dinner, dishes: [] };
+  if (!dinner) return undefined;
+  // It is only a first name, so it may be someone else than the one who would see the visit.
+  const guessed = whoSees(dinner.people, readSharing().people).tagged.map(({ name }) => name);
+  return { ...dinner, guessed, dishes: [] };
 };
 
 function firstChoice(start: Start): PlaceChoice {

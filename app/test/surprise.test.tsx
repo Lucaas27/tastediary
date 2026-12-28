@@ -8,6 +8,7 @@ import { readAccount, signIn } from "../src/account";
 import { anotherClue, clueKinds, noteCluesSent, readyClues, suggestClues } from "../src/clues";
 import { db } from "../src/db";
 import { forgetInvited, lookAt, readInvited, refreshInvited } from "../src/invitations";
+import { keep } from "../src/lists";
 import { reloadPlaces, saveVisit, saveWant } from "../src/places";
 import { forgetSetting, readSetting, saveSetting } from "../src/settings";
 import { setAlerts, turnAlerts } from "../src/surprise-alerts";
@@ -557,6 +558,37 @@ describe("planning one", () => {
     expect(await screen.findByText("What I had")).toBeOnTheScreen();
     expect(screen.getByText(secret)).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "With, Ana" })).toBeOnTheScreen();
+  });
+
+  it("asks about the guest first when someone they share meals with has that name", async () => {
+    const both = { mine: true, theirs: true };
+    const ana = { id: "p2", name: "Ana Reed", code: null, photo: null, names: ["Ana"] };
+    const agree = () =>
+      act(() =>
+        keep("/sharing", {
+          people: [{ ...ana, meals: both, agreement: "key" }],
+          requests: [],
+          asked: [],
+          links: 0,
+          hidden: [],
+        }),
+      );
+    await signInAsSam();
+    await act(async () => void (await planSurprise(surprise())));
+    kept = { ...kept!, on: inDays(-1) };
+    await act(refreshPlanned);
+    jest.mocked(Notifications.useLastNotificationResponse).mockReturnValue({
+      notification: {
+        request: { content: { data: { surprise: "s1", as: "planner", toScore: true } } },
+      },
+    } as never);
+    await agree();
+    await open("/");
+    expect(await screen.findByText("What I had")).toBeOnTheScreen();
+    expect(screen.getByText(secret)).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "With, Ana, check" })).toBeOnTheScreen();
+    await press("8");
+    await screen.findByRole("button", { name: "Check who was there to save" });
   });
 });
 

@@ -35,6 +35,8 @@ export type WrittenVisit = {
   price: string;
   visitedOn: string;
   people: string[];
+  /** Those of them that voice or a surprise dinner only guessed, and nobody has looked at. */
+  guessed?: string[];
   note: string;
   shareNote?: boolean;
   /** Lists. */
@@ -86,6 +88,7 @@ function isDraft(value: unknown): value is Draft & { layout: number } {
     [visit.dishes, visit.people, visit.ticked, visit.photos].every((list) =>
       isListOf(list, isText),
     ) &&
+    (visit.guessed === undefined || isListOf(visit.guessed, isText)) &&
     (visit.dishRatings === undefined || isDishRatings(visit.dishRatings)) &&
     (visit.filled === undefined || isListOf(visit.filled, isFilled))
   );

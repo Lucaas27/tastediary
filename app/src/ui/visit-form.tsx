@@ -30,6 +30,8 @@ import type { Filled } from "../learned-dishes";
 import { firstDetails } from "../photo-details";
 import { draftPhotoName, photoUri } from "../photos";
 import { sameName } from "../names";
+import { useSharing } from "../sharing";
+import { seenWords, whoSees } from "../tagging";
 import {
   dayName,
   type Kind,
@@ -53,7 +55,8 @@ import { KindPicture } from "./kind-picture";
 import { KindPill } from "./kind-pill";
 import { KindSheet } from "./kind-sheet";
 import { ListTicks, useListTicks } from "./list-ticks";
-import { Initial, PeopleSheet } from "./people-sheet";
+import { PeopleSheet } from "./people-sheet";
+import { NameFace } from "./person-face";
 import { PhotoProblem, PhotoStrip, useDraftPhotos } from "./photo-picker";
 import { PictureButton } from "./rim";
 import { TextButton } from "./place-search";
@@ -64,6 +67,8 @@ import type { Voice } from "./use-voice";
 
 /** How many ideas show before opening the sheet with all of them. */
 const fewIdeas = 4;
+
+const checkPeople = "Check who was there to save";
 
 /**
  * Everything typed and picked so far, for a new visit or one being changed. A list is ticked for
@@ -100,8 +105,13 @@ export function useVisitDraft(
     setIsDaySettled(true);
   };
   const lists = useListTicks(visit?.lists, fromList, kept?.ticked);
+  const seenBy = whoSees(people, useSharing().people, visit);
 
-  const [checks, setChecks] = useState(noChecks);
+  const [checks, setChecks] = useState<Checks>({ ...noChecks, people: kept?.guessed ?? [] });
+  /** Whether saving would show the visit to someone whose name was only guessed. */
+  const mustCheckPeople = seenBy.tagged.some(({ name }) =>
+    checks.people.some((one) => sameName(one, name)),
+  );
   /** The dishes that voice put on the form, to learn from once the visit is saved. */
   const [filled, setFilled] = useState<Filled[]>(kept?.filled ?? []);
   /** Words that aren't on the form yet. They go in the note if the app ends before they are. */
@@ -153,6 +163,8 @@ export function useVisitDraft(
     },
     people,
     setPeople,
+    /** Who sees the visit once it is saved, because they were there. */
+    seenBy,
     note,
     setNote: (next: string) => {
       setNote(next);
@@ -250,6 +262,7 @@ export function useVisitDraft(
       // It may be picked up again on another day.
       visitedOn: visitedOn ?? today(),
       people,
+      ...(checks.people.length > 0 && { guessed: checks.people }),
       note: addToNote(note, held),
       shareNote,
       ticked: lists.ticked,
@@ -265,16 +278,19 @@ export function useVisitDraft(
             ? noteTooLong
             : photos.adding
               ? "Adding photos…"
-              : undefined,
+              : mustCheckPeople
+                ? checkPeople
+                : undefined,
     details: {
       dishes: dishes.names,
       dishRatings: dishes.ratings,
       pricePence,
       visitedOn,
       people,
+      tagged: seenBy.tagged,
       note,
-      // In no list, it is shared with nobody, and must be switched on again for the next one.
-      noteShared: lists.ticked.length > 0 ? shareNote : false,
+      // When nobody else sees the visit, it must be switched on again for the next who does.
+      noteShared: lists.ticked.length + seenBy.names.length > 0 ? shareNote : false,
     },
   };
 }
@@ -343,6 +359,8 @@ export function VisitForm({
         .filter((name) => !dishes.names.some((dish) => sameName(dish, name)))
         .slice(0, fewIdeas);
   const { checks } = draft;
+  /** Everything else is ready, so the button opens the names. */
+  const isCheckNext = draft.missing === checkPeople;
   const mustLook = (field: CheckedField) => checks.fields.includes(field);
   const openSheet = (sheet: "day" | "people" | "kind" | "dishes") => {
     Keyboard.dismiss();
@@ -604,12 +622,17 @@ export function VisitForm({
                 ) : (
                   <View style={{ flexDirection: "row", gap: 2 }}>
                     {people.slice(0, 2).map((name) => (
-                      <Initial key={name} name={name} size={30} />
+                      <NameFace key={name} name={name} size={30} />
                     ))}
                   </View>
                 )}
               </Tile>
             </View>
+            {seenWords(draft.seenBy) ? (
+              <Text size={15} colour={colours.muted} style={{ lineHeight: 21 }}>
+                {seenWords(draft.seenBy)}
+              </Text>
+            ) : null}
 
             <View style={[styles.note, { backgroundColor: colours.card }]}>
               <View style={[styles.between, { flexWrap: "wrap" }]}>
@@ -655,7 +678,11 @@ export function VisitForm({
               note={
                 draft.note.trim() === ""
                   ? undefined
-                  : { isShared: draft.noteShared, onShare: draft.setShareNote }
+                  : {
+                      isShared: draft.noteShared,
+                      onShare: draft.setShareNote,
+                      seenBy: draft.seenBy.names,
+                    }
               }
             />
             {children}
@@ -676,8 +703,14 @@ export function VisitForm({
             <Button
               label={draft.missing ?? action}
               tone={draft.missing ? "card" : "accent"}
-              disabled={draft.missing !== undefined && draft.score !== undefined}
-              onPress={draft.score === undefined ? showScore : onSave}
+              disabled={draft.missing !== undefined && draft.score !== undefined && !isCheckNext}
+              onPress={
+                draft.score === undefined
+                  ? showScore
+                  : isCheckNext
+                    ? () => setOpen("people")
+                    : onSave
+              }
               style={{ flex: 1, borderRadius: 18 }}
             />
             {voice ? <VoiceButton voice={voice} isSmall /> : null}
@@ -710,6 +743,7 @@ export function VisitForm({
       {open === "people" ? (
         <PeopleSheet
           people={people}
+          who={seenWords(draft.seenBy)}
           toCheck={checks.people}
           onPeople={draft.setPeople}
           onClose={() => {

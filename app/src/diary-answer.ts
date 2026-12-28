@@ -2,8 +2,10 @@ import { without, type Filter, type Question } from "./diary-question";
 import { latestRating } from "./dish-ratings";
 import { foodsOf, isDishKind, isIn, singles } from "./food-kinds";
 import { sameName } from "./names";
+import { everyNameOf } from "./people";
 import { plainWords } from "./phone-match";
 import type { Entry } from "./places";
+import type { Sharer } from "./sharing";
 import { metresBetween } from "./uk-places";
 
 // Finds the visits that answer a question about the diary, and adds them up. `ask-words.ts` says it.
@@ -100,7 +102,15 @@ export type Answer = {
 /** More than this many ways to be close is no help. */
 const mostClose = 2;
 
-export function answerTo({ filters, first, asks }: Question, entries: Entry[]): Answer {
+/** `sharers` can have several names, and a question about one of them is about all of them. */
+export function answerTo(
+  { filters: asked, first, asks }: Question,
+  entries: Entry[],
+  sharers: Sharer[] = [],
+): Answer {
+  const filters = asked.map((filter) =>
+    filter.type === "person" ? { ...filter, names: everyNameOf(filter.names, sharers) } : filter,
+  );
   const found = visitsFor(filters, entries);
   const isBest = asks === "visits" && first === "best";
   // Sorting keeps the newest first between equals.

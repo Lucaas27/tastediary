@@ -6,6 +6,7 @@ import { AccountProblem, useProfile } from "../account";
 import { byUse, findsList } from "../list-order";
 import { refreshLists, type SharedList, useLists } from "../lists";
 import { listed, useEntries, useWants } from "../places";
+import { upToThree } from "../tagging";
 import { useTheme } from "../theme";
 import { Button } from "./button";
 import { NewListInForm } from "./new-list";
@@ -92,8 +93,8 @@ export function ListTicks({
   of: keyof typeof whatOthersSee;
   ticked: string[];
   onTick: (listId: string, isOn: boolean) => void;
-  /** For a visit with a note: whether the people in its lists may read it. */
-  note?: { isShared: boolean; onShare: (isShared: boolean) => void };
+  /** For a visit with a note: whether those in its lists, and `seenBy` who were there, may read it. */
+  note?: { isShared: boolean; onShare: (isShared: boolean) => void; seenBy: string[] };
 }) {
   const { colours } = useTheme();
   const me = useProfile()?.id;
@@ -142,6 +143,11 @@ export function ListTicks({
     lists.length <= fewLists
       ? madeFirst(lists)
       : [...first, ...others].slice(0, Math.max(3, first.length));
+  const inLists = lists.some(({ id }) => ticked.includes(id));
+  const guests = upToThree(note?.seenBy ?? []);
+  const canRead = !inLists
+    ? `${guests} can read it`
+    : `People in these lists can read it${guests && `, and so can ${guests}`}`;
   const canMake = of === "visit";
   if (lists.length === 0 && !canMake) return null;
   return (
@@ -184,7 +190,7 @@ export function ListTicks({
           }}
         />
       ) : null}
-      {note && lists.some(({ id }) => ticked.includes(id)) ? (
+      {note && (inLists || guests) ? (
         <View style={styles.list}>
           <View style={{ flex: 1, gap: 1 }}>
             <Text weight={600} size={17}>
@@ -195,13 +201,17 @@ export function ListTicks({
                 ? "Only you can read it"
                 : isPublic
                   ? "Anyone can read it, because one of these lists is public"
-                  : "People in these lists can read it"}
+                  : canRead}
             </Text>
           </View>
           <Switch
             accessibilityLabel="Share this note"
             accessibilityHint={
-              isPublic ? "Lets anyone read it" : "Lets people in these lists read it"
+              isPublic
+                ? "Lets anyone read it"
+                : inLists
+                  ? "Lets people in these lists read it"
+                  : `Lets ${guests} read it`
             }
             value={note.isShared}
             onValueChange={note.onShare}

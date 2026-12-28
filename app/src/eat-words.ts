@@ -27,15 +27,18 @@ export const eatWords = {
 };
 export const whoWords = {
   title: "Who’s eating?",
-  about: "People you share a list with. We only use what they’ve shared with you.",
-  shares: (lists: number) => `Shares ${lists === 1 ? "1 list" : `${lists} lists`} with you`,
-  nobody: "Nobody yet. Share a list with someone and you can pick them here.",
+  about: "People you share meals or a list with. We only use what they’ve shared with you.",
+  shares: (lists: number, hasScores: boolean) => {
+    const inLists = lists === 0 ? [] : [lists === 1 ? "1 list" : `${lists} lists`];
+    return `Shares ${[...(hasScores ? ["scores"] : []), ...inLists].join(" and ")} with you`;
+  },
+  nobody: "Nobody yet. Share meals or a list with someone and you can pick them here.",
   done: "Done",
 };
 export const saidWords = {
   missed: (names: string[]) =>
     `We couldn’t find ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]}.`,
-  whichPerson: (name: string) => `You share lists with more than one ${name}. Pick who’s eating.`,
+  whichPerson: (name: string) => `You share with more than one ${name}. Pick who’s eating.`,
   whichTown: (name: string) => `There’s more than one ${name}. Pick the town.`,
   nothing: "We didn’t hear a town, a person or a kind of food.",
 };
@@ -84,7 +87,7 @@ export function reasonFor(idea: Idea, nameOf: (id: string) => string, today: str
     const gave =
       score.by.length > mostNamed
         ? score.from === "sharers"
-          ? `The average from ${score.people} people you share lists with`
+          ? `The average from ${score.people} people you share with`
           : `The average from ${score.people} of you`
         : capital(listed(score.by.map((one) => `${named(one.who)} gave it ${one.score}`)));
     if (score.from === "sharers") return `${gave}${wantedTail(wantedBy, names)}.`;
