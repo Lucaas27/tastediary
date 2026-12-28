@@ -25,7 +25,10 @@ type Setting =
   | "surprise-clues"
   | "surprise-draft"
   | "surprises-planned"
-  | "surprise-invitations";
+  | "surprise-invitations"
+  | "weekly-reminder"
+  | "weekly-reminder-when"
+  | "weekly-reminder-since";
 
 export function readSetting(name: Setting) {
   return db.getAllSync<{ value: string }>("SELECT value FROM settings WHERE name = ?", [name])[0]

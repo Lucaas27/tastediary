@@ -715,8 +715,9 @@ describe("being invited to one", () => {
     expect(
       db.getAllSync("SELECT name, visited_on FROM visits JOIN places ON places.id = place_id"),
     ).toEqual([{ name: secret, visited_on: ukToday() }]);
-    // Nobody asks how it was any more.
-    await waitFor(() => expect(scheduled.size).toBe(0));
+    // Nobody asks how it was any more. The weekly reminder is another matter.
+    const left = () => [...scheduled.keys()].filter((id) => id.startsWith("surprise "));
+    await waitFor(() => expect(left()).toEqual([]));
     expect(screen.queryByRole("button", { name: "Add your score" })).toBeNull();
   });
 

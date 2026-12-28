@@ -6,6 +6,7 @@ import { forgetDraft, readDraft, startOf } from "../draft";
 import { isOpeningShared, useSharedFromOtherApps } from "../from-other-apps";
 import { forgetLastError, takeLastError } from "../last-error";
 import { clearLeftoverPhotos } from "../photos";
+import { useReminder } from "../reminder-alerts";
 import { asksForRules } from "../rules";
 import { useTheme } from "../theme";
 import { useIsTooOld } from "../version";
@@ -13,12 +14,12 @@ import { suspensions } from "./suspension";
 
 // What opens by itself, mostly when the app starts. Something shared from another app goes first, and
 // the rest wait until its screen has closed. They go one at a time, so that nothing piles up, in this
-// order: a version that is too old, the rules, a suspension, what went wrong last time, and the visit
-// that was being written.
+// order: a version that is too old, the rules, a suspension, what went wrong last time, the visit that
+// was being written, and the question of the weekly reminder, for someone who tapped it.
 
 /** Someone is in the middle of something here, so the next one waits until they are done. */
 const busyScreens =
-  /^\/(?:update|rules|name|sign-in|welcome|contact|log|want|order|my-taste|plan-surprise)$/;
+  /^\/(?:update|rules|name|sign-in|welcome|contact|log|want|order|my-taste|plan-surprise|reminder)$/;
 
 /** How long the last two wait for the server, which may have something that goes before them. */
 const patience = 2000;
@@ -51,6 +52,7 @@ export function StartQuestions() {
   const answer = useFirstAnswer();
   // Before the effect below, because someone is waiting for it.
   useSharedFromOtherApps();
+  const [isReminderTapped, setIsReminderTapped] = useReminder();
   const suspended = useProfile()?.suspended ?? undefined;
   /** What they were told already. After that, their profile says so. */
   const told = useRef(suspended);
@@ -88,6 +90,8 @@ export function StartQuestions() {
       done.tooOld = true;
       return open({ pathname: "/update" });
     }
+    // They are doing what it asks for.
+    if (isReminderTapped && path === "/log") return setIsReminderTapped(false);
     if (busyScreens.test(path) || isOpeningShared() || answer === "waiting") return;
 
     if (answer === "heard" && !done.rules) {
@@ -123,22 +127,39 @@ export function StartQuestions() {
     if (!done.draft) {
       done.draft = true;
       const draft = readDraft();
-      if (!draft) return;
-      const { placeName, start } = draft;
-      ask(
-        "Continue your visit?",
-        `You were writing about ${placeName ?? "a visit"} when TasteDiary closed.`,
-        [
-          { text: "Discard", style: "destructive", onPress: throwAway },
-          {
-            text: "Continue",
-            isPreferred: true,
-            onPress: () => open({ pathname: "/log", params: startOf(start) }),
-          },
-        ],
-      );
+      if (draft) {
+        const { placeName, start } = draft;
+        return ask(
+          "Continue your visit?",
+          `You were writing about ${placeName ?? "a visit"} when TasteDiary closed.`,
+          [
+            { text: "Discard", style: "destructive", onPress: throwAway },
+            {
+              text: "Continue",
+              isPreferred: true,
+              onPress: () => open({ pathname: "/log", params: startOf(start) }),
+            },
+          ],
+        );
+      }
     }
-  }, [answer, isAsking, isDark, isTooOld, path, router, suspended, wasSignedIn]);
+
+    if (isReminderTapped) {
+      setIsReminderTapped(false);
+      open({ pathname: "/reminder" });
+    }
+  }, [
+    answer,
+    isAsking,
+    isDark,
+    isReminderTapped,
+    isTooOld,
+    path,
+    router,
+    setIsReminderTapped,
+    suspended,
+    wasSignedIn,
+  ]);
   return null;
 }
 

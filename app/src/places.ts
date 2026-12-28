@@ -328,6 +328,8 @@ export function reloadPlaces() {
   for (const listener of listeners) listener();
 }
 
+/** Hears of every change to the diary, whatever made it. */
+export const watchPlaces = (listener: () => void) => subscribe(listener);
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);

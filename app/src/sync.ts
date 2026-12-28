@@ -48,6 +48,7 @@ import {
 } from "./outbox";
 import { clearLeftoverPhotos, deletePhoto, photoFinder, photoUri, writePhoto } from "./photos";
 import { reloadPlaces } from "./places";
+import { forgetReminder } from "./reminder";
 import { forgetSetting } from "./settings";
 import { correctByOldSquares } from "./uk-places";
 import { turnVoice } from "./voice-choice";
@@ -679,6 +680,7 @@ function clearDiary() {
   forgetTaste();
   forgetHaving();
   forgetInvited();
+  forgetReminder();
   clearLeftoverPhotos();
   reloadPlaces();
 }

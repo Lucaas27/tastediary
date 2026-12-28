@@ -2,6 +2,7 @@ import type * as Database from "../src/db";
 import type * as Outbox from "../src/outbox";
 import type * as Places from "../src/places";
 import type * as Records from "../src/records";
+import type * as Settings from "../src/settings";
 
 type Values = (string | number | null)[];
 type NodeDatabase = {
@@ -454,4 +455,34 @@ it("takes in the exact kind of a place, which an earlier version passed on, and 
   expect(old.prepare("SELECT seen FROM account_here").all()).toEqual([{ seen: 0 }]);
   // Nothing counts as changed, so nothing is sent for it.
   expect(old.prepare("SELECT * FROM unsent").all()).toEqual([]);
+});
+
+it.each([
+  ["every kind off", { notices: '{"invitations":false,"comments":false,"meals":false}' }, "off"],
+  ["a damaged choice, which may have been a no", { notices: "{not json" }, "off"],
+  ["one kind left on", { notices: '{"invitations":false,"comments":true}' }, undefined],
+  ["no choice at all", {}, undefined],
+  ["the only switch there was without an account off", { "surprise-alerts": "off" }, "off"],
+  ["others left on", { "surprise-alerts": "off", notices: '{"comments":true}' }, undefined],
+])("starts the weekly reminder as an earlier choice says: %s", (_, settings, expected) => {
+  const old = justBefore("'weekly-reminder'");
+  for (const [name, value] of Object.entries(settings)) {
+    old.prepare("INSERT INTO settings (name, value) VALUES (?, ?)").run(name, value);
+  }
+  jest.isolateModules(() => {
+    openWith(old);
+    const { readSetting } = require("../src/settings") as typeof Settings;
+    expect(readSetting("weekly-reminder")).toBe(expected);
+  });
+});
+
+it("keeps the weekly reminder on for someone with an account who only turned surprises off", () => {
+  const old = justBefore("'weekly-reminder'");
+  old.exec(`INSERT INTO settings (name, value) VALUES ('surprise-alerts', 'off');
+    INSERT INTO account_here VALUES (1, 'sam', 7);`);
+  jest.isolateModules(() => {
+    openWith(old);
+    const { readSetting } = require("../src/settings") as typeof Settings;
+    expect(readSetting("weekly-reminder")).toBeUndefined();
+  });
 });
