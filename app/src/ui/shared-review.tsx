@@ -74,9 +74,12 @@ export function SharedReview({
   const comments = entry.comments.length;
   const scoreLabel = !visit
     ? undefined
-    : isMine
+    : isMine && visit.score !== undefined
       ? myScoreLabel(visit.score)
-      : otherScoreLabel(group, { personId, score: visit.score });
+      : otherScoreLabel(
+          group,
+          visit.score === undefined ? { hidden: [personId] } : { personId, score: visit.score },
+        );
 
   /** The server leaves out what they reported, and everything from someone they blocked. */
   const afterReport = (isBlocked: boolean) => {
@@ -135,11 +138,11 @@ export function SharedReview({
           </PersonLink>
           {!visit ? null : group.people.length > 2 ? (
             <Text weight={600} size={20} accessibilityLabel={scoreLabel}>
-              {visit.score}
+              {visit.score ?? "?"}
             </Text>
           ) : (
             <ScoreCup
-              score={visit.score}
+              score={visit.score ?? "?"}
               size={46}
               tone={isMine ? "accent" : "highlight"}
               label={scoreLabel}

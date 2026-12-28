@@ -11,6 +11,7 @@ import {
   likedWords,
   widerThan,
 } from "./food-kinds";
+import { type Hidden, withoutHidden } from "./list-places";
 import type { Audience, Member, SharedEntry, SharedList } from "./lists";
 import type { MyTaste } from "./my-taste";
 import { plainName } from "./names";
@@ -43,7 +44,12 @@ export type Shared = SharedEntry & { listId: string };
 /** Someone who shares a list or their average scores with this person. */
 export type Sharer = { person: Member; lists: number; hasScores: boolean; names: string[] };
 /** What someone who shares scores gave a real place, on average. */
-export type Average = { personId: string; overtureId: string; score: number };
+export type Average = {
+  personId: string;
+  overtureId: string;
+  /** Missing while it is hidden. See hidden-scores.ts. */
+  score?: number;
+};
 
 const isShared = ({ audience }: { audience: Audience }) => audience !== "me";
 
@@ -75,13 +81,15 @@ export function sharedIn(
   lists: SharedList[],
   sharers: Sharer[],
   contentOf: (listId: string) => { entries: SharedEntry[] } | undefined,
+  hidden: Hidden,
 ): Shared[] {
   const ids = new Set(sharers.map(({ person }) => person.id));
   const found = new Map<string, Shared>();
   for (const { id: listId } of lists.filter(isShared)) {
     for (const entry of contentOf(listId)?.entries ?? []) {
       const key = `${entry.personId}/${entry.id}`;
-      if (ids.has(entry.personId) && !found.has(key)) found.set(key, { ...entry, listId });
+      if (ids.has(entry.personId) && !found.has(key))
+        found.set(key, { ...withoutHidden(entry, hidden), listId });
     }
   }
   return [...found.values()];
@@ -337,9 +345,11 @@ export function findIdeas(asked: Asked): Idea[] {
     const fancy = fancyOf(place);
     if (!isFancied(one, fancy) || clashes(fancy) || (mine && isPoor(mine))) continue;
     const byPerson = new Map<string, number[]>();
-    for (const { personId, visit } of one.shared) if (visit) add(byPerson, personId, visit.score);
+    for (const { personId, visit } of one.shared)
+      if (visit?.score !== undefined) add(byPerson, personId, visit.score);
     // It counts every visit of theirs, so it goes before the ones that happen to be in a list.
-    for (const { personId, score } of one.averages) byPerson.set(personId, [score]);
+    for (const { personId, score } of one.averages)
+      if (score !== undefined) byPerson.set(personId, [score]);
     const others = [...byPerson].map(([who, scores]) => ({ who, score: mean(scores) }));
     const eaters = others.filter(({ who }) => eating.includes(who));
     // One of them wouldn't want to go back, however good the average.
@@ -350,10 +360,14 @@ export function findIdeas(asked: Asked): Idea[] {
     const withYou = new Set(mine?.visits.flatMap(({ people }) => people.map(plainName)));
     const wasWithYou = (who: string) =>
       asked.diaryNames?.get(who)?.some((name) => withYou.has(plainName(name))) ?? false;
+    /** They have been too, though what they gave it doesn't show yet. */
+    const isHiddenFrom = (who: string) =>
+      one.shared.some(({ personId, hiddenIn }) => personId === who && hiddenIn) ||
+      one.averages.some(({ personId, score: given }) => personId === who && given === undefined);
     const been = new Set<Who>([
       ...(mine ? ["you"] : []),
       ...eaters.map(({ who }) => who),
-      ...eating.filter(wasWithYou),
+      ...eating.filter((who) => wasWithYou(who) || isHiddenFrom(who)),
     ]);
     const everyone: Who[] = ["you", ...eating];
     const wantedBy: Who[] = [
@@ -486,14 +500,14 @@ function unscored(
   note("you", myLikes(places, taste, inFiles));
   for (const person of eating) {
     const visits = shared.flatMap(({ personId, place, visit }): Been[] =>
-      visit && personId === person
+      visit?.score !== undefined && personId === person
         ? [{ place, score: visit.score, dishes: visit.dishes.map((name) => ({ name })) }]
         : [],
     );
     // A place in a list says more, because it comes with dishes.
     const inLists = new Set(visits.map(({ place }) => wantKey(place)));
     for (const { personId, place, score } of averages) {
-      if (personId === person && !inLists.has(wantKey(place)))
+      if (personId === person && score !== undefined && !inLists.has(wantKey(place)))
         visits.push({ place, score, dishes: [] });
     }
     note(person, likedIn(visits, inFiles));

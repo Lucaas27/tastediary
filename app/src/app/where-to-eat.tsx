@@ -17,11 +17,12 @@ import { eatSaid } from "../eat-said";
 import { aboutLine, eatTitle, eatWords, reasonFor, saidWords } from "../eat-words";
 import { type Fancy, isSameFancy, keyOf, labelOf } from "../food-kinds";
 import { openIdea } from "../idea-opened";
+import { useHidden, useShownAverages } from "../hidden-scores";
 import { readListContent, useLists } from "../lists";
 import { useMyTaste } from "../my-taste";
 import { today, useEntries, usePlaces, useWants } from "../places";
 import { manchester } from "../search-area";
-import { useAverages, useSharing } from "../sharing";
+import { useSharing } from "../sharing";
 import { useTheme } from "../theme";
 import {
   fanciesHere,
@@ -57,7 +58,8 @@ export default function WhereToEatScreen() {
   const agreed = useSharing().people;
   const { area, why, nearYou, choose, say } = useEatArea();
   const { rows, isReady } = useEatPlaces(area);
-  const averages = useAverages(area?.town);
+  const averages = useShownAverages(area?.town);
+  const hidden = useHidden();
   const [picked, setPicked] = useState<string[]>([]);
   const [fancy, setFancy] = useState<Fancy>();
   const [count, setCount] = useState(ideasAtOnce);
@@ -66,7 +68,10 @@ export default function WhereToEatScreen() {
   const [problem, setProblem] = useState<string>();
 
   const sharers = useMemo(() => sharersIn(lists, me, agreed), [lists, me, agreed]);
-  const shared = useMemo(() => sharedIn(lists, sharers, readListContent), [lists, sharers]);
+  const shared = useMemo(
+    () => sharedIn(lists, sharers, readListContent, hidden),
+    [lists, sharers, hidden],
+  );
   const names = useMemo(
     () => new Map(sharers.map(({ person }) => [person.id, person.name])),
     [sharers],

@@ -9,6 +9,8 @@ import type { SharedEntry } from "../src/lists";
 import { reloadPlaces, saveVisit } from "../src/places";
 import { signOutAndClear } from "../src/sync";
 
+const grouped = (entries: SharedEntry[]) => groupPlaces(entries, new Map());
+
 jest.mock("expo-crypto", () => jest.requireActual("node:crypto"));
 
 const names = { alex: "Alex", sam: "Sam", mina: "Mina" };
@@ -38,7 +40,7 @@ const placeNames = (rows: { place: { place: { name: string } } }[]) =>
 
 describe("the sums", () => {
   it("agrees within a point, and names the three biggest gaps", () => {
-    const places = groupPlaces([
+    const places = grouped([
       ...both("Same", 8, 8),
       // As shown, exactly one point. In a computer's sums it is a little more.
       ...both("Edge", 8.3, 7.3),
@@ -54,12 +56,12 @@ describe("the sums", () => {
   });
 
   it("counts someone who went often once, by their average", () => {
-    const places = groupPlaces([...both("Often", 4, 8), entry("alex", "Often", 10)]);
+    const places = grouped([...both("Often", 4, 8), entry("alex", "Often", 10)]);
     expect(compareTastes(places, "alex", "sam")).toMatchObject({ shared: 1, agreed: 1 });
   });
 
   it("offers only what the other loved, was scored, and isn't reviewed yet, the best first", () => {
-    const places = groupPlaces([
+    const places = grouped([
       entry("sam", "Good", 8),
       entry("sam", "Best", 9.5),
       entry("sam", "Fine", 7.9),
@@ -77,7 +79,7 @@ describe("the sums", () => {
   });
 
   it("puts whoever has the most in common first, and keeps the list's order otherwise", () => {
-    const places = groupPlaces([...both("One", 8, 8), entry("mina", "Two", 8)]);
+    const places = grouped([...both("One", 8, 8), entry("mina", "Two", 8)]);
     expect(closestFirst(places, "alex", ["mina", "sam"])).toEqual(["sam", "mina"]);
     expect(closestFirst(places, "alex", ["mina", "tom"])).toEqual(["mina", "tom"]);
     expect(closestFirst(places, "alex", [])).toEqual([]);

@@ -584,7 +584,7 @@ it("counts only people who joined a list that is shared, and each thing once", (
   ]);
   const { listId: _, ...one } = shares("ana", "X", 1, 9);
   const others = [one, { ...one, personId: "tom" }, { ...one, personId: "me" }];
-  expect(sharedIn(lists, sharers, () => ({ entries: others }))).toHaveLength(1);
+  expect(sharedIn(lists, sharers, () => ({ entries: others }), new Map())).toHaveLength(1);
 });
 
 it("is quick with a very large diary", () => {

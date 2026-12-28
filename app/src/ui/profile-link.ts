@@ -1,6 +1,6 @@
 import { type Href, useRouter } from "expo-router";
 import { useProfile } from "../account";
-import { type Cups, type Group, nameOf } from "../list-places";
+import { type Cups, type Group, nameOf, whoseCup } from "../list-places";
 import { useLists } from "../lists";
 import { pageOf } from "../people";
 import { nameOnPhone, useSharing } from "../sharing";
@@ -28,16 +28,15 @@ export function useProfilePage({ isMeal = false }: Pick<Group, "isMeal"> = {}) {
 export function useCupLink(group: Group, other: Cups["other"]) {
   const router = useRouter();
   const pageFor = useProfilePage(group);
-  const page = other && "personId" in other ? pageFor(other.personId) : undefined;
-  if (!page || !other || !("personId" in other)) return undefined;
+  const person = whoseCup(other);
+  const page = person === undefined ? undefined : pageFor(person);
+  if (!page || person === undefined) return undefined;
   const open = () => router.push(page);
   return {
     open,
     /** For the row that the cup is in, because screen readers don't reach inside it. */
     row: {
-      accessibilityActions: [
-        { name: "profile", label: `Open ${nameOf(group, other.personId)}’s profile` },
-      ],
+      accessibilityActions: [{ name: "profile", label: `Open ${nameOf(group, person)}’s profile` }],
       onAccessibilityAction: open,
     },
   };

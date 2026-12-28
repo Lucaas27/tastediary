@@ -8,9 +8,10 @@ export function ScoreCup({
   size = 44,
   quiet = false,
   tone = "accent",
-  label = `${score} out of 10`,
+  label = score === "?" ? "Hidden score" : `${score} out of 10`,
 }: {
-  score: number;
+  /** "?" while it is hidden. */
+  score: number | "?";
   size?: number;
   /** For map pins, so that only the chosen one is in colour. */
   quiet?: boolean;
@@ -41,15 +42,16 @@ export function ScoreCup({
   );
 }
 
-function Score({ score, fill }: { score: number; fill: string }) {
+function Score({ score, fill }: { score: number | "?"; fill: string }) {
   const isLong = String(score).length > 2;
+  const isHidden = score === "?";
   return (
     <Text
       x={24}
-      y={isLong ? 29 : 30}
+      y={isLong ? 29 : isHidden ? 31.5 : 30}
       textAnchor="middle"
       fontFamily="Onest_700Bold"
-      fontSize={isLong ? 14.5 : 17}
+      fontSize={isLong ? 14.5 : isHidden ? 21 : 17}
       fill={fill}
     >
       {score}
