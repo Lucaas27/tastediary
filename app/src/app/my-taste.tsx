@@ -13,7 +13,6 @@ export default function MyTasteScreen() {
   return (
     <TasteSteps
       taste={taste}
-      start={taste ? "check" : "say"}
       onDone={close}
       onClose={close}
       onDelete={

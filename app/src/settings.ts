@@ -16,6 +16,7 @@ type Setting =
   | "order-server"
   | "taste"
   | "taste-asked"
+  | "taste-tapped"
   | "having"
   | "kinds-corrected"
   | "learned-dishes"

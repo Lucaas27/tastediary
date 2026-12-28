@@ -175,6 +175,7 @@ A button at the top of Discover. It needs no account, and no AI.
 Hidden until it is switched on. A button at the top of Discover.
 
 - The first time, it explains what the AI reads. Then it asks what you love, aren't keen on and never eat, by voice or by tapping. You check it before it is kept, and can skip it. Change or delete it here or in Settings. It stays on your phone.
+- Once you choose "I'd rather tap", it opens at the foods to tap from then on, on this phone until you sign out. "Say it" is always there too, and "Say more" once something is chosen.
 - Each time: it guesses the place, which you can change or leave out. Say what you fancy today if you like, and scan the menu or choose a photo of it.
 - It suggests up to three dishes, says why from your diary, and names those to maybe skip. A dish you said "Not again" to counts against it only at that place. It says how many visits it is based on.
 - It leaves out dishes that may have what you never eat. It never says that food is safe, halal or kosher, and always says to ask the staff.

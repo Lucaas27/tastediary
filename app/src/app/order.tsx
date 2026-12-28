@@ -203,7 +203,6 @@ function WhatToOrder() {
     return (
       <TasteSteps
         taste={taste}
-        start={taste ? "check" : "say"}
         isFirst={isFirst}
         onClose={() => {
           leave();
