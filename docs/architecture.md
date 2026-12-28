@@ -395,7 +395,7 @@ They are far above what anyone does by hand, and stop one person or script from 
 | People in a list | 10, with those who were asked |
 | Unused links for a list | 20, for 14 days each |
 | People you share scores with | 20 |
-| Invites and requests to share scores that wait | 20 together. An invite lasts 14 days, and a no 30 days |
+| Invites and requests to share scores that wait | 20 together. An invite lasts 14 days. A no lasts 30 days, and its request still counts for its sender until they take it back |
 | Places whose score someone hides | 1,000 |
 | Comments on a visit in a list | 200, of which the last 50 are for people in the list, and 20 from anyone else |
 | Surprise dinners | 20 to come for each person, and 100 with those of the last week. Up to 60 days ahead |

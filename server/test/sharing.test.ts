@@ -180,20 +180,22 @@ it("keeps a no for 30 days, without saying that it was one", async () => {
 	expect(await yes(ana, sam)).toBe("no_person");
 	// Taking requests back doesn't wipe the no.
 	expect(await sam.status("DELETE", "/sharing/links")).toBe(204);
-	expect(await askFor(sam, ana)).toBe("asked_already");
-	await env.DB.prepare("UPDATE sharing_requests SET declined_at = declined_at - 30 * 86400").run();
-	expect((await sharing(sam)).asked).toEqual([]);
 	expect(await askFor(sam, ana)).toBe(204);
+	expect((await sharing(ana)).requests).toEqual([]);
+	await env.DB.prepare("UPDATE sharing_requests SET declined_at = declined_at - 30 * 86400").run();
+	// It still waits, for all that Sam knows.
+	await env.DB.batch(forgetSharing(env.DB));
+	expect((await sharing(sam)).asked).toHaveLength(1);
+	expect((await sharing(ana)).requests).toEqual([]);
+	expect(await askFor(sam, ana)).toBe("asked_already");
 	expect((await sharing(ana)).requests).toHaveLength(1);
 });
 
-it("lets whoever said no ask later, which waits for a new yes", async () => {
+it("lets whoever said no ask later, which is their yes", async () => {
 	const { sam, ana } = await inAList();
 	await askFor(sam, ana);
 	await no(ana, sam);
 	expect(await askFor(ana, sam)).toBe(204);
-	expect(await isShared(sam, ana)).toBe(false);
-	expect(await yes(sam, ana)).toBe(204);
 	expect(await isShared(sam, ana)).toBe(true);
 	expect((await sharing(sam)).asked).toEqual([]);
 });
@@ -369,8 +371,8 @@ it("deletes old invites and old answers each day, and nothing that still counts"
 	await askFor(sam, ana);
 	await no(ana, sam);
 	await env.DB.prepare(
-		`INSERT INTO sharing_requests (person_id, other_id, names, declined_at)
-		VALUES (?, ?, '[]', unixepoch() - 31 * 86400)`,
+		`INSERT INTO sharing_requests (person_id, other_id, names, declined_at, withdrawn)
+		VALUES (?, ?, '[]', unixepoch() - 31 * 86400, 1)`,
 	)
 		.bind(sam.id, eve.id)
 		.run();
@@ -426,7 +428,10 @@ it("doesn't show who said no when requests are taken back", async () => {
 	expect((await sharing(sam)).asked).toHaveLength(2);
 	await sam.status("DELETE", "/sharing/links");
 	expect((await sharing(sam)).asked).toEqual([]);
-	expect(await askFor(sam, ana)).toBe("asked_already");
+	for (const who of [ana, eve]) {
+		expect(await askFor(sam, who)).toBe(204);
+	}
+	expect((await sharing(sam)).asked).toHaveLength(2);
 });
 
 it("lets someone suspended stop sharing and hide a score, but not start", async () => {

@@ -141,7 +141,7 @@ Two people agree once to be at each other's table. When one tags the other in a 
 - **Your code** opens from the QR button on "Your table": your own to show, and a button to scan someone else's.
 - **Inviting from a visit:** once they say yes, they see that visit. Earlier ones are asked about separately. After a no, nothing is shared, and you aren't told.
 - **"Is this Char?"** "Who was there?" also finds people in your lists and at your table, with their photo, the list and their code. If the name is like one in your diary, it asks. A yes shows your earlier visits as theirs. Only you see that, nothing is shared, and their page can undo it.
-- **Answering:** a request waits at the top of the lists. An invite or a request opens a page that says what both would see. "Not now" tells nobody. After a no, the same person can't ask again for 30 days, and isn't told.
+- **Answering:** a request waits at the top of the lists. An invite or a request opens a page that says what both would see. "Not now" tells nobody. After a no, the same person can't reach them again for 30 days, and isn't told. For them the request still waits, even if they take it back and ask again.
 - **Which names are theirs:** if names in your diary are like theirs, the app asks which ones are them, and you can pick several or none. It doesn't ask otherwise. You can change this later on their page, near the top. The other person never sees it.
 - **One person everywhere:** all the names you picked count as one in the search, on Taste, when you say who was there, and on their page. Your visits keep what you typed.
 - **People who shared only scores,** from before there was a table, are asked again on each other's page. They are at each other's table once both have said yes.

@@ -9,6 +9,7 @@
 - **Your table comes first, then lists.** The app invites to a list only from the table. For anyone else there is one invite or request for both. It names the list before the yes, and a no means neither. Agreed on 28 December 2026.
 - That rule is the app's alone. The server still takes a list's own links and invitations, which older apps use. People already in a list stay in it, and nobody is put at a table by being in one. Someone who leaves a table stays in the lists, and the app offers to take them out of your own.
 - An invite works for one person, once, for 14 days. A no to a request lasts 30 days, and whoever asked isn't told.
+- **Whoever asked can't work out a no.** Their request shows and counts as waiting until they take it back, also after the 30 days. They can take it back and ask again as often as they like. Everything looks to them as if nobody had answered, but the other person isn't asked again before the 30 days are over. If that person then asks by themselves, it is their yes, and both share at once. Changed on 28 December 2026.
 - A visit that someone was invited from goes only to the account that said yes to that very invite. The phone knows it by the invite's own random ID, not by a name.
 - `sharesWith` in `server/src/safety.ts` is the one rule for what people see of each other because of this. It includes `areApart`, so a block or a suspension always wins. A block also ends the sharing for good.
 - The server keeps a row for each of the two. Each row holds the names that person uses for the other in their diary, and only that person gets them.
@@ -35,7 +36,8 @@ Two rows instead of one keep each question simple: who does this person share wi
 
 ## The cost
 
-- Someone can work out a no, because they can't ask again for 30 days.
+- Someone who asks again after a no waits for an answer that can't come. Once the 30 days are over, it takes asking once more to reach the other person.
+- The server keeps a no for longer than 30 days while its request isn't taken back.
 - Someone who mistypes a code waits for an answer that never comes. The words say so.
 - An older app that says yes to an invite for both joins only the table. The owner can then add them to the list with one tap.
 - A phone with a version that doesn't know `/together` says that there is no such page. The message and the web page say that it takes the newest version.
