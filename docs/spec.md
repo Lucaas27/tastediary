@@ -29,7 +29,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - The answer is one line, with the visits it comes from. A total says how many visits have no price or no location and aren't counted. When a part isn't understood, the answer says which part first. When nothing fits, it shows the visits that come closest.
 - A season or month without a year is the latest one that is over or going on. "Last winter" is one that is over. The filter shows the real months. Up to four examples come from your own diary, and only those with an answer.
 - Later: sort by nearest, and filter by kind and "good for".
-- **Kinds:** coffee, restaurant, pub or bar, bakery or dessert, and takeaway or street food. The app fills this in when it can, and you can change it.
+- **Kinds:** coffee, restaurant, pub or bar, bakery, sweets and desserts, drinks such as juice, smoothies and bubble tea, and takeaway or street food. The app fills this in when it can, and you can change it. A place saved before sweets and drinks had their own kinds is corrected once, from our files of real places, unless you picked its kind.
 - The menu at the bottom has Diary, Discover, Taste and Profile. **Discover** has two tabs, My lists and Public lists, and opens on the one you used last. An amber dot on it means something new in your lists. In the middle of the menu, a **+** logs a visit from any of the four.
 - **Near you now:** if location is already allowed and somewhere you want to try is within about 15 minutes' walk, one line at the top of the diary says so and opens it. You can hide it for the day. It never asks for location, and there is no notification.
 - A List / Month / Map switch sits at the top left of the diary. The map shows score pins, and a different pin for "want to try". Under it is the chosen place, with its last visit.
@@ -331,7 +331,7 @@ Change any of these by number.
 13. **Expo and React Native for the app, Cloudflare for the rest.** Chosen by the owner over Supabase.
 14. **For you and your testers only,** not the public store yet.
 15. **`sidequest-v3` is parked, not deleted.**
-16. **All food and drink, not only coffee.** Decided by the owner. Five simple kinds, one per place.
+16. **All food and drink, not only coffee.** Decided by the owner. Seven simple kinds, one per place. Sweets and desserts, and Drinks, came on 28 December 2026.
 17. **Two releases.** First lists for chosen people, with reviews, comments, reactions and what's new. Then public lists and profiles. The owner chose browsing inside the app over a web page for each list on 24 December 2026.
 
 ## Still open
