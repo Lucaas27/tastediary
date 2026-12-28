@@ -23,6 +23,7 @@ Everything that must happen before people the owner doesn't know can use TasteDi
 
 A simulated one can't prove these.
 
+- [ ] Scanning an account code from another phone, and the question about the camera before it.
 - [ ] The camera on a real menu, and "Open in Maps" with Google Maps.
 - [ ] The Update button on the page for old versions.
 - [ ] Every screen added since version 1.23, in dark and light.

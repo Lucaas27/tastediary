@@ -211,13 +211,21 @@ Anything that gives one person a photo of another's, or its name, must also use 
 
 Two people can agree to share scores, without a list. The server's part is `server/src/sharing.ts`. See [the decision](adr/2026-12-27-people-agree-once-to-share-scores.md).
 
-1. Someone makes an invite, or asks a person they are in a list with. The invite is a link to `/together`, with its code after a `#`, as for lists.
+1. Someone makes an invite, asks a person they are in a list with, or asks by an account code (`POST /sharing/codes`). The invite is a link to `/together`, with its code after a `#`, as for lists.
 2. The other one says yes. That makes two rows in `sharing`, one for each, with the names that person uses for the other in their diary.
 3. Either can stop. Blocking stops it too. Suspending someone hides it until the suspension ends.
 
 `POST /sharing/scores` gives each of those people's average for the real places around a town, for "Where should I eat?". It gives only the place's ID and the score, because the phone has the names from the place files. The index `diary_scores` holds everything it needs, so 20 people with 1,000 visits each cost under 25,000 rows read. `server/test/sharing-scores.test.ts` checks that.
 
 `sharesWith` in `server/src/safety.ts` is the one rule for what they see of each other because of it. They can also ask each other into a list without a link. `hidden_scores` holds the real places whose score someone keeps to themselves.
+
+The answer about an account code is always an empty 204, whether the code is right or not, and someone has ten tries a day (`code_tries`). An invite, and a request of either kind, can name a list that its sender owns: then one yes also puts the other one in that list. The app always asks for both, so a list grows from your table. The server still takes invitations to a list alone, for older versions.
+
+## Names and accounts
+
+Someone can say that a name in their diary is an account they share a list with. `linked_names` in the database and `app/src/linked.ts` hold it, only for whoever said it, and it shares nothing. `readNamed` in `app/src/people.ts` joins the visits of one person for showing them. What someone may see never comes from there, only from `sharing`. See [the decision](adr/2026-12-28-a-name-can-stand-for-an-account.md).
+
+The phone alone remembers whom an invite was for (`app/src/invited.ts`), because the server isn't told who gets a link. After a yes it tags that person on the visit that the invite came from. It also remembers who left your table and is still in your lists (`app/src/left-table.ts`). Both go with the other answers when someone signs out.
 
 ## Sharing meals
 
