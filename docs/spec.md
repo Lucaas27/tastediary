@@ -23,6 +23,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - **Been** opens on **Latest**: every visit by date, newest first and grouped by month, each on its own card with its photo (or the drawing for its kind of place), what you had, who with and the note. Tap the photo to see all of that visit's, and the rest of the card to open the place.
 - **Rating** shows each place once, with your best photo, score and last visit. The highest score comes first, and tapping it again puts the lowest first.
 - **Month** is a calendar with your photos on the days you went out. A day with several visits shows how many. Tap a day to see its visits. The arrows or a swipe change the month, back to any month and up to this one. Places to try have no day, so that tab has no Month.
+- **While the diary is empty,** "Choose past meals" is under the picture: see [Past meals](#past-meals). It goes with the first visit.
 - **Search**, at the top right, finds visits and places to try by place, kind, dish, person or note. It ignores capitals and accents, and runs on the phone. Visits with a dish you loved that matches come first. People whose name matches are above them.
 - **A person's page:** tap a name on a visit, in the search or on Taste to see every visit with them. It's worked out from the names on your visits, on the phone. Two people with the same name share a page. From there you can add them to your table: see [Your table](#your-table).
 - **Ask your diary,** in the same search: "Where did I have that great ramen last spring?" is answered once you tap Search on the keyboard, tap an example or say it. The phone works out the dish or kind of food, place, person, town, dates, score, loved or not again, and spending, by rules. Nothing is sent, and it needs no connection or account. Each thing it understood is a filter that you can take off.
@@ -52,7 +53,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 
 #### After saving
 
-- **A card** comes up from the bottom, over the screen the form returns to. It shows the visit's first photo, or the drawing for its kind of place, a cup that fills up with the score, one line, and the place with the first dish. Done or a tap outside closes it. It comes only after a new visit, never after changing one.
+- **A card** comes up from the bottom, over the screen the form returns to. It shows the visit's first photo, or the drawing for its kind of place, a cup that fills up with the score, one line, and the place with the first dish. Done or a tap outside closes it. It comes only after a new visit, never after changing one or after [past meals](#past-meals).
 - **The line is one fact, and always true.** The rarest wins, in this order:
   1. "Your 100th visit": the 10th, 25th, 50th, and then every 50th.
   2. "Your highest score this year": above every other visit of this year, with at least five of those.
@@ -67,10 +68,23 @@ People who enjoy eating and drinking out and want their own record, not stranger
 #### From photos
 
 - **Change area,** above the list of places, opens a map where you are, if you allow location, even when the list is near your photos or another town. It shows your own places and the real ones around. Tap one and **Choose this place** fills it in, with your photos still on the visit. Or type a town, a postcode or a place's name, or move the map, and **Look for places here** lists what is around its middle.
-- **From photos,** at the foot of the place screen, opens the photo library. Pick up to six, and they are on the visit. The day is filled in from the first photo that says it, marked "From your photos", and the list shows places near the first one that says where. You still pick the place, and can change the day.
+- **From photos,** at the foot of the place screen, opens the photo library. Pick up to six of one meal, and they are on the visit. With more, or with photos of several meals, it goes on to [Past meals](#past-meals). The day is filled in from the first photo that says it, marked "From your photos", and the list shows places near the first one that says where. You still pick the place, and can change the day.
 - When no photo says where, the list stays near you. When none says a day, the visit is today.
 - When you add a photo to a visit you have already begun, or one you are changing, and it is from another day, the form offers that day. It never changes it by itself.
 - The phone reads this from the photo by itself. Where a photo was taken is never saved with the visit.
+
+#### Past meals
+
+- For logging several past meals in one go: "Choose past meals" in an empty diary, and later "From photos" on the form. It opens the iPhone's own picker for up to 30 photos. The app sees only those, and never asks for the whole library.
+- The app sorts them into meals by day and place, the latest first. Someone goes through them one at a time, and a bar shows how far they are.
+- **Where was this?** shows the meal's photos, its day and the places near them. Someone picks the place, searches for it or adds it by hand.
+- Then comes the same form as for any visit, with the day filled in. A score is enough. **Save and next** saves it and goes on.
+- **Skip** leaves a meal out. It asks first only when something was written about it.
+- When the photos don't say the day, someone has to pick it. It is never taken for today.
+- A visit holds six photos. When a meal has more, the first six are ticked, and a tap swaps them for others.
+- Closing halfway asks first. What was saved stays, and the other meals aren't kept.
+- **One summary** at the end, instead of a card after each visit: how many visits, from which months, and a calendar with their photos. **See your diary** goes there, and **Add more photos** starts again.
+- The iPhone's question about notifications comes at most once, after the summary. The visits count for the weekly reminder from the day they were saved, not the day of the meal.
 
 #### By voice
 

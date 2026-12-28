@@ -19,7 +19,7 @@ import { suspensions } from "./suspension";
 
 /** Someone is in the middle of something here, so the next one waits until they are done. */
 const busyScreens =
-  /^\/(?:update|rules|name|sign-in|welcome|contact|log|want|order|my-taste|plan-surprise|reminder)$/;
+  /^\/(?:update|rules|name|sign-in|welcome|contact|log|past-meals|want|order|my-taste|plan-surprise|reminder)$/;
 
 /** How long the last two wait for the server, which may have something that goes before them. */
 const patience = 2000;
@@ -91,7 +91,9 @@ export function StartQuestions() {
       return open({ pathname: "/update" });
     }
     // They are doing what it asks for.
-    if (isReminderTapped && path === "/log") return setIsReminderTapped(false);
+    if (isReminderTapped && (path === "/log" || path === "/past-meals")) {
+      return setIsReminderTapped(false);
+    }
     if (busyScreens.test(path) || isOpeningShared() || answer === "waiting") return;
 
     if (answer === "heard" && !done.rules) {

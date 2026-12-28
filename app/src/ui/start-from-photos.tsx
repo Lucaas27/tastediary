@@ -1,5 +1,6 @@
 import { Image as ImageIcon, Plus } from "lucide-react-native";
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
+import type { PickedPhoto } from "../past-meals";
 import { firstDetails } from "../photo-details";
 import { maxPhotos } from "../photos";
 import { dayName } from "../places";
@@ -12,7 +13,14 @@ import type { VisitDraft } from "./visit-form";
 import { useIsBigText } from "./voice-parts";
 
 /** Starts a visit from photos in the library, which can say when and where it was. */
-export function FromPhotosButton({ draft }: { draft: VisitDraft }) {
+export function FromPhotosButton({
+  draft,
+  onSeveral,
+}: {
+  draft: VisitDraft;
+  /** Lets them pick more, and gets the photos of several meals. */
+  onSeveral?: (picked: PickedPhoto[]) => void;
+}) {
   const { adding } = draft.photos;
   const isBigText = useIsBigText();
   return (
@@ -24,7 +32,7 @@ export function FromPhotosButton({ draft }: { draft: VisitDraft }) {
         tone="soft"
         height={50}
         disabled={adding}
-        onPress={() => void draft.addFirstPhotos()}
+        onPress={() => void draft.addFirstPhotos(onSeveral)}
         style={styles.button}
       />
     </View>

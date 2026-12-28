@@ -9,6 +9,7 @@ import { forgetHaving, formFor, readHaving } from "../having";
 import { dishesHad, learnFromVisit } from "../learned-dishes";
 import { readListContent } from "../lists";
 import { useMeals } from "../meals";
+import { leavePicked, type PickedPhoto } from "../past-meals";
 import {
   changeKind,
   type Kind,
@@ -127,7 +128,9 @@ export default function LogVisitScreen() {
     joins,
     kept: kept?.visit ?? (meal && formFor(meal)),
   });
-  const choosePhotos = useRef(photos && !kept ? draft.addFirstPhotos : undefined);
+  /** Photos of several meals, which go on to a screen of their own. */
+  const [several, setSeveral] = useState<PickedPhoto[]>();
+  const choosePhotos = useRef(photos && !kept ? () => draft.addFirstPhotos(setSeveral) : undefined);
   useEffect(() => {
     if (!choosePhotos.current) return;
     // Only once this screen has come in, or the iPhone wouldn't open the library over it.
@@ -162,6 +165,21 @@ export default function LogVisitScreen() {
     text: "You haven’t saved it. What you wrote and the photos you added will be gone.",
     onThrow: forget,
   });
+
+  const goThroughMeals = useRef<(picked: PickedPhoto[]) => void>(undefined);
+  useEffect(() => {
+    goThroughMeals.current = (picked) => {
+      leavePicked(picked);
+      forget();
+      leave();
+      router.replace("/past-meals");
+    };
+  });
+  useEffect(() => {
+    if (several) goThroughMeals.current?.(several);
+  }, [several]);
+  // Only for a visit that has nothing yet, and wasn't started from a place, a list or a meal.
+  const mayBeSeveral = !hasWork && !kept && Object.values(startOf(start)).every((from) => !from);
 
   const area = useRef<Position>(undefined);
   const around = useRef<Area["around"]>(undefined);
@@ -237,6 +255,7 @@ export default function LogVisitScreen() {
         onChoice={setChoice}
         missing={chosen.missing}
         voice={voice}
+        onSeveral={mayBeSeveral ? setSeveral : undefined}
         town={town}
         onArea={noteArea}
         onUse={() => chosen.place && setChoice({ step: "found", place: chosen.place })}
@@ -286,6 +305,7 @@ function WhichPlace({
   onChoice,
   missing,
   voice,
+  onSeveral,
   town,
   onArea,
   onUse,
@@ -296,6 +316,7 @@ function WhichPlace({
   onChoice: (choice: PlaceChoice) => void;
   missing: string | undefined;
   voice: Voice;
+  onSeveral?: (picked: PickedPhoto[]) => void;
   town: (SaidArea & { turn: number }) | undefined;
   onArea: OnArea;
   onUse: () => void;
@@ -349,7 +370,7 @@ function WhichPlace({
         </View>
       ) : (
         <VoiceFoot voice={voice}>
-          <FromPhotosButton draft={draft} />
+          <FromPhotosButton draft={draft} onSeveral={onSeveral} />
         </VoiceFoot>
       )}
       <VoiceSheets voice={voice} />

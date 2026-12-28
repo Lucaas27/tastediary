@@ -156,7 +156,7 @@ describe("logging a visit from photos", () => {
     // The first says only when, and the second also where.
     await start(taken("2025:12:12 19:42:10"), taken("2025:12:12 20:01:00", there));
     expect(library).toHaveBeenCalledWith(
-      expect.objectContaining({ exif: true, selectionLimit: 6 }),
+      expect.objectContaining({ exif: true, selectionLimit: 30 }),
     );
     expect(await screen.findByText(/^Friday,? 12 December 2025$/)).toBeOnTheScreen();
     expect(screen.getByText("Day and place from your photos")).toBeOnTheScreen();

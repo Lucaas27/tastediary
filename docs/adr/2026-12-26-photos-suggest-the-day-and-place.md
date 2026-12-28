@@ -6,6 +6,7 @@
 - They only suggest. A visit started from photos takes its day from the first one that says it, and lists real places near the first one that says where. Someone still picks the place. For a visit that is already begun, the photos' day is offered and never used by itself.
 - The position lives in the screen's memory. It is never in the diary, the draft or a log. Finding places near it asks for the same squares of about 3 km as any other search.
 - Adding a place by hand opens the map there, but the pin has to be put down by the person.
+- Photos of several meals are sorted first: see [Past meals are sorted by day and place](2026-12-28-past-meals-are-sorted-by-day-and-place.md).
 
 ## Why
 

@@ -72,7 +72,7 @@ export function MonthView() {
         </View>
         <MonthGrid month={first} isLast={month >= thisMonth} onMove={move}>
           {(day, date) => (
-            <Day
+            <DayOut
               day={day}
               date={date}
               entries={onDay(day)}
@@ -100,18 +100,20 @@ export function MonthView() {
   );
 }
 
-function Day({
+/** One day of a month, with a photo on it if there were visits. */
+export function DayOut({
   day,
   date,
   entries,
-  selected,
+  selected = false,
   onPress,
 }: {
   day: string;
   date: number;
   entries: Entry[];
-  selected: boolean;
-  onPress: () => void;
+  selected?: boolean;
+  /** Without it, it only shows the day. */
+  onPress?: () => void;
 }) {
   const { colours } = useTheme();
   const count = entries.length;
@@ -132,9 +134,10 @@ function Day({
   const photo = pictured?.visit.photos[0];
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={onPress ? "button" : "text"}
       accessibilityLabel={`${dayName(day)}, ${countOf(count, "visit")}`}
-      accessibilityState={{ selected }}
+      accessibilityState={onPress && { selected }}
+      disabled={!onPress}
       onPress={onPress}
       style={styles.day}
     >
