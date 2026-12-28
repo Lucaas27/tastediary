@@ -26,7 +26,8 @@ TasteDiary is an iPhone-first app for logging the places you eat and drink. `doc
 - `npm run check` or `npm run format` inside `server/`, `app/` or `place-data/` for one of them.
 - `cd place-data && npm run publish-places -- --dry-run`: build and check the place files without uploading them. Needs no key.
 - `cd app && npm run ios`: build and open on a simulated iPhone. Expo Go can't run it, because the map needs native code.
-- `cd app && npm run test:main-path` or `npm run test:upgrade`: try the real app on a simulated iPhone of its own. See `docs/testflight.md`.
+- `cd app && npm run test:main-path` or `npm run test:upgrade`: try the real app on a simulated iPhone of its own, on this Mac and through the queue below. See `docs/testflight.md`.
+- `scripts/one-at-a-time.sh COMMAND`: wait for this Mac's one queue for heavy work, then run the command.
 - `app/simulator/big-diary/run.sh`: measure the app with a very large made-up diary. See `docs/big-diary.md`.
 
 ## Gotchas
@@ -45,6 +46,8 @@ TasteDiary is an iPhone-first app for logging the places you eat and drink. `doc
 - `app/src/squares.ts` and `app/src/postcode-pack.ts` are shared with `place-data/`, which runs them in Node, so they must not import anything.
 - Published place files never change. To fix one, publish a new version with `--again`.
 - TestFlight builds start by hand, from `main`. See `docs/testflight.md`. The part that builds must never get a secret.
+- Several sessions share this Mac. Start every iPhone build, simulator and whole test suite, `npm run check` too, through `scripts/one-at-a-time.sh`. Never use it inside itself: it would wait forever.
+- Finished app changes from all sessions share one TestFlight build, tested once. Between the start of its phone tests and the start of the build, nobody merges anything into `app/`.
 - Installing fails if a package wants to run a script that `allowScripts` in that `package.json` doesn't name. Look at what the script does, then `npm approve-scripts <package>`, or name it with `false` if it works without.
 - Every action in a workflow is pinned to a full commit ID, with its version in a comment.
 - Secrets live in GitHub secrets. Never put one in a file here.
@@ -73,4 +76,4 @@ Write every commit as `type(scope): summary`. A check on each pull request enfor
 
 ## Validation
 
-Run `npm run check` before every commit. For a change people can see, also look at it on a simulated iPhone in dark and light.
+Run `npm run check` before every commit, through `scripts/one-at-a-time.sh`. For a change people can see, also look at it on a simulated iPhone in dark and light.
