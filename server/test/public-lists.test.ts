@@ -105,6 +105,42 @@ it("finds public lists by town and kind, those with the most places first", asyn
 	expect((await browse(eve, far)).lists.map(({ id }) => id)).toEqual([few]);
 });
 
+it("finds by the exact kind, and gives older versions of the app all that they show as that kind", async () => {
+	const [alex, eve, town] = [await person("Alex"), await person("Eve"), newTown()];
+	const [bread, sweets] = [await alex.make("Bread", "public"), await alex.make("Sweets", "public")];
+	const sweet = { kind: "Bakery", exactKind: "Sweets and desserts" };
+	await send(
+		alex,
+		visit("old-loaf", bread, town, {}, { kind: "Bakery" }),
+		visit("loaf", bread, town, {}, { kind: "Bakery", exactKind: "Bakery" }),
+		visit("fudge", sweets, town, {}, sweet),
+		// Changed by an older version since, so it is a restaurant.
+		visit("changed", sweets, town, {}, { ...sweet, kind: "Restaurant" }),
+	);
+	const search = async (more: object) => {
+		const response = await eve.call("POST", "/public/lists/search", { ...town, km: 5, ...more });
+		expect(response.status).toBe(200);
+		const { lists } = await response.json<Found>();
+		return Object.fromEntries(lists.map(({ name, places }) => [name, places]));
+	};
+	expect(await search({ kind: "Bakery" })).toEqual({ Bread: 2, Sweets: 1 });
+	expect(await search({ kind: "Bakery", exactKind: "Bakery" })).toEqual({ Bread: 2 });
+	expect(await search(sweet)).toEqual({ Sweets: 1 });
+	expect(await search({ kind: "Restaurant", exactKind: "Restaurant" })).toEqual({ Sweets: 1 });
+	expect(await search({ kind: "Coffee", exactKind: "Drinks" })).toEqual({});
+	const tooLong = { ...town, km: 5, kind: "Bakery", exactKind: "x".repeat(51) };
+	const refused = await eve.call("POST", "/public/lists/search", tooLong);
+	expect([refused.status, await refused.json()]).toEqual([400, { error: "invalid_search" }]);
+
+	const { entries } = await (
+		await eve.call("GET", `/public/lists/${sweets}`)
+	).json<{ entries: Array<{ id: string; body: { place: object } }> }>();
+	expect(Object.fromEntries(entries.map(({ id, body }) => [id, body.place]))).toEqual({
+		fudge: expect.objectContaining(sweet),
+		changed: expect.not.objectContaining({ exactKind: expect.anything() }),
+	});
+});
+
 it("turns down a search that makes no sense, and anyone signed out", async () => {
 	const eve = await person("Eve");
 	const good = "latitude=53&longitude=-2&km=5";
