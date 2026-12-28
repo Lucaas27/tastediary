@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
 import { openBrowserAsync } from "expo-web-browser";
 import { router } from "expo-router";
@@ -9,7 +9,9 @@ import { db } from "../src/db";
 import { openIdea } from "../src/idea-opened";
 import { refreshLists } from "../src/lists";
 import { refreshMeals } from "../src/meals";
+import { placeLinks } from "../src/place-links";
 import { type PlaceInfo, reloadPlaces, saveVisit, saveWant } from "../src/places";
+import { hearLinks } from "../src/shared-links";
 import { refreshSharing } from "../src/sharing";
 import { type PlaceRow, squareAt } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
@@ -227,6 +229,8 @@ describe("a place that someone else wrote down, or that the app suggests", () =>
   const person = (id: string, name: string) => ({ id, name, photo: null, joined: true });
   const all = ["Menu", "Website", "Call", "Instagram"];
   let asked: string[];
+  /** What a newer server says about links, by its address. */
+  let known: Record<string, unknown> = {};
 
   /** Signed in as Alex, who shares a list and meals with Ana. She put this place in both. */
   async function shares(one: PlaceInfo) {
@@ -262,6 +266,7 @@ describe("a place that someone else wrote down, or that the app suggests", () =>
         more: false,
       },
       "/meals/mine": { meals: [], more: false },
+      ...known,
     };
     asked = [];
     jest.spyOn(globalThis, "fetch").mockImplementation(async (address) => {
@@ -279,6 +284,7 @@ describe("a place that someone else wrote down, or that the app suggests", () =>
     });
   }
   afterEach(async () => {
+    known = {};
     await act(signOutAndClear);
   });
 
@@ -325,6 +331,74 @@ describe("a place that someone else wrote down, or that the app suggests", () =>
     await shares(place);
     await show(`${list}/place/${encodeURIComponent("place:another")}`, "Test Wish");
     expect(shown()).toEqual(["Website"]);
+  });
+
+  /** In two answers, as for a list with places in many towns. */
+  const serverKnows = (links: unknown) => {
+    known = Object.fromEntries(
+      ["/lists/us", "/public/lists/flat", "/meals"].flatMap((path) => [
+        [`${path}/place-links?from=0`, { links: { another: ["elsewhere.example"] }, next: 8 }],
+        [`${path}/place-links?from=8`, { links: { "far-away": links } }],
+      ]),
+    );
+  };
+  const linkCalls = () => asked.filter((path) => path.includes("place-links"));
+
+  describe("when its part of the map isn't on the phone", () => {
+    const far = {
+      ...place,
+      overtureId: "far-away",
+      position: { longitude: -1, latitude: 52 },
+    };
+
+    it.each(theirs)("shows in %s what the server knows of the whole", async (_page, url) => {
+      serverKnows(everything);
+      await shares(far);
+      await show(url(far));
+      await waitFor(() => expect(shown()).toEqual(all));
+      expect(linkCalls()).toHaveLength(2);
+      // Neither the place nor where it is.
+      expect(asked.filter((path) => /^\/places|far-away/.test(path))).toEqual([]);
+      await press(/^Menu/);
+      expect(openBrowserAsync).toHaveBeenCalledWith(
+        "https://example.com/menu.pdf",
+        expect.anything(),
+      );
+    });
+
+    it.each(theirs)("shows %s without them when the server is older", async (_page, url) => {
+      await shares(far);
+      await show(url(far));
+      await waitFor(() => expect(linkCalls()).toHaveLength(1));
+      expect(shown()).toEqual([]);
+      expect(screen.queryByText(/didn’t work|no signal/i)).toBeNull();
+    });
+
+    it.each([
+      ["a short number", ["", "", "999"]],
+      ["a pretended site", ["bank.com@other.com"]],
+      ["something else", "https://example.com"],
+    ])("shows nothing for %s that the server sends", async (_what, links) => {
+      serverKnows(links);
+      await shares(far);
+      await show(theirs[0]![1](far));
+      await waitFor(() => expect(linkCalls()).toHaveLength(2));
+      expect(shown()).toEqual([]);
+    });
+
+    it("asks once for the same places, and forgets them with the account", async () => {
+      serverKnows(everything);
+      await shares(far);
+      const entry = { overtureId: "far-away", position: far.position };
+      await act(() => hearLinks("/lists/us", [entry]));
+      await act(() => hearLinks("/lists/us", [entry]));
+      expect(linkCalls()).toHaveLength(2);
+      expect(placeLinks(entry)).toHaveLength(4);
+      await act(() => hearLinks("/lists/us", [entry, { ...entry, overtureId: "another" }]));
+      expect(linkCalls()).toHaveLength(4);
+      await act(signOutAndClear);
+      expect(placeLinks(entry)).toEqual([]);
+    });
   });
 
   it("shows for an idea that isn't in the diary", async () => {

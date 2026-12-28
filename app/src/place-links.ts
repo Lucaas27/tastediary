@@ -1,5 +1,6 @@
 import { readLinks } from "./link-format";
 import type { PlaceInfo } from "./places";
+import { heardLinks } from "./shared-links";
 import { rowOnPhone } from "./uk-places";
 import { isWebLink } from "./web-link";
 
@@ -11,7 +12,9 @@ export type PlaceLink = {
 
 /** What a place's page can open, in the order of its buttons. Empty when the phone knows of nothing. */
 export function placeLinks(place: Pick<PlaceInfo, "overtureId" | "position">): PlaceLink[] {
-  const { website, menu, phone, social } = readLinks(rowOnPhone(place)?.[9]);
+  const { website, menu, phone, social } = readLinks(
+    rowOnPhone(place)?.[9] ?? heardLinks(place.overtureId),
+  );
   const links: PlaceLink[] = [];
   if (isOrdinary(menu)) links.push({ name: "Menu", to: menu });
   if (isOrdinary(website)) links.push({ name: "Website", to: website });

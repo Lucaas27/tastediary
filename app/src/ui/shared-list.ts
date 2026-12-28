@@ -12,6 +12,7 @@ import {
   useLists,
 } from "../lists";
 import { useStatus } from "../outbox";
+import { hearLinks } from "../shared-links";
 
 const nobody: never[] = [];
 
@@ -41,6 +42,10 @@ export function useSharedList(listId: string) {
       await refreshListContent(listId);
       const fresh = readListContent(listId);
       if (isLate() || !fresh) return;
+      void hearLinks(
+        `/lists/${listId}`,
+        fresh.entries.map(({ place }) => place),
+      );
       setProblem(undefined);
       // Kept after it has been seen, for as long as the screen is open.
       const added = newsIn(fresh.entries, found.news, me);

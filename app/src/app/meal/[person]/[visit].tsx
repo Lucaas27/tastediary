@@ -9,12 +9,14 @@ import {
   forgetMeal,
   isSame,
   type Meal,
+  mealsNow,
   type Part,
   refreshMeals,
   sayNotThere,
 } from "../../../meals";
 import { type Entry, joinMeal } from "../../../places";
 import { leaveBehind } from "../../../safety";
+import { hearLinks } from "../../../shared-links";
 import { nameOnPhone, type Sharer } from "../../../sharing";
 import { isSharedWith, upToThree } from "../../../tagging";
 import { onPicture, useTheme } from "../../../theme";
@@ -63,6 +65,10 @@ export default function MealScreen() {
   const refresh = useCallback(async () => {
     try {
       await refreshMeals();
+      void hearLinks(
+        "/meals",
+        mealsNow().meals.map(({ place }) => place),
+      );
       setNotHeard(undefined);
       setHasHeard(true);
     } catch (error) {
