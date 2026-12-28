@@ -28,9 +28,10 @@ function commandsIn(line) {
 }
 
 const queue = "scripts/one-at-a-time.sh";
+// Every check and test of a project. GitHub runs these, unless a test file is named.
+const everything = /^npm (?:(?:--prefix|-C) \S+ )?(?:run |run-script )?(?:check|test)(?=\s|$)(?!.*\.test\.)/;
 const heavy = [
-  /^npm (?:run |run-script )?(?:check|test|ios)(?::\S+)?(?=\s|$)/,
-  /^npm (?:(?:--prefix|-C) \S+ )(?:run )?(?:check|test|ios)(?::\S+)?(?=\s|$)/,
+  /^npm (?:(?:--prefix|-C) \S+ )?(?:run |run-script )?(?:ios|test:\S+)(?=\s|$)/,
   /^npx expo run:ios\b/,
   /^xcodebuild\b(?!.*(?:-version|-list|-show\w+))/,
 ];
@@ -54,8 +55,14 @@ function checkCommand(line, folder) {
     return "`booted` can be the simulated iPhone that holds the user's own entries. Name the one you made by its ID.";
   }
   const top = root(folder);
-  if (top && existsSync(join(top, queue)) && commands.some((one) => heavy.some((kind) => kind.test(one)))) {
-    return `Heavy work waits in one queue on this Mac. Put ${join(top, queue)} in front of that command.`;
+  if (top && existsSync(join(top, queue))) {
+    const inFront = `put ${join(top, queue)} in front of that command`;
+    if (commands.some((one) => everything.test(one))) {
+      return `GitHub runs the full checks on each pull request. Here, run only the tests for what you changed. If you need all of them on this Mac, ${inFront}.`;
+    }
+    if (commands.some((one) => heavy.some((kind) => kind.test(one)))) {
+      return `Heavy work waits in one queue on this Mac, so ${inFront}.`;
+    }
   }
   if (commands.some((one) => /^gh pr (?:create|edit)\b/.test(one)) && attribution.test(published(line, folder))) {
     return "Pull requests here carry no AI attribution. Take that line out of the description.";

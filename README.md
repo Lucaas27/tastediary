@@ -29,7 +29,7 @@ cd app && npm run ios   # build it and open it on a simulated iPhone
 
 The first build takes several minutes. Expo Go can't run the app, because the map needs native code. The app uses the live server, so there's no server to start and no key to set up.
 
-Run `npm run check` in the main folder before you commit. It covers format, lint, types and tests.
+GitHub runs `npm run check` on every pull request. It covers format, lint, types and tests, and you can run it in the main folder too.
 
 ## What's here
 
