@@ -1,7 +1,15 @@
 import { useRouter } from "expo-router";
 import { CalendarDays, ChevronRight } from "lucide-react-native";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
-import { howWas, plannedFor, plannedRow, planLine, planTitle, unratedRow } from "../plan-words";
+import { Alert, Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import {
+  howWas,
+  plannedFor,
+  plannedRow,
+  planLine,
+  planTitle,
+  seePlan,
+  unratedRow,
+} from "../plan-words";
 import { type Plan, removePlan, stageOf, useOpenPlans } from "../plans";
 import { type PlaceInfo, samePlace } from "../places";
 import { placeOf } from "../surprises";
@@ -50,8 +58,22 @@ function useDidNotGo() {
     );
 }
 
-/** On the page of a place: a way to plan going there, or the plan that there is. */
-export function PlanVisit({ place }: { place: PlaceInfo & { id: string } }) {
+/** On a place's page and under the map: a way to plan going there, or the plan that there is. */
+export function PlanVisit({
+  place,
+  start,
+  isShort = false,
+  height,
+  style,
+}: {
+  place: PlaceInfo;
+  /** How the form finds the place: by its ID in the diary, or as a real place that isn't there. */
+  start: { placeId?: string; overtureId?: string };
+  /** For beside other buttons, where there is no room to say it in full. */
+  isShort?: boolean;
+  height?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
   const router = useRouter();
   const openPlan = useOpenPlan();
   const now = useNow();
@@ -60,15 +82,15 @@ export function PlanVisit({ place }: { place: PlaceInfo & { id: string } }) {
   );
   return (
     <Button
-      label={plan ? plannedFor(plan, now) : planTitle}
+      label={plan ? seePlan : isShort ? "Plan" : planTitle}
+      accessibilityLabel={plan ? `${seePlan}. ${plannedFor(plan, now)}` : planTitle}
       icon={CalendarDays}
       tone="soft"
+      height={height}
       onPress={() =>
-        plan
-          ? openPlan(plan)
-          : router.push({ pathname: "/plan-visit", params: { placeId: place.id } })
+        plan ? openPlan(plan) : router.push({ pathname: "/plan-visit", params: start })
       }
-      style={{ borderRadius: 18 }}
+      style={style}
     />
   );
 }

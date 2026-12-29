@@ -9,6 +9,8 @@ type ButtonProps = {
   label: string;
   onPress?: () => void;
   icon?: LucideIcon;
+  /** The icon's own colour, when it isn't that of the words. */
+  iconColour?: string;
   tone?: Tone;
   height?: number;
   disabled?: boolean;
@@ -38,6 +40,7 @@ export function Button({
   label,
   onPress,
   icon: Icon,
+  iconColour,
   tone = "accent",
   height = 56,
   disabled = false,
@@ -69,7 +72,7 @@ export function Button({
         style,
       ]}
     >
-      {Icon ? <Icon size={21} color={text} strokeWidth={2.5} /> : null}
+      {Icon ? <Icon size={21} color={iconColour ?? text} strokeWidth={2.5} /> : null}
       <Text
         weight={600}
         size={17}

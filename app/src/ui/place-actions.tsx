@@ -1,55 +1,50 @@
 import { useRouter } from "expo-router";
-import { MapPin, Plus } from "lucide-react-native";
-import { Linking, Pressable, View } from "react-native";
+import { Plus } from "lucide-react-native";
+import { useState } from "react";
+import { type LayoutChangeEvent, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Start } from "../draft";
-import { openApp } from "../link";
 import type { PlaceInfo } from "../places";
-import { useTheme } from "../theme";
 import { Button } from "./button";
+import { PlanVisit } from "./plan-lines";
 import { Fade } from "./rim";
 
-/** Google Maps if it's on the phone, and Apple Maps if not. */
-export async function openInMaps({ name, address, position }: PlaceInfo) {
-  const spot = position && `${position.latitude},${position.longitude}`;
-  // The phone answers only for the apps named in `app.json`.
-  const hasGoogle = await Linking.canOpenURL("comgooglemaps://").catch(() => false);
-  if (hasGoogle) {
-    // The address tells branches of a chain apart. The position only says where to look.
-    const query = encodeURIComponent([name, address].filter(Boolean).join(", "));
-    const near = spot ? `&center=${spot}&zoom=17` : "";
-    await openApp(`comgooglemaps://?q=${query}${near}`, "The map");
-    return;
-  }
-  // With a position, Apple Maps puts a pin there with this name. Without one, it searches.
-  const pin = spot ? `&ll=${spot}` : "";
-  await openApp(`https://maps.apple.com/?q=${encodeURIComponent(name)}${pin}`, "The map");
-}
-
-/** How much room a page needs to leave for the buttons at the bottom. */
+/** How much room a page needs to leave for one row of buttons at the bottom, without the phone's own edge. */
 export const actionsHeight = 130;
+
+/** The room a page leaves for the buttons at its bottom, which take two rows when the text is large. */
+export function useActionsRoom() {
+  const insets = useSafeAreaInsets();
+  const [room, setRoom] = useState(insets.bottom + actionsHeight);
+  const onLayout = ({ nativeEvent }: LayoutChangeEvent) => setRoom(nativeEvent.layout.height + 26);
+  return { room, onLayout };
+}
 
 /** The buttons at the bottom of a place's page. */
 export function PlaceActions({
   place,
   start,
+  onLayout,
 }: {
   place: PlaceInfo;
-  /** Where the form starts from. */
+  /** Where the form starts from. Planning needs a place that is on this phone. */
   start: Start;
+  onLayout: (event: LayoutChangeEvent) => void;
 }) {
-  const { colours } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { placeId, overtureId } = start;
   return (
     <View
       pointerEvents="box-none"
+      onLayout={onLayout}
       style={{
         position: "absolute",
         left: 0,
         right: 0,
         bottom: 0,
         flexDirection: "row",
+        flexWrap: "wrap",
         gap: 10,
         paddingTop: 48,
         paddingHorizontal: 20,
@@ -60,25 +55,18 @@ export function PlaceActions({
       <Button
         label="Log a visit"
         icon={Plus}
-        style={{ flex: 1, borderRadius: 18 }}
+        // Most of the row, and all of it when the other one goes below.
+        style={{ flexGrow: 4, borderRadius: 18, paddingHorizontal: 14 }}
         onPress={() => router.push({ pathname: "/log", params: start })}
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Find on map"
-        onPress={() => void openInMaps(place)}
-        style={({ pressed }) => ({
-          width: 56,
-          minHeight: 56,
-          borderRadius: 18,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colours.card,
-          opacity: pressed ? 0.8 : 1,
-        })}
-      >
-        <MapPin size={22} color={colours.ink} />
-      </Pressable>
+      {placeId || overtureId ? (
+        <PlanVisit
+          place={place}
+          start={placeId ? { placeId } : { overtureId }}
+          isShort
+          style={{ flexGrow: 1, borderRadius: 18, paddingHorizontal: 14 }}
+        />
+      ) : null}
     </View>
   );
 }

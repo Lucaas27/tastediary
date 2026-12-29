@@ -473,6 +473,18 @@ describe("a tap", () => {
     await waitFor(() => expect(screen).toHavePathname(expect.stringMatching(/^\/place\//)));
   });
 
+  it("opens a page to plan a visit there, which doesn't save the place", async () => {
+    entries = [entry("ana", "Luna", 500, 8.5)];
+    await join();
+    await open();
+    await press(/^Luna/);
+    await press("Plan a visit");
+    await waitFor(() => expect(screen).toHavePathname("/plan-visit"));
+    expect(await screen.findByRole("button", { name: "Choose a day" })).toBeDisabled();
+    expect((await screen.findAllByText("Luna")).length).toBeGreaterThan(0);
+    expect(db.getAllSync("SELECT id FROM places")).toEqual([]);
+  });
+
   it("opens a page to save another, or to log a visit there", async () => {
     entries = [entry("ana", "Luna", 500, 8.5)];
     await join();
@@ -480,7 +492,7 @@ describe("a tap", () => {
     await press(/^Luna/);
     await waitFor(() => expect(screen).toHavePathname("/idea"));
     expect(await screen.findByText("Ana gave it 8.5.")).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Find on map" })).toBeOnTheScreen();
+    expect(screen.getByRole("link", { name: /^Maps/ })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: /Want to try/i })).toBeOnTheScreen();
     await press(/Log a visit/);
     await waitFor(() => expect(screen).toHavePathname("/log"));

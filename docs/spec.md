@@ -33,8 +33,8 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - **Kinds:** coffee, restaurant, pub or bar, bakery, sweets and desserts, drinks such as juice, smoothies and bubble tea, and takeaway or street food. The app fills this in when it can, and you can change it. A place saved before sweets and drinks had their own kinds is corrected once, from our files of real places, unless you picked its kind.
 - The menu at the bottom has Diary, Discover, Taste and Profile. **Discover** has two tabs, My lists and Public lists, and opens on the one you used last. An amber dot on it means something new in your lists. In the middle of the menu, a **+** logs a visit from any of the four.
 - **Near you now:** if location is already allowed and somewhere you want to try is within about 15 minutes' walk, one line at the top of the diary says so and opens it. You can hide it for the day. It never asks for location, and there is no notification.
-- A List / Month / Map switch sits at the top left of the diary. The map shows score pins, and a different pin for "want to try". Under it is the chosen place, with its last visit and the same [Menu, Website, Call and social buttons](#3-place-page) as on its page. They show for any place you tap, also one that isn't in your diary, and in "Find it on the map" when you log a visit, add a place to try or plan a surprise.
-- **Other places on the map:** the map opens where you are, if you allow location. Close up, it also shows the real places around, with their names. Tap one to log a visit there or save it to try. A row of buttons shows only one kind of place, yours and others alike, until you tap it again or leave the map.
+- A List / Month / Map switch sits at the top left of the diary. The map shows score pins, and a different pin for "want to try". Under it is the chosen place, with its last visit the buttons for it, and then the same [Menu, Website, Instagram and Maps links](#3-place-page) as on its page. The links show for any place you tap, also one that isn't in your diary, and without Maps in "Find it on the map" when you log a visit, add a place to try or plan a surprise.
+- **Other places on the map:** the map opens where you are, if you allow location. Close up, it also shows the real places around, with their names. Tap one to log a visit there, save it to try or [plan a visit](#plan-a-visit). For one of yours, the buttons open its page and plan a visit. A row of buttons shows only one kind of place, yours and others alike, until you tap it again or leave the map.
 - **Finding somewhere on the map:** type a town, an area, a postcode or a place's name, and the map goes there. A pin marks a full postcode. Towns and postcodes are found on the phone, without signal. The search in the list and calendar looks through your diary instead.
 
 - **Save from any app:** share a page, a link or a name to TasteDiary from another app, and "Add a place to try" opens with it. A place shared from a maps app is already filled in when only one real place fits its name and its pin or address. Otherwise its name, or the title of the page, is in the search, and you pick the real place or add it by hand. Its page then has "Where I saw this", which opens the link. The app never opens it by itself, and only you see it. One exception: Google Maps shares a short link that names nothing, so your phone asks Google which place it is.
@@ -118,9 +118,10 @@ Finds your best place for one dish, a visit at a time. It is about the dish, not
 
 ### 3. Place page
 
-- Photos, score, address, small map and a button that opens Google Maps, or Apple Maps on a phone without it.
+- Photos, score and address.
+- **"Log a visit" and "Plan"** at the bottom. With a plan ahead, "See your plan" opens it.
 - Your first and last visit.
-- **Menu, Website and Instagram** in one row of buttons. Only what we know shows, and without any there is no row. A place added by hand has none. In a list or a visit that someone shared, they show for places in other towns too. The page of a place to try has the same row. So have a place in a shared or public list, a visit someone shared with you, and an idea from "Where should I eat?" that isn't in your diary. The pages of a surprise dinner never have it. Menu and Website open over TasteDiary, with the site's name and a way to open Safari. Instagram opens outside. The menu itself is never saved.
+- **Menu, Website, Instagram and Maps** in one quiet row, without boxes. Of the first three, only what we know shows, and a place added by hand has none. Maps is always there, and opens Google Maps, or Apple Maps on a phone without it. In a list or a visit that someone shared, they show for places in other towns too. The page of a place to try has the same row. So have the place chosen on the map and an idea from "Where should I eat?" that isn't in your diary. A place in a shared or public list and a visit someone shared with you have it without Maps, and no row when we know none. The pages of a surprise dinner never have it. Menu and Website open over TasteDiary, with the site's name and a way to open Safari. Instagram and Maps open outside. The menu itself is never saved.
 - **Order again** and **Not again**: your dishes there as small tags, by your latest rating of each, with "3×" for one you had more than once. Each starts with five, and "+2 more" opens the rest in the same place.
 - **See all 14 dishes** opens every dish you had there, loved ones first, with your earlier ratings. It shows only when some dish isn't in the tags. Until you rate something, it is all there is.
 - Each visit shows its dishes side by side, with a symbol for the rating. It starts with four, and "+4 more" opens the rest. Someone else's visit in a list does the same, without ratings. "More" never hides just one dish.
@@ -214,7 +215,7 @@ A button at the top of Discover. It needs no account, and no AI.
 - Places with a score come first, highest first, then places to try, then places nearby of a kind you like. At least one in three is new to you, if there is one. A place that you or the others scored below 6 isn't there.
 - Change the area, who is eating, or the kind of place or food. You can pick people you share scores or a list with. It uses their average for each place, and otherwise what is in your lists.
 - "Say it instead" fills those in from what you say. It says which names it doesn't know, and never guesses.
-- A place you haven't been to opens a page to find it on a map, save it or log a visit.
+- A place you haven't been to opens a page to find it on a map, save it, plan a visit or log one.
 - It never says that a place is good, open or right for a diet, and always says to check the opening times.
 
 ### What should I order?
@@ -233,11 +234,11 @@ Hidden until it is switched on. A button at the top of Discover.
 
 Put a visit in the diary before you go, and invite someone.
 
-- **It starts** at "Plan a visit" on the page of a place to try or one you visited, or at a day to come in the calendar, up to a year ahead. From the calendar you choose the place, with your places to try first.
+- **It starts** at any place on the map, in your diary or not, at "Plan" on the page of a place to try, one you visited or an idea from "Where should I eat?", or at a day to come in the calendar, up to a year ahead. Planning somewhere new doesn't add it to "Want to try". From the calendar you choose the place, with your places to try first.
 - You choose the place, the day, the time and who is going. It works without an account, and books nothing: "Book the table yourself."
 - **"Save and invite Ana"** saves it, then opens the iPhone's share menu with a link. Sending a link needs an account. The link shows the place, the day, the time and your name, never who else is going, and works until a week after the day.
 - **Ana** needs no account. She opens the link in the app, or in a browser without it, and "Add to my diary" gives her the plan too. Hers follows a change, and goes if you cancel before the day.
-- **Until the day,** the diary has a line, "Kiln House with Ana on 7 January, 7.30pm", and the place's page says so too. A tap changes or cancels the plan.
+- **Until the day,** the diary has a line, "Kiln House with Ana on 7 January, 7.30pm", and the place has "See your plan" on the map and on its page. A tap changes or cancels the plan.
 - **At 11.00 the next morning,** one alert asks "How was Kiln House?" It opens Log a visit with the place, the day and the people filled in. The phone sets it by itself, and it has its own switch in Settings.
 - **For a week** the diary asks the same, with "Add your score" and "We didn’t go", which picks another day or removes the plan. After that only the calendar shows it: "Planned with Ana. How was it?" Nothing else brings it up.
 - A place with a plan isn’t suggested in "It’s been a while" until that week is over.

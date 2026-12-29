@@ -4,9 +4,12 @@ import { renderRouter } from "expo-router/testing-library";
 import { AccessibilityInfo, Alert, AppState, Linking } from "react-native";
 import { db } from "../src/db";
 import { type PlaceRow, squareAt } from "../src/squares";
-import { type PlaceInfo, reloadPlaces, saveVisit, saveWant } from "../src/places";
+import { type PlaceInfo, readEntries, reloadPlaces, saveVisit, saveWant } from "../src/places";
+import { forgetPlans, readPlans, savePlan } from "../src/plans";
+import { daysAfter, ukToday } from "../src/uk-time";
 
 const press = async (name: string) => fireEvent.press(await screen.findByRole("button", { name }));
+const openMaps = async () => fireEvent.press(await screen.findByRole("link", { name: /^Maps/ }));
 const openMap = async () => {
   await renderRouter("./src/app", { initialUrl: "/" });
   await press("Map");
@@ -40,6 +43,7 @@ const camera = () => screen.getByTestId("camera").props.initialViewState;
 beforeEach(() => {
   db.execSync("DELETE FROM visits; DELETE FROM wants; DELETE FROM places;");
   reloadPlaces();
+  forgetPlans();
   easeTo.mockClear();
   dot.mockReset().mockReturnValue({ coords: { longitude: -1.55, latitude: 53.8, accuracy: 10 } });
   lastKnown.mockReset().mockResolvedValue(leeds);
@@ -110,15 +114,37 @@ it("opens the chosen place in Google Maps, or in Apple Maps without it", async (
   const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue();
   const hasGoogle = jest.spyOn(Linking, "canOpenURL").mockResolvedValue(true);
   await openMap();
-  await press("Open in Maps");
+  await openMaps();
   expect(openURL).toHaveBeenLastCalledWith(
     "comgooglemaps://?q=Good%2C%20Good%20St&center=53.48,-2.24&zoom=17",
   );
   hasGoogle.mockResolvedValue(false);
-  await press("Open in Maps");
+  await openMaps();
   expect(openURL).toHaveBeenLastCalledWith("https://maps.apple.com/?q=Good&ll=53.48,-2.24");
   openURL.mockRestore();
   hasGoogle.mockRestore();
+});
+
+it.each([
+  ["been", () => void saveVisit({ place: place("Good"), score: 9 }), "See your 1 visit"],
+  ["want to try", () => void saveWant(place("Good")), "See this place"],
+])("plans a visit to a place you have %s", async (_, save, see) => {
+  save();
+  await openMap();
+  expect(screen.getByRole("button", { name: see })).toBeOnTheScreen();
+  await press("Plan a visit");
+  expect(await screen.findByRole("button", { name: "When, Choose a day" })).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Change place" })).toBeOnTheScreen();
+  expect(screen.getByText("Coffee, Good St")).toBeOnTheScreen();
+});
+
+it("opens the plan for the chosen place instead of planning another", async () => {
+  saveVisit({ place: place("Good"), score: 9 });
+  savePlan({ place: place("Good"), on: daysAfter(ukToday(), 1), at: "19:30", people: [] });
+  await openMap();
+  expect(screen.queryByRole("button", { name: "Plan a visit" })).toBeNull();
+  await press("See your plan. Planned tomorrow, 7.30pm");
+  expect(await screen.findByText("Change the plan")).toBeOnTheScreen();
 });
 
 it("says when the last visit was, and opens the place's page", async () => {
@@ -291,13 +317,29 @@ describe("places that aren't on your lists", () => {
     expect(screen.getByText(/Tap any place to log a visit/)).toBeOnTheScreen();
     await tapOther("Crumb");
     expect(screen.getByText("Bakery, Crumb Row")).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Open in Maps" })).toBeOnTheScreen();
+    expect(screen.getByRole("link", { name: /^Maps/ })).toBeOnTheScreen();
     await press("Log a visit here");
     await press("8");
     await press("Save visit");
     expect(await screen.findByRole("button", { name: "See your 1 visit" })).toBeOnTheScreen();
     expect(pin("Crumb, 8 out of 10")).toBeSelected();
     expect(others()).toEqual(["Good"]);
+  });
+
+  it("plans a visit to the one you tap, and then opens that plan, without adding it to your lists", async () => {
+    await openMap();
+    await zoomIn();
+    await tapOther("Crumb");
+    await press("Plan a visit");
+    expect(await screen.findByText("Bakery, Crumb Row")).toBeOnTheScreen();
+    await press("When, Choose a day");
+    await press("Tomorrow");
+    await press("Save the plan");
+    await press("See your plan. Planned tomorrow, 7.30pm");
+    expect(await screen.findByText("Change the plan")).toBeOnTheScreen();
+    expect(readPlans()).toMatchObject([{ place: { overtureId: "made-up-Crumb", name: "Crumb" } }]);
+    expect(readEntries()).toEqual([]);
+    expect(db.getAllSync("SELECT id FROM places")).toEqual([]);
   });
 
   it("shows one kind, yours and others, until you tap it again", async () => {
@@ -359,7 +401,7 @@ describe("places that aren't on your lists", () => {
 describe("what a chosen place's own links open", () => {
   const spot = { longitude: -3.19, latitude: 55.95 };
   const everything = ["example.com", "/menu.pdf", "1610000000", "@example"];
-  const all = ["Menu", "Website", "Instagram"];
+  const all = ["Menu", "Website", "Instagram", "Maps"];
   const row = (name: string, links?: unknown) =>
     [
       `made-up-${name}`,
@@ -405,7 +447,7 @@ describe("what a chosen place's own links open", () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it("shows for a place that isn't in the diary, and nothing for one without any", async () => {
+  it("shows for a place that isn't in the diary, and only Maps for one without any", async () => {
     await openMap();
     await zoomIn();
     await act(async () => undefined);
@@ -413,7 +455,7 @@ describe("what a chosen place's own links open", () => {
     expect(links()).toEqual(all);
     await tapOther("Plain");
     expect(screen.getByRole("button", { name: "Log a visit here" })).toBeOnTheScreen();
-    expect(links()).toEqual([]);
+    expect(links()).toEqual(["Maps"]);
   });
 
   it.each([
@@ -430,7 +472,7 @@ describe("what a chosen place's own links open", () => {
     await openMap();
     await zoomIn();
     await act(async () => undefined);
-    expect(links()).toEqual([]);
+    expect(links()).toEqual(["Maps"]);
 
     days++;
     // The router's tests have a clock of their own from here on.
@@ -440,7 +482,7 @@ describe("what a chosen place's own links open", () => {
       arrive = resolve;
     });
     await showArea(-3.201, 55.94, -3.181, 55.96);
-    expect(links()).toEqual([]);
+    expect(links()).toEqual(["Maps"]);
     await act(async () => arrive());
     await waitFor(() => expect(links()).toEqual(all));
   });
@@ -454,7 +496,7 @@ describe("what a chosen place's own links open", () => {
     await act(async () => undefined);
     await tapOther("Crumb");
     expect(screen.getByRole("button", { name: "Choose this place" })).toBeOnTheScreen();
-    expect(links()).toEqual(all);
+    expect(links()).toEqual(["Menu", "Website", "Instagram"]);
   });
 });
 
@@ -525,7 +567,7 @@ it("says so when the maps app can't be opened", async () => {
   jest.spyOn(Linking, "canOpenURL").mockResolvedValue(false);
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
   await openMap();
-  await press("Open in Maps");
+  await openMaps();
   await waitFor(() =>
     expect(alert).toHaveBeenCalledWith(
       "That didn’t work",

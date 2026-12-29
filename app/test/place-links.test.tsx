@@ -93,7 +93,7 @@ describe.each(Object.entries(pages))("on the page of %s", (_, save) => {
   ])("shows %s in order", async (_count, links, names) => {
     await filesSay(links);
     await open(save);
-    expect(shown()).toEqual(names);
+    expect(shown()).toEqual([...names, "Maps"]);
   });
 
   it.each([
@@ -101,43 +101,43 @@ describe.each(Object.entries(pages))("on the page of %s", (_, save) => {
     ["something else", { website }],
     ["only empty values", ["", "", "", ""]],
     ["only a phone number and a Facebook page", ["", "", phone, "example"]],
-  ])("has no row when the file holds %s", async (_what, links) => {
+  ])("has only Maps when the file holds %s", async (_what, links) => {
     await filesSay(links);
     await open(save);
-    expect(shown()).toEqual([]);
-    expect(screen.queryByTestId("place-links")).toBeNull();
+    expect(shown()).toEqual(["Maps"]);
   });
 
-  it("has no row for a place added by hand, even with the same name", async () => {
+  it("has only Maps for a place added by hand, even with the same name", async () => {
     await filesSay(everything);
     await open(save, { name: "Test Cafe", kind: "Coffee", position });
-    expect(shown()).toEqual([]);
+    expect(shown()).toEqual(["Maps"]);
   });
 
-  it("has no row while its square isn't on the phone, and asks for nothing", async () => {
+  it("has only Maps while its square isn't on the phone, and asks for nothing", async () => {
     const asked = await filesSay(everything);
     const far = { longitude: -0.1276, latitude: 51.5072 };
     await open(save, { ...place, position: far });
-    expect(shown()).toEqual([]);
+    expect(shown()).toEqual(["Maps"]);
     expect(asked.mock.calls.filter(([url]) => String(url).includes("/places/"))).toEqual([]);
   });
 });
 
-it("shows the row once its square has come to the phone", async () => {
+it("shows the others once its square has come to the phone", async () => {
   db.execSync("DELETE FROM places;");
   await filesSay(undefined);
   await open(pages["a place to try"]);
-  expect(shown()).toEqual([]);
+  expect(shown()).toEqual(["Maps"]);
   await act(async () => router.push("/credits"));
   await filesSay(everything);
   await act(async () => router.back());
-  expect(shown()).toEqual(["Menu", "Website", "Instagram"]);
+  expect(shown()).toEqual(["Menu", "Website", "Instagram", "Maps"]);
 });
 
 it.each([
-  [1, 375, [3]],
-  [2, 375, [2, 1]],
-  [3.1, 440, [2, 1]],
+  [1, 375, [4]],
+  [1, 320, [2, 2]],
+  [2, 375, [2, 2]],
+  [3.1, 440, [2, 2]],
 ])("with text %s times as large, on %s points, has rows of %j", async (fontScale, width, sizes) => {
   const before = Dimensions.get("window");
   await filesSay(everything);
@@ -145,7 +145,7 @@ it.each([
   await open(pages["a place to try"]);
   const rows = screen.getByTestId("place-links").children as { children: unknown[] }[];
   expect(rows.map(({ children }) => children.length)).toEqual(sizes);
-  expect(shown()).toEqual(["Menu", "Website", "Instagram"]);
+  expect(shown()).toEqual(["Menu", "Website", "Instagram", "Maps"]);
   await screen.unmount();
   Dimensions.set({ window: before });
 });
@@ -193,7 +193,7 @@ it("leaves out what isn't an ordinary web page", async () => {
     reloadPlaces();
     await filesSay(links);
     await open(pages["a place to try"]);
-    expect([links, shown()]).toEqual([links, []]);
+    expect([links, shown()]).toEqual([links, ["Maps"]]);
     await screen.unmount();
   }
 });
@@ -201,7 +201,7 @@ it("leaves out what isn't an ordinary web page", async () => {
 it("still shows the good ones beside a bad one", async () => {
   await filesSay(["bank.example@evil.example", "files.example.org/menu", phone, "@a b"]);
   await open(pages["a place to try"]);
-  expect(shown()).toEqual(["Menu"]);
+  expect(shown()).toEqual(["Menu", "Maps"]);
 });
 
 describe("a place that someone else wrote down, or that the app suggests", () => {
@@ -386,6 +386,6 @@ describe("a place that someone else wrote down, or that the app suggests", () =>
     const idea = { place, shared: [], metres: 100 };
     openIdea({ idea, reason: "It is near you." } as never);
     await show("/idea");
-    expect(shown()).toEqual(all);
+    expect(shown()).toEqual([...all, "Maps"]);
   });
 });

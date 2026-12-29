@@ -6,10 +6,9 @@ import { useTheme } from "../theme";
 import { KindPicture } from "./kind-picture";
 import { KindTitle } from "./kind-title";
 import { ListTicks } from "./list-ticks";
-import { actionsHeight, PlaceActions } from "./place-actions";
+import { PlaceActions, useActionsRoom } from "./place-actions";
 import { SawThis } from "./saw-this";
 import { PlaceLinks } from "./place-links";
-import { PlanVisit } from "./plan-lines";
 import { ScoreCup } from "./score-cup";
 import { RimWithSeat, StatusBarOverPicture, usePastPicture } from "./rim";
 import { PlanSurprise } from "./surprise-lines";
@@ -22,6 +21,7 @@ export function WantDetails({ want, onRemoved }: { want: Want; onRemoved: () => 
   const insets = useSafeAreaInsets();
   const height = insets.top + 310;
   const { isPast, onScroll } = usePastPicture(height);
+  const actions = useActionsRoom();
 
   const known = useKnownScores(want);
 
@@ -57,7 +57,7 @@ export function WantDetails({ want, onRemoved }: { want: Want; onRemoved: () => 
       <ScrollView
         contentInsetAdjustmentBehavior="never"
         onScroll={onScroll}
-        contentContainerStyle={{ paddingBottom: insets.bottom + actionsHeight }}
+        contentContainerStyle={{ paddingBottom: actions.room }}
       >
         <RimWithSeat
           height={height}
@@ -72,11 +72,10 @@ export function WantDetails({ want, onRemoved }: { want: Want; onRemoved: () => 
             On your want to try list
           </Text>
           {want.note ? <Text style={{ textAlign: "center" }}>{want.note}</Text> : null}
-          <PlaceLinks place={want} />
+          <PlaceLinks place={want} hasMaps />
           {known ? <KnownScoreRow {...known} /> : null}
           {want.link ? <SawThis link={want.link} /> : null}
           <ListTicks of="want" ticked={want.lists} onTick={tick} />
-          <PlanVisit place={want} />
           <PlanSurprise placeId={want.id} />
           <Pressable accessibilityRole="button" onPress={confirm} style={styles.remove}>
             <Text weight={600} colour={colours.muted}>
@@ -85,7 +84,7 @@ export function WantDetails({ want, onRemoved }: { want: Want; onRemoved: () => 
           </Pressable>
         </View>
       </ScrollView>
-      <PlaceActions place={want} start={{ placeId: want.id }} />
+      <PlaceActions place={want} start={{ placeId: want.id }} onLayout={actions.onLayout} />
     </>
   );
 }
