@@ -1,5 +1,18 @@
 # What's new in TasteDiary
 
+## 1.50.0 (2026-12-29)
+
+### New
+
+- Log another visit to your regular places in two taps
+- See a place you loved and haven’t been back to, in Taste
+- Log each past meal the same way as any other visit
+- Log several past meals in one go from your photos
+- Look back on your month in Taste, and share a picture of it
+- See what others gave a visit once you say how it was for you
+- Get a weekly reminder to log a visit when you logged nothing
+- See a card with one fact from your diary after saving a visit
+
 ## 1.49.1 (2026-12-28)
 
 ### Fixed
