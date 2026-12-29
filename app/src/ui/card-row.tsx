@@ -6,19 +6,22 @@ import { Drawing } from "./drawing";
 import { Photo } from "./photo";
 import { Text } from "./text";
 
-/** A row of Taste on a card of its own, with a photo, or the drawing of its kind of place until there is one. */
+/** How big what it starts with is. */
+export const cardPicture = 62;
+
+/** A photo, or the drawing of its kind of place until there is one. For a person, their face. */
+type Start = { photo?: string; kind: Kind } | { face: ReactNode };
+
+/** A row of Taste on a card of its own. */
 export function CardRow({
-  photo,
-  kind,
   title,
   lines,
   label,
   onPress,
   style,
   children,
-}: {
-  photo?: string;
-  kind: Kind;
+  ...start
+}: Start & {
   title: string;
   lines: string[];
   /** For screen readers, all that the row says. */
@@ -40,10 +43,12 @@ export function CardRow({
         style,
       ]}
     >
-      {photo ? (
-        <Photo name={photo} kind={kind} style={styles.picture} />
+      {"face" in start ? (
+        start.face
+      ) : start.photo ? (
+        <Photo name={start.photo} kind={start.kind} style={styles.picture} />
       ) : (
-        <Drawing kind={kind} style={styles.picture} />
+        <Drawing kind={start.kind} style={styles.picture} />
       )}
       <View style={{ flex: 1, gap: 2 }}>
         <Text weight={600} size={18}>
@@ -62,5 +67,5 @@ export function CardRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14, padding: 12, borderRadius: 20 },
-  picture: { width: 62, height: 62, borderRadius: 15 },
+  picture: { width: cardPicture, height: cardPicture, borderRadius: 15 },
 });

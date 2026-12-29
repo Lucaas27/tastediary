@@ -7,7 +7,7 @@ import { Text } from "./text";
 export const mostDishes = 4;
 
 /**
- * The first few dishes, and a button that shows the rest in the same place. It is never for just one
+ * The first few dishes, or whatever else `what` says, and a button that shows the rest in the same place. It is never for just one
  * more, which would take no more room than the button.
  */
 export function useFew<T>(dishes: T[], most: number, what = "dishes") {

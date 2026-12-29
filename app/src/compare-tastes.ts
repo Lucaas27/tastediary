@@ -1,7 +1,8 @@
 import { type PersonScore, rounded, type SharedPlace } from "./list-places";
 
-// How the scores of two people in a list compare. It knows only what both put in that list, never
-// anything else from either diary. Nothing here asks the server or draws anything.
+// How the scores of two people compare, in the places it is given. In a list, those are only what both put in
+// that list, never anything else from either diary. For your taste twin, see `twin.ts`. Nothing here asks the
+// server or draws anything.
 
 /** Two scores this close count as agreeing. */
 export const closeEnough = 1;
@@ -12,16 +13,23 @@ export const lovedFrom = 8;
 const mostDisagreements = 3;
 const mostLoved = 10;
 
-export type Compared = { place: SharedPlace; mine: number; theirs: number; gap: number };
+/** Any place, with one score for each person who may be compared. */
+type Scored = { scores: PersonScore[] };
+export type Compared<P extends Scored = SharedPlace> = {
+  place: P;
+  mine: number;
+  theirs: number;
+  gap: number;
+};
 
 const scoreOf = (scores: PersonScore[], personId: string) => {
   const found = scores.find((one) => one.personId === personId);
   return found && rounded(found.score);
 };
 
-export function compareTastes(places: SharedPlace[], me: string, them: string) {
-  const both: Compared[] = [];
-  const loved: { place: SharedPlace; theirs: number }[] = [];
+export function compareTastes<P extends Scored>(places: P[], me: string, them: string) {
+  const both: Compared<P>[] = [];
+  const loved: { place: P; theirs: number }[] = [];
   for (const place of places) {
     const mine = scoreOf(place.scores, me);
     const theirs = scoreOf(place.scores, them);

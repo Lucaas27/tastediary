@@ -182,6 +182,7 @@ function Card({ saved }: { saved: Saved }) {
                 : [`${score} out of 10`]),
               title,
               best ? best.about : [place, dish].filter(Boolean).join(", "),
+              ...(!best && saved.about ? [saved.about] : []),
               ...(theirs?.people ?? []).map(
                 (one) =>
                   `${nameOf(theirs!.group, one.personId)}, ${one.score === undefined ? "not yet" : `${one.score} out of 10`}`,
@@ -261,7 +262,7 @@ function Card({ saved }: { saved: Saved }) {
                   ? best.about
                   : isAverage
                     ? `Everyone’s average is ${theirs.other.score}`
-                    : [place, dish].filter(Boolean).join(" · ")}
+                    : (saved.about ?? [place, dish].filter(Boolean).join(" · "))}
               </Text>
               {theirs && theirs.people.length > 0 ? <Others {...theirs} /> : null}
             </Animated.View>

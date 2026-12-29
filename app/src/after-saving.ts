@@ -20,12 +20,14 @@ import { countOf, dateName, type Entry, type Kind, readEntries, today } from "./
 import type { Sharer } from "./sharing";
 import { enoughVisits } from "./taste";
 import type { Town } from "./towns";
+import { checkTwin, type TwinCheck } from "./twin";
 import { whereIs } from "./towns-been";
 import { metresBetween } from "./uk-places";
 import { aroundNow, cupsAt, openedBy, type WholeMeal } from "./whole-meal";
 
 // The card after a new visit is saved. It has one fact from the diary, and that is worked out on the phone,
-// sent nowhere and not kept. When someone tagged you in it, what they gave it takes the place of the fact.
+// sent nowhere and not kept. When someone tagged you in it, what they gave it takes the place of the fact. So
+// does what your taste twin gave the place, when nobody did.
 
 export type Saved = {
   /** The visit's. */
@@ -38,12 +40,14 @@ export type Saved = {
   place: string;
   dish?: string;
   photo?: string;
-  /** What the others gave it, which was hidden until now. */
+  /** What the others gave it, which was hidden until now, or what your taste twin gave the place. */
   theirs?: Theirs;
   /** What it says of your best of a dish, in place of the fact. */
   best?: BestShown;
   /** The same, but only once someone has seen what the others gave it. */
   next?: BestShown;
+  /** The line below, when it isn't the place and the dish. */
+  about?: string;
 };
 export type BestShown = { words: string; about: string } & (
   | BestStep
@@ -70,28 +74,33 @@ export function afterSaving(
   day: string,
   sharers: Sharer[] = [],
   opened?: WholeMeal,
+  twin?: TwinCheck,
 ): Saved | undefined {
   const entry = entries.find(({ visit }) => visit.id === id);
   if (!entry) return undefined;
   const { visit, place } = entry;
-  const theirs = opened && theirsAt(opened);
+  const fromMeal = opened && theirsAt(opened);
+  const theirs = fromMeal ?? twin?.theirs;
   return {
     id,
-    words: theirs
-      ? besideTheirs(visit.score, theirs)
-      : visit.score < good
-        ? "Saved to your diary"
-        : (roundVisit(entries, entry) ??
-          highestThisYear(entries, entry, day) ??
-          roundMeal(entries, entry, sharers) ??
-          firstInTown(entries, entry) ??
-          `Visit ${entries.length} in your diary`),
+    words: fromMeal
+      ? besideTheirs(visit.score, fromMeal)
+      : twin
+        ? twin.words
+        : visit.score < good
+          ? "Saved to your diary"
+          : (roundVisit(entries, entry) ??
+            highestThisYear(entries, entry, day) ??
+            roundMeal(entries, entry, sharers) ??
+            firstInTown(entries, entry) ??
+            `Visit ${entries.length} in your diary`),
     score: visit.score,
     kind: place.kind,
     place: place.name,
     dish: visit.dishes[0],
     photo: visit.photos[0],
     ...(theirs && { theirs }),
+    ...(!fromMeal && twin && { about: twin.about }),
   };
 }
 
@@ -188,8 +197,10 @@ export function showSaved(id: string) {
   const around = aroundNow();
   const entry = around.entries.find(({ visit }) => visit.id === id);
   const opened = entry && openedBy(entry, around);
-  const card = afterSaving(around.entries, id, today(), readNamed(), opened);
-  const best = bestAfter(around.entries, id);
+  const best = entry && bestAfter(around.entries, id);
+  // The card says one thing. A question goes before the twin, because it can only be asked now.
+  const twin = entry && !best ? checkTwin(entry, around) : undefined;
+  const card = afterSaving(around.entries, id, today(), readNamed(), opened, twin);
   show(card && { ...card, ...(best && { [card.theirs ? "next" : "best"]: best }) });
 }
 
