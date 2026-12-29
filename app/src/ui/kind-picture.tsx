@@ -182,14 +182,15 @@ export function KindPicture({ kind, top, scale }: { kind: Kind; top: number; sca
           />
         ))}
       </View>
-      <Svg width="100%" height="100%">
+      {/* Stretched from its own size, because a Rect of 100% keeps its height when large text makes this taller. */}
+      <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
         <Defs>
           <LinearGradient id="foot" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0.38" stopColor="#0C0F18" stopOpacity={0} />
             <Stop offset="1" stopColor="#0C0F18" stopOpacity={0.72} />
           </LinearGradient>
         </Defs>
-        <Rect width="100%" height="100%" fill="url(#foot)" />
+        <Rect width={100} height={100} fill="url(#foot)" />
       </Svg>
     </View>
   );
