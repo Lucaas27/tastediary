@@ -48,6 +48,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - People are only names, until you say whose account one is or you both agree to share a table. You type a name once, and it's offered again. The ten people most often with you come first, and typing finds anyone else. The app never reads your contacts.
 - "Good for" tags (a date, a group, a quick bite, working, a special occasion) come later, with the filters.
 - The app suggests places near you. You can also search by name, or add one by hand with a name and a pin.
+- **Same again:** above those are up to two places you've been to three times or more, the nearest first. Each shows its score and what you had there last. A tap opens the form with that dish filled in, and never a score. Without your location, the places you were at last come first. They go while you type, and aren't there for a visit from photos, for [past meals](#past-meals), or once the visit has a dish. If you change the place, the dish goes too, unless you rated it or said it. Closing the form asks nothing until you have added something yourself.
 - If the signal drops, the visit is kept on the phone and tried again later. Nothing shows for the first three days, because it nearly always mends itself. After that, a card on the profile says that it isn't backed up yet.
 - An account holds up to 10,000 visits and places to try, and 5,000 photos. When it is full, the diary still works on the phone, and a card on the profile says what isn't backed up. One person can put up to 500 of them in a list.
 
@@ -104,7 +105,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 
 - Photos, score, address, small map and a button that opens Google Maps, or Apple Maps on a phone without it.
 - Your first and last visit.
-- **Menu, Website, Call** and one social link, Instagram before Facebook, in one row of buttons. Only what we know shows, and without any there is no row. A place added by hand has none. In a list or a visit that someone shared, they show for places in other towns too. The page of a place to try has the same row. So have a place in a shared or public list, a visit someone shared with you, and an idea from "Where should I eat?" that isn't in your diary. The pages of a surprise dinner never have it. Menu and Website open over TasteDiary, with the site's name and a way to open Safari. Call goes to your phone, and Instagram and Facebook open outside. The menu itself is never saved. A phone that can't call shows the number.
+- **Menu, Website and Instagram** in one row of buttons. Only what we know shows, and without any there is no row. A place added by hand has none. In a list or a visit that someone shared, they show for places in other towns too. The page of a place to try has the same row. So have a place in a shared or public list, a visit someone shared with you, and an idea from "Where should I eat?" that isn't in your diary. The pages of a surprise dinner never have it. Menu and Website open over TasteDiary, with the site's name and a way to open Safari. Instagram opens outside. The menu itself is never saved.
 - **Order again** and **Not again**: your dishes there as small tags, by your latest rating of each, with "3×" for one you had more than once. Each starts with five, and "+2 more" opens the rest in the same place.
 - **See all 14 dishes** opens every dish you had there, loved ones first, with your earlier ratings. It shows only when some dish isn't in the tags. Until you rate something, it is all there is.
 - Each visit shows its dishes side by side, with a symbol for the rating. It starts with four, and "+4 more" opens the rest. Someone else's visit in a list does the same, without ratings. "More" never hides just one dish.
@@ -269,7 +270,7 @@ What your diary says about you. The phone works it out from your own visits, and
 - Signing out takes your diary off that phone and leaves it in your account. If something hasn't been saved yet, the app says so first.
 - Delete your account from inside the app. It erases your visits and photos from the account and the phone, for good.
 - One switch in Settings chooses between dark and light. It starts dark, and the phone remembers the choice.
-- **The app never sends you out of it for a web page.** A place's menu and website, the Terms and Conditions, the privacy policy and the pages behind the credits open over it. Only what belongs in another app opens there, such as a place in your maps app, its Instagram or Facebook page, or an update in TestFlight.
+- **The app never sends you out of it for a web page.** A place's menu and website, the Terms and Conditions, the privacy policy and the pages behind the credits open over it. Only what belongs in another app opens there, such as a place in your maps app, its Instagram page, or an update in TestFlight.
 
 ### Location
 

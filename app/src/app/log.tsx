@@ -191,12 +191,14 @@ export default function LogVisitScreen() {
       onChangePlace={
         joins
           ? undefined
-          : () =>
+          : () => {
+              draft.dishes.dropAgain();
               setChoice(
                 isNew && !place.overtureId
                   ? { step: "hand", ...place }
                   : { step: "search", text: "" },
-              )
+              );
+            }
       }
       onClose={close}
       action="Save visit"

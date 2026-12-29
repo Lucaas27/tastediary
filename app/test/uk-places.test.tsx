@@ -129,7 +129,7 @@ it("picks up the squares that failed the next time", async () => {
   expect(names("test")).toEqual(["Test Café"]);
 });
 
-it("moves to a new month's places a day later, and keeps the old ones until then", async () => {
+it("moves to newer places an hour later, and keeps the old ones until then", async () => {
   jest.useFakeTimers({ now: new Date("2026-12-23T12:00:00Z") });
   fill(row("Closed since"));
   await phone.savePlacesAround(here);
@@ -138,10 +138,13 @@ it("moves to a new month's places a day later, and keeps the old ones until then
   version = "v2";
   squares = {};
   fill(row("Newly opened"));
+  asked.length = 0;
+  jest.setSystemTime(new Date("2026-12-23T12:59:00Z"));
   await phone.savePlacesAround(here);
+  expect(asked).toEqual([]);
   expect(names("")).toEqual(["Closed since"]);
 
-  jest.setSystemTime(new Date("2026-12-24T13:00:00Z"));
+  jest.setSystemTime(new Date("2026-12-23T13:01:00Z"));
   online = false;
   await phone.savePlacesAround(here);
   expect(names("")).toEqual(["Closed since"]);
@@ -179,7 +182,7 @@ it("asks for the newest places at once after an update, and keeps the old ones u
   online = true;
   await phone.savePlacesAround(here);
   expect(names("")).toEqual(["With links"]);
-  // Only once: from then on, once a day as before.
+  // Only once: from then on, once an hour as before.
   asked.length = 0;
   start();
   await phone.savePlacesAround(here);

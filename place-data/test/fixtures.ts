@@ -13,7 +13,6 @@ export const place = (changes: Partial<OverturePlace> = {}): OverturePlace => ({
   latitude: 53.4809,
   confidence: 0.9,
   websites: null,
-  phones: null,
   socials: null,
   ...changes,
 });

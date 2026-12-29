@@ -14,11 +14,14 @@ const { rows, links } = build(
     place({ id: "alone", latitude: 57 }),
   ],
   "r",
-  ({ id }) => (id === "none" || id === "alone" ? {} : { ...website, phone: "+441610000000" }),
+  ({ id }) =>
+    id === "none" || id === "alone"
+      ? {}
+      : { ...website, instagram: "https://www.instagram.com/example" },
 );
 
 test("holds a line for each place with links, by square and then by ID", () => {
-  const packed = '["example.com","","1610000000"]';
+  const packed = '["example.com","","","@example"]';
   assert.equal(links.lines.toString(), `b${packed}\na${packed}\nc${packed}\n`);
   // Two squares and the end. The one without links isn't there.
   assert.equal(links.index.length, 24);

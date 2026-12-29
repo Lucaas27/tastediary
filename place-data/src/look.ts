@@ -1,3 +1,5 @@
+import { chainMenu } from "./chain-menus.ts";
+import { deeperLink, deeperMenu, isAbout, type Whose } from "./deeper.ts";
 import { hostOf, siteOf } from "./links.ts";
 import {
   isFile,
@@ -6,6 +8,7 @@ import {
   looksLikeMenu,
   menuLinks,
   menuToTry,
+  showsMenu,
   type MenuLink,
 } from "./menu-link.ts";
 import { readPage, type Page } from "./page.ts";
@@ -26,21 +29,36 @@ export type Web = {
   get: (url: string, address: string) => Promise<Answer>;
   /** How long to leave a site alone between two pages, in milliseconds. */
   gap: number;
+  /** How long a website in trouble is left alone before it is tried again, in milliseconds. */
+  patience?: number;
 };
 
+export const patience = 5 * 60_000;
 export const realWeb: Web = { get: getOnce, gap: 1000 };
 
 /** Answers of sites that work, but turn down programs. */
-const refusals = new Set([202, 401, 403, 405, 406, 418, 429, 451, 999]);
+const isRefusal = (status: number) =>
+  [202, 401, 403, 405, 406, 418, 429, 451, 999].includes(status);
+/** What we saw at a link that says "menu", or in `guess` at one that doesn't. Never the page itself. */
+type Seen = { url: string; isPage: boolean; guess?: boolean };
+
+/** A page shorter than this is all there is. A longer one may only have been cut before its words. */
+const shortPage = 10_000;
 const mostRedirects = 5;
 const longestGap = 30;
+/** After this many of a site's pages in a row turned us down, and none ever worked, the others would too. */
+const enoughRefusals = 20;
 
 /** Opens websites politely: one page at a time from each site, and few at once from each machine. */
 export function looker(web: Web) {
-  const robots = new Map<string, Promise<Robots>>();
+  const robots = new Map<string, { rules: Promise<Robots>; failed?: number }>();
   const addresses = new Map<string, Promise<string>>();
   const sites = new Map<string, Promise<unknown>>();
   const machines = new Map<string, { busy: number; waiting: (() => void)[]; most: number }>();
+  /** How many pages in a row each site refused, or `works` once one worked. */
+  const refused = new Map<string, number | "works">();
+  /** What we saw at the menus that we opened: all the branches of a chain often link to the same one. */
+  const menus = new Map<string, Seen>();
 
   function addressOf(host: string) {
     let address = addresses.get(host);
@@ -104,8 +122,13 @@ export function looker(web: Web) {
   function robotsOf(url: string) {
     const { origin } = new URL(url);
     let found = robots.get(origin);
-    if (!found) robots.set(origin, (found = askRobots(origin)));
-    return found;
+    // One that failed holds for all the pages that come soon after it, and is asked for again later.
+    if (!found || (found.failed && Date.now() - found.failed >= (web.patience ?? patience))) {
+      const asked = { rules: askRobots(origin), failed: undefined as number | undefined };
+      asked.rules.catch(() => (asked.failed = Date.now()));
+      robots.set(origin, (found = asked));
+    }
+    return found.rules;
   }
 
   async function askRobots(origin: string): Promise<Robots> {
@@ -148,12 +171,15 @@ export function looker(web: Web) {
     throw new NoPage("failed", "too many redirects");
   }
 
+  type Found = Pick<Look, "menu" | "isMenuUnsure">;
+
   /** On a group's site, only what is below the place's own page or is a file: the rest is the group's. */
   async function menuOf(
     html: string,
     url: string,
     isGroups: boolean,
-  ): Promise<Pick<Look, "menu" | "isMenuUnsure">> {
+    whose: Whose[],
+  ): Promise<Found> {
     const front = readPage(html, url);
     if (isGroups) {
       const below = `${url.replace(/[?#].*|\/$/g, "")}/`;
@@ -165,15 +191,48 @@ export function looker(web: Web) {
     if (links.length === 0) {
       const address = menuToTry(front, url);
       const menu = address ? await tryMenu(address, front, url) : false;
-      return menu ? { menu } : menu === undefined ? { isMenuUnsure: true } : {};
+      if (menu) return { menu };
+      if (menu === undefined) return { isMenuUnsure: true };
     }
     let isMenuUnsure = false;
+    /** The first page that we only guessed at and that isn't a menu. It may still lead to one. */
+    let near: { page: Page; url: string } | undefined;
     for (const link of links) {
-      const isMenu = await opensMenu(link, url, front);
+      const isMenu = await opensMenu(link, url, front, (page, at) => (near ??= { page, url: at }));
       if (isMenu) return { menu: link.address };
       if (isMenu === undefined) isMenuUnsure = true;
     }
-    return isMenuUnsure ? { isMenuUnsure } : {};
+    if (isMenuUnsure) return { isMenuUnsure };
+    // Never more than five pages for one website: this one, the menus tried, one deeper and its menu. The
+    // chains whose menu we looked up ourselves need none.
+    const isEnough = isGroups || (!near && links.length > 2) || chainMenu(url) !== undefined;
+    return isEnough ? {} : lookDeeper(html, url, front, whose, near);
+  }
+
+  /** Looks for a menu on one more page of the site: the one we have just seen, or else the likeliest. */
+  async function lookDeeper(
+    frontHtml: string,
+    from: string,
+    front: Page,
+    whose: Whose[],
+    near?: { page: Page; url: string },
+  ): Promise<Found> {
+    if (near && siteOf(near.url) !== siteOf(from)) return {};
+    if (!near) {
+      const deeper = deeperLink(front, from, whose);
+      const opened = deeper && (await openPage(deeper.address));
+      if (deeper && opened === undefined) return { isMenuUnsure: true };
+      if (!opened || siteOf(opened.url) !== siteOf(from) || isFrontPage(opened.url)) return {};
+      const { url, answer } = opened;
+      if (!/html/i.test(String(answer.headers["content-type"] ?? "text/html"))) return {};
+      if (deeper.isBranch && !isAbout(answer.body, frontHtml, whose)) return {};
+      near = { page: readPage(answer.body, url), url };
+      if (deeper.canBeMenu && showsMenu(near.page)) return { menu: url };
+    }
+    const link = deeperMenu(near.page, near.url, front, whose);
+    if (!link) return {};
+    const isMenu = await opensMenu(link, from, front);
+    return isMenu ? { menu: link.address } : isMenu === undefined ? { isMenuUnsure: true } : {};
   }
 
   /** The page at an address, `false` when it isn't there, or `undefined` when we couldn't tell this time. */
@@ -187,23 +246,49 @@ export function looker(web: Web) {
       return opened === "gone" || opened === "unsafe" ? false : undefined;
     const { status } = opened.answer;
     if (status === 200) return opened;
-    return status >= 500 || refusals.has(status) ? undefined : false;
+    return status >= 500 || isRefusal(status) ? undefined : false;
   }
 
-  /** `undefined` when we couldn't tell this time. */
-  async function opensMenu(link: MenuLink, from: string, front: Page) {
-    const opened = await openPage(link.address);
-    if (!opened) return opened;
-    const { url, answer } = opened;
-    const type = String(answer.headers["content-type"] ?? "text/html");
-    if (!/^\s*(text\/html|application\/(xhtml|pdf)|image\/)/i.test(type)) return false;
+  /** `undefined` when we couldn't tell this time. `noMenu` gets the page of a guess that was wrong. */
+  async function opensMenu(
+    link: MenuLink,
+    from: string,
+    front: Page,
+    noMenu?: (page: Page, url: string) => void,
+  ) {
+    let seen = menus.get(link.address);
+    if (!seen || (link.isGuess && seen.isPage && seen.guess === undefined)) {
+      const opened = await openPage(link.address);
+      // Gone is an answer to keep too, but not trouble that may be over at the next branch.
+      if (opened === undefined) return undefined;
+      seen = opened ? see(link, opened, front, noMenu) : { url: "", isPage: false };
+      menus.set(link.address, seen);
+    }
     // Sites often send an old link to their front page.
-    if (url === from || (isFrontPage(url) && !isFrontPage(link.address))) return false;
-    if (!/html/i.test(type)) return true;
+    return seen.url !== from && seen.isPage && (!link.isGuess || seen.guess === true);
+  }
+
+  function see(
+    link: MenuLink,
+    { url, answer }: { url: string; answer: Answer },
+    front: Page,
+    noMenu?: (page: Page, url: string) => void,
+  ): Seen {
+    const type = String(answer.headers["content-type"] ?? "text/html");
+    if (!/^\s*(text\/html|application\/(xhtml|pdf)|image\/)/i.test(type))
+      return { url, isPage: false };
+    if (isFrontPage(url) && !isFrontPage(link.address)) return { url, isPage: false };
+    if (!/html/i.test(type)) return { url, isPage: true, guess: true };
+    // Reading pages is most of the work, and a long one needs it only for a guess.
+    const isShort = answer.body.length < shortPage;
+    if (!isShort && !link.isGuess) return { url, isPage: true };
     const page = readPage(answer.body, url);
-    // "Error", and nothing else. A long page may only have been cut before its words.
-    if (page.isBare && !page.hasCode && answer.body.length < 10_000) return false;
-    return !link.isGuess || looksLikeMenu(page, link, front);
+    // "Error", and nothing else.
+    if (page.isBare && !page.hasCode && isShort) return { url, isPage: false };
+    if (!link.isGuess) return { url, isPage: true };
+    const guess = looksLikeMenu(page, link, front);
+    if (!guess) noMenu?.(page, url);
+    return { url, isPage: true, guess };
   }
 
   async function tryMenu(address: string, front: Page, from: string) {
@@ -214,19 +299,37 @@ export function looker(web: Web) {
     return isHere && isTriedMenu(page, opened.url, front) && opened.url;
   }
 
-  async function lookAt(url: string): Promise<Look> {
+  /** Remembers whether a site turns us down. Only its own answers count, not those of a site it leads to. */
+  function noteAnswer(url: string, from: string, found: Look["found"]) {
+    const site = siteOf(url);
+    const before = refused.get(site) ?? 0;
+    if (before === "works") return;
+    if (found === "works") refused.set(site, "works");
+    else refused.set(site, found === "refused" && siteOf(from) === site ? before + 1 : 0);
+  }
+
+  /** `whose` are the places that have this website. Without them, no branch's page is trusted. */
+  async function lookAt(url: string, whose: Whose[] = []): Promise<Look> {
+    const refusals = refused.get(siteOf(url)) ?? 0;
+    if (refusals !== "works" && refusals >= enoughRefusals) {
+      return { url, found: "refused", why: "like the rest of its site" };
+    }
     try {
       const opened = await open(url);
+      // Its robots.txt can say no to some pages only, and we have asked for none of them.
       if (!opened) return { url, found: "refused" };
       const { status, headers, body } = opened.answer;
-      if (refusals.has(status) || headers["cf-mitigated"]) return { url, found: "refused" };
+      const isRefused = isRefusal(status) || Boolean(headers["cf-mitigated"]);
+      noteAnswer(url, opened.url, isRefused ? "refused" : status === 200 ? "works" : "failed");
+      if (isRefused) return { url, found: "refused" };
       if (status !== 200) return { url, found: "failed", why: String(status) };
       const isOwn = isSameName(url, opened.url);
       const isMine = isOwn || isItsPageOn(url, opened.url);
-      const menu = isMine ? await menuOf(body, opened.url, !isOwn) : {};
+      const menu = isMine ? await menuOf(body, opened.url, !isOwn, whose) : {};
       const to = samePage(url, opened.url) ? opened.url : undefined;
       return { url, found: "works", ...(to && to !== url && { to }), ...menu };
     } catch (error) {
+      noteAnswer(url, url, "failed");
       // A page that breaks our own code must not end the look at all the others.
       if (!(error instanceof NoPage)) return { url, found: "unsure", why: `our mistake: ${error}` };
       const { trouble, message } = error;

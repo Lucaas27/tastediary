@@ -141,6 +141,9 @@ export function WhichPlace({
   // On iPhone the screen is a card that already starts below the status bar.
   const top = Platform.OS === "ios" ? 20 : insets.top + 12;
   const hasPhotos = past !== undefined || draft.photos.photos.length > 0;
+  // Photos show what someone had, and may be from somewhere else. A dish that is on the visit already is
+  // what they had too.
+  const isEmpty = !hasPhotos && !draft.photos.adding && draft.dishes.names.length === 0;
   return (
     <View style={{ flex: 1, backgroundColor: colours.background }}>
       <ScrollView
@@ -166,6 +169,14 @@ export function WhichPlace({
           onChoice={onChoice}
           said={town}
           onArea={onArea}
+          onAgain={
+            isEmpty
+              ? ({ place, dish }) => {
+                  if (dish) draft.dishes.startAgain(dish);
+                  onChoice({ step: "saved", id: place.id });
+                }
+              : undefined
+          }
           savedNote="This is already on your list, so the visit will be added to it."
         />
       </ScrollView>

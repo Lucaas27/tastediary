@@ -14,7 +14,6 @@ export type OverturePlace = {
   latitude: number;
   confidence: number;
   websites: (string | null)[] | null;
-  phones: (string | null)[] | null;
   socials: (string | null)[] | null;
 };
 

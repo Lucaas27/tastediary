@@ -359,7 +359,7 @@ describe("places that aren't on your lists", () => {
 describe("what a chosen place's own links open", () => {
   const spot = { longitude: -3.19, latitude: 55.95 };
   const everything = ["example.com", "/menu.pdf", "1610000000", "@example"];
-  const all = ["Menu", "Website", "Call", "Instagram"];
+  const all = ["Menu", "Website", "Instagram"];
   const row = (name: string, links?: unknown) =>
     [
       `made-up-${name}`,

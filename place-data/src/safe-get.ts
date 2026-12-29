@@ -10,10 +10,10 @@ import { webAddress } from "./links.ts";
 // Opens a page that a stranger chose. It only ever reads, from public addresses, a limited amount and for
 // a limited time. Nothing it reads is run or trusted.
 
-/** Generic on purpose: it says that this is a program, and nothing about whose. */
-const userAgent = "Mozilla/5.0 (compatible; LinkCheck/1.0)";
+/** Says whose program this is, and where to read what it does: server/src/bot-page.ts. */
+const userAgent = "Mozilla/5.0 (compatible; TasteDiaryBot/1.0; +https://tastediary.app/bot)";
 /** The name that a site's robots.txt can use for it. */
-export const robotName = "linkcheck";
+export const robotName = "tastediarybot";
 
 const seconds = 1000;
 const silence = 10 * seconds;
@@ -63,8 +63,15 @@ const resolver = new Resolver({ timeout: 4 * seconds, tries: 3 });
 
 export type Lookup = (host: string) => Promise<string[]>;
 
-/** One set of trusted certificates for all: reading them again for each site took most of the time. */
-const secureAgent = new SecureAgent({ keepAlive: false, secureContext: createSecureContext() });
+/**
+ * One set of trusted certificates for all: reading them again for each site took most of the time. It
+ * remembers enough sites to greet each one fully only once, although hundreds are open.
+ */
+const secureAgent = new SecureAgent({
+  keepAlive: false,
+  secureContext: createSecureContext(),
+  maxCachedSessions: 1000,
+});
 
 /** Asks for IPv4 only: GitHub's machines have nothing else. */
 export const lookUp: Lookup = (host) => resolver.resolve4(host);
