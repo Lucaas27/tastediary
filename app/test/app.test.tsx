@@ -349,7 +349,7 @@ it("adds places you want to try, newest first, and shows one on its own page", a
   ).toEqual(["Test Bakery", "Older Test Pub"]);
   await fireEvent.press(screen.getByText("Test Bakery"));
   expect(await screen.findByText("On your want to try list")).toBeOnTheScreen();
-  expect(screen.getByRole("button", { name: "Find on map" })).toBeOnTheScreen();
+  expect(screen.getByRole("link", { name: /^Maps/ })).toBeOnTheScreen();
 });
 
 it("turns a want to try page into a visited one when you log a visit from it", async () => {

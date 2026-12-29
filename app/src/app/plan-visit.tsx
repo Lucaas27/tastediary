@@ -16,7 +16,13 @@ import { useConfirm } from "../ui/confirm";
 import { DaySheet } from "../ui/day-sheet";
 import { FormTile } from "../ui/form-tile";
 import { PeopleSheet } from "../ui/people-sheet";
-import { isTyped, type PlaceChoice, PlacePicker, useChosenPlace } from "../ui/place-picker";
+import {
+  choiceFromMap,
+  isTyped,
+  type PlaceChoice,
+  PlacePicker,
+  useChosenPlace,
+} from "../ui/place-picker";
 import { useNow } from "../ui/surprise-lines";
 import { Text } from "../ui/text";
 import { TimeSheet } from "../ui/time-sheet";
@@ -27,6 +33,8 @@ type Written = { choice: PlaceChoice; on?: string; at: string; people: string[] 
 type Start = {
   /** Starts at a place on this phone. */
   placeId?: string;
+  /** Starts at a real place that isn't in the diary, such as one tapped on the map. */
+  overtureId?: string;
   /** Starts with a day from the calendar. */
   on?: string;
   /** Changes this one. */
@@ -35,7 +43,7 @@ type Start = {
   another?: "yes";
 };
 
-function firstWritten({ placeId, on, id, another }: Start): Written {
+function firstWritten({ placeId, overtureId, on, id, another }: Start): Written {
   const plan = findPlan(id);
   if (plan) {
     return {
@@ -46,7 +54,11 @@ function firstWritten({ placeId, on, id, another }: Start): Written {
     };
   }
   return {
-    choice: placeId ? { step: "saved", id: placeId } : { step: "search", text: "" },
+    choice: placeId
+      ? { step: "saved", id: placeId }
+      : overtureId
+        ? choiceFromMap(overtureId)
+        : { step: "search", text: "" },
     on: on && on >= ukToday() && on <= lastPlanDay() ? on : undefined,
     at: "19:30",
     people: [],

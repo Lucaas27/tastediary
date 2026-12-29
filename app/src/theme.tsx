@@ -23,6 +23,8 @@ const dark = {
   pinSaucer: "#4A5573",
   highlight: "#F0B45F",
   onHighlight: "#2A1A05",
+  /** Amber for an icon on a card. In light, `highlight` would be too pale there. */
+  highlightIcon: "#F0B45F",
   danger: "#FF8A80",
 };
 
@@ -40,6 +42,7 @@ const light: Colours = {
   pinSaucer: "#C9D0E2",
   highlight: "#F0B45F",
   onHighlight: "#2A1A05",
+  highlightIcon: "#9A5B00",
   danger: "#B3261E",
 };
 

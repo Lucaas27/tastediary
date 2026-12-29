@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type OpenedIdea, readIdea } from "../idea-opened";
 import { onPicture, useTheme } from "../theme";
 import { KindPicture } from "../ui/kind-picture";
-import { actionsHeight, PlaceActions } from "../ui/place-actions";
+import { PlaceActions, useActionsRoom } from "../ui/place-actions";
 import { PlaceLinks } from "../ui/place-links";
 import {
   PictureButton,
@@ -32,6 +32,7 @@ function IdeaPage({ idea: { place, score, shared }, reason }: OpenedIdea) {
   const insets = useSafeAreaInsets();
   const height = insets.top + 310;
   const { isPast, onScroll } = usePastPicture(height);
+  const actions = useActionsRoom();
   const [entry] = shared;
   return (
     <View style={{ flex: 1, backgroundColor: colours.background }}>
@@ -39,7 +40,7 @@ function IdeaPage({ idea: { place, score, shared }, reason }: OpenedIdea) {
       <ScrollView
         contentInsetAdjustmentBehavior="never"
         onScroll={onScroll}
-        contentContainerStyle={{ paddingBottom: insets.bottom + actionsHeight }}
+        contentContainerStyle={{ paddingBottom: actions.room }}
       >
         <RimWithSeat
           height={height}
@@ -51,12 +52,13 @@ function IdeaPage({ idea: { place, score, shared }, reason }: OpenedIdea) {
         </RimWithSeat>
         <View style={{ alignItems: "center", gap: 14, paddingHorizontal: 20, paddingTop: 8 }}>
           <Text style={{ textAlign: "center", lineHeight: 23 }}>{reason}</Text>
-          <PlaceLinks place={place} />
+          <PlaceLinks place={place} hasMaps />
           <WantToTry place={place} />
         </View>
       </ScrollView>
       <PlaceActions
         place={place}
+        onLayout={actions.onLayout}
         // One without an ID of its own is known only by what someone put in the list.
         start={
           !place.overtureId && entry

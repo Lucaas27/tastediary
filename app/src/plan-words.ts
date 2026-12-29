@@ -6,6 +6,7 @@ import { daysBetween, timeName, ukToday } from "./uk-time";
 // What planned visits say, on screens, in alerts and in the message with the link.
 
 export const planTitle = "Plan a visit";
+export const seePlan = "See your plan";
 
 // No year, because a plan is never more than one ahead.
 const dateOf = (day: string, more: Intl.DateTimeFormatOptions = { month: "long" }) =>
@@ -32,7 +33,7 @@ const company = (people: string[]) =>
 export const planLine = ({ place, people, on, at }: Plan, now?: number) =>
   [place.name, company(people), `${onDay(on, now)}, ${timeName(at)}`].filter(Boolean).join(" ");
 
-/** On the place's own page: "Planned for 7 January, 7.30pm". */
+/** Read out with "See your plan": "Planned for 7 January, 7.30pm". */
 export const plannedFor = ({ on, at }: Plan, now?: number) =>
   `Planned ${onDay(on, now).replace(/^on /, "for ")}, ${timeName(at)}`;
 

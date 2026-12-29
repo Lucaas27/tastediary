@@ -3,6 +3,7 @@ import { Bookmark, MapPin, X } from "lucide-react-native";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { openInMaps } from "../link";
 import { setPlanAlerts } from "../plan-alerts";
 import {
   addSeenPlan,
@@ -24,7 +25,6 @@ import { Button } from "../ui/button";
 import { useConfirm } from "../ui/confirm";
 import { KindPicture } from "../ui/kind-picture";
 import { MessagePage } from "../ui/message-page";
-import { openInMaps } from "../ui/place-actions";
 import {
   PictureButton,
   PictureTitle,

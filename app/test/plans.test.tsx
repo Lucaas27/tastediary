@@ -248,7 +248,7 @@ describe("planning one", () => {
     expect(readPlans()).toMatchObject([{ on: inDays(1), at: "19:30", people: ["Ana"] }]);
     expect(share).not.toHaveBeenCalled();
     // The page says so now, and still has the place as one to try.
-    expect(await button("Planned tomorrow, 7.30pm")).toBeOnTheScreen();
+    expect(await button("See your plan. Planned tomorrow, 7.30pm")).toBeOnTheScreen();
     expect(db.getAllSync("SELECT place_id FROM wants")).toHaveLength(1);
     await waitFor(() =>
       expect(planAlerts()).toMatchObject([

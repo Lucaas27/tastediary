@@ -20,6 +20,7 @@ import {
   makeGuess,
   useInvited,
 } from "../invitations";
+import { openInMaps } from "../link";
 import { countOf, useEntries } from "../places";
 import { saveSetting } from "../settings";
 import { isScored, setAlerts } from "../surprise-alerts";
@@ -30,7 +31,6 @@ import { daysBetween, ukToday } from "../uk-time";
 import { Button } from "../ui/button";
 import { Cloche } from "../ui/cloche";
 import { MessagePage } from "../ui/message-page";
-import { openInMaps } from "../ui/place-actions";
 import {
   PictureButton,
   PictureTitle,

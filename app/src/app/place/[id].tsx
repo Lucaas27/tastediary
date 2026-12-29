@@ -18,10 +18,9 @@ import { KindTitle } from "../../ui/kind-title";
 import { DishesHad } from "../../ui/dishes-had";
 import { OwnPhotos } from "../../ui/own-photos";
 import { Photo } from "../../ui/photo";
-import { actionsHeight, PlaceActions } from "../../ui/place-actions";
+import { PlaceActions, useActionsRoom } from "../../ui/place-actions";
 import { usePlaceMenu } from "../../ui/place-menu";
 import { PlaceLinks } from "../../ui/place-links";
-import { PlanVisit } from "../../ui/plan-lines";
 import {
   PictureButton,
   RimWithSeat,
@@ -79,6 +78,7 @@ function PlaceDetails({ place }: { place: Place }) {
   const { visits } = place;
   const height = insets.top + 310;
   const { isPast, onScroll } = usePastPicture(height);
+  const actions = useActionsRoom();
   const hasPhotos = photosOf(place).length > 0;
   const { isHidden, problem, button } = usePlaceMenu(place);
   return (
@@ -87,7 +87,7 @@ function PlaceDetails({ place }: { place: Place }) {
       <ScrollView
         contentInsetAdjustmentBehavior="never"
         onScroll={onScroll}
-        contentContainerStyle={{ paddingBottom: insets.bottom + actionsHeight }}
+        contentContainerStyle={{ paddingBottom: actions.room }}
       >
         <RimWithSeat
           height={height}
@@ -138,9 +138,8 @@ function PlaceDetails({ place }: { place: Place }) {
           </Text>
         ) : null}
         <View style={styles.body}>
-          <PlaceLinks place={place} />
+          <PlaceLinks place={place} hasMaps />
           <DishesHad place={place} />
-          <PlanVisit place={place} />
           <PlanSurprise placeId={place.id} />
           <View>
             <Text accessibilityRole="header" weight={600} size={20} style={{ marginBottom: 16 }}>
@@ -150,7 +149,7 @@ function PlaceDetails({ place }: { place: Place }) {
           </View>
         </View>
       </ScrollView>
-      <PlaceActions place={place} start={{ placeId: place.id }} />
+      <PlaceActions place={place} start={{ placeId: place.id }} onLayout={actions.onLayout} />
       <View style={{ position: "absolute", right: 16, top: insets.top + 4 }}>{button}</View>
     </>
   );

@@ -183,7 +183,7 @@ function Picker({ start, onArea, onPlace, onClose }: Props) {
                   <WantMark size={40} />
                 )}
               </View>
-              <PlaceLinks place={chosen} isShort />
+              <PlaceLinks place={chosen} />
             </ScrollView>
             <Button label="Choose this place" onPress={() => pick(chosen)} />
           </>

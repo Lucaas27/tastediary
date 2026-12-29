@@ -1,14 +1,14 @@
 import { useRouter } from "expo-router";
-import { Bookmark, MapPin, Plus } from "lucide-react-native";
-import { View } from "react-native";
+import { Bookmark, Plus } from "lucide-react-native";
+import { StyleSheet, View } from "react-native";
 import { countOf, type Kind, kindWords } from "../places";
 import { useTheme } from "../theme";
 import type { UkPlace } from "../uk-places";
 import { Button } from "./button";
 import type { Around } from "./others-around";
-import { openInMaps } from "./place-actions";
 import { PlaceLinks } from "./place-links";
 import type { Pinned } from "./places-map";
+import { PlanVisit } from "./plan-lines";
 import { Text } from "./text";
 
 /** What's under the map: the place whose pin is chosen, or why there isn't one. */
@@ -127,9 +127,8 @@ function ChosenPlace({ place }: { place: Pinned | UkPlace }) {
           {[place.kind, place.address].filter(Boolean).join(", ")}
         </Text>
       </View>
-      {/* Before the other buttons, or a small iPhone would hide them below its edge. */}
-      <PlaceLinks place={place} isShort />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 }}>
+      {/* Before the links, or a small iPhone would hide them below its edge. */}
+      <View style={styles.actions}>
         {"id" in place ? (
           <Button
             label={
@@ -138,17 +137,18 @@ function ChosenPlace({ place }: { place: Pinned | UkPlace }) {
                 : "See this place"
             }
             tone="card"
-            height={46}
-            style={{ borderRadius: 14, paddingHorizontal: 22 }}
+            height={50}
+            style={styles.action}
             onPress={() => router.push({ pathname: "/place/[id]", params: { id: place.id } })}
           />
         ) : (
           <>
             <Button
-              label="Log a visit here"
+              label="Log"
+              accessibilityLabel="Log a visit here"
               icon={Plus}
-              height={46}
-              style={{ borderRadius: 14 }}
+              height={50}
+              style={styles.action}
               onPress={() =>
                 router.push({ pathname: "/log", params: { overtureId: place.overtureId } })
               }
@@ -156,24 +156,31 @@ function ChosenPlace({ place }: { place: Pinned | UkPlace }) {
             <Button
               label="Want to try"
               icon={Bookmark}
-              tone="highlight"
-              height={46}
-              style={{ borderRadius: 14 }}
+              iconColour={colours.highlightIcon}
+              tone="card"
+              height={50}
+              style={styles.action}
               onPress={() =>
                 router.push({ pathname: "/want", params: { overtureId: place.overtureId } })
               }
             />
           </>
         )}
-        <Button
-          label="Open in Maps"
-          icon={MapPin}
-          tone="card"
-          height={46}
-          style={{ borderRadius: 14 }}
-          onPress={() => void openInMaps(place)}
+        <PlanVisit
+          place={place}
+          start={"id" in place ? { placeId: place.id } : { overtureId: place.overtureId }}
+          isShort={!("id" in place)}
+          height={50}
+          style={styles.action}
         />
       </View>
+      <PlaceLinks place={place} hasMaps />
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  // Edge to edge, and in more rows when the text is large.
+  actions: { alignSelf: "stretch", flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  action: { flexGrow: 1, borderRadius: 14, paddingHorizontal: 11 },
+});
