@@ -22,7 +22,7 @@ import { suspensions } from "./suspension";
 
 /** Someone is in the middle of something here, so the next one waits until they are done. */
 const busyScreens =
-  /^\/(?:update|rules|name|sign-in|welcome|contact|log|past-meals|want|order|my-taste|plan-surprise|reminder)$/;
+  /^\/(?:update|rules|name|sign-in|welcome|contact|log|past-meals|want|order|my-taste|plan-surprise|plan-visit|reminder)$/;
 
 /** How long the last two wait for the server, which may have something that goes before them. */
 const patience = 2000;

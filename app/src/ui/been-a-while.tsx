@@ -2,7 +2,17 @@ import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useMemo } from "react";
 import { View } from "react-native";
 import { forgotten, noteSuggested, weekOf } from "../been-a-while";
-import { addressToTellApart, countOf, dateName, photosOf, today, usePlaces } from "../places";
+import {
+  addressToTellApart,
+  countOf,
+  dateName,
+  photosOf,
+  samePlace,
+  today,
+  usePlaces,
+} from "../places";
+import { stageOf, useOpenPlans } from "../plans";
+import { placeOf } from "../surprises";
 import { CardRow } from "./card-row";
 import { ScoreCup } from "./score-cup";
 import { Text } from "./text";
@@ -11,10 +21,18 @@ import { Text } from "./text";
 export function BeenAWhile() {
   const router = useRouter();
   const places = usePlaces();
+  const plans = useOpenPlans();
   // Taste stays open under the menu. Only a place that someone could see counts as shown.
   const isFocused = useIsFocused();
   const day = today();
-  const place = useMemo(() => forgotten(places, day), [places, day]);
+  const place = useMemo(() => {
+    // They are going back already, or the diary is asking how it was.
+    const planned = plans.filter((plan) => stageOf(plan) !== "past");
+    const others = places.filter(
+      (one) => !planned.some((plan) => samePlace(placeOf(plan.place), one)),
+    );
+    return forgotten(others, day);
+  }, [places, plans, day]);
   const week = weekOf(day);
   const id = place?.id;
   const isNoted = place?.suggestedIn === week;

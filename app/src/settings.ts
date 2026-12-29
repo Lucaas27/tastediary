@@ -26,6 +26,8 @@ type Setting =
   | "surprise-draft"
   | "surprises-planned"
   | "surprise-invitations"
+  | "plans"
+  | "plan-alerts"
   | "weekly-reminder"
   | "weekly-reminder-when"
   | "weekly-reminder-since"

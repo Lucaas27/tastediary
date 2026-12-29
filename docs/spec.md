@@ -22,7 +22,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - Your latest visit, the first place by rating or "Where next?" fills the top of the screen, and the two tabs sit either side of its score. It is in the list below as well, with its photo.
 - **Been** opens on **Latest**: every visit by date, newest first and grouped by month, each on its own card with its photo (or the drawing for its kind of place), what you had, who with and the note. Tap the photo to see all of that visit's, and the rest of the card to open the place.
 - **Rating** shows each place once, with your best photo, score and last visit. The highest score comes first, and tapping it again puts the lowest first.
-- **Month** is a calendar with your photos on the days you went out. A day with several visits shows how many. Tap a day to see its visits. The arrows or a swipe change the month, back to any month and up to this one. Places to try have no day, so that tab has no Month.
+- **Month** is a calendar with your photos on the days you went out. A day with several visits shows how many. Tap a day to see its visits. The arrows or a swipe change the month, back to any month and up to a year ahead. A day with a [planned visit](#plan-a-visit) has a dashed amber line, and any day to come can be tapped to plan one. Places to try have no day, so that tab has no Month.
 - **While the diary is empty,** "Choose past meals" is under the picture: see [Past meals](#past-meals). It goes with the first visit.
 - **Search**, at the top right, finds visits and places to try by place, kind, dish, person or note. It ignores capitals and accents, and runs on the phone. Visits with a dish you loved that matches come first. People whose name matches are above them.
 - **A person's page:** tap a name on a visit, in the search or on Taste to see every visit with them. It's worked out from the names on your visits, on the phone. Two people with the same name share a page. From there you can add them to your table: see [Your table](#your-table).
@@ -228,6 +228,21 @@ Hidden until it is switched on. A button at the top of Discover.
 - It leaves out dishes that may have what you never eat. It never says that food is safe, halal or kosher, and always says to ask the staff.
 - "Suggest something else" leaves out the dishes it already showed.
 - "I'm having these" opens the diary with that meal at the top. Tap it to log it, with the place and the dishes filled in. It stays until you log it or dismiss it, and from the next day on it asks how it was.
+
+### Plan a visit
+
+Put a visit in the diary before you go, and invite someone.
+
+- **It starts** at "Plan a visit" on the page of a place to try or one you visited, or at a day to come in the calendar, up to a year ahead. From the calendar you choose the place, with your places to try first.
+- You choose the place, the day, the time and who is going. It works without an account, and books nothing: "Book the table yourself."
+- **"Save and invite Ana"** saves it, then opens the iPhone's share menu with a link. Sending a link needs an account. The link shows the place, the day, the time and your name, never who else is going, and works until a week after the day.
+- **Ana** needs no account. She opens the link in the app, or in a browser without it, and "Add to my diary" gives her the plan too. Hers follows a change, and goes if you cancel before the day.
+- **Until the day,** the diary has a line, "Kiln House with Ana on 7 January, 7.30pm", and the place's page says so too. A tap changes or cancels the plan.
+- **At 11.00 the next morning,** one alert asks "How was Kiln House?" It opens Log a visit with the place, the day and the people filled in. The phone sets it by itself, and it has its own switch in Settings.
+- **For a week** the diary asks the same, with "Add your score" and "We didn’t go", which picks another day or removes the plan. After that only the calendar shows it: "Planned with Ana. How was it?" Nothing else brings it up.
+- A place with a plan isn’t suggested in "It’s been a while" until that week is over.
+- A plan never counts as a visit: not in scores, counts, Taste, your month or the weekly reminder. A visit there, on the day or in the week after, takes the plan's place, however you log it.
+- An iPhone keeps 64 alerts for each app. All kinds share them, and the soonest win.
 
 ### Surprise dinner
 

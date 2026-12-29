@@ -1,7 +1,8 @@
 import * as Notifications from "expo-notifications";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { isAllowed, mayNotify, whenAllowed } from "./notices";
+import { mayNotify, whenAllowed } from "./notices";
+import { addAlerts, onTheClock, setPhoneAlerts } from "./phone-alerts";
 import { readEntries, watchPlaces } from "./places";
 import { isRecapOn, nextRecap, recapOf, recapWords } from "./recap";
 import { isRecord } from "./records";
@@ -10,49 +11,28 @@ import { saveSetting } from "./settings";
 // Sets the notification about a month that is over. No code of ours runs when it arrives, so whether the
 // month deserves one is worked out again after every change to the diary.
 
-/**
- * An iPhone keeps 64 alerts for each app. Surprise dinners take up to 60 and the weekly reminder 3, so there
- * may only ever be one of these.
- */
 const prefix = "monthly recap ";
 const recapIn = (data: unknown) =>
   isRecord(data) && typeof data.recap === "string" ? data.recap : undefined;
 
-async function set() {
+/** There is only ever one of these. */
+addAlerts(prefix, () => {
   const entries = readEntries();
-  const next = isRecapOn() && (await isAllowed()) ? nextRecap(entries) : undefined;
+  const next = isRecapOn() ? nextRecap(entries) : undefined;
   const recap = next && recapOf(entries, next.month);
-  const identifier = `${prefix}${next?.month}`;
-  const were = await Notifications.getAllScheduledNotificationsAsync();
-  for (const one of were) {
-    if (one.identifier.startsWith(prefix) && one.identifier !== identifier) {
-      await Notifications.cancelScheduledNotificationAsync(one.identifier);
-    }
-  }
-  if (!recap) return;
-  await Notifications.scheduleNotificationAsync({
-    // One with the same name takes its place, because its words may have changed.
-    identifier,
-    content: { ...recapWords(recap), data: { recap: next.month } },
-    // What the phone's clock says and not a moment, so that it is still right in another time zone.
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
-      repeats: false,
-      year: next.at.getFullYear(),
-      month: next.at.getMonth() + 1,
-      day: next.at.getDate(),
-      hour: next.at.getHours(),
-      minute: 0,
+  if (!recap) return [];
+  return [
+    {
+      id: `${prefix}${next.month}`,
+      at: next.at.getTime(),
+      content: { ...recapWords(recap), data: { recap: next.month } },
+      // What the phone's clock says and not a moment, so that it is still right in another time zone.
+      trigger: onTheClock(next.at),
     },
-  });
-}
+  ];
+});
 
-let last = Promise.resolve();
-/** One at a time, so that an older run can't put back what a newer one took away. */
-export function setRecap() {
-  last = last.then(set).catch((error: unknown) => console.error(error));
-  return last;
-}
+export const setRecap = () => setPhoneAlerts();
 
 // A visit that is saved, changed or deleted, here or on another phone, or signing out.
 watchPlaces(() => void setRecap());

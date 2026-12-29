@@ -259,6 +259,17 @@ People who share scores can agree to share meals too. The server's part is `serv
 
 `GET /people/:person/top-three` gives the three places someone scored highest, to the people at their table. `maySeeTopThree` in `server/src/top-three.ts` is the one rule, and the answer is the same empty one whatever the reason. `people.top_three` is null for someone who never chose, which counts as on. `GET /me` says so in `topThree`, and in `topThreeChosen` whether the app still has to tell them. The app never saves the answer. See [the decision](adr/2026-12-28-three-best-places-on-a-profile.md).
 
+## Planned visits
+
+[A plan is not a visit](adr/2026-12-28-a-plan-is-not-a-visit.md), so nothing that counts visits reads one.
+
+1. `app/src/plans.ts` keeps them in the setting `plans`, with those that the account doesn't have yet and the IDs of those that went. `isDone` says when a visit has answered one.
+2. With an account, `movePlans` runs at the end of each round of `sync.ts`: it sends what changed, then takes the account's list as it is. An older server answers 404, and everything waits on the phone.
+3. `server/src/plans.ts` keeps each as `body` under the person and the plan's ID. `POST /plans/ID/links` makes a code, given once, and `plan_links` holds only its hash. `/plans/look` names each thing that a link shows, and leaves out the other people.
+4. A link is `/plan#CODE`. The app opens it (`app/src/app/plan.tsx`), or else the page in `server/src/plan-page.ts`, the same for everyone.
+5. A copy that someone added keeps the plan's own ID, so opening the link twice never makes two. Its code is in the keychain, and `refreshSeenPlans` asks again each time the app is opened. Picking another day makes it a plan of their own.
+6. Links stop 7 days after the start, and `forgetPlanLinks` deletes them. Those of someone suspended or banned stop at once.
+
 ## Your best of a dish
 
 Where a place comes for a dish is a field on one of its visits, `bests`, so it travels with the diary. `app/src/best-dishes.ts` has the rules, `app/src/dish-groups.ts` says which dishes are the same one, and `app/src/after-saving.ts` puts the question on the card. `GET /best-dishes` gives someone whom they chose for each dish, who chose them, and the order of those where both did. `PUT /best-dishes` changes whom they chose. `server/src/best-dishes.ts` is the one place that gives anybody else an order. `best_with` rows go with the table two people share. See [the decision](adr/2026-12-28-your-best-dish-is-kept-on-its-visits.md).
@@ -298,12 +309,14 @@ Settings has a switch for each kind (`app/src/notices.ts`). All are on until som
 
 Alerts about surprise dinners don't go through the server or Apple. The phone sets them for itself (`app/src/surprise-alerts.ts`), and corrects them each time the app is opened.
 
+Nor does the one about a planned visit (`app/src/plan-alerts.ts`), at 11.00 the morning after.
+
 The weekly reminder is the phone's own too. `app/src/reminder.ts` works out when it comes, and `app/src/reminder-alerts.ts` sets it.
 
 - No code of ours runs when one arrives, so only the next three are ever set. They are worked out again after every change to the diary, a change in Settings, a yes to the iPhone's question and each time the app opens.
 - Which three they are follows from when a visit was last saved (`created_at`, which the account keeps too) and from `weekly-reminder-since`: when the iPhone first allowed them, or when someone last changed the time or turned it on. Neither moves when the app is only opened, so three in a row really are the last.
 - Each is a day and time on the phone's clock, not a moment, so it still fits in another time zone and after the clocks change.
-- An iPhone keeps 64 waiting alerts for each app, and drops the rest without a word. Surprise dinners take up to 60, this 3 and the month 1, so none is left: a new kind needs a place from one of them. Each has its own prefix and cancels only its own.
+- An iPhone keeps 64 waiting alerts for each app, and drops the rest without a word. `app/src/phone-alerts.ts` shares them out: every kind registers a prefix and a function that gives all it wants, and the soonest 64 are set, together and one run at a time. Never call `scheduleNotificationAsync` anywhere else. If a kind can't be worked out, what is set of it stays.
 
 "Your December is ready" works the same way. `app/src/recap.ts` works out what a month says and which one is next, and `app/src/recap-alerts.ts` sets the one alert.
 
@@ -432,7 +445,8 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Places whose score someone hides | 1,000 |
 | Comments on a visit in a list | 200, of which the last 50 are for people in the list, and 20 from anyone else |
 | Surprise dinners | 20 to come for each person, and 100 with those of the last week. Up to 60 days ahead |
-| Opening a surprise dinner, or guessing | 30 a minute from one internet address, together with looking at an invitation |
+| Planned visits | 500 for each account, and 50 links to each. The app allows a day up to 365 days ahead, and the server 370 |
+| Opening a surprise dinner, or guessing | 30 a minute from one internet address, together with looking at an invitation or a planned visit |
 | Reading public lists, the people in them and the scores of places | 120 a minute for each person, without the photos |
 | Asking for the links of places in lists and shared visits | 120 a minute for each person. One looks for at most 500 places, and all for one list at most 2,000 |
 | Lists of one person in a search around a town | 3, those that come first |
@@ -443,6 +457,6 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Messages from Contact us | 3 a minute from one internet address, and 20 in all. What the first turns down doesn't count for the second. |
 | Codes for signing in | 10 a minute from one internet address |
 | Files of UK places | 300 a minute from one internet address. A move of the map asks for up to nine |
-| `/health`, `/join`, `/surprise`, `/together`, `/privacy`, `/help`, `/bot`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
+| `/health`, `/join`, `/surprise`, `/plan`, `/together`, `/privacy`, `/help`, `/bot`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
 
 A whole IPv6 network, a /64, counts as one internet address. The server reads the address to count and never logs or saves it. Cloudflare counts in each of its locations separately, and only roughly. We tried it on the test server: a steady stream over one connection was held back, but hundreds of requests over new connections all got through. So these slow a careless script down, and don't stop a determined one.

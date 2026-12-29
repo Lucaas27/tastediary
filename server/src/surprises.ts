@@ -25,7 +25,7 @@ const longestOfPlace = { name: 200, address: 300, kind: 50, overtureId: 100 };
 
 type Position = { longitude: number; latitude: number };
 /** As visits have it. */
-type Place = {
+export type Place = {
 	name: string;
 	address?: string;
 	kind?: string;
@@ -76,7 +76,7 @@ const whenOn: MiddlewareHandler<SignedIn> = async (c, next) =>
 export const surprises = new Hono<SignedIn>();
 surprises.use("/surprises/*", whenOn, noStore);
 
-const upTo = (maxSize: number) =>
+export const upTo = (maxSize: number) =>
 	bodyLimit({ maxSize, onError: (c) => c.json({ error: "too_large" }, 413) });
 const smallBody = upTo(8 * 1024);
 const tinyBody = upTo(1024);
@@ -297,17 +297,19 @@ type Sent = {
 	latitude?: unknown;
 	code?: unknown;
 	inApp?: unknown;
+	people?: unknown;
+	from?: unknown;
 	text?: unknown;
 };
 
-async function bodyOf(c: Context<SignedIn>): Promise<Sent> {
+export async function bodyOf(c: Context<SignedIn>): Promise<Sent> {
 	return fieldsOf(await c.req.json().catch(() => undefined));
 }
 const fieldsOf = (value: unknown): Sent =>
 	typeof value === "object" && value !== null ? { ...value } : {};
 
 /** The words without needless spaces. Undefined when they are too long, or not words at all. */
-function wordsFrom(value: unknown, most: number) {
+export function wordsFrom(value: unknown, most: number) {
 	const tidy = typeof value === "string" ? value.replaceAll(/\s+/g, " ").trim() : undefined;
 	return tidy !== undefined && tidy.length <= most ? tidy : undefined;
 }
@@ -345,7 +347,7 @@ function surpriseFrom(sent: Sent, now: number): Checked {
 		: { problem: "invalid_time" };
 }
 
-function placeFrom(sent: unknown): Place | undefined {
+export function placeFrom(sent: unknown): Place | undefined {
 	const fields = fieldsOf(sent);
 	const name = wordsFrom(fields.name, longestOfPlace.name);
 	if (!name) {

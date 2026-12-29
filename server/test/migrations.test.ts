@@ -54,6 +54,7 @@ it("takes a database with people in it from 0012 to the end, and suits the code 
 		"0044",
 		"0045",
 		"0046",
+		"0046",
 	]);
 	await applyD1Migrations(DB, all.slice(0, last + 1));
 

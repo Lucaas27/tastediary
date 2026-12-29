@@ -7,13 +7,11 @@ import { Alert } from "react-native";
 import { readAccount, signIn } from "../src/account";
 import { db } from "../src/db";
 import { forgetDraft, saveDraft } from "../src/draft";
-import type { Invited } from "../src/invitations";
 import { deleteVisit, reloadPlaces, saveVisit } from "../src/places";
 import { forgetReminder, nextReminders, readWhen, whenName } from "../src/reminder";
 import { turnRecap } from "../src/recap-alerts";
 import { changeWhen, setReminders, turnReminder } from "../src/reminder-alerts";
 import { forgetSetting, readSetting, saveSetting } from "../src/settings";
-import { alertsFor } from "../src/surprise-alerts";
 import { signOutAndClear } from "../src/sync";
 
 jest.mock("expo-crypto", () => jest.requireActual("node:crypto"));
@@ -268,22 +266,6 @@ describe("the choices", () => {
   });
 });
 
-it("fits beside as many surprise dinners as there can be, and leaves them alone", async () => {
-  const invited = Array.from({ length: 40 }, (_, index) => ({
-    id: `s${index}`,
-    invitation: { on: "2027-02-01", clues: [], startsAt: "2027-02-01T19:30:00Z" },
-  })) as unknown as Invited[];
-  const dinners = alertsFor({ invited, planned: [] }, []);
-  for (const { id } of dinners) scheduled.set(id, { identifier: id } as never);
-  save();
-  await setReminders();
-  expect(scheduled.size).toBe(dinners.length + 3);
-  // An iPhone drops the rest without a word.
-  expect(scheduled.size).toBeLessThanOrEqual(64);
-  await turnReminder(false);
-  expect([...scheduled.keys()]).toEqual(dinners.map(({ id }) => id));
-});
-
 const open = (initialUrl = "/") => renderRouter("./src/app", { initialUrl });
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const press = async (name: string | RegExp) => fireEvent.press(await button(name));
@@ -468,6 +450,8 @@ describe("in Settings", () => {
     await fireEvent(await theSwitch(), "valueChange", false);
     const theMonth = await screen.findByRole("switch", { name: "Your month" });
     await fireEvent(theMonth, "valueChange", false);
+    const plans = await screen.findByRole("switch", { name: "Planned visits" });
+    await fireEvent(plans, "valueChange", false);
     await waitFor(() => expect(screen.queryByText(/off for TasteDiary/)).toBeNull());
   });
 });

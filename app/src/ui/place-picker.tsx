@@ -77,6 +77,7 @@ export function PlacePicker({
   photosTakenAt,
   said,
   onArea,
+  wantsFirst,
   onAgain,
 }: {
   label: string;
@@ -92,6 +93,8 @@ export function PlacePicker({
   said?: SaidArea & { turn: number };
   /** Hears where the search is looking. */
   onArea?: OnArea;
+  /** Offers places that they want to try before the ones nearby. */
+  wantsFirst?: boolean;
   /** Offers the places they go to often: see `PlaceSearch`. */
   onAgain?: (again: SameAgain) => void;
 }) {
@@ -111,6 +114,7 @@ export function PlacePicker({
         text={text}
         lookFirst={first}
         onArea={onArea}
+        wantsFirst={wantsFirst}
         onAgain={onAgain}
         onText={search}
         onPick={(place, known) =>
