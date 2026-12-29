@@ -12,6 +12,7 @@ import { clearDonePlans, planToLog, removePlan } from "../plans";
 import { readSharing } from "../sharing";
 import { dinnerToLog, setAlerts } from "../surprise-alerts";
 import { whoSees } from "../tagging";
+import { useFreshTable } from "../twin";
 import { joinsFor, mealAt, mealToAdd, namesAt } from "../whole-meal";
 import { choiceFromMap, isTyped, type PlaceChoice, useChosenPlace } from "../ui/place-picker";
 import { noteSaved } from "../ui/ask-to-notify";
@@ -123,6 +124,8 @@ export default function LogVisitScreen() {
   // Only for a visit that has nothing yet, and wasn't started from a place, a list or a meal.
   const mayBeSeveral = !hasWork && !kept && Object.values(startOf(start)).every((from) => !from);
 
+  // For whether you and your taste twin agree, on the card after saving.
+  useFreshTable();
   const mine = [...usePlaces(), ...useWants()];
   const { voice, town, onArea } = useSayVisit({ draft, choice, chosen, onChoice: setChoice });
 

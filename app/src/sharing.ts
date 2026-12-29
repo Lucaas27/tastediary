@@ -14,6 +14,8 @@ import {
 } from "./lists";
 import { eachName, plainName, sameName } from "./names";
 import { serverAddress } from "./server";
+import type { PlaceInfo } from "./places";
+import { isPlace, isRecord, sharedPlace } from "./records";
 import type { Average } from "./where-to-eat";
 
 // The people you agreed to share scores with, and meals if you both said yes to those too. The server holds who they are, and this file is the only
@@ -101,6 +103,7 @@ const readScores = () => recall<Kept>(scoresPath) ?? noScores;
 
 /** Lets go of scores that are too old, or whose owner no longer shares them. */
 function tidyScores(scores = readScores()) {
+  tidyTableScores();
   const ids = new Set(readSharing().people.map(({ id }) => id));
   const next = Object.fromEntries(
     Object.entries(scores)
@@ -147,6 +150,56 @@ export function useAverages(town: Around | undefined): Average[] {
       .filter(({ id }) => ids.has(id))
       .flatMap(({ id, places }) => places.map((place) => ({ ...place, personId: id })));
   }, [scores, people, key]);
+}
+
+const tablePath = "/sharing/table-scores";
+/** What each person at your table gave every place, for `twin.ts`. */
+export type TableScores = {
+  at: number;
+  people: { id: string; places: { overtureId: string; score: number }[] }[];
+};
+const noTable: TableScores = { at: 0, people: [] };
+const readKeptTable = () => recall<TableScores>(tablePath) ?? noTable;
+/** Nothing once it is too old. */
+export function readTableScores() {
+  const kept = readKeptTable();
+  return isFresh(kept) ? kept : noTable;
+}
+export const useTableScores = () => useSyncExternalStore(subscribe, readTableScores);
+
+/** Lets go of them in the same way as those around a town, and also once someone is no longer at your table. */
+function tidyTableScores(table = readKeptTable()) {
+  const ids = new Set(
+    readSharing()
+      .people.filter(sharesMeals)
+      .map(({ id }) => id),
+  );
+  const next = isFresh(table)
+    ? { ...table, people: table.people.filter(({ id }) => ids.has(id)) }
+    : noTable;
+  if (JSON.stringify(next) !== JSON.stringify(readKeptTable())) keep(tablePath, next);
+}
+
+/**
+ * Asks for the averages of everyone at your table at once. It says nothing about whom or which places it is
+ * for, so the server can't know whose taste is compared. Gives the names of the places that each of them
+ * loved, which aren't kept: they show someone's best places, and those are never saved either.
+ */
+export async function refreshTableScores(): Promise<{ id: string; loved: PlaceInfo[] }[]> {
+  await refreshSharing();
+  if (!readSharing().people.some(sharesMeals)) return [];
+  const { people } = (await ask("GET", tablePath)) as {
+    people: (TableScores["people"][number] & { loved: unknown[] })[];
+  };
+  tidyTableScores({ at: Date.now(), people: people.map(({ id, places }) => ({ id, places })) });
+  return people.map(({ id, loved }) => ({ id, loved: loved.flatMap(readLoved) }));
+}
+
+/** Leaves out what this version can't show, such as a new kind of place. */
+function readLoved(one: unknown): PlaceInfo[] {
+  // The checks for a diary expect these two.
+  const place = isRecord(one) && { ...one, id: "shared", createdAt: "shared" };
+  return isPlace(place) ? [sharedPlace(place)] : [];
 }
 
 export const mealsPath = "/meals";
