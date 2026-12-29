@@ -33,6 +33,7 @@ import { draftPhotoName, photoUri } from "../photos";
 import { sameName } from "../names";
 import { invitedWords, inviteToVisit, useInvited } from "../invited";
 import { sharerCalled } from "../people";
+import { dishMeant } from "../phone-match";
 import { sharesMeals, useSharing } from "../sharing";
 import { notAtMeal, seenWords, whoSees } from "../tagging";
 import {
@@ -55,7 +56,7 @@ import { CheckTag, spokenCheck } from "./check-tag";
 import { DaySheet } from "./day-sheet";
 import { AddedDish, DishChip } from "./dish-chip";
 import { DishSheet } from "./dish-sheet";
-import { AskAboutDish, type Asked, useDraftDishes } from "./draft-dishes";
+import { AskAboutDish, type Asked, ownDishes, useDraftDishes } from "./draft-dishes";
 import { KindPicture } from "./kind-picture";
 import { KindPill } from "./kind-pill";
 import { KindSheet } from "./kind-sheet";
@@ -95,6 +96,7 @@ export function useVisitDraft(
   const dishes = useDraftDishes(
     kept?.dishes ?? visit?.dishes ?? [],
     kept?.dishRatings ?? visit?.dishRatings ?? [],
+    kept?.again,
   );
   const paid = visit?.pricePence === undefined ? "" : toPounds(visit.pricePence);
   const [price, setPrice] = useState(kept?.price ?? paid);
@@ -259,6 +261,8 @@ export function useVisitDraft(
       setPeople(form.people);
       setNote(form.note);
       dishes.replace(form.dishes, form.dishRatings);
+      const { again } = dishes;
+      if (again && said.dishes.some(({ name }) => dishMeant(name, [again]))) dishes.keepAgain();
       const { dishes: were } = latest.current;
       const isIn = (names: string[], name: string) => names.some((one) => sameName(one, name));
       const added = said.dishes.filter(({ name }) => isIn(form.dishes, name) && !isIn(were, name));
@@ -297,7 +301,7 @@ export function useVisitDraft(
     hasWork:
       held !== "" ||
       score !== visit?.score ||
-      !isSameList(dishes.names, visit?.dishes ?? []) ||
+      !isSameList(ownDishes(dishes), visit?.dishes ?? []) ||
       dishes.names.some(
         (name) => ratingOf(dishes.ratings, name) !== ratingOf(visit?.dishRatings ?? [], name),
       ) ||
@@ -313,6 +317,7 @@ export function useVisitDraft(
       score,
       dishes: dishes.names,
       dishRatings: dishes.ratings,
+      ...(dishes.again && { again: dishes.again }),
       filled,
       price,
       // It may be picked up again on another day.

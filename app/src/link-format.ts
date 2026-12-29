@@ -5,21 +5,19 @@
 // It must import nothing but types: Node runs it as it is.
 import type { PackedLinks } from "./squares.ts";
 
-/** Whole addresses, starting with https:// or http://, and a whole phone number, such as +441610000000. */
-export type Links = { website?: string; menu?: string; phone?: string; social?: string };
+/** Whole addresses, starting with https:// or http://. */
+export type Links = { website?: string; menu?: string; instagram?: string };
 
-const facebook = "https://www.facebook.com/";
-const instagram = "https://www.instagram.com/";
+const onInstagram = "https://www.instagram.com/";
 
 /** Undefined when there are none. Nearly all of an address that can be guessed is left out. */
-export function packLinks({ website, menu, phone, social }: Links): PackedLinks | undefined {
+export function packLinks({ website, menu, instagram }: Links): PackedLinks | undefined {
   const packed = [
     website ? short(website) : "",
     menu ? shortMenu(menu, website) : "",
-    phone?.startsWith("+44") ? phone.slice(3) : (phone ?? ""),
-    social?.startsWith(instagram) ? `@${social.slice(instagram.length)}` : "",
+    "",
+    instagram?.startsWith(onInstagram) ? `@${instagram.slice(onInstagram.length)}` : "",
   ];
-  if (social?.startsWith(facebook)) packed[3] = social.slice(facebook.length);
   while (packed.at(-1) === "") packed.pop();
   return packed.length > 0 ? (packed as PackedLinks) : undefined;
 }
@@ -27,15 +25,13 @@ export function packLinks({ website, menu, phone, social }: Links): PackedLinks 
 /** Copes with anything, because a newer file may hold something this version doesn't know. */
 export function readLinks(packed: unknown): Links {
   if (!Array.isArray(packed)) return {};
-  const [website, menu, phone, social] = packed.map((one) => (typeof one === "string" ? one : ""));
+  const [website, menu, , social] = packed.map((one) => (typeof one === "string" ? one : ""));
   const links: Links = {};
   if (website) links.website = long(website);
   if (menu?.startsWith("/")) {
     if (links.website) links.menu = `${originOf(links.website)}${menu}`;
   } else if (menu) links.menu = long(menu);
-  if (phone) links.phone = phone.startsWith("+") ? phone : `+44${phone}`;
-  if (social)
-    links.social = social.startsWith("@") ? instagram + social.slice(1) : facebook + social;
+  if (social?.startsWith("@")) links.instagram = onInstagram + social.slice(1);
   return links;
 }
 

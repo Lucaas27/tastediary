@@ -1,4 +1,4 @@
-import { BookOpenText, Globe, Phone } from "lucide-react-native";
+import { BookOpenText, Globe } from "lucide-react-native";
 import { useMemo } from "react";
 import {
   Pressable,
@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { callNumber, openApp, openPage } from "../link";
+import { openApp, openPage } from "../link";
 import { type PlaceLink, placeLinks } from "../place-links";
 import type { PlaceInfo } from "../places";
 import { useHeard } from "../shared-links";
@@ -19,7 +19,7 @@ import { growth, Text } from "./text";
 
 const labelSize = 14;
 const gap = 8;
-/** Room for "Instagram", so that four fit beside each other on the smallest iPhone. */
+/** Room for "Instagram", so that all three fit beside each other on the smallest iPhone. */
 const narrowest = 76;
 /** What the page leaves free on both sides together. */
 const margins = 40;
@@ -31,7 +31,7 @@ function rowsOf(links: PlaceLink[], width: number, fontScale: number) {
   return fits ? [links] : [links.slice(0, 2), links.slice(2)].filter((row) => row.length > 0);
 }
 
-/** Opens a place's menu and website over the app, and its phone and social page outside it. Nothing at all without any. */
+/** Opens a place's menu and website over the app, and its Instagram outside it. Nothing at all without any. */
 export function PlaceLinks({
   place,
   isShort = false,
@@ -91,34 +91,26 @@ export function PlaceLinks({
 const whereTo: Record<PlaceLink["name"], string> = {
   Menu: "opens over the app",
   Website: "opens over the app",
-  Call: "leaves the app for your phone",
   Instagram: "leaves the app for Instagram",
-  Facebook: "leaves the app for Facebook",
 };
 
 /**
  * Pages open in the iPhone's own page over the app, which shows the site's name and tells us nothing about
- * them. The others open where someone can call, or is signed in.
+ * them. Instagram opens where someone is signed in.
  */
-const open = ({ name, to }: PlaceLink) => {
-  if (name === "Call") return callNumber(to);
-  return name === "Menu" || name === "Website" ? openPage(to) : openApp(to, name);
-};
+const open = ({ name, to }: PlaceLink) => (name === "Instagram" ? openApp(to, name) : openPage(to));
 
-const icons = { Menu: BookOpenText, Website: Globe, Call: Phone };
+const icons = { Menu: BookOpenText, Website: Globe };
 /** Drawn like the others. The icon library has none of other companies. */
-const drawn = {
-  Instagram:
-    "M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zM16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37zM17.5 6.5h.01",
-  Facebook: "M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z",
-};
+const instagram =
+  "M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zM16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37zM17.5 6.5h.01";
 
 function Icon({ name, colour }: { name: PlaceLink["name"]; colour: string }) {
-  if (name === "Instagram" || name === "Facebook") {
+  if (name === "Instagram") {
     return (
       <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
         <Path
-          d={drawn[name]}
+          d={instagram}
           stroke={colour}
           strokeWidth={2}
           strokeLinecap="round"

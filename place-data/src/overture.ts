@@ -33,7 +33,6 @@ export async function ukFoodAndDrink(release: string): Promise<OverturePlace[]> 
       bbox.ymin AS latitude,
       confidence,
       websites,
-      phones,
       socials
     FROM read_parquet('s3://overturemaps-us-west-2/release/${release}/theme=places/type=place/*')
     WHERE bbox.xmin BETWEEN ${uk.west} AND ${uk.east}
