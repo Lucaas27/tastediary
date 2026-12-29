@@ -1,5 +1,11 @@
 # What's new in TasteDiary
 
+## 1.52.0 (2026-12-29)
+
+### New
+
+- Plan a visit from the map, for any place
+
 ## 1.51.0 (2026-12-29)
 
 ### New
