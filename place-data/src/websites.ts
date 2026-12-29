@@ -1,7 +1,8 @@
 import type { Bucket } from "./bucket.ts";
 import type { Links } from "../../app/src/link-format.ts";
 import { chainMenu } from "./chain-menus.ts";
-import { webAddress } from "./links.ts";
+import { webAddress, wishFor } from "./links.ts";
+import { ownersWishes } from "./owners-wishes.ts";
 import { samePage } from "./look.ts";
 
 // What we know about websites from one month to the next, and how a new look changes it.
@@ -143,9 +144,10 @@ function after(known: Known, { found, to, menu, isMenuUnsure }: Look, day: strin
 }
 
 /** The links to publish: only a website that somebody looked at and that isn't dead. */
-export function shown({ website, ...others }: Links, memory: Memory): Links {
+export function shown({ website, ...others }: Links, memory: Memory, wishes = ownersWishes): Links {
   const known = website ? memory[website] : undefined;
   if (!website || !known || known.isDead) return others;
-  const menu = known.menu ?? chainMenu(website);
+  const wish = wishFor(website, wishes);
+  const menu = (typeof wish === "object" && wish.menu) || (known.menu ?? chainMenu(website));
   return { ...others, website: known.to ?? website, ...(menu && { menu }) };
 }

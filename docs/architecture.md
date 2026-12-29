@@ -64,7 +64,7 @@ The code is in `app/src/sign-in.ts` and `app/src/account.ts`, and in `server/src
 ## Logging a visit
 
 1. The app finds the map square you're in, or the one you chose on the map, and the eight around it. It downloads any it doesn't have.
-2. The search runs on the phone, so what you type is never sent.
+2. The search runs on the phone, so what you type is never sent. So does "Same again" above it: `app/src/same-again.ts` works out the regular places from the diary and where the search looks, and keeps nothing.
 3. Photos are remade as small copies without location or camera details.
 4. The visit, the place's details and the photos are saved together, or not at all.
 
@@ -216,7 +216,7 @@ Blocking, reporting and the softer words are in `server/src/safety.ts`, `server/
 
 Anything that gives one person a photo of another's, or its name, must also use the rule in `server/src/photo-checks.ts`. When checks are on, others get only photos that Google has cleared, and a photo's author gets `hiddenPhotos` or `photoHidden`, which say why others don't see it. Triggers note each photo that others could see in `photo_checks`, and it is checked after the answer to the phone, or by the job that runs every minute on the live server. The test server has no such job, so there a photo that couldn't be checked waits until someone saves something. Checks are off until `check-photos` switches them on: see [Reports](safety.md) and [the decision](adr/2026-12-26-a-computer-checks-shared-photos.md).
 
-Menu, Website, Call and social links of the places in a list come apart from it, so that the list never waits for them: `GET /lists/ID/place-links`, the same under `/public`, and `/meals/place-links` for all shared visits at once (`server/src/place-links.ts`). They use the same rules for who may read, and come only from our place files: `server/src/links-file.ts` reads them from [the links file](place-data.md#links-for-the-server). The phone asks once it has the list (`app/src/shared-links.ts`), follows `next` until there is none, and keeps the answers in memory. See [the decision](adr/2026-12-28-a-places-buttons-never-say-which-place.md).
+Menu, Website and Instagram links of the places in a list come apart from it, so that the list never waits for them: `GET /lists/ID/place-links`, the same under `/public`, and `/meals/place-links` for all shared visits at once (`server/src/place-links.ts`). They use the same rules for who may read, and come only from our place files: `server/src/links-file.ts` reads them from [the links file](place-data.md#links-for-the-server). The phone asks once it has the list (`app/src/shared-links.ts`), follows `next` until there is none, and keeps the answers in memory. See [the decision](adr/2026-12-28-a-places-buttons-never-say-which-place.md).
 
 ## Sharing scores
 
@@ -306,6 +306,8 @@ The weekly reminder is the phone's own too. `app/src/reminder.ts` works out when
 - Only one is ever set: for this month once it has three visits, or for last month until 11 am on the 1st. It is worked out again at the same moments as the reminder, and its words with it, because they only promise what the page has.
 - The page (`app/src/app/month.tsx`) and the row in Taste work it out again each time, and nothing of it is kept.
 - The picture to share (`app/src/ui/share-month.tsx`) is an ordinary view on the sheet, and `react-native-view-shot` makes a JPEG of it on the phone. Its file goes once the share sheet is done with it, as with "Download my diary". "Save Image" on that sheet needs `NSPhotoLibraryAddUsageDescription` in `app.json`. Without it, iOS closes the app.
+
+"It's been a while" in Taste has no alert. `app/src/been-a-while.ts` picks the place, and keeps two things on it in the phone's database: the week when it was last shown, and whether someone asked to stop. Neither goes to the account, so changing them never calls `noteChange`. See [the decision](adr/2026-12-28-a-suggestion-is-remembered-only-on-the-phone.md).
 
 ## Writing to us
 
@@ -437,6 +439,6 @@ They are far above what anyone does by hand, and stop one person or script from 
 | Messages from Contact us | 3 a minute from one internet address, and 20 in all. What the first turns down doesn't count for the second. |
 | Codes for signing in | 10 a minute from one internet address |
 | Files of UK places | 300 a minute from one internet address. A move of the map asks for up to nine |
-| `/health`, `/join`, `/surprise`, `/together`, `/privacy`, `/help`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
+| `/health`, `/join`, `/surprise`, `/together`, `/privacy`, `/help`, `/bot`, `/terms`, `/rules`, whether voice or What should I order? is on, and the file that links the app to our address | 60 a minute each from one internet address |
 
 A whole IPv6 network, a /64, counts as one internet address. The server reads the address to count and never logs or saves it. Cloudflare counts in each of its locations separately, and only roughly. We tried it on the test server: a steady stream over one connection was held back, but hundreds of requests over new connections all got through. So these slow a careless script down, and don't stop a determined one.
