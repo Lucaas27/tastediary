@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { type AccessibilityActionEvent, Pressable, StyleSheet, View } from "react-native";
 import { capital, dateName, listed } from "../places";
 import { useTheme } from "../theme";
 import { cupsAt, dishesAtMeal, type WholeMeal } from "../whole-meal";
@@ -18,11 +18,21 @@ export function MealRow({ whole }: { whole: WholeMeal }) {
   const { personId, id, place, visitedOn, group, parts } = whole;
   const { mine, other } = cupsAt(whole);
   const link = useCupLink(group, other);
+  const add = () => router.push({ pathname: "/log", params: { meal: `${personId}/${id}` } });
+  // Screen readers don't reach the "+" inside the row.
+  const actions = {
+    accessibilityActions: [
+      ...(whole.isHidden ? [{ name: "add", label: "Add how it was" }] : []),
+      ...(link?.row.accessibilityActions ?? []),
+    ],
+    onAccessibilityAction: ({ nativeEvent }: AccessibilityActionEvent) =>
+      nativeEvent.actionName === "add" ? add() : link?.open(),
+  };
   const dishes = listed(dishesAtMeal(parts).map(({ name }) => name));
   return (
     <Pressable
       accessibilityRole="button"
-      {...link?.row}
+      {...actions}
       onPress={() =>
         router.push({ pathname: "/meal/[person]/[visit]", params: { person: personId, visit: id } })
       }
@@ -47,8 +57,14 @@ export function MealRow({ whole }: { whole: WholeMeal }) {
         ))}
       </View>
       <View style={{ flexDirection: "row", gap: 2 }}>
-        {mine === undefined ? null : (
-          <MyCup group={group} score={mine} size={cup} onAdd={() => undefined} addLabel="" />
+        {mine === undefined && !whole.isHidden ? null : (
+          <MyCup
+            group={group}
+            score={mine}
+            size={cup}
+            onAdd={add}
+            addLabel="Not scored by you yet"
+          />
         )}
         {other ? <OtherCup group={group} other={other} size={cup} isInRow /> : null}
       </View>

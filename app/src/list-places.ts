@@ -41,8 +41,10 @@ export type SharedPlace = {
   visits: Reviewed[];
   /** From people who want to go, the latest first. */
   wants: SharedEntry[];
-  /** One for each person who has been, not yet rounded. The highest first. */
+  /** One for each person who has been, not yet rounded. The highest first. Hidden ones aren't in it. */
   scores: PersonScore[];
+  /** Whoever has been, but whose every score there is hidden from you for now. */
+  hidden: string[];
 };
 
 const isReviewed = (entry: SharedEntry): entry is Reviewed => entry.visit !== undefined;
@@ -53,8 +55,19 @@ export const rounded = (score: number) => Math.round(score * 10) / 10;
 export const entryKey = ({ personId, id }: Pick<SharedEntry, "personId" | "id">) =>
   `${personId}/${id}`;
 
+/** Which scores are hidden from you for now, by `entryKey`, and the meal each is in. See hidden-scores.ts. */
+export type Hidden = ReadonlyMap<string, string>;
+
+/** Takes out what gives a hidden score away. The place, the day, the dishes and the photos stay. */
+export function withoutHidden<T extends SharedEntry>(entry: T, hidden: Hidden): T {
+  const hiddenIn = hidden.get(entryKey(entry));
+  if (!hiddenIn || !entry.visit) return entry;
+  return { ...entry, hiddenIn, visit: { ...entry.visit, score: undefined, note: undefined } };
+}
+
 /** The same place put in by several people is one place, by the diary's own rule. */
-export function groupPlaces(entries: SharedEntry[]): SharedPlace[] {
+export function groupPlaces(all: SharedEntry[], hidden: Hidden): SharedPlace[] {
+  const entries = all.map((entry) => withoutHidden(entry, hidden));
   const byId = new Map<string, SharedEntry[]>();
   const byName: SharedEntry[][] = [];
   for (const entry of entries) {
@@ -85,6 +98,7 @@ function placeFrom(entries: SharedEntry[]): SharedPlace {
     .sort((a, b) => b.visit.visitedOn.localeCompare(a.visit.visitedOn));
   const byPerson = new Map<string, number[]>();
   for (const { personId, visit } of visits) {
+    if (visit.score === undefined) continue;
     byPerson.set(personId, [...(byPerson.get(personId) ?? []), visit.score]);
   }
   const { place } = newest[0]!;
@@ -98,6 +112,7 @@ function placeFrom(entries: SharedEntry[]): SharedPlace {
     scores: [...byPerson]
       .map(([personId, scores]) => ({ personId, score: mean(scores) }))
       .sort((a, b) => b.score - a.score),
+    hidden: [...new Set(visits.map(({ personId }) => personId))].filter((id) => !byPerson.has(id)),
   };
 }
 
@@ -112,15 +127,15 @@ export const findPlace = (places: SharedPlace[], key: string) =>
 
 export const entriesOf = ({ visits, wants }: SharedPlace): SharedEntry[] => [...visits, ...wants];
 
-/** Everyone counts once, however often they went. */
+/** Everyone counts once, however often they went. Zero while every score is hidden. */
 const averageOf = ({ scores }: Pick<SharedPlace, "scores">) =>
-  mean(scores.map(({ score }) => score));
+  scores.length > 0 ? mean(scores.map(({ score }) => score)) : 0;
 
 const lastAdded = (entries: SharedEntry[]) => Math.max(...entries.map(({ addedAt }) => addedAt));
 
 /**
  * What each tab shows. A place is in one tab only: "Been" once anyone has been. The best come
- * first, and the one reviewed last is also at the top of the screen.
+ * first, those with only hidden scores last, and the one reviewed last is also at the top of the screen.
  */
 export function arrange(places: SharedPlace[]) {
   const been = places
@@ -171,15 +186,31 @@ export function interestLine(group: Group, who: string[]) {
 export type Cups = {
   /** Missing if this person hasn't been. */
   mine?: number;
-  /** One other person's score, or the average of everyone who has been. Missing if nobody else has. */
-  other?: PersonScore | { people: number; score: number };
+  /**
+   * One other person's score, or the average of everyone who has been, or whose are hidden for now. Missing
+   * if nobody else has been.
+   */
+  other?: PersonScore | { people: number; score: number } | HiddenScore;
 };
+export type HiddenScore = { hidden: string[] };
+/** The person whose score a cup shows or hides. An average is nobody's. */
+export const whoseCup = (other: Cups["other"]) =>
+  !other
+    ? undefined
+    : "personId" in other
+      ? other.personId
+      : "hidden" in other && other.hidden.length === 1
+        ? other.hidden[0]
+        : undefined;
 
 /**
  * The two scores to show. One other person's is shown as theirs. With more, it is the average,
- * which counts this person's score too.
+ * which counts this person's score too. Hidden ones show only when there is no other score.
  */
-export function cupsOf(place: Pick<SharedPlace, "scores">, me: string | undefined): Cups {
+export function cupsOf(
+  place: Pick<SharedPlace, "scores" | "hidden">,
+  me: string | undefined,
+): Cups {
   const mine = place.scores.find(({ personId }) => personId === me);
   const others = place.scores.filter((one) => one !== mine);
   const [first] = others;
@@ -188,20 +219,31 @@ export function cupsOf(place: Pick<SharedPlace, "scores">, me: string | undefine
     other:
       others.length > 1
         ? { people: place.scores.length, score: rounded(averageOf(place)) }
-        : first && { ...first, score: rounded(first.score) },
+        : first
+          ? { ...first, score: rounded(first.score) }
+          : place.hidden.length > 0
+            ? { hidden: place.hidden }
+            : undefined,
   };
 }
 
-/** The entry that "I've been too" starts from: someone else's latest visit, if there is one. */
+/**
+ * The entry that "I've been too" starts from: a visit you were at and haven't scored, or else someone
+ * else's latest.
+ */
 export function entryToFollow(place: SharedPlace, me: string | undefined) {
   const entries = entriesOf(place);
-  return entries.find(({ personId }) => personId !== me) ?? entries[0]!;
+  return (
+    entries.find(({ hiddenIn }) => hiddenIn) ??
+    entries.find(({ personId }) => personId !== me) ??
+    entries[0]!
+  );
 }
 
-/** Their photos of a place, those from the highest-scored visit first. */
-export const shotsOf = ({ visits }: SharedPlace) =>
+/** Their photos of a place, those from the highest-scored visit first, and from hidden ones last. */
+export const shotsOf = ({ visits }: Pick<SharedPlace, "visits">) =>
   [...visits]
-    .sort((a, b) => b.visit.score - a.visit.score)
+    .sort((a, b) => (b.visit.score ?? 0) - (a.visit.score ?? 0))
     .flatMap(({ personId, id, visit }) => visit.photos.map((photo) => ({ personId, id, photo })));
 
 export const personIn = ({ people, guests = [] }: Group, personId: string) =>

@@ -137,6 +137,7 @@ export default function MealScreen() {
           picked={whole.group.people.some(({ id }) => id === picked) ? picked : undefined}
           onPick={setPicked}
           onAdd={add}
+          isSame={same !== undefined}
           notice={
             notHeard ? (
               <ListNotice

@@ -21,7 +21,7 @@ export type CountryBeen = Been & {
 type Whereabouts = { country: ReturnType<typeof countryAt>; city?: ReturnType<typeof cityAt> };
 /** Looking through every country and town takes a moment, and a place never moves by itself. */
 const known = new Map<string, Whereabouts>();
-function whereIs(position: Position) {
+export function whereIs(position: Position) {
   const key = `${position.longitude},${position.latitude}`;
   const before = known.get(key);
   if (before) return before;

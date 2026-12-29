@@ -79,6 +79,8 @@ type Told = ({ kind: Exclude<Kind, "meals">; list: string } | { kind: "meals"; m
 	to: string;
 	/** What they did, after their name. */
 	did: string;
+	/** What to do about it, given their name. Then what they did is the title. */
+	asks?: (name: string) => string;
 	replaces?: string;
 	opens?: Notice["opens"];
 };
@@ -111,13 +113,16 @@ async function isWithinDay(db: D1Database, told: Told) {
 
 /** Null once the list or the person is gone. */
 async function noticeOf(db: D1Database, told: Told): Promise<Notice | null> {
-	const { kind, from, did, replaces, opens } = told;
+	const { kind, from, did, asks, replaces, opens } = told;
 	if (kind === "meals") {
-		const name = await db.prepare("SELECT name FROM people WHERE id = ?").bind(from).first("name");
+		const found = await db.prepare("SELECT name FROM people WHERE id = ?").bind(from).first("name");
+		const name = typeof found === "string" ? found : undefined;
+		const words = `${name ?? "Someone"} ${did}`;
 		return {
 			// Never where they ate, or how it was. The privacy page promises that.
-			title: "TasteDiary",
-			body: `${typeof name === "string" ? name : "Someone"} ${did}`,
+			...(asks
+				? { title: words, body: asks(name ?? "they") }
+				: { title: "TasteDiary", body: words }),
 			thread: "meals",
 			opens: { kind, ...opens },
 		};

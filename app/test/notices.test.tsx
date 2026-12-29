@@ -154,6 +154,8 @@ it("starts with all on, and tells the server nothing before the iPhone allows th
 });
 
 it("asks at the first one that someone turns on", async () => {
+  saveSetting("weekly-reminder", "off");
+  saveSetting("monthly-recap", "off");
   saveSetting("notices", JSON.stringify(none));
   answerTo(true);
   await open();
@@ -164,6 +166,8 @@ it("asks at the first one that someone turns on", async () => {
 });
 
 it("lets the server forget a phone whose iPhone keeps them off, without its code", async () => {
+  saveSetting("weekly-reminder", "off");
+  saveSetting("monthly-recap", "off");
   allow(false, false);
   saveSetting("notices", JSON.stringify({ ...none, comments: true }));
   await open();

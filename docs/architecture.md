@@ -38,7 +38,7 @@ The live server answers at `tastediary.app` and at a `workers.dev` address. The 
 
 ## What opens by itself
 
-When the app starts it may have several things to say: this version is too old, the rules have to be accepted, the account was suspended, something went wrong last time, or a visit was left half-written. `app/src/ui/start-questions.ts` shows them in that order, one at a time, and never over a form someone is in, except for the first. Add anything new that opens by itself there.
+When the app starts it may have several things to say: this version is too old, the rules have to be accepted, the account was suspended, something went wrong last time, a visit was left half-written, or someone tapped the weekly reminder or the notification about their month. `app/src/ui/start-questions.ts` shows them in that order, one at a time, and never over a form someone is in, except for the first. Add anything new that opens by itself there. The card after saving a visit (`app/src/ui/saved-card.tsx`) isn't one of these: it answers a tap. It is a layer above the screens, and the iPhone's own questions wait until it has closed.
 
 Something shared from another app opens before all of these, because the person is waiting for it. The rest wait until that screen closes.
 
@@ -64,11 +64,20 @@ The code is in `app/src/sign-in.ts` and `app/src/account.ts`, and in `server/src
 ## Logging a visit
 
 1. The app finds the map square you're in, or the one you chose on the map, and the eight around it. It downloads any it doesn't have.
-2. The search runs on the phone, so what you type is never sent.
+2. The search runs on the phone, so what you type is never sent. So does "Same again" above it: `app/src/same-again.ts` works out the regular places from the diary and where the search looks, and keeps nothing.
 3. Photos are remade as small copies without location or camera details.
 4. The visit, the place's details and the photos are saved together, or not at all.
 
 Closing a form with something in it asks first. A new visit is also kept as a draft while it is being written, in `app/src/draft.ts`, because iOS can end the app at any time. The next start offers it, and its photos stay until it is saved or thrown away. There is only ever one. Changes to a saved visit and new places to try aren't kept that way.
+
+### Several past meals
+
+`app/src/app/past-meals.tsx` goes through several meals from one pick of photos ([the decision](adr/2026-12-28-past-meals-are-sorted-by-day-and-place.md)).
+
+1. The diary or the form opens the library and leaves what was picked in `app/src/past-meals.ts`, in memory only.
+2. The screen makes all the small copies, deletes the originals, and sorts the photos into meals.
+3. Each meal has a form of its own (`app/src/ui/past-meal.tsx`), with the same first step (`app/src/ui/which-place.tsx`, which holds voice for both) and the same visit form as any other. Each is saved by itself, so it goes to the account like any visit.
+4. The summary comes at the end. Closing the screen deletes the copies that weren't used, and only then may the iPhone ask about notifications.
 
 ## Logging a visit by voice
 
@@ -240,6 +249,7 @@ People who share scores can agree to share meals too. The server's part is `serv
 3. When the visit is saved, `fileMeals` works out `meal_people` from it. Those who are new hear of it, if the meal was today or in the two days before.
 4. A visit can also say in `joins` that it is part of a meal its author was tagged in. `fileParts` works out `meal_parts` from it.
 5. `GET /meals` gives someone the meals they are tagged in, and `GET /meals/mine` who was at their own, 100 at a time. Both have what others added, in `parts`. `PUT /meals/:person/:visit/not-there` takes them off one, and off what others added to it. The app puts the visits of one meal together in `app/src/whole-meal.ts`.
+6. The app hides what the others gave a meal until you add how it was for you. The server doesn't: it gives the same answer either way. `whole-meal.ts` does it for the meal and `app/src/hidden-scores.ts` for lists, averages and best places ([the decision](adr/2026-12-28-their-score-waits-for-yours.md)).
 
 `maySeeMeal` in `server/src/safety.ts` is the one rule for who sees a meal, its photos and the faces at it, and `maySeePart` for what someone added to one ([the decision](adr/2026-12-28-what-you-add-joins-the-meal.md)). `forGuests` picks what they get.
 
@@ -281,6 +291,21 @@ Settings has a switch for each kind (`app/src/notices.ts`). All are on until som
 - The test server uses Apple's test service, which reaches only development builds. The live one reaches only TestFlight and App Store builds.
 
 Alerts about surprise dinners don't go through the server or Apple. The phone sets them for itself (`app/src/surprise-alerts.ts`), and corrects them each time the app is opened.
+
+The weekly reminder is the phone's own too. `app/src/reminder.ts` works out when it comes, and `app/src/reminder-alerts.ts` sets it.
+
+- No code of ours runs when one arrives, so only the next three are ever set. They are worked out again after every change to the diary, a change in Settings, a yes to the iPhone's question and each time the app opens.
+- Which three they are follows from when a visit was last saved (`created_at`, which the account keeps too) and from `weekly-reminder-since`: when the iPhone first allowed them, or when someone last changed the time or turned it on. Neither moves when the app is only opened, so three in a row really are the last.
+- Each is a day and time on the phone's clock, not a moment, so it still fits in another time zone and after the clocks change.
+- An iPhone keeps 64 waiting alerts for each app, and drops the rest without a word. Surprise dinners take up to 60, this 3 and the month 1, so none is left: a new kind needs a place from one of them. Each has its own prefix and cancels only its own.
+
+"Your December is ready" works the same way. `app/src/recap.ts` works out what a month says and which one is next, and `app/src/recap-alerts.ts` sets the one alert.
+
+- Only one is ever set: for this month once it has three visits, or for last month until 11 am on the 1st. It is worked out again at the same moments as the reminder, and its words with it, because they only promise what the page has.
+- The page (`app/src/app/month.tsx`) and the row in Taste work it out again each time, and nothing of it is kept.
+- The picture to share (`app/src/ui/share-month.tsx`) is an ordinary view on the sheet, and `react-native-view-shot` makes a JPEG of it on the phone. Its file goes once the share sheet is done with it, as with "Download my diary". "Save Image" on that sheet needs `NSPhotoLibraryAddUsageDescription` in `app.json`. Without it, iOS closes the app.
+
+"It's been a while" in Taste has no alert. `app/src/been-a-while.ts` picks the place, and keeps two things on it in the phone's database: the week when it was last shown, and whether someone asked to stop. Neither goes to the account, so changing them never calls `noteChange`. See [the decision](adr/2026-12-28-a-suggestion-is-remembered-only-on-the-phone.md).
 
 ## Writing to us
 

@@ -319,7 +319,8 @@ describe("a meal with everyone's scores", () => {
   it("can report what one person added, and it is gone afterwards", async () => {
     theirs = [meal({ guests: [alex, tomThere], parts: [part("tom", "t1", { score: 2 })] })];
     await open("/meal/ana/one");
-    await press("Tom, 2 out of 10");
+    // It can be reported before Alex sees the score.
+    await press("Tom, has scored");
     await press("More");
     await choose("Report what Tom added");
     await fireEvent.press(screen.getByRole("radio", { name: "Unkind or bullying" }));
@@ -520,9 +521,10 @@ it("works for 20 people who all added how it was", async () => {
     part(id, `p${index}`, { score: 5, dishes: ["Set menu", `Dish ${index}`] }),
   );
   theirs = [meal({ guests: [alex, ...guests], parts }, { dishes: ["Set menu"] })];
+  log({ joins, score: 5 });
   await open("/meal/ana/one");
   const dish = await screen.findByLabelText("Set menu. Ana, Guest 0, Guest 1 and 17 others had it");
   expect(within(dish).getByText("+17", { includeHiddenElements: true })).toBeOnTheScreen();
   expect(screen.getByRole("button", { name: "Guest 18, 5 out of 10" })).toBeOnTheScreen();
-  expect(screen.getByLabelText("Average of 20 people, 5.2 out of 10")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Average of 21 people, 5.2 out of 10")).toBeOnTheScreen();
 });

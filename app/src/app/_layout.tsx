@@ -20,6 +20,7 @@ import { useSurpriseAlerts } from "../surprise-alerts";
 import { startSync } from "../sync";
 import { ThemeProvider, useTheme } from "../theme";
 import { BrokenApp, BrokenScreen, CannotStart } from "../ui/broken";
+import { SavedCard } from "../ui/saved-card";
 import { StartQuestions } from "../ui/start-questions";
 
 // A link straight to another screen still gets the list behind it.
@@ -89,6 +90,16 @@ function Screens() {
         <Stack.Screen name="name" options={{ presentation: "modal" }} />
         <Stack.Screen name="search" options={{ animation: "fade" }} />
         <Stack.Screen name="log" options={{ presentation: "modal" }} />
+        <Stack.Screen name="past-meals" options={{ presentation: "modal" }} />
+        <Stack.Screen
+          name="reminder"
+          options={{
+            presentation: "transparentModal",
+            animation: "none",
+            contentStyle: { backgroundColor: "transparent" },
+          }}
+        />
+        <Stack.Screen name="month" />
         <Stack.Screen name="order" options={{ presentation: "modal" }} />
         <Stack.Screen name="where-to-eat" />
         <Stack.Screen name="idea" />
@@ -109,6 +120,7 @@ function Screens() {
         <Stack.Screen name="planned/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="credits" options={{ presentation: "modal" }} />
       </Stack>
+      <SavedCard />
       <StartQuestions />
     </>
   );

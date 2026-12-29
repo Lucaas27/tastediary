@@ -2,6 +2,7 @@ import type * as Database from "../src/db";
 import type * as Outbox from "../src/outbox";
 import type * as Places from "../src/places";
 import type * as Records from "../src/records";
+import type * as Settings from "../src/settings";
 
 type Values = (string | number | null)[];
 type NodeDatabase = {
@@ -276,7 +277,9 @@ it("deletes the answers to a question it no longer asks, and nothing else", () =
   for (const row of before.flat()) delete row.would_go_back;
   // A later step adds this, and asks for everything again.
   for (const row of before[0]!) Object.assign(row, { shared_with: "[]", joins: null });
-  for (const row of before[1]!) row.kind_checked = 0;
+  for (const row of before[1]!) {
+    Object.assign(row, { kind_checked: 0, suggested_in: null, not_suggested: 0 });
+  }
   before.at(-1)![0]!.seen = 0;
   jest.isolateModules(() => {
     openWith(old);
@@ -453,5 +456,69 @@ it("takes in the exact kind of a place, which an earlier version passed on, and 
   expect(old.prepare("SELECT unknown FROM wants").all()).toEqual([{ unknown: left }]);
   expect(old.prepare("SELECT seen FROM account_here").all()).toEqual([{ seen: 0 }]);
   // Nothing counts as changed, so nothing is sent for it.
+  expect(old.prepare("SELECT * FROM unsent").all()).toEqual([]);
+});
+
+it.each([
+  ["every kind off", { notices: '{"invitations":false,"comments":false,"meals":false}' }, "off"],
+  ["a damaged choice, which may have been a no", { notices: "{not json" }, "off"],
+  ["one kind left on", { notices: '{"invitations":false,"comments":true}' }, undefined],
+  ["no choice at all", {}, undefined],
+  ["the only switch there was without an account off", { "surprise-alerts": "off" }, "off"],
+  ["others left on", { "surprise-alerts": "off", notices: '{"comments":true}' }, undefined],
+])("starts the weekly reminder as an earlier choice says: %s", (_, settings, expected) => {
+  const old = justBefore("'weekly-reminder'");
+  for (const [name, value] of Object.entries(settings)) {
+    old.prepare("INSERT INTO settings (name, value) VALUES (?, ?)").run(name, value);
+  }
+  jest.isolateModules(() => {
+    openWith(old);
+    const { readSetting } = require("../src/settings") as typeof Settings;
+    expect(readSetting("weekly-reminder")).toBe(expected);
+  });
+});
+
+it("keeps the weekly reminder on for someone with an account who only turned surprises off", () => {
+  const old = justBefore("'weekly-reminder'");
+  old.exec(`INSERT INTO settings (name, value) VALUES ('surprise-alerts', 'off');
+    INSERT INTO account_here VALUES (1, 'sam', 7);`);
+  jest.isolateModules(() => {
+    openWith(old);
+    const { readSetting } = require("../src/settings") as typeof Settings;
+    expect(readSetting("weekly-reminder")).toBeUndefined();
+  });
+});
+
+it.each([
+  ["whoever had turned everything off", { notices: "{}" }, "off"],
+  ["whoever left something on", { notices: '{"comments":true}' }, undefined],
+  ["whoever never chose", {}, undefined],
+])(
+  "starts the notification about a month as an earlier choice says: %s",
+  (_, settings, expected) => {
+    const old = justBefore("'weekly-reminder'");
+    for (const [name, value] of Object.entries(settings)) {
+      old.prepare("INSERT INTO settings (name, value) VALUES (?, ?)").run(name, value);
+    }
+    jest.isolateModules(() => {
+      openWith(old);
+      const { readSetting } = require("../src/settings") as typeof Settings;
+      expect(readSetting("monthly-recap")).toBe(expected);
+    });
+  },
+);
+
+it("suggests every place from before, and has suggested none yet", () => {
+  const old = justBefore("ADD COLUMN suggested_in");
+  old.exec(`INSERT INTO places (id, name, kind) VALUES ('a', 'Test Café', 'Coffee');
+    INSERT INTO visits (id, place_id, visited_on, score) VALUES ('v', 'a', '2026-01-02', 9);`);
+  jest.isolateModules(() => {
+    openWith(old);
+    const { readEntries } = require("../src/places") as typeof Places;
+    expect(readEntries()).toMatchObject([
+      { visit: { id: "v", score: 9 }, place: { suggestedIn: undefined, isNotSuggested: false } },
+    ]);
+  });
+  // The account has nothing to hear.
   expect(old.prepare("SELECT * FROM unsent").all()).toEqual([]);
 });

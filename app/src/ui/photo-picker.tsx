@@ -18,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { readDraft } from "../draft";
+import { areSeveralMeals, mostPicked, type PickedPhoto, pickedFrom } from "../past-meals";
 import { detailsOf, type PhotoDetails } from "../photo-details";
 import {
   clearOriginals,
@@ -33,17 +34,43 @@ import { Text } from "./text";
 
 type Problem = "camera-off" | "failed";
 
+const options: ImagePickerOptions = {
+  mediaTypes: "images",
+  // Skips a needless conversion, because each photo is made again anyway.
+  preferredAssetRepresentationMode: Representation.Current,
+};
+
+/** Opens the iPhone's own picker. It gives only what someone picks, so no permission is needed. */
+export const openLibrary = (most: number) =>
+  launchImageLibraryAsync({
+    ...options,
+    allowsMultipleSelection: true,
+    orderedSelection: true,
+    selectionLimit: most,
+    // When and where each was taken, to suggest the day and the place.
+    exif: true,
+  });
+
 /**
  * The photos of a visit being logged or changed. Files added here are deleted when the screen
  * closes, unless the draft is kept. The ones it started with belong to a saved visit, so they are only
  * taken off the list. `kept` names those of a draft that is picked up again. `unseen` is how many more
- * the visit has that no screen may show.
+ * the visit has that no screen may show. `taken` are small copies that are already made. Those that
+ * don't fit on a visit wait in `spare`, until someone swaps them in.
  */
-export function useDraftPhotos(saved: string[] = [], kept: string[] = [], unseen = 0) {
-  const [again] = useState(() => draftPhotoUris(kept));
-  const [photos, setPhotos] = useState([...saved, ...again]);
+export function useDraftPhotos(
+  saved: string[] = [],
+  kept: string[] = [],
+  unseen = 0,
+  taken: PickedPhoto[] = [],
+) {
+  const [again] = useState(() => [...draftPhotoUris(kept), ...taken.map(({ uri }) => uri)]);
+  const [photos, setPhotos] = useState([...saved, ...again].slice(0, saved.length + maxPhotos));
+  const [spare, setSpare] = useState(again.slice(maxPhotos));
   /** What those from the library say about themselves. It stays here, and is never saved. */
-  const [details, setDetails] = useState<Record<string, PhotoDetails>>({});
+  const [details, setDetails] = useState<Record<string, PhotoDetails>>(() =>
+    Object.fromEntries(taken.map(({ uri, day, position }) => [uri, { day, position }])),
+  );
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const files = useRef(new Set(again));
@@ -61,7 +88,8 @@ export function useDraftPhotos(saved: string[] = [], kept: string[] = [], unseen
     };
   }, []);
 
-  const add = async (from: "camera" | "library") => {
+  /** With `onSeveral`, more may be picked, and it gets them when they are too much for one visit. */
+  const add = async (from: "camera" | "library", onSeveral?: (picked: PickedPhoto[]) => void) => {
     setProblem(undefined);
     setAdding(true);
     try {
@@ -70,22 +98,14 @@ export function useDraftPhotos(saved: string[] = [], kept: string[] = [], unseen
         return;
       }
       const room = maxPhotos - unseen - photos.length;
-      const options: ImagePickerOptions = {
-        mediaTypes: "images",
-        // Skips a needless conversion, because each photo is made again anyway.
-        preferredAssetRepresentationMode: Representation.Current,
-      };
       const { assets } =
         from === "camera"
           ? await launchCameraAsync(options)
-          : await launchImageLibraryAsync({
-              ...options,
-              allowsMultipleSelection: true,
-              orderedSelection: true,
-              selectionLimit: room,
-              // When and where each was taken, to suggest the day and the place.
-              exif: true,
-            });
+          : await openLibrary(onSeveral ? mostPicked : room);
+      if (onSeveral && open.current) {
+        const picked = pickedFrom(assets ?? []);
+        if (areSeveralMeals(picked)) return onSeveral(picked);
+      }
       // Every original goes through here, even after the screen closes, so that each one is deleted.
       for (const [index, { uri, exif }] of (assets ?? []).entries()) {
         if (!open.current || index >= room) {
@@ -122,7 +142,18 @@ export function useDraftPhotos(saved: string[] = [], kept: string[] = [], unseen
     setPhotos((current) => current.filter((photo) => photo !== uri));
   };
 
-  return { photos, details, most: maxPhotos - unseen, adding, problem, add, remove };
+  /** Takes one off the visit without deleting it, or puts it on if there is room. */
+  const swap = (uri: string) => {
+    if (photos.includes(uri)) {
+      setPhotos(photos.filter((photo) => photo !== uri));
+      setSpare([...spare, uri]);
+    } else if (photos.length < maxPhotos - unseen) {
+      setSpare(spare.filter((photo) => photo !== uri));
+      setPhotos([...photos, uri]);
+    }
+  };
+
+  return { photos, spare, details, most: maxPhotos - unseen, adding, problem, add, remove, swap };
 }
 
 export type DraftPhotos = ReturnType<typeof useDraftPhotos>;
@@ -198,7 +229,7 @@ export function PhotoStrip({
   );
 }
 
-export function PhotoProblem({ problem }: DraftPhotos) {
+export function PhotoProblem({ problem }: Pick<DraftPhotos, "problem">) {
   if (!problem) return null;
   return (
     <View style={{ gap: 12 }}>

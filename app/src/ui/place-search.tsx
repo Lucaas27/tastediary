@@ -2,7 +2,16 @@ import { useRouter } from "expo-router";
 import { ChevronDown, ChevronRight, MapPin, PencilLine } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from "react-native";
-import { type Place, type PlaceInfo, samePlace, usePlaces, useWants, type Want } from "../places";
+import {
+  addressToTellApart,
+  type Place,
+  type PlaceInfo,
+  samePlace,
+  usePlaces,
+  useWants,
+  type Want,
+} from "../places";
+import { type SameAgain, sameAgain } from "../same-again";
 import { type Area, areaMapStart, distance, type OnArea, useSearchArea } from "../search-area";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
@@ -56,16 +65,21 @@ const more = 20;
 
 type Option = { saved?: Place | Want; place: PlaceInfo; metresAway?: number };
 
-/** Your own places first when you type, then real ones. Nothing is offered twice. */
+/** Your own places first when you type, then real ones. Nothing is offered twice, `above` neither. */
 function options(
   text: string,
   saved: (Place | Want)[],
   area: Area | undefined,
   limit: number,
+  above: Place[],
 ): { options: Option[]; anyFound: boolean; hasMore: boolean } {
   const typed = text.trim() !== "";
   // One extra, to know whether there are more.
-  const all = area ? searchUkPlaces(text, area.position, limit + 1) : [];
+  const all = area
+    ? searchUkPlaces(text, area.position, limit + 1 + above.length).filter(
+        (place) => !above.some((other) => samePlace(other, place)),
+      )
+    : [];
   const found = all.slice(0, limit);
   const mine = typed ? saved.filter((place) => finds(text, place)).slice(0, 4) : [];
   const near = found
@@ -83,7 +97,10 @@ function options(
   return shown.length > 0 || typed
     ? { options: shown, anyFound: found.length > 0, hasMore: all.length > limit }
     : {
-        options: saved.slice(0, 4).map((place) => ({ saved: place, place })),
+        options: saved
+          .filter((place) => !above.some(({ id }) => id === place.id))
+          .slice(0, 4)
+          .map((place) => ({ saved: place, place })),
         anyFound: false,
         hasMore: false,
       };
@@ -98,6 +115,7 @@ export function PlaceSearch({
   onText,
   onPick,
   onHand,
+  onAgain,
 }: {
   label: string;
   text: string;
@@ -111,11 +129,14 @@ export function PlaceSearch({
   onText: (text: string) => void;
   onPick: (place: PlaceInfo, saved?: Place | Want) => void;
   onHand: () => void;
+  /** Offers the places they go to often, with what they had there last. */
+  onAgain?: (again: SameAgain) => void;
 }) {
   const [choosingArea, setChoosingArea] = useState(false);
   const { colours } = useTheme();
   const router = useRouter();
-  const saved = [...usePlaces(), ...useWants()];
+  const been = usePlaces();
+  const saved = [...been, ...useWants()];
   const { area, location, locate, choose } = useSearchArea(lookFirst);
   const typed = text.trim();
   // Until you answer about location, there's no point downloading Manchester unless you search.
@@ -129,7 +150,24 @@ export function PlaceSearch({
   const search = JSON.stringify([typed, searched?.position]);
   const [asked, setAsked] = useState({ of: search, limit: firstFew });
   const limit = asked.of === search ? asked.limit : firstFew;
-  const { options: shown, anyFound, hasMore } = options(text, saved, searched, limit);
+  // Not before it knows where to look, or they would change places under someone's finger. Central
+  // Manchester is only where the search starts when it doesn't know where they are.
+  const again =
+    onAgain && area && !typed
+      ? sameAgain(been, area.around === "Manchester" ? undefined : area.position)
+      : [];
+  const {
+    options: shown,
+    anyFound,
+    hasMore,
+  } = options(
+    text,
+    saved,
+    searched,
+    limit,
+    again.map(({ place }) => place),
+  );
+  const showDistance = (area?.around === "you" && !area.rough) || area?.around === "photos";
   const near =
     area &&
     {
@@ -155,6 +193,22 @@ export function PlaceSearch({
         maxLength={100}
       />
 
+      {again.length > 0 ? (
+        <View style={{ gap: 4 }}>
+          <Text size={15} colour={colours.muted}>
+            Same again
+          </Text>
+          {again.map((one) => (
+            <OptionRow
+              key={one.place.id}
+              option={{ saved: one.place, place: one.place }}
+              details={[one.dish ?? one.place.kind, addressToTellApart(one.place)]}
+              onPress={() => onAgain?.(one)}
+            />
+          ))}
+        </View>
+      ) : null}
+
       {location === "ask" ? (
         <View style={[styles.card, { backgroundColor: colours.card }]}>
           <Text>Allow your location to see places near you. We don’t store where you are.</Text>
@@ -174,7 +228,7 @@ export function PlaceSearch({
 
       {near ? (
         <View style={styles.area}>
-          <Text size={15} colour={colours.muted} style={{ flex: 1 }}>
+          <Text size={15} colour={colours.muted} style={styles.areaName}>
             {waiting ? "Or choose where to look" : `Places ${near}`}
           </Text>
           {location === "on" && area.around !== "you" ? (
@@ -198,7 +252,13 @@ export function PlaceSearch({
             <OptionRow
               key={option.saved?.id ?? option.place.overtureId}
               option={option}
-              showDistance={(area?.around === "you" && !area.rough) || area?.around === "photos"}
+              details={[
+                option.place.kind,
+                option.place.address ?? "no address",
+                showDistance && option.metresAway !== undefined
+                  ? distance(option.metresAway)
+                  : undefined,
+              ]}
               onPress={() => onPick(option.place, option.saved)}
             />
           ))}
@@ -232,7 +292,7 @@ export function PlaceSearch({
         />
       ) : (
         <>
-          {shown.length > 0 ? null : (
+          {shown.length + again.length > 0 ? null : (
             <Text accessibilityLiveRegion="polite" size={15} colour={colours.muted}>
               {typed
                 ? `No “${typed}” ${near}. Change the area, or add it by hand.`
@@ -285,20 +345,16 @@ export function PlaceSearch({
 }
 
 function OptionRow({
-  option: { saved, place, metresAway },
-  showDistance,
+  option: { saved, place },
+  details,
   onPress,
 }: {
   option: Option;
-  showDistance: boolean;
+  /** The line under its name. */
+  details: (string | undefined)[];
   onPress: () => void;
 }) {
   const { colours } = useTheme();
-  const details = [
-    place.kind,
-    place.address ?? "no address",
-    showDistance && metresAway !== undefined ? distance(metresAway) : undefined,
-  ];
   return (
     <Pressable
       accessibilityRole="button"
@@ -373,7 +429,9 @@ export function TextButton({
 
 const styles = StyleSheet.create({
   card: { padding: 18, gap: 14, borderRadius: 24 },
-  area: { flexDirection: "row", alignItems: "center", gap: 16 },
+  area: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16 },
+  // With large text, the buttons go to a line of their own instead of squeezing the words out.
+  areaName: { flex: 1, minWidth: "45%" },
   option: {
     minHeight: 56,
     paddingVertical: 6,

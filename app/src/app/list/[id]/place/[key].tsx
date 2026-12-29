@@ -35,7 +35,7 @@ export default function SharedPlaceScreen() {
   }, [isGone, router, id]);
 
   const afterTakingOut = () => {
-    if (findPlace(groupPlaces(readListContent(id)?.entries ?? []), key)) return;
+    if (findPlace(groupPlaces(readListContent(id)?.entries ?? [], new Map()), key)) return;
     setIsLeaving(true);
     goBack();
   };

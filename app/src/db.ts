@@ -175,6 +175,28 @@ const migrations = [
   UPDATE visits SET unknown = json_remove(unknown, '$.place.exactKind');
   UPDATE wants SET unknown = json_remove(unknown, '$.place.exactKind');
   UPDATE account_here SET seen = 0;`,
+  // The weekly reminder starts on, but not for someone who had turned every notification off by now, or
+  // whose choice is damaged and may have been that. Without an account, surprise dinners had the only
+  // switch there was. Later choices about the others say nothing about this one.
+  `INSERT OR IGNORE INTO settings (name, value) SELECT 'weekly-reminder', 'off'
+    WHERE EXISTS (SELECT 1 FROM settings WHERE name = 'notices' AND CASE WHEN json_valid(value)
+        THEN coalesce(json_type(value, '$.invitations'), '') <> 'true'
+          AND coalesce(json_type(value, '$.comments'), '') <> 'true'
+          AND coalesce(json_type(value, '$.reactions'), '') <> 'true'
+          AND coalesce(json_type(value, '$.meals'), '') <> 'true'
+        ELSE 1 END)
+      OR (EXISTS (SELECT 1 FROM settings WHERE name = 'surprise-alerts' AND value = 'off')
+        AND NOT EXISTS (SELECT 1 FROM settings WHERE name = 'notices')
+        AND NOT EXISTS (SELECT 1 FROM account_here));`,
+  // The notification about each month starts on too, but not for someone whose weekly reminder is off. By
+  // now that is whoever the step above turned it off for, or someone who said no to it themselves.
+  `INSERT OR IGNORE INTO settings (name, value) SELECT 'monthly-recap', 'off'
+    WHERE EXISTS (SELECT 1 FROM settings WHERE name = 'weekly-reminder' AND value = 'off');`,
+  // "It's been a while" in Taste: the Monday of the week when it last showed a place, and whether someone
+  // asked it to stop. The account never gets either. See been-a-while.ts.
+  `ALTER TABLE places ADD COLUMN suggested_in TEXT;
+  ALTER TABLE places ADD COLUMN not_suggested INTEGER NOT NULL DEFAULT 0
+    CHECK (not_suggested IN (0, 1));`,
 ];
 
 /** The server takes no visit or place to try that names more. */

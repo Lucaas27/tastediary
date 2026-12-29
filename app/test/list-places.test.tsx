@@ -13,6 +13,8 @@ import {
 } from "../src/list-places";
 import type { SharedEntry } from "../src/lists";
 
+const grouped = (entries: SharedEntry[]) => groupPlaces(entries, new Map());
+
 let made = 0;
 const noodles = { name: "Noodle Arch", kind: "Restaurant", overtureId: "n1" } as const;
 
@@ -38,7 +40,7 @@ const want = (personId: string, place: SharedEntry["place"] = noodles): SharedEn
   return entry;
 };
 const only = (entries: SharedEntry[]) => {
-  const places = groupPlaces(entries);
+  const places = grouped(entries);
   expect(places).toHaveLength(1);
   return places[0]!;
 };
@@ -97,20 +99,20 @@ it("leaves out what nobody has said", () => {
 
 it("matches by ID, and by name only when neither has one", () => {
   const byHand = { name: "Test Café", kind: "Coffee" } as const;
-  const places = groupPlaces([
+  const places = grouped([
     visit("alex", 8, byHand),
     visit("sam", 7, { ...byHand, name: " test CAFÉ " }),
     visit("sam", 6, { ...byHand, overtureId: "c1", address: "1 Test Street" }),
     visit("tom", 6, { ...byHand, overtureId: "c2" }),
   ]);
   expect(
-    groupPlaces([visit("alex", 8, byHand), visit("sam", 7, { ...byHand, name: "Other" })]),
+    grouped([visit("alex", 8, byHand), visit("sam", 7, { ...byHand, name: "Other" })]),
   ).toHaveLength(2);
   expect(places.map(({ visits }) => visits.length).sort()).toEqual([1, 1, 2]);
   expect(places.every(({ sharesName }) => sharesName)).toBe(true);
-  expect(groupPlaces([visit("alex", 8), visit("sam", 7, byHand)])[0]?.sharesName).toBe(false);
+  expect(grouped([visit("alex", 8), visit("sam", 7, byHand)])[0]?.sharesName).toBe(false);
   // Any spelling finds it, so the address of its screen lasts when one of them leaves.
-  const [shared] = groupPlaces([visit("alex", 8, byHand)]);
+  const [shared] = grouped([visit("alex", 8, byHand)]);
   expect(findPlace(places, shared!.key)?.scores).toHaveLength(2);
   expect(findPlace(places, "name:nowhere")).toBeUndefined();
 });
@@ -118,7 +120,7 @@ it("matches by ID, and by name only when neither has one", () => {
 it("puts a place that someone has been to only in Been, and keeps who wants to go", () => {
   const other = { name: "Copper Loaf", kind: "Bakery", overtureId: "b1" } as const;
   const { latest, been, toTry } = arrange(
-    groupPlaces([want("alex"), visit("sam", 8), want("sam", other)]),
+    grouped([want("alex"), visit("sam", 8), want("sam", other)]),
   );
   expect(latest?.place.name).toBe("Noodle Arch");
   expect(latest?.wants.map(({ personId }) => personId)).toEqual(["alex"]);
@@ -129,7 +131,7 @@ it("puts a place that someone has been to only in Been, and keeps who wants to g
 it("puts the one reviewed last at the top, and lists them all with the best first, by people and not by visits", () => {
   const place = (name: string) => ({ name, kind: "Coffee", overtureId: name }) as const;
   const { latest, been } = arrange(
-    groupPlaces([
+    grouped([
       // By visits this would average 8.5, but by people it is 6.
       visit("sam", 10, place("Often")),
       visit("sam", 10, place("Often")),
@@ -210,7 +212,7 @@ describe("where people in a list would all go", () => {
     interested,
   });
   const names = (group: Group, entries: SharedEntry[]) =>
-    pickTogether(group, arrange(groupPlaces(entries)).toTry).map(({ place }) => place.name);
+    pickTogether(group, arrange(grouped(entries)).toTry).map(({ place }) => place.name);
 
   it("needs both of two people, and never counts someone who left", () => {
     const entries = [

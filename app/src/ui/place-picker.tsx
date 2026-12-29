@@ -11,6 +11,7 @@ import {
   type Want,
 } from "../places";
 import type { MapPlace } from "../maps-link";
+import type { SameAgain } from "../same-again";
 import { type Area, mapStart, type OnArea } from "../search-area";
 import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
@@ -76,6 +77,7 @@ export function PlacePicker({
   photosTakenAt,
   said,
   onArea,
+  onAgain,
 }: {
   label: string;
   choice: PlaceChoice;
@@ -90,6 +92,8 @@ export function PlacePicker({
   said?: SaidArea & { turn: number };
   /** Hears where the search is looking. */
   onArea?: OnArea;
+  /** Offers the places they go to often: see `PlaceSearch`. */
+  onAgain?: (again: SameAgain) => void;
 }) {
   const { saved } = useChosenPlace(choice);
   const search = (text = "") => onChoice({ step: "search", text });
@@ -107,6 +111,7 @@ export function PlacePicker({
         text={text}
         lookFirst={first}
         onArea={onArea}
+        onAgain={onAgain}
         onText={search}
         onPick={(place, known) =>
           onChoice(known ? { step: "saved", id: known.id } : { step: "found", place })

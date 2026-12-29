@@ -27,11 +27,13 @@ import {
   swapPerson,
 } from "../fill-in";
 import type { Filled } from "../learned-dishes";
+import type { PastMeal, PickedPhoto } from "../past-meals";
 import { firstDetails } from "../photo-details";
 import { draftPhotoName, photoUri } from "../photos";
 import { sameName } from "../names";
 import { invitedWords, inviteToVisit, useInvited } from "../invited";
 import { sharerCalled } from "../people";
+import { dishMeant } from "../phone-match";
 import { sharesMeals, useSharing } from "../sharing";
 import { notAtMeal, seenWords, whoSees } from "../tagging";
 import {
@@ -54,7 +56,7 @@ import { CheckTag, spokenCheck } from "./check-tag";
 import { DaySheet } from "./day-sheet";
 import { AddedDish, DishChip } from "./dish-chip";
 import { DishSheet } from "./dish-sheet";
-import { AskAboutDish, type Asked, useDraftDishes } from "./draft-dishes";
+import { AskAboutDish, type Asked, ownDishes, useDraftDishes } from "./draft-dishes";
 import { KindPicture } from "./kind-picture";
 import { KindPill } from "./kind-pill";
 import { KindSheet } from "./kind-sheet";
@@ -73,20 +75,28 @@ import type { Voice } from "./use-voice";
 const fewIdeas = 4;
 
 const checkPeople = "Check who was there to save";
+const pickDay = "Pick the day to save";
 
 /**
  * Everything typed and picked so far, for a new visit or one being changed. A list is ticked for
  * someone only when they started from that list. `kept` is one that is picked up again. `joins` is the
- * meal that a new one adds to.
+ * meal that a new one adds to. `past` is one of several that were sorted from photos, and it is never
+ * taken for today's.
  */
 export function useVisitDraft(
   visit?: Visit,
-  { fromList, kept, joins }: { fromList?: string; kept?: WrittenVisit; joins?: Joins } = {},
+  {
+    fromList,
+    kept,
+    joins,
+    past,
+  }: { fromList?: string; kept?: WrittenVisit; joins?: Joins; past?: PastMeal } = {},
 ) {
   const [score, setScore] = useState(kept?.score ?? visit?.score);
   const dishes = useDraftDishes(
     kept?.dishes ?? visit?.dishes ?? [],
     kept?.dishRatings ?? visit?.dishRatings ?? [],
+    kept?.again,
   );
   const paid = visit?.pricePence === undefined ? "" : toPounds(visit.pricePence);
   const [price, setPrice] = useState(kept?.price ?? paid);
@@ -101,9 +111,17 @@ export function useVisitDraft(
   /** Undefined until the switch is touched, so that a change made on another phone stays. */
   const [shareNote, setShareNote] = useState(kept?.shareNote);
   const savedPhotos = visit?.photos.map(photoUri) ?? [];
-  const photos = useDraftPhotos(savedPhotos, kept?.photos, visit?.flaggedPhotos?.length);
+  const photos = useDraftPhotos(
+    savedPhotos,
+    kept?.photos,
+    visit?.flaggedPhotos?.length,
+    past?.photos,
+  );
   const photoDays = photos.photos.flatMap((uri) => photos.details[uri]?.day ?? []);
-  const dayFromPhotos = isFromPhotos && !chosenDay ? photoDays[0] : undefined;
+  // The day of a past meal stays, also when its photos are taken off.
+  const dayFromPhotos = chosenDay
+    ? undefined
+    : (past?.day ?? (isFromPhotos ? photoDays[0] : undefined));
   const visitedOn = chosenDay ?? dayFromPhotos;
   const setVisitedOn = (day: string | undefined) => {
     setChosenDay(day);
@@ -156,6 +174,7 @@ export function useVisitDraft(
 
   const pricePence = toPence(price);
   const badPrice = price.trim() !== "" && pricePence === undefined;
+  const needsDay = past !== undefined && !visitedOn;
   return {
     score,
     setScore: (next: number) => {
@@ -176,6 +195,7 @@ export function useVisitDraft(
     },
     badPrice,
     visitedOn,
+    needsDay,
     setVisitedOn: (next: string) => {
       setVisitedOn(next);
       looked("day");
@@ -216,11 +236,11 @@ export function useVisitDraft(
     keepDay: () => setIsDaySettled(true),
     /** Where the photos were taken. Only for looking around there: it must never be saved. */
     photosTakenAt: firstDetails(photos.photos.map((uri) => photos.details[uri])).position,
-    /** Starts the visit from photos, which then say the day. */
-    addFirstPhotos: () => {
+    /** Starts the visit from photos, which then say the day. `onSeveral` gets those of several meals. */
+    addFirstPhotos: (onSeveral?: (picked: PickedPhoto[]) => void) => {
       setIsFromPhotos(true);
       setIsDaySettled(false);
-      return photos.add("library");
+      return photos.add("library", onSeveral);
     },
     /** What someone said that needs another look. */
     checks,
@@ -241,6 +261,8 @@ export function useVisitDraft(
       setPeople(form.people);
       setNote(form.note);
       dishes.replace(form.dishes, form.dishRatings);
+      const { again } = dishes;
+      if (again && said.dishes.some(({ name }) => dishMeant(name, [again]))) dishes.keepAgain();
       const { dishes: were } = latest.current;
       const isIn = (names: string[], name: string) => names.some((one) => sameName(one, name));
       const added = said.dishes.filter(({ name }) => isIn(form.dishes, name) && !isIn(were, name));
@@ -279,7 +301,7 @@ export function useVisitDraft(
     hasWork:
       held !== "" ||
       score !== visit?.score ||
-      !isSameList(dishes.names, visit?.dishes ?? []) ||
+      !isSameList(ownDishes(dishes), visit?.dishes ?? []) ||
       dishes.names.some(
         (name) => ratingOf(dishes.ratings, name) !== ratingOf(visit?.dishRatings ?? [], name),
       ) ||
@@ -295,6 +317,7 @@ export function useVisitDraft(
       score,
       dishes: dishes.names,
       dishRatings: dishes.ratings,
+      ...(dishes.again && { again: dishes.again }),
       filled,
       price,
       // It may be picked up again on another day.
@@ -311,15 +334,17 @@ export function useVisitDraft(
     missing:
       score === undefined
         ? "Pick a score to save"
-        : badPrice
-          ? "Check the price to save"
-          : note.length > longestNote
-            ? noteTooLong
-            : photos.adding
-              ? "Adding photos…"
-              : mustCheckPeople
-                ? checkPeople
-                : undefined,
+        : needsDay
+          ? pickDay
+          : badPrice
+            ? "Check the price to save"
+            : note.length > longestNote
+              ? noteTooLong
+              : photos.adding
+                ? "Adding photos…"
+                : mustCheckPeople
+                  ? checkPeople
+                  : undefined,
     details: {
       dishes: dishes.names,
       dishRatings: dishes.ratings,
@@ -356,6 +381,7 @@ export function VisitForm({
   onSave,
   failed,
   voice,
+  steps,
   children,
 }: {
   draft: VisitDraft;
@@ -369,6 +395,8 @@ export function VisitForm({
   failed: boolean;
   /** Without it, there is no microphone. */
   voice?: Voice;
+  /** For one of several visits: how far they are, and a way to leave this one out. */
+  steps?: { bar: ReactNode; skip: ReactNode };
   children?: ReactNode;
 }) {
   const [picked, setPicked] = useState(0);
@@ -400,6 +428,7 @@ export function VisitForm({
   const { checks } = draft;
   /** Everything else is ready, so the button opens the names. */
   const isCheckNext = draft.missing === checkPeople;
+  const isDayNext = draft.missing === pickDay;
   const mustLook = (field: CheckedField) => checks.fields.includes(field);
   const openSheet = (sheet: "day" | "people" | "kind" | "dishes") => {
     Keyboard.dismiss();
@@ -475,6 +504,7 @@ export function VisitForm({
               <PictureButton label="Close" onPress={onClose}>
                 <X size={22} color={onPicture.ink} />
               </PictureButton>
+              {steps?.bar}
               {uri ? (
                 <PictureButton
                   label={`Remove photo ${shown + 1}`}
@@ -486,6 +516,7 @@ export function VisitForm({
                   <ImageMinus size={20} color={onPicture.ink} />
                 </PictureButton>
               ) : null}
+              {steps?.skip}
             </View>
             <View style={styles.title}>
               <View
@@ -633,7 +664,8 @@ export function VisitForm({
             <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
               <Tile
                 label="When"
-                value={dayName(day, "short")}
+                value={draft.needsDay ? "Pick the day" : dayName(day, "short")}
+                quiet={draft.needsDay}
                 note={draft.dayFromPhotos ? "From your photos" : undefined}
                 toCheck={mustLook("day")}
                 onPress={() => openSheet("day")}
@@ -742,13 +774,20 @@ export function VisitForm({
             <Button
               label={draft.missing ?? action}
               tone={draft.missing ? "card" : "accent"}
-              disabled={draft.missing !== undefined && draft.score !== undefined && !isCheckNext}
+              disabled={
+                draft.missing !== undefined &&
+                draft.score !== undefined &&
+                !isCheckNext &&
+                !isDayNext
+              }
               onPress={
                 draft.score === undefined
                   ? showScore
                   : isCheckNext
                     ? () => setOpen("people")
-                    : onSave
+                    : isDayNext
+                      ? () => openSheet("day")
+                      : onSave
               }
               style={{ flex: 1, borderRadius: 18 }}
             />
@@ -899,7 +938,7 @@ function Tile({
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 16 },
+  top: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingHorizontal: 16 },
   title: { flex: 1, justifyContent: "flex-end", paddingHorizontal: 20, paddingBottom: 10 },
   beside: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
   where: { flexDirection: "row", alignItems: "center", gap: 8 },
