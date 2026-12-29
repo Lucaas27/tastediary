@@ -7,6 +7,7 @@ import { bestDishes } from "./best-dishes.ts";
 import { contact } from "./contact.ts";
 import { diary } from "./diary.ts";
 import { clearHeld, deleteRemoved, saveHeld } from "./held.ts";
+import { botPage } from "./bot-page.ts";
 import { helpPage } from "./help-page.ts";
 import { joinPage } from "./join-page.ts";
 import { listEntries } from "./list-entries.ts";
@@ -56,6 +57,7 @@ const webPages = new Set([
 	"/terms",
 	"/rules",
 	"/help",
+	"/bot",
 ]);
 app.use(async (c, next) => {
 	await next();
@@ -100,6 +102,8 @@ app.use("/rules", notTooManyPages);
 app.route("/", rulesPage);
 app.use("/help", notTooManyPages);
 app.route("/", helpPage);
+app.use("/bot", notTooManyPages);
+app.route("/", botPage);
 app.route("/", site);
 app.route("/", siteFilm);
 app.route("/", accounts);

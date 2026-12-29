@@ -144,6 +144,20 @@ describe("the diary", () => {
 });
 
 describe("going through past meals", () => {
+  it("never offers the same again, because it isn't an ordinary new visit", async () => {
+    await open("/");
+    choose(taken("2025-03-02", arch), taken("2025-12-12", grill));
+    const past = await button("Choose past meals");
+    for (const day of ["2026-01-01", "2026-01-02", "2026-01-03"]) {
+      const place = { name: "Little Fern", kind: "Coffee" as const, position: grill };
+      saveVisit({ place, score: 8, visitedOn: day, dishes: ["Flat white"] });
+    }
+    await fireEvent.press(past);
+    expect(await screen.findByLabelText("Meal 1 of 2")).toBeOnTheScreen();
+    expect(await button(/^Near Me Grill/)).toBeOnTheScreen();
+    expect(screen.queryByText("Same again")).toBeNull();
+  });
+
   it("saves each with its own day, place and photos, then sums up once", async () => {
     await start(taken("2025-03-02", arch), taken("2025-12-12", grill), taken("2025-12-12", grill));
     expect(await screen.findByLabelText("Meal 1 of 2")).toBeOnTheScreen();

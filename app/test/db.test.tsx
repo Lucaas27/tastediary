@@ -277,7 +277,9 @@ it("deletes the answers to a question it no longer asks, and nothing else", () =
   for (const row of before.flat()) delete row.would_go_back;
   // A later step adds this, and asks for everything again.
   for (const row of before[0]!) Object.assign(row, { shared_with: "[]", joins: null, bests: "[]" });
-  for (const row of before[1]!) row.kind_checked = 0;
+  for (const row of before[1]!) {
+    Object.assign(row, { kind_checked: 0, suggested_in: null, not_suggested: 0 });
+  }
   before.at(-1)![0]!.seen = 0;
   jest.isolateModules(() => {
     openWith(old);
@@ -524,5 +526,20 @@ it("takes in where a place comes for a dish, which an earlier version passed on,
     { id: "a3", bests: "[]", unknown: "{}" },
   ]);
   expect(old.prepare("SELECT seen FROM account_here").all()).toEqual([{ seen: 0 }]);
+  expect(old.prepare("SELECT * FROM unsent").all()).toEqual([]);
+});
+
+it("suggests every place from before, and has suggested none yet", () => {
+  const old = justBefore("ADD COLUMN suggested_in");
+  old.exec(`INSERT INTO places (id, name, kind) VALUES ('a', 'Test Café', 'Coffee');
+    INSERT INTO visits (id, place_id, visited_on, score) VALUES ('v', 'a', '2026-01-02', 9);`);
+  jest.isolateModules(() => {
+    openWith(old);
+    const { readEntries } = require("../src/places") as typeof Places;
+    expect(readEntries()).toMatchObject([
+      { visit: { id: "v", score: 9 }, place: { suggestedIn: undefined, isNotSuggested: false } },
+    ]);
+  });
+  // The account has nothing to hear.
   expect(old.prepare("SELECT * FROM unsent").all()).toEqual([]);
 });

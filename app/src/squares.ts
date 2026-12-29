@@ -36,10 +36,10 @@ export type PackedLinks = [
   website?: string,
   /** The same, or from the first "/" on when it is on the website's own site. */
   menu?: string,
-  /** The digits after +44, or all of it, with its "+", when it is from another country. */
-  phone?: string,
-  /** "@name" on Instagram, or what comes after "facebook.com/". */
-  social?: string,
+  /** Always "". Older files have a phone number here, which nothing reads any more. */
+  unused?: string,
+  /** "@name" on Instagram. Without the "@", in older files, it is a Facebook page, which is left out. */
+  instagram?: string,
 ];
 
 /**

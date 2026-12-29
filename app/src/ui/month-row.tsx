@@ -1,14 +1,11 @@
 import { useIsFocused, useRouter } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
 import { useMemo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
 import { useNamed } from "../people";
 import { type Entry, today } from "../places";
 import { lastRecap, recapCounts, recapName } from "../recap";
 import { useTheme } from "../theme";
-import { Drawing } from "./drawing";
-import { Photo } from "./photo";
-import { Text } from "./text";
+import { CardRow } from "./card-row";
 
 /** "Your December" at the top of Taste. Nothing at all until a month that is over had enough visits. */
 export function MonthRow({ entries }: { entries: Entry[] }) {
@@ -24,42 +21,16 @@ export function MonthRow({ entries }: { entries: Entry[] }) {
   const title = `Your ${recapName(month)}`;
   const counts = recapCounts(recap);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${counts}`}
+    <CardRow
+      photo={photos[0]}
+      kind={best.place.kind}
+      title={title}
+      lines={[counts]}
+      label={`${title}, ${counts}`}
       onPress={() => router.push({ pathname: "/month", params: { month } })}
-      style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: colours.card, opacity: pressed ? 0.8 : 1 },
-      ]}
+      style={{ marginTop: 14, marginHorizontal: 20 }}
     >
-      {photos[0] ? (
-        <Photo name={photos[0]} kind={best.place.kind} style={styles.picture} />
-      ) : (
-        <Drawing kind={best.place.kind} style={styles.picture} />
-      )}
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text weight={600} size={18}>
-          {title}
-        </Text>
-        <Text size={15} colour={colours.muted}>
-          {counts}
-        </Text>
-      </View>
       <ChevronRight size={20} color={colours.muted} />
-    </Pressable>
+    </CardRow>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    marginTop: 14,
-    marginHorizontal: 20,
-    padding: 12,
-    borderRadius: 20,
-  },
-  picture: { width: 62, height: 62, borderRadius: 15 },
-});

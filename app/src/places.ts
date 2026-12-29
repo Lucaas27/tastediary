@@ -116,6 +116,10 @@ export type Place = OnList & {
   score: number;
   /** Newest first. */
   visits: [Visit, ...Visit[]];
+  /** The Monday of the week when "It's been a while" last showed it. */
+  suggestedIn?: string;
+  /** Someone asked "It's been a while" to leave it out. */
+  isNotSuggested?: boolean;
 };
 
 /** A visit in the diary, with the place it was to. */
@@ -201,6 +205,8 @@ const toOnList = (row: PlaceColumns): OnList => ({
 });
 
 type Row = PlaceColumns & {
+  suggested_in: string | null;
+  not_suggested: number;
   id: string;
   visited_on: string;
   score: number;
@@ -275,7 +281,7 @@ const average = (scores: number[]) =>
  */
 function readPlaces(): { places: Place[]; entries: Entry[] } {
   const rows = db.getAllSync<Row>(
-    `SELECT visits.*, ${placeColumns}
+    `SELECT visits.*, ${placeColumns}, places.suggested_in, places.not_suggested
      FROM visits JOIN places ON places.id = visits.place_id
      ORDER BY visited_on DESC, visits.created_at DESC, visits.rowid DESC`,
   );
@@ -299,7 +305,13 @@ function readPlaces(): { places: Place[]; entries: Entry[] } {
     if (place) {
       place.visits.push(visit);
     } else {
-      place = { ...toOnList(row), score: row.score, visits: [visit] };
+      place = {
+        ...toOnList(row),
+        score: row.score,
+        visits: [visit],
+        suggestedIn: row.suggested_in ?? undefined,
+        isNotSuggested: row.not_suggested === 1,
+      };
       found.set(row.place_id, place);
     }
     entries.push({ visit, place });

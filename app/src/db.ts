@@ -192,6 +192,11 @@ const migrations = [
   // now that is whoever the step above turned it off for, or someone who said no to it themselves.
   `INSERT OR IGNORE INTO settings (name, value) SELECT 'monthly-recap', 'off'
     WHERE EXISTS (SELECT 1 FROM settings WHERE name = 'weekly-reminder' AND value = 'off');`,
+  // "It's been a while" in Taste: the Monday of the week when it last showed a place, and whether someone
+  // asked it to stop. The account never gets either. See been-a-while.ts.
+  `ALTER TABLE places ADD COLUMN suggested_in TEXT;
+  ALTER TABLE places ADD COLUMN not_suggested INTEGER NOT NULL DEFAULT 0
+    CHECK (not_suggested IN (0, 1));`,
   // Where a visit's place comes among those with the same dish, as JSON. See `Best` in places.ts. It moves
   // out of `unknown` as the others did.
   `ALTER TABLE visits ADD COLUMN bests TEXT NOT NULL DEFAULT '[]';
