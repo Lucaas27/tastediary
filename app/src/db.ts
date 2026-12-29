@@ -197,6 +197,13 @@ const migrations = [
   `ALTER TABLE places ADD COLUMN suggested_in TEXT;
   ALTER TABLE places ADD COLUMN not_suggested INTEGER NOT NULL DEFAULT 0
     CHECK (not_suggested IN (0, 1));`,
+  // Where a visit's place comes among those with the same dish, as JSON. See `Best` in places.ts. It moves
+  // out of `unknown` as the others did.
+  `ALTER TABLE visits ADD COLUMN bests TEXT NOT NULL DEFAULT '[]';
+  UPDATE visits SET bests = json_extract(unknown, '$.bests')
+    WHERE json_type(unknown, '$.bests') = 'array';
+  UPDATE visits SET unknown = json_remove(unknown, '$.bests');
+  UPDATE account_here SET seen = 0;`,
 ];
 
 /** The server takes no visit or place to try that names more. */

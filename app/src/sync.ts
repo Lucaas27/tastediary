@@ -688,6 +688,7 @@ function clearDiary() {
   forgetPlans();
   forgetReminder();
   forgetSetting("monthly-recap");
+  forgetSetting("best-dishes");
   clearLeftoverPhotos();
   reloadPlaces();
 }

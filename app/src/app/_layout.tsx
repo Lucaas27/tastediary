@@ -102,6 +102,7 @@ function Screens() {
           }}
         />
         <Stack.Screen name="month" />
+        <Stack.Screen name="best/[dish]" />
         <Stack.Screen name="order" options={{ presentation: "modal" }} />
         <Stack.Screen name="where-to-eat" />
         <Stack.Screen name="idea" />

@@ -17,19 +17,19 @@ export function useFew<T>(dishes: T[], most: number, what = "dishes") {
   return {
     shown: isOpen ? dishes : dishes.slice(0, most),
     more: (
-      <ShowMore what={what} hidden={hidden} isOpen={isOpen} onPress={() => setIsOpen(!isOpen)} />
+      <ShowMore hidden={hidden} what={what} isOpen={isOpen} onPress={() => setIsOpen(!isOpen)} />
     ),
   };
 }
 
 function ShowMore({
-  what,
   hidden,
+  what,
   isOpen,
   onPress,
 }: {
-  what: string;
   hidden: number;
+  what: string;
   isOpen: boolean;
   onPress: () => void;
 }) {

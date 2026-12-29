@@ -270,6 +270,10 @@ People who share scores can agree to share meals too. The server's part is `serv
 5. A copy that someone added keeps the plan's own ID, so opening the link twice never makes two. Its code is in the keychain, and `refreshSeenPlans` asks again each time the app is opened. Picking another day makes it a plan of their own.
 6. Links stop 7 days after the start, and `forgetPlanLinks` deletes them. Those of someone suspended or banned stop at once.
 
+## Your best of a dish
+
+Where a place comes for a dish is a field on one of its visits, `bests`, so it travels with the diary. `app/src/best-dishes.ts` has the rules, `app/src/dish-groups.ts` says which dishes are the same one, and `app/src/after-saving.ts` puts the question on the card. `GET /best-dishes` gives someone whom they chose for each dish, who chose them, and the order of those where both did. `PUT /best-dishes` changes whom they chose. `server/src/best-dishes.ts` is the one place that gives anybody else an order. `best_with` rows go with the table two people share. See [the decision](adr/2026-12-28-your-best-dish-is-kept-on-its-visits.md).
+
 ## Surprise dinners
 
 Someone plans a dinner in the app and sends a link. The guest opens it in a browser, without the app or an account. `SURPRISES` in `server/cloudflare.config.ts` switches it off for everyone with anything but "on". To switch it off at once, without a deploy, use Health on [the page for reports](safety.md#on-the-page), which writes it in `switched_off` and can't turn on what the settings have off. Each request reads one row for that. If the database doesn't answer, the routes say `server_error` as others do, and the page goes on asking. While it is off, the routes answer as if they didn't exist, and `/surprise` says that the link doesn't work.
