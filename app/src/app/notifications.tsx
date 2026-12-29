@@ -160,7 +160,7 @@ export default function NotificationsScreen() {
       <SurpriseAlerts isSaid={isOff} />
       <Text size={15} colour={colours.muted} style={{ lineHeight: 21 }}>
         Nothing else, and never adverts. They name the person and the list, not what was said. For a
-        visit with you, only the person.
+        visit with you, only the person, and for a planned visit, the place.
       </Text>
     </SettingsPage>
   );
