@@ -730,15 +730,18 @@ export function toDate(day: string) {
   return new Date(year, month - 1, date);
 }
 
+/** "Saturday 26 December", or "Friday 8 January 2027" for another year. */
 export function dayName(visitedOn: string, length: "long" | "short" = "long") {
   if (visitedOn === today()) return "Today";
   const date = toDate(visitedOn);
-  return date.toLocaleDateString("en-GB", {
+  const name = date.toLocaleDateString("en-GB", {
     weekday: length,
     day: "numeric",
     month: length,
     ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
   });
+  // With a year, it comes with a comma after the weekday.
+  return name.replace(",", "");
 }
 
 /** "December", or "December 2025" for another year. */

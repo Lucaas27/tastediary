@@ -1,7 +1,14 @@
 import { useRouter } from "expo-router";
 import { ChevronDown, ChevronRight, MapPin, PencilLine } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import {
   addressToTellApart,
   type Place,
@@ -417,9 +424,11 @@ export function Loading({ text }: { text: string }) {
 }
 
 function Notice({ text, action, onPress }: { text: string; action: string; onPress: () => void }) {
+  // Beside the button, large words would break in the middle.
+  const isBigText = useWindowDimensions().fontScale > 1.5;
   return (
-    <View style={styles.notice}>
-      <Text accessibilityLiveRegion="polite" size={15} style={{ flex: 1 }}>
+    <View style={isBigText ? undefined : styles.notice}>
+      <Text accessibilityLiveRegion="polite" size={15} style={isBigText ? undefined : { flex: 1 }}>
         {text}
       </Text>
       <TextButton label={action} onPress={onPress} />
