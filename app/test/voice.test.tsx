@@ -407,6 +407,26 @@ describe("while it listens", () => {
 });
 
 describe("speaking on the form", () => {
+  it.each([
+    ["keeps the dish of the last visit when they say they had it", "flat white", true],
+    ["takes it away with the place when they only said another", "mocha", false],
+  ])("%s", async (_, name, isKept) => {
+    for (const day of ["2026-01-01", "2026-01-02", "2026-01-03"]) {
+      const place = { name: "Little Fern", kind: "Coffee" as const, position: here };
+      saveVisit({ place, score: 8, visitedOn: day, dishes: ["Flat white"] });
+    }
+    read = () => Response.json({ ...answer, dishes: [{ name, rating: null }] });
+    await openLog();
+    await fireEvent.press(await screen.findByText("Flat white"));
+    await speak(`I had a ${name}`);
+    await waitFor(() => isGone("Done"));
+    await press("Change place");
+    await pick(/^Kiln House/);
+    await screen.findByText("What I had");
+    expect(screen.queryByText("Flat white") !== null).toBe(isKept);
+    expect(screen.queryByText("Mocha") !== null).toBe(!isKept);
+  });
+
   it("only adds to what was typed, or changes what was mentioned", async () => {
     read = () =>
       Response.json({ ...answer, dishes: [{ name: "gyoza", rating: "ok" }], note: "loud" });

@@ -13,13 +13,13 @@ import {
   useWants,
 } from "../../places";
 import { onPicture, useTheme } from "../../theme";
-import { useHideScore } from "../../ui/hide-score";
 import { KindPicture } from "../../ui/kind-picture";
 import { KindTitle } from "../../ui/kind-title";
 import { DishesHad } from "../../ui/dishes-had";
 import { OwnPhotos } from "../../ui/own-photos";
 import { Photo } from "../../ui/photo";
 import { actionsHeight, PlaceActions } from "../../ui/place-actions";
+import { usePlaceMenu } from "../../ui/place-menu";
 import { PlaceLinks } from "../../ui/place-links";
 import { PlanVisit } from "../../ui/plan-lines";
 import {
@@ -80,7 +80,7 @@ function PlaceDetails({ place }: { place: Place }) {
   const height = insets.top + 310;
   const { isPast, onScroll } = usePastPicture(height);
   const hasPhotos = photosOf(place).length > 0;
-  const { isHidden, problem, button } = useHideScore(place);
+  const { isHidden, problem, button } = usePlaceMenu(place);
   return (
     <>
       <StatusBarOverPicture isPast={isPast} />

@@ -30,8 +30,7 @@ const wholeUk = Array.from({ length: 300_000 }, (_, index) => {
 const allLinks = {
   website: "https://example.com/",
   menu: "https://example.com/menu",
-  phone: "+441610000000",
-  social: "https://www.instagram.com/example",
+  instagram: "https://www.instagram.com/example",
 };
 const good = build(wholeUk, "2026-12-16.0", () => allLinks);
 
@@ -131,6 +130,12 @@ test("notices one kind of link falling, but not from a version without any", () 
   assert.match(problems(good, before).join("\n"), /Places with a menu fell from 900000 to 300000/);
   assert.deepEqual(problems(good, before, true), []);
   assert.deepEqual(problems(good, older), []);
+});
+
+test("lets through the first version without phone numbers and Facebook pages", () => {
+  const { website, menu } = good.about.links!;
+  const before = { ...good.about, links: { website, menu, phone: 300_000, social: 300_000 } };
+  assert.deepEqual(problems(good, before as unknown as Version), []);
 });
 
 test("asks for no menus in a dry run whose websites nobody checked", () => {

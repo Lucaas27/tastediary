@@ -70,9 +70,9 @@ test("puts the exact kind ninth, and only when an older app needs another one", 
 });
 
 test("puts the links tenth, with nothing known before them as null", () => {
-  const row = toRow(place(), { phone: "+441610000000" });
+  const row = toRow(place(), { instagram: "https://www.instagram.com/example" });
   assert.equal(row.length, 10);
-  assert.deepEqual(row.slice(7), [null, null, ["", "", "1610000000"]]);
+  assert.deepEqual(row.slice(7), [null, null, ["", "", "", "@example"]]);
   assert.equal(toRow(place(), {}).length, 7);
 });
 

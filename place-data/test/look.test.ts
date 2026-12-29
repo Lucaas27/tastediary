@@ -10,13 +10,21 @@ import { getOnce, isPublic, NoPage, publicAddressOf, type Answer } from "../src/
 
 type Pages = Record<string, Partial<Answer> | string>;
 
+const place = {
+  name: "Example Leeds",
+  town: "Leeds",
+  street: "1 High Street",
+  postcode: "LS1 1AA",
+};
+
 /** A made-up web: whole pages by address. A site without a robots.txt has none. */
-function web(pages: Pages, names: Record<string, string[]> = {}) {
+function web(pages: Pages, names: Record<string, string[]> = {}, patience?: number) {
   const asked: string[] = [];
   let open = 0;
   let mostOpen = 0;
   const looks = looker({
     gap: 0,
+    patience,
     lookUp: async (host) => names[host] ?? ["93.184.216.34"],
     get: async (url) => {
       asked.push(url);
@@ -217,7 +225,7 @@ test("never opens a private network, not even after a redirect", async () => {
 test("asks one site for one page at a time, and its robots.txt once", async () => {
   const urls = Array.from({ length: 6 }, (_, index) => `https://example.com/${index}`);
   const { lookAt, asked, most } = web(Object.fromEntries(urls.map((url) => [url, "Hello"])));
-  await Promise.all(urls.map(lookAt));
+  await Promise.all(urls.map((url) => lookAt(url)));
   assert.equal(most(), 1);
   assert.equal(asked.filter((url) => url.endsWith("robots.txt")).length, 1);
 });
@@ -225,7 +233,7 @@ test("asks one site for one page at a time, and its robots.txt once", async () =
 test("asks one machine for two pages at a time, however many sites it has", async () => {
   const urls = Array.from({ length: 9 }, (_, index) => `https://site${index}.example/`);
   const { lookAt, most } = web(Object.fromEntries(urls.map((url) => [url, "Hello"])));
-  await Promise.all(urls.map(lookAt));
+  await Promise.all(urls.map((url) => lookAt(url)));
   assert.equal(most(), 2);
 });
 
@@ -320,7 +328,7 @@ async function serve(t: TestContext, answer: RequestListener) {
   return `http://example.com:${(server.address() as AddressInfo).port}/`;
 }
 
-test("connects to the checked address, says nothing about us and unpacks the page", async (t) => {
+test("connects to the checked address, says who we are and unpacks the page", async (t) => {
   let headers: Record<string, unknown> = {};
   const url = await serve(t, (request, response) => {
     ({ headers } = request);
@@ -329,7 +337,10 @@ test("connects to the checked address, says nothing about us and unpacks the pag
   });
   const { status, body } = await getOnce(url, "127.0.0.1");
   assert.deepEqual([status, body], [200, "<p>Hello</p>"]);
-  assert.equal(headers["user-agent"], "Mozilla/5.0 (compatible; LinkCheck/1.0)");
+  assert.equal(
+    headers["user-agent"],
+    "Mozilla/5.0 (compatible; TasteDiaryBot/1.0; +https://tastediary.app/bot)",
+  );
 });
 
 test("stops reading a page that never ends, also a packed one", async (t) => {
@@ -370,4 +381,151 @@ test("survives a packing that doesn't exist", async (t) => {
     response.end("Hello");
   });
   assert.equal((await getOnce(url, "127.0.0.1")).body, "Hello");
+});
+
+test("stops asking a site that refused twenty different pages in a row", async () => {
+  const urls = Array.from({ length: 50 }, (_, index) => `https://example.com/${index}`);
+  const no = { status: 403 };
+  const look = async (pages: Pages) => {
+    const { lookAt, asked } = web(pages);
+    const found = [];
+    for (const url of urls) found.push((await lookAt(url)).found);
+    return { found, asked: asked.filter((url) => !url.endsWith("robots.txt")).length };
+  };
+  const all = Object.fromEntries(urls.map((url) => [url, no]));
+  const refused = await look(all);
+  assert.deepEqual(new Set(refused.found), new Set(["refused"]));
+  assert.equal(refused.asked, 20);
+  // One that works, whenever it came, or one that fails in between.
+  const worked = await look({ ...all, [urls[0]!]: "Hello" });
+  assert.deepEqual([worked.asked, worked.found[0]], [50, "works"]);
+  assert.equal((await look({ ...all, [urls[19]!]: { status: 500 } })).asked, 40);
+  // Failures are never counted on.
+  const broken = await look(Object.fromEntries(urls.map((url) => [url, { status: 500 }])));
+  assert.deepEqual([broken.asked, new Set(broken.found)], [50, new Set(["failed"])]);
+});
+
+test("doesn't count refusals of its robots.txt, or of the sites it leads to", async () => {
+  const urls = Array.from({ length: 30 }, (_, index) => `https://example.com/no/${index}`);
+  const { lookAt } = web({
+    "https://example.com/robots.txt": "User-agent: *\nDisallow: /no",
+    "https://example.com/yes": "Hello",
+    ...Object.fromEntries(
+      urls.map((_, index) => [`https://short.example/${index}`, to("https://closed.example/")]),
+    ),
+    "https://short.example/yes": to("https://open.example/"),
+    "https://closed.example/": { status: 403 },
+    "https://open.example/": "Hello",
+  });
+  for (const url of urls) assert.equal((await lookAt(url)).found, "refused");
+  assert.equal((await lookAt("https://example.com/yes")).found, "works");
+  for (const index of urls.keys()) await lookAt(`https://short.example/${index}`);
+  assert.equal((await lookAt("https://short.example/yes")).found, "works");
+});
+
+test("opens a menu that branches share only once", async () => {
+  const branch = `<a href="/menu">Menu</a><a href="/food">Food</a>`;
+  const { lookAt, asked } = web({
+    "https://example.com/north": branch,
+    "https://example.com/south": branch,
+    "https://example.com/menu": "Soup £5",
+    "https://example.org/north": `<a href="/food">Food</a>`,
+    "https://example.org/south": `<a href="/food">Food</a>`,
+    "https://example.org/food": "<p>Soup £5</p>".repeat(8),
+  });
+  for (const [site, menu] of [
+    ["com", "menu"],
+    ["org", "food"],
+  ]) {
+    const address = `https://example.${site}/${menu}`;
+    assert.equal((await lookAt(`https://example.${site}/north`)).menu, address);
+    assert.equal((await lookAt(`https://example.${site}/south`)).menu, address);
+    assert.equal(asked.filter((url) => url === address).length, 1);
+  }
+});
+
+test("asks for a menu again after trouble", async () => {
+  const pages: Pages = {
+    "https://example.com/north": `<a href="/menu">Menu</a>`,
+    "https://example.com/south": `<a href="/menu">Menu</a>`,
+    "https://example.com/menu": { status: 503 },
+  };
+  const { lookAt } = web(pages);
+  assert.equal((await lookAt("https://example.com/north")).isMenuUnsure, true);
+  pages["https://example.com/menu"] = "Soup £5";
+  assert.equal((await lookAt("https://example.com/south")).menu, "https://example.com/menu");
+});
+
+test("asks a site in trouble for its robots.txt again, but only later", async () => {
+  const pages: Pages = {
+    "https://example.com/robots.txt": { status: 503 },
+    "https://example.com/": "Hello",
+  };
+  const { lookAt, asked } = web(pages, {}, 30);
+  assert.equal((await lookAt("https://example.com/")).found, "failed");
+  assert.equal((await lookAt("https://example.com/")).found, "failed");
+  assert.equal(asked.length, 1);
+  pages["https://example.com/robots.txt"] = { status: 404 };
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal((await lookAt("https://example.com/")).found, "works");
+});
+
+test("looks for a menu one page deeper, and no further", async () => {
+  const { lookAt, asked } = web({
+    "https://example.com/": `<a href="/restaurant">The Restaurant</a><a href="/dine">Dine</a>`,
+    "https://example.com/restaurant": `<a href="/evening.pdf">Evening menu</a>`,
+    "https://example.com/evening.pdf": { headers: { "content-type": "application/pdf" } },
+    "https://example.org/": `<a href="/restaurant">The Restaurant</a><a href="/dine">Dine</a>`,
+    "https://example.org/restaurant": `<a href="/dining-room">Dining room</a>`,
+    "https://example.net/": `<a href="/food">Food</a>`,
+    "https://example.net/food": `<p>We love food</p><a href="/today">Today's lunch menu</a>`,
+    "https://example.net/today": "Soup £5",
+  });
+  const menuOf = async (url: string) => (await lookAt(url, [place])).menu;
+  assert.equal(await menuOf("https://example.com/"), "https://example.com/evening.pdf");
+  assert.equal(await menuOf("https://example.org/"), undefined);
+  assert.ok(!asked.includes("https://example.org/dining-room"));
+  assert.ok(!asked.includes("https://example.org/dine"));
+  // The page of a wrong guess is already the one deeper.
+  assert.equal(await menuOf("https://example.net/"), "https://example.net/today");
+});
+
+test("opens at most five pages for one website, and none deeper for a chain whose menu we know", async () => {
+  const dead = [1, 2, 3].map((index) => `<a href="/menu${index}">Menu ${index}</a>`);
+  const restaurant = `<a href="/restaurant">The Restaurant</a>`;
+  const { lookAt, asked } = web({
+    "https://example.com/": dead.slice(1).join("") + restaurant,
+    "https://example.com/restaurant": `<a href="/evening">Evening menu</a>`,
+    "https://example.com/evening": "Soup £5",
+    "https://example.org/": dead.join("") + restaurant,
+    "https://www.zizzi.co.uk/": restaurant,
+  });
+  const pages = async (url: string) => {
+    asked.length = 0;
+    const { menu } = await lookAt(url, [place]);
+    return [asked.filter((one) => !one.endsWith("robots.txt")).length, menu];
+  };
+  assert.deepEqual(await pages("https://example.com/"), [5, "https://example.com/evening"]);
+  assert.deepEqual(await pages("https://example.org/"), [4, undefined]);
+  assert.deepEqual(await pages("https://www.zizzi.co.uk/"), [1, undefined]);
+});
+
+test("takes a branch's menu only from the page that has this place's postcode", async () => {
+  const front = `<a href="/leeds">Leeds</a><a href="/york">York</a>`;
+  const branch = (postcode: string) => `<p>${postcode}</p><a href="/leeds/menu">Menu</a>`;
+  const { lookAt } = web({
+    "https://example.com/": front,
+    "https://example.com/leeds": branch("LS1 1AA"),
+    "https://example.com/leeds/menu": "Soup £5",
+    "https://example.org/": front,
+    "https://example.org/leeds": branch("LS2 7EY"),
+    "https://example.org/leeds/menu": "Soup £5",
+  });
+  const menuOf = async (url: string, whose = [place]) => (await lookAt(url, whose)).menu;
+  assert.equal(await menuOf("https://example.com/"), "https://example.com/leeds/menu");
+  assert.equal(await menuOf("https://example.org/"), undefined);
+  assert.equal(
+    await menuOf("https://example.com/", [place, { ...place, postcode: "YO1 7HH" }]),
+    undefined,
+  );
 });
