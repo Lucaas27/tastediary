@@ -349,6 +349,9 @@ describe("the day after", () => {
     expect(await screen.findByText("Kiln House")).toBeOnTheScreen();
     expect(screen.getAllByText(dayName(inDays(-1), "short"))).not.toHaveLength(0);
     expect(screen.getAllByText(/Ana/)).not.toHaveLength(0);
+    // The place is known, so no other one is offered: neither "Same again" nor the search.
+    expect(screen.queryByText("Same again")).toBeNull();
+    expect(screen.queryByText("Want to try")).toBeNull();
   });
 
   it("opens the form from the alert, unless the plan is gone", async () => {

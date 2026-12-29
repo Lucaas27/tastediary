@@ -225,6 +225,7 @@ Put a visit in the diary before you go, and invite someone.
 - **Until the day,** the diary has a line, "Kiln House with Ana on 7 January, 7.30pm", and the place's page says so too. A tap changes or cancels the plan.
 - **At 11.00 the next morning,** one alert asks "How was Kiln House?" It opens Log a visit with the place, the day and the people filled in. The phone sets it by itself, and it has its own switch in Settings.
 - **For a week** the diary asks the same, with "Add your score" and "We didn’t go", which picks another day or removes the plan. After that only the calendar shows it: "Planned with Ana. How was it?" Nothing else brings it up.
+- A place with a plan isn’t suggested in "It’s been a while" until that week is over.
 - A plan never counts as a visit: not in scores, counts, Taste, your month or the weekly reminder. A visit there, on the day or in the week after, takes the plan's place, however you log it.
 - An iPhone keeps 64 alerts for each app. All kinds share them, and the soonest win.
 
