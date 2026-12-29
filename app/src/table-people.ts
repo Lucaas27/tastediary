@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { hasAllWords } from "./diary-search";
 import { linkedNames } from "./linked";
 import { type Member, peopleYouKnow, useLists } from "./lists";
@@ -180,6 +180,18 @@ export function useAccounts(): AccountHere[] {
         .map((one) => from(one, false)),
     ];
   }, [lists, people, named]);
+}
+
+/** What to call someone at your table: your name for them, or their own. */
+export function useTableName() {
+  const accounts = useAccounts();
+  return useCallback(
+    (id: string) => {
+      const known = accounts.find(({ account }) => account.id === id);
+      return known?.names[0] ?? known?.account.name ?? "Someone";
+    },
+    [accounts],
+  );
 }
 
 /** A name for someone in your diary that isn't somebody else's: their own, or that with part of their code. */

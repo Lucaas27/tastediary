@@ -1,4 +1,4 @@
-import { usePathname } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -11,7 +11,17 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { closeSaved, type Saved, type Theirs, useSaved } from "../after-saving";
+import {
+  acceptBest,
+  type BestShown,
+  closeSaved,
+  refuseBest,
+  type Saved,
+  showNext,
+  type Theirs,
+  useSaved,
+} from "../after-saving";
+import { rivalOf } from "../best-dishes";
 import { drawings, drawingSize } from "../drawings";
 import { nameOf } from "../list-places";
 import { useTheme } from "../theme";
@@ -21,6 +31,7 @@ import { MemberFace } from "./member-face";
 import { mayMove } from "./motion";
 import { Photo } from "./photo";
 import { Rim, saucer } from "./rim";
+import { WhichBetter } from "./which-better";
 import { FillingCup } from "./score-cup";
 import { Badged, badgeSize, myScoreLabel, otherScoreLabel, PlainOtherCup } from "./score-pair";
 import { dimmed, holdQuestions } from "./sheet";
@@ -114,13 +125,27 @@ function Card({ saved }: { saved: Saved }) {
   }, [up]);
 
   // A notification or a link can open a screen while this is up.
+  const router = useRouter();
   const pathname = usePathname();
   const under = useRef(pathname);
   useEffect(() => {
     if (under.current !== pathname) closeSaved();
   }, [pathname]);
 
-  const { score, kind, place, dish, photo, theirs } = saved;
+  const { score, kind, place, dish, photo, theirs, best } = saved;
+  // What it says has changed, and VoiceOver would stay on a button that is gone.
+  const title = best?.words ?? saved.words;
+  const rival = best?.step === "ask" ? rivalOf(best.asking)?.place.id : undefined;
+  const first = useRef([title, rival].join());
+  useEffect(() => {
+    if (first.current === [title, rival].join()) return;
+    first.current = [title, rival].join();
+    if (words.current) AccessibilityInfo.sendAccessibilityEvent(words.current, "focus");
+  }, [title, rival]);
+  const toOrder = (group: string) => {
+    closeSaved();
+    router.push({ pathname: "/best/[dish]", params: { dish: group } });
+  };
   const isAverage = theirs && "people" in theirs.other;
   const cupHeight = theirs ? pairSize + badgeSize(pairSize) / 2 : cupSize;
   const { bottom } = saucer(width, rimHeight);
@@ -155,9 +180,9 @@ function Card({ saved }: { saved: Saved }) {
               ...(theirs
                 ? [myScoreLabel(score), otherScoreLabel(theirs.group, theirs.other)]
                 : [`${score} out of 10`]),
-              saved.words,
-              [place, dish].filter(Boolean).join(", "),
-              ...(saved.about ? [saved.about] : []),
+              title,
+              best ? best.about : [place, dish].filter(Boolean).join(", "),
+              ...(!best && saved.about ? [saved.about] : []),
               ...(theirs?.people ?? []).map(
                 (one) =>
                   `${nameOf(theirs!.group, one.personId)}, ${one.score === undefined ? "not yet" : `${one.score} out of 10`}`,
@@ -230,19 +255,78 @@ function Card({ saved }: { saved: Saved }) {
               ]}
             >
               <Text weight={600} size={25} style={styles.centred}>
-                {saved.words}
+                {title}
               </Text>
               <Text size={17} colour={colours.muted} style={styles.centred}>
-                {isAverage
-                  ? `Everyone’s average is ${theirs.other.score}`
-                  : (saved.about ?? [place, dish].filter(Boolean).join(" · "))}
+                {best
+                  ? best.about
+                  : isAverage
+                    ? `Everyone’s average is ${theirs.other.score}`
+                    : (saved.about ?? [place, dish].filter(Boolean).join(" · "))}
               </Text>
               {theirs && theirs.people.length > 0 ? <Others {...theirs} /> : null}
             </Animated.View>
           </View>
+          {best?.step === "ask" ? <WhichBetter asking={best.asking} /> : null}
         </ScrollView>
-        <Button label="Done" onPress={close} height={54} style={styles.done} />
+        {best ? (
+          <BestButtons
+            best={best}
+            onClose={close}
+            onNo={() => {
+              refuseBest();
+              close();
+            }}
+            onYes={() => {
+              acceptBest();
+              if (best.step === "offer") toOrder(best.group);
+            }}
+            onOrder={toOrder}
+          />
+        ) : (
+          <Button
+            label={saved.next ? "Next" : "Done"}
+            onPress={saved.next ? showNext : close}
+            height={54}
+            style={styles.done}
+          />
+        )}
       </Animated.View>
+    </View>
+  );
+}
+
+/** Two answers, or none under a question, which has its own. */
+function BestButtons({
+  best,
+  onClose,
+  onNo,
+  onYes,
+  onOrder,
+}: {
+  best: BestShown;
+  onClose: () => void;
+  onNo: () => void;
+  onYes: () => void;
+  onOrder: (group: string) => void;
+}) {
+  const isBigText = useWindowDimensions().fontScale > 1.3;
+  if (best.step === "ask") return null;
+  const [no, yes] =
+    best.step === "offer"
+      ? [
+          { label: "No thanks", onPress: onNo },
+          { label: "Find my best", onPress: onYes },
+        ]
+      : [
+          { label: `See all ${best.count}`, onPress: () => onOrder(best.group) },
+          { label: "Done", onPress: onClose },
+        ];
+  const style = isBigText ? styles.wideButton : styles.halfButton;
+  return (
+    <View style={[styles.done, isBigText ? { gap: 10 } : styles.buttons]}>
+      <Button {...no!} tone="soft" height={54} style={style} />
+      <Button {...yes!} height={54} style={style} />
     </View>
   );
 }
@@ -302,4 +386,7 @@ const styles = StyleSheet.create({
   words: { gap: 6, paddingHorizontal: 24 },
   centred: { textAlign: "center" },
   done: { marginTop: 24, marginHorizontal: 20, borderRadius: 16 },
+  buttons: { flexDirection: "row", gap: 10 },
+  halfButton: { flex: 1, borderRadius: 16, paddingHorizontal: 10 },
+  wideButton: { borderRadius: 16 },
 });

@@ -125,6 +125,8 @@ const styles = StyleSheet.create({
   },
   remove: { width: 40, alignItems: "center", justifyContent: "center" },
   chip: {
+    // With large text, a long name wraps instead of running off the screen.
+    maxWidth: "100%",
     minHeight: 44,
     paddingHorizontal: 14,
     paddingVertical: 9,

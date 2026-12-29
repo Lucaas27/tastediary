@@ -29,7 +29,9 @@ type Setting =
   | "weekly-reminder"
   | "weekly-reminder-when"
   | "weekly-reminder-since"
-  | "monthly-recap";
+  | "monthly-recap"
+  /** Dishes whose best someone looks for before they had one. See best-dishes.ts. */
+  | "best-dishes";
 
 export function readSetting(name: Setting) {
   return db.getAllSync<{ value: string }>("SELECT value FROM settings WHERE name = ?", [name])[0]

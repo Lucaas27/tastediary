@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
 import { renderRouter } from "expo-router/testing-library";
 import { signIn } from "../src/account";
-import { closeSaved, showSaved } from "../src/after-saving";
+import { closeSaved, readSaved, refuseBest, showSaved } from "../src/after-saving";
 import { db } from "../src/db";
 import { refreshMeals } from "../src/meals";
 import { type Place, readEntries, reloadPlaces, saveVisit, saveWant } from "../src/places";
@@ -285,6 +285,34 @@ describe("in the app", () => {
       await act(async () => closeSaved());
       await act(async () => showSaved(been("a", 7)));
       expect(await screen.findByText("Visit 7 in your diary")).toBeOnTheScreen();
+    });
+
+    it("lets a question about your best dish go first, and says one thing only", async () => {
+      await signedIn();
+      const ramen = (overtureId: string) => {
+        const before = new Set(readEntries().map(({ visit }) => visit.id));
+        saveVisit({
+          place: { name: `At ${overtureId}`, kind: "Restaurant", overtureId, position: manchester },
+          score: 9,
+          visitedOn: "2026-05-02",
+          dishes: ["Ramen"],
+        });
+        return readEntries().find(({ visit }) => !before.has(visit.id))!.visit.id;
+      };
+      ramen("one");
+      ramen("two");
+      const third = ramen("new");
+      await open("/");
+      await act(async () => showSaved(third));
+      expect(await screen.findByText("That’s your third ramen")).toBeOnTheScreen();
+      expect(readSaved()).toMatchObject({ best: { step: "offer" } });
+      expect(readSaved()).not.toHaveProperty("theirs");
+      expect(screen.queryByText(/Ana/)).toBeNull();
+      // Once ramen is never asked about, the twin has its place back.
+      await act(async () => refuseBest());
+      await act(async () => showSaved(third));
+      expect(await screen.findByText("You and Ana agree again")).toBeOnTheScreen();
+      expect(readSaved()).not.toHaveProperty("best");
     });
 
     it("keeps quiet about a place where their score still waits for yours", async () => {
