@@ -6,6 +6,7 @@ import { type Audience, readLists } from "./lists";
 import { readStatus } from "./outbox";
 import { clearDownload, downloadFolder, photoUri } from "./photos";
 import { today } from "./places";
+import { type Plan, readPlans } from "./plans";
 import { readRecords, type SavedPlace, type SavedVisit, type SavedWant } from "./records";
 import { writeZip } from "./zip";
 
@@ -22,6 +23,7 @@ export type Download = {
   visits: (SavedVisit & { photosMissing: number })[];
   wants: SavedWant[];
   lists: { id: string; name: string; audience: Audience }[];
+  plans: Plan[];
 };
 
 /** An app it was sent to may still be reading it after the share sheet closes. */
@@ -75,6 +77,14 @@ async function writeDiary(zip: File) {
       visits: [],
       wants: wants.map((want) => ({ ...want, lists: own(want.lists) })),
       lists,
+      plans: readPlans().map(({ id, place, on, at, people, from }) => ({
+        id,
+        place,
+        on,
+        at,
+        people,
+        from,
+      })),
     };
     for (const visit of visits) {
       const photos: string[] = [];

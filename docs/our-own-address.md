@@ -17,7 +17,11 @@ Cloudflare keeps the address of each request on our own domain for up to 31 days
 | `/invitations/CODE`, `/invitations/CODE/join` | A code that lets someone in | Refused. `POST /invitations/look` and `/invitations/join` |
 | `/join#CODE` | Nothing. The code never leaves the phone | Allowed |
 | `/together#CODE` | Nothing. The code never leaves the phone | Allowed |
-| `/sharing`, `/sharing/links`, `/sharing/look`, `/sharing/join`, `/sharing/hidden`, `/sharing/scores`, `/sharing/codes` | That this internet address shares scores, or made or opened an invite. The code, the names, the place and the town are in the body | Allowed |
+| `/sharing`, `/sharing/links`, `/sharing/look`, `/sharing/join`, `/sharing/hidden`, `/sharing/scores`, `/sharing/table-scores`, `/sharing/codes` | That this internet address shares scores, or made or opened an invite. The code, the names, the place and the town are in the body | Allowed |
+| `/plan#CODE` | That this internet address opened a planned visit. The code never leaves the browser or the app | Allowed |
+| `/plans/look` | The same. The code is in the body | Allowed |
+| `/plans`, `/plans/ID`, `/plans/ID/links` | That this internet address plans visits, and a random ID, which opens nothing without a key | Allowed |
+| `/best-dishes` | That this internet address finds its best of a dish. Which dish and with whom are in the body | Allowed |
 | `/surprise#CODE` | That this internet address opened a surprise dinner. The code never leaves the browser or the app | Allowed |
 | `/surprises/look`, `/surprises/guess` | The same. The code and the guess are in the body | Allowed |
 | `/surprises`, `/surprises/ID` | That this internet address plans one, and its random ID, which opens nothing without a key | Allowed |

@@ -19,7 +19,7 @@ import { ScoreCup } from "../ui/score-cup";
 import { Text } from "../ui/text";
 import { WantToTry } from "../ui/want-to-try";
 
-/** A place from "Where should I eat?" that isn't in the diary: open it in a map, save it or log a visit. */
+/** A place from "Where should I eat?" or your taste twin that isn't in the diary: open it in a map, save it or log a visit. */
 export default function IdeaScreen() {
   // Kept, because the next idea may be opened from a screen above this one.
   const [opened] = useState(readIdea);

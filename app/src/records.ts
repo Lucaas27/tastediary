@@ -4,10 +4,12 @@ import { isExact, isLater, readKind, written } from "./exact-kind";
 import { plainName } from "./names";
 import { maxPhotos } from "./photos";
 import {
+  type Best,
   type Joins,
   type Kind,
   readDishRatings,
   type SharedWith,
+  toBests,
   toJoins,
   toSharedWith,
 } from "./places";
@@ -51,6 +53,11 @@ export type SavedVisit = {
   sharedWith?: SharedWith[];
   /** The meal of someone else's that it is part of. Missing means none. */
   joins?: Joins;
+  /**
+   * Where its place comes among those with the same dish. Missing means nothing was said. The people this
+   * person finds their best with get the order, and never this.
+   */
+  bests?: Best[];
   photos: string[];
   /** The IDs of the lists it is in. Missing from what was saved before there were any: in none. */
   lists?: string[];
@@ -96,6 +103,7 @@ const knownInVisit: Record<keyof VisitBody | "wouldGoBack", true> = {
   people: true,
   sharedWith: true,
   joins: true,
+  bests: true,
   photos: true,
 };
 
@@ -181,6 +189,7 @@ export function readRecords() {
         note_shared: number;
         shared_with: string;
         joins: string | null;
+        bests: string;
         lists: string;
         created_at: string;
       }>("SELECT * FROM visits ORDER BY rowid")
@@ -197,6 +206,7 @@ export function readRecords() {
         people: people(row.id),
         sharedWith: toSharedWith(row.shared_with),
         joins: toJoins(row.joins),
+        bests: toBests(row.bests),
         photos: photos(row.id),
         lists: toLists(row.lists),
         createdAt: row.created_at,
@@ -315,9 +325,9 @@ export function insertRecord(
 ) {
   db.runSync(
     `INSERT INTO visits
-       (id, place_id, visited_on, score, price_pence, note, note_shared, shared_with, joins, lists,
+       (id, place_id, visited_on, score, price_pence, note, note_shared, shared_with, joins, bests, lists,
         created_at, changed_at, unknown)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       visit.id,
       placeId,
@@ -328,6 +338,7 @@ export function insertRecord(
       Number(visit.noteShared ?? false),
       JSON.stringify(visit.sharedWith ?? []),
       visit.joins ? JSON.stringify(visit.joins) : null,
+      JSON.stringify(visit.bests ?? []),
       fromLists(visit.lists),
       visit.createdAt,
       changedAt,
@@ -369,6 +380,8 @@ const isSharedWith = (value: unknown): value is SharedWith =>
   isRecord(value) && isText(value.id) && isText(value.name) && isText(value.agreement);
 const isJoins = (value: unknown): value is Joins =>
   isRecord(value) && isText(value.person) && isText(value.visit) && isText(value.agreement);
+const isBest = (value: unknown): value is Best =>
+  isRecord(value) && isText(value.dish) && (value.at === undefined || Number.isFinite(value.at));
 const isMissingOr = <T>(value: unknown, isOne: (item: unknown) => item is T) =>
   value === undefined || isOne(value);
 const isId = (value: unknown): value is string =>
@@ -420,6 +433,7 @@ export const isVisit = (value: unknown): value is SavedVisit =>
   isListOf(value.people, isText) &&
   isMissingOr(value.sharedWith, (all) => isListOf(all, isSharedWith)) &&
   isMissingOr(value.joins, isJoins) &&
+  isMissingOr(value.bests, (all) => isListOf(all, isBest)) &&
   isListOf(value.photos, isPhotoName) &&
   value.photos.length <= maxPhotos &&
   // Each is one file on this phone. The database refuses one that another visit has.

@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { readAccount } from "./account";
 import { type Invited, readInvited, refreshInvited, watchInvited } from "./invitations";
-import { isAllowed, mayNotify } from "./notices";
+import { mayNotify } from "./notices";
+import { addAlerts, setPhoneAlerts } from "./phone-alerts";
 import { type Entry, readEntries, samePlace } from "./places";
 import { isRecord } from "./records";
 import { readSetting, saveSetting } from "./settings";
@@ -28,8 +29,6 @@ type Alert = { id: string; at: number; title: string; body: string; data: Tapped
 type Tapped = { surprise: string; as: "guest" | "planner"; toScore?: boolean };
 
 const prefix = "surprise ";
-/** An iPhone keeps 64, and passes over the rest without a word. */
-const most = 60;
 
 export const areAlertsOn = () => readSetting("surprise-alerts") !== "off";
 
@@ -56,7 +55,7 @@ const after = (dinner: Dinner, entries: Entry[], data: Tapped): Alert[] => {
       ];
 };
 
-/** Everything still to come, the soonest first. */
+/** Everything still to come, the soonest first. `phone-alerts.ts` says which of them there is room for. */
 export function alertsFor(
   { invited, planned }: { invited: Invited[]; planned: Planned[] },
   entries: Entry[],
@@ -79,42 +78,29 @@ export function alertsFor(
   const forPlanner = planned.flatMap((one) =>
     after(one, entries, { surprise: one.id, as: "planner" }),
   );
-  return [...forGuest, ...forPlanner]
-    .filter(({ at }) => at > now)
-    .sort((a, b) => a.at - b.at)
-    .slice(0, most);
+  return [...forGuest, ...forPlanner].filter(({ at }) => at > now).sort((a, b) => a.at - b.at);
 }
 
-async function set(ask: boolean) {
-  const all = areAlertsOn()
-    ? alertsFor({ invited: readInvited(), planned: readPlanned() }, readEntries())
-    : [];
-  // What was set for a time that changed, or for a dinner that is gone, goes first.
-  const were = await Notifications.getAllScheduledNotificationsAsync();
-  for (const { identifier } of were) {
-    if (identifier.startsWith(prefix) && !all.some(({ id }) => id === identifier)) {
-      await Notifications.cancelScheduledNotificationAsync(identifier);
-    }
-  }
-  if (all.length === 0 || !(await (ask ? mayNotify(true) : isAllowed()))) return;
-  for (const { id, at, title, body, data } of all) {
-    await Notifications.scheduleNotificationAsync({
-      // One with the same name takes its place.
-      identifier: id,
-      content: { title, body, data },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
-    });
-  }
-}
+const wanted = () =>
+  areAlertsOn() ? alertsFor({ invited: readInvited(), planned: readPlanned() }, readEntries()) : [];
 
-let last = Promise.resolve();
+addAlerts(prefix, () =>
+  wanted().map(({ id, at, title, body, data }) => ({
+    id,
+    at,
+    content: { title, body, data },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+  })),
+);
+
 /**
  * Makes this phone's alerts fit what it knows now. With `ask`, the iPhone asks whether they may show,
- * if it never has. One at a time, so that an older run can't put back what a newer one took away.
+ * if it never has.
  */
-export function setAlerts(ask = false) {
-  last = last.then(() => set(ask)).catch((error: unknown) => console.error(error));
-  return last;
+export async function setAlerts(ask = false) {
+  if (ask && wanted().length > 0)
+    await mayNotify(true).catch((error: unknown) => console.error(error));
+  await setPhoneAlerts();
 }
 
 // Whatever changes them, such as a new time, a deleted dinner or signing out.

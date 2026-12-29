@@ -8,9 +8,11 @@ import { readListContent } from "../lists";
 import { useMeals } from "../meals";
 import { leavePicked, type PickedPhoto } from "../past-meals";
 import { changeKind, type Kind, samePlace, saveVisit, usePlaces, useWants } from "../places";
+import { clearDonePlans, planToLog, removePlan } from "../plans";
 import { readSharing } from "../sharing";
 import { dinnerToLog, setAlerts } from "../surprise-alerts";
 import { whoSees } from "../tagging";
+import { useFreshTable } from "../twin";
 import { joinsFor, mealAt, mealToAdd, namesAt } from "../whole-meal";
 import { choiceFromMap, isTyped, type PlaceChoice, useChosenPlace } from "../ui/place-picker";
 import { noteSaved } from "../ui/ask-to-notify";
@@ -20,13 +22,16 @@ import { useVisitDraft, VisitForm } from "../ui/visit-form";
 import { useSayVisit, WhichPlace } from "../ui/which-place";
 
 /** What the form starts with when it was opened for a meal that the phone knows about. */
-const mealFrom = ({ having, surprise, meal }: Start) => {
+const mealFrom = ({ having, surprise, plan, meal }: Start) => {
   if (having) return readHaving();
   const theirs = mealToAdd(meal);
   if (theirs) {
     const { place, visit } = theirs;
     return { place, day: visit.visitedOn, dishes: [], people: namesAt(theirs) };
   }
+  const planned = plan ? planToLog(plan) : undefined;
+  // They chose these people themselves, so none of them is a guess.
+  if (planned) return { ...planned, dishes: [] };
   const dinner = surprise ? dinnerToLog(surprise) : undefined;
   if (!dinner) return undefined;
   // It is only a first name, so it may be someone else than the one who would see the visit.
@@ -119,6 +124,8 @@ export default function LogVisitScreen() {
   // Only for a visit that has nothing yet, and wasn't started from a place, a list or a meal.
   const mayBeSeveral = !hasWork && !kept && Object.values(startOf(start)).every((from) => !from);
 
+  // For whether you and your taste twin agree, on the card after saving.
+  useFreshTable();
   const mine = [...usePlaces(), ...useWants()];
   const { voice, town, onArea } = useSayVisit({ draft, choice, chosen, onChoice: setChoice });
 
@@ -149,6 +156,9 @@ export default function LogVisitScreen() {
     if (start.having) forgetHaving();
     // Nobody asks how it was any more.
     if (start.surprise) void setAlerts();
+    // Whatever place and day they ended up with, this is how it went.
+    if (start.plan) removePlan(start.plan);
+    clearDonePlans();
     forget();
     leave();
     close();

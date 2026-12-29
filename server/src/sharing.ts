@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { hasCode, written } from "./account-code.ts";
+import { itsExactKind } from "./exact-kind.ts";
 import { hashOf, newKey } from "./keys.ts";
 import {
 	agreedToShow,
@@ -15,7 +16,7 @@ import {
 import { askedFrom, nearFrom } from "./near.ts";
 import { notTooMuch, notTooOften } from "./not-too-often.ts";
 import { faceFor } from "./photo-checks.ts";
-import { areApart, endMeals, endParts, isSuspended, sharesWith } from "./safety.ts";
+import { areApart, endMeals, endParts, isSuspended, sharesMeals, sharesWith } from "./safety.ts";
 import { aDay, noStore, signedIn } from "./signed-in.ts";
 import type { SignedIn } from "./signed-in.ts";
 
@@ -684,6 +685,64 @@ sharing.post("/sharing/scores", smallBody, async (c) => {
 	const people = results.map(({ id, places }) => ({ id, places: JSON.parse(places) as unknown }));
 	return c.json({
 		people: people.filter(({ places }) => Array.isArray(places) && places.length > 0),
+	});
+});
+
+/** Of each person's best places, so many come with their name. */
+const mostLoved = 50;
+/** As `lovedFrom` in the app. */
+const lovedFrom = 8;
+const averagesOf = (who: string) => `SELECT ${placeIs("overtureId")} AS place,
+		round(avg(diary.body ->> '$.score'), 1) AS score
+	FROM diary INDEXED BY diary_scores
+	WHERE diary.person_id = ${who} AND diary.kind = 'visit'
+		AND typeof(diary.body ->> '$.score') IN ('integer', 'real')
+		AND diary.body ->> '$.score' BETWEEN 1 AND 10
+		AND typeof(${placeIs("overtureId")}) = 'text'
+		AND length(${placeIs("overtureId")}) BETWEEN 1 AND ${longestPlace}
+	GROUP BY ${placeIs("overtureId")}
+	HAVING NOT EXISTS (SELECT 1 FROM hidden_scores WHERE hidden_scores.person_id = ${who}
+		AND hidden_scores.overture_id = ${placeIs("overtureId")})`;
+
+/**
+ * The averages of everyone at this person's table, wherever the places are, for finding whose taste is
+ * closest. The phone compares them. The question names nobody and no place, and the answer has everyone, so
+ * this server never learns who the closest one is. See
+ * docs/adr/2026-12-28-the-phone-finds-your-taste-twin.md.
+ *
+ * `loved` has the names of their best places, because the phone may not know them. Someone who turned their
+ * top three off has none there: the first of these are the same places.
+ */
+const tableScores = `SELECT mine.other_id AS id,
+		(SELECT json_group_array(json_object('overtureId', place, 'score', score))
+			FROM (${averagesOf("mine.other_id")})) AS places,
+		(SELECT json_group_array(json((SELECT json_patch(
+				json_object('overtureId', best.place, 'name', ${placeIs("name")}, 'kind', ${placeIs("kind")}),
+				json_object('address', ${placeIs("address")}, 'exactKind', ${itsExactKind},
+					'position', json(diary.body -> '$.place.position')))
+			FROM diary INDEXED BY diary_scores
+			WHERE diary.person_id = mine.other_id AND diary.kind = 'visit'
+				AND ${placeIs("overtureId")} = best.place
+			ORDER BY changed_at DESC, id LIMIT 1)))
+			FROM (SELECT place FROM (${averagesOf("mine.other_id")})
+				WHERE score >= ${lovedFrom} AND people.top_three IS NOT 0
+				ORDER BY score DESC, place LIMIT ${mostLoved}) AS best) AS loved
+	FROM sharing AS mine JOIN people ON people.id = mine.other_id
+	WHERE mine.person_id = ?1 AND ${sharesMeals("?1", "mine.other_id")}
+	ORDER BY mine.other_id`;
+
+sharing.get("/sharing/table-scores", async (c) => {
+	const { results } = await c.env.DB.prepare(tableScores)
+		.bind(c.get("personId"))
+		.all<{ id: string; places: string; loved: string }>();
+	return c.json({
+		people: results
+			.map(({ id, places, loved }) => ({
+				id,
+				places: JSON.parse(places) as unknown,
+				loved: JSON.parse(loved) as unknown,
+			}))
+			.filter(({ places }) => Array.isArray(places) && places.length > 0),
 	});
 });
 

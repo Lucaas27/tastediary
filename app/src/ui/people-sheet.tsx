@@ -50,6 +50,7 @@ const mostFound = 6;
  */
 export function PeopleSheet({
   people,
+  title = "Who was there?",
   who = "Only you can see these names.",
   toCheck = [],
   onPeople,
@@ -57,6 +58,7 @@ export function PeopleSheet({
   onClose,
 }: {
   people: string[];
+  title?: string;
   /** Says who will see what, when anyone will. */
   who?: string;
   /** Names that were only heard. */
@@ -157,7 +159,7 @@ export function PeopleSheet({
   const [closest] = asking?.alike ?? [];
   return (
     <Sheet
-      title="Who was there?"
+      title={title}
       onClose={finish}
       footer={<Button label="Done" onPress={finish} style={{ borderRadius: 18 }} />}
     >

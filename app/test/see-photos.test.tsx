@@ -87,7 +87,7 @@ it("opens the one you tap on the place's page, with only that visit's photos", a
   await openPlace();
   await fireEvent.press(screen.getByLabelText("Photo 2 from this visit"));
   expect(screen.getByText("2 of 2")).toBeOnTheScreen();
-  expect(screen.getByText("Sunday, 2 March 2025")).toBeOnTheScreen();
+  expect(screen.getByText("Sunday 2 March 2025")).toBeOnTheScreen();
 });
 
 it("opens every photo of the place from the top of its page", async () => {
@@ -97,7 +97,7 @@ it("opens every photo of the place from the top of its page", async () => {
   await fireEvent.press(screen.getByLabelText("Photo 1 of 3"));
   await swipeTo(2);
   expect(screen.getByText("3 of 3")).toBeOnTheScreen();
-  expect(screen.getByText("Sunday, 2 March 2025")).toBeOnTheScreen();
+  expect(screen.getByText("Sunday 2 March 2025")).toBeOnTheScreen();
 });
 
 it("leaves out a photo that never reached this phone", async () => {

@@ -387,6 +387,8 @@ const words: Record<string, string> = {
   invalid_guess: "That guess can’t be used. Try another.",
   invalid_time: "Choose a time from now up to 60 days ahead.",
   no_surprise: "This surprise isn’t there any more.",
+  too_many_plans: "There’s no more room for this in your account. Remove an old plan first.",
+  no_plan: "This plan isn’t in your account any more.",
   no_list: "You can’t open this list. It was deleted or made private, or you’re no longer in it.",
   no_invitation: "This invitation doesn’t work any more. Ask for a new one.",
   own_invitation: "This is your own invite. Send it to the person you want at your table.",

@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { ChevronRight, Gift } from "lucide-react-native";
+import { ChevronRight, Gift, type LucideIcon } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { AppState, Pressable, StyleSheet } from "react-native";
 import { useInvited } from "../invitations";
@@ -17,13 +17,15 @@ function useCanSurprise() {
   return useIsSurpriseOn();
 }
 
-/** One line that leads to a surprise dinner. */
-function SurpriseLine({
+/** One line that leads to something ahead, such as a surprise dinner. */
+export function DiaryLine({
   text,
+  icon: Icon = Gift,
   isInset = false,
   onPress,
 }: {
   text: string;
+  icon?: LucideIcon;
   /** For a page without room of its own at the sides. */
   isInset?: boolean;
   onPress: () => void;
@@ -39,7 +41,7 @@ function SurpriseLine({
         { backgroundColor: colours.card, opacity: pressed ? 0.8 : 1 },
       ]}
     >
-      <Gift size={20} color={colours.highlight} />
+      <Icon size={20} color={colours.highlight} />
       <Text weight={500} size={16} style={{ flex: 1, lineHeight: 22 }}>
         {text}
       </Text>
@@ -52,7 +54,7 @@ function SurpriseLine({
 export function DiscoverSurprise() {
   const router = useRouter();
   return useCanSurprise() ? (
-    <SurpriseLine text={discoverLine} onPress={() => router.push("/plan-surprise")} />
+    <DiaryLine text={discoverLine} onPress={() => router.push("/plan-surprise")} />
   ) : null;
 }
 
@@ -106,7 +108,7 @@ export function DiarySurprises() {
       {planned
         .filter((one) => startOf(one) > now)
         .map((one) => (
-          <SurpriseLine
+          <DiaryLine
             key={one.id}
             isInset
             text={plannedLine(one, now)}
@@ -118,7 +120,7 @@ export function DiarySurprises() {
           ({ invitation }) => Date.parse(invitation.ends) > now && !isScored(invitation, entries),
         )
         .map(({ id, invitation }) => (
-          <SurpriseLine
+          <DiaryLine
             key={id}
             isInset
             text={invitedLine(invitation, now)}

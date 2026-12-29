@@ -41,6 +41,10 @@ export const isDay = (day: string) =>
 
 export const isTime = (at: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(at);
 
+/** Whether a day is at most so many days ahead in the UK. */
+export const isWithin = (day: string, days: number, now: number) =>
+	day <= daysAfter(clock.format(now).slice(0, 10), days);
+
 /** Whether dinner can be then: still to come, and not too far ahead. */
 export const canBeThen = (day: string, at: string, now: number) =>
-	timeInUK(day, at) > now && day <= daysAfter(clock.format(now).slice(0, 10), furthest);
+	timeInUK(day, at) > now && isWithin(day, furthest, now);

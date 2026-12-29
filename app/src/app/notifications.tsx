@@ -13,6 +13,7 @@ import {
   type Wanted,
 } from "../notices";
 import { useInvited } from "../invitations";
+import { arePlanAlertsOn, turnPlanAlerts } from "../plan-alerts";
 import { isRecapOn } from "../recap";
 import { turnRecap } from "../recap-alerts";
 import { isReminderOn, readWhen, whenName } from "../reminder";
@@ -42,6 +43,7 @@ export default function NotificationsScreen() {
   const [wanted, setWanted] = useState(readWanted);
   const [isReminded, setIsReminded] = useState(isReminderOn);
   const [hasMonths, setHasMonths] = useState(isRecapOn);
+  const [hasPlans, setHasPlans] = useState(arePlanAlertsOn);
   /** Undefined until the iPhone says. */
   const [allowed, setAllowed] = useState<Allowed>();
 
@@ -99,12 +101,20 @@ export default function NotificationsScreen() {
         setHasMonths(on);
         turned(turnRecap(on));
       }}
+      hasPlans={hasPlans}
+      onPlans={(on) => {
+        setHasPlans(on);
+        turned(turnPlanAlerts(on));
+      }}
     />
   );
   // Not while the iPhone is still asking.
   const isWaiting =
     !busy &&
-    (isReminded || hasMonths || (me !== undefined && Object.values(wanted).includes(true)));
+    (isReminded ||
+      hasMonths ||
+      hasPlans ||
+      (me !== undefined && Object.values(wanted).includes(true)));
   const isOff = isWaiting && allowed === "no";
   const permission = isOff ? (
     <AreOff />
@@ -150,7 +160,7 @@ export default function NotificationsScreen() {
       <SurpriseAlerts isSaid={isOff} />
       <Text size={15} colour={colours.muted} style={{ lineHeight: 21 }}>
         Nothing else, and never adverts. They name the person and the list, not what was said. For a
-        visit with you, only the person.
+        visit with you, only the person, and for a planned visit, the place.
       </Text>
     </SettingsPage>
   );
@@ -221,17 +231,21 @@ function Choice({
   );
 }
 
-/** The weekly reminder and the month. This phone sets them for itself, so they need no account. */
+/** The weekly reminder, the month and planned visits. This phone sets them for itself, so they need no account. */
 function SetByPhone({
   isReminded,
   onReminded,
   hasMonths,
   onMonths,
+  hasPlans,
+  onPlans,
 }: {
   isReminded: boolean;
   onReminded: (on: boolean) => void;
   hasMonths: boolean;
   onMonths: (on: boolean) => void;
+  hasPlans: boolean;
+  onPlans: (on: boolean) => void;
 }) {
   const [when, setWhen] = useState(readWhen);
   const [isChoosing, setIsChoosing] = useState(false);
@@ -252,6 +266,12 @@ function SetByPhone({
           about="On the 1st, after a month with 3 visits or more"
           on={hasMonths}
           onChange={onMonths}
+        />
+        <Choice
+          label="Planned visits"
+          about="How it was, the morning after"
+          on={hasPlans}
+          onChange={onPlans}
         />
       </SettingsGroup>
       {isChoosing ? (

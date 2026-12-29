@@ -62,6 +62,7 @@ it("doesn't call an account empty before it has been read to its end", async () 
     if (String(address).includes("/photos/")) {
       return Response.json({ error: "not_here_yet" }, { status: 404 });
     }
+    if (String(address).endsWith("/plans")) return Response.json({ plans: [] });
     const since = Number(/since=(\d)/.exec(String(address))?.[1] ?? NaN);
     if (Number.isNaN(since)) return noSignal();
     if (since === 1) await slow;

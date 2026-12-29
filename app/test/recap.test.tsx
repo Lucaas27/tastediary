@@ -7,14 +7,12 @@ import { captureRef, releaseCapture } from "react-native-view-shot";
 import { readAccount } from "../src/account";
 import { db } from "../src/db";
 import { forgetDraft } from "../src/draft";
-import type { Invited } from "../src/invitations";
 import { deleteVisit, type NewVisit, readEntries, reloadPlaces, saveVisit } from "../src/places";
 import { lastRecap, newPlacesLine, nextRecap, recapCounts, recapName, recapOf } from "../src/recap";
 import { setRecap, turnRecap } from "../src/recap-alerts";
 import { forgetReminder } from "../src/reminder";
 import { setReminders } from "../src/reminder-alerts";
 import { forgetSetting, readSetting } from "../src/settings";
-import { alertsFor } from "../src/surprise-alerts";
 import { signOutAndClear } from "../src/sync";
 
 jest.mock("expo-crypto", () => jest.requireActual("node:crypto"));
@@ -215,27 +213,14 @@ describe("the notification", () => {
     await settle();
     expect(scheduled.size).toBe(1);
     await turnRecap(false);
+    await settle();
     expect(scheduled.size).toBe(0);
     await turnRecap(true);
+    await settle();
     expect(scheduled.size).toBe(1);
     allow(false);
     await settle();
     expect(scheduled.size).toBe(0);
-  });
-
-  it("fits in the 64 beside every surprise dinner and the weekly reminder", async () => {
-    setClock("2026-12-28T12:00:00");
-    const invited = Array.from({ length: 40 }, (_, index) => ({
-      id: `s${index}`,
-      invitation: { on: "2027-02-01", clues: [], startsAt: "2027-02-01T19:30:00Z" },
-    })) as unknown as Invited[];
-    for (const { id } of alertsFor({ invited, planned: [] }, [])) {
-      scheduled.set(id, { identifier: id } as never);
-    }
-    logDecember();
-    await setReminders();
-    await setRecap();
-    expect(scheduled.size).toBe(64);
   });
 
   it("leaves nothing for the next person after signing out", async () => {

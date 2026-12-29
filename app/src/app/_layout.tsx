@@ -15,6 +15,7 @@ import { watchForErrors } from "../last-error";
 import { useInvitedVisits } from "../invited";
 import { useNotices } from "../notices";
 import { clearLeftoverPhotos } from "../photos";
+import { usePlanAlerts } from "../plan-alerts";
 import { reloadPlaces, today } from "../places";
 import { useSurpriseAlerts } from "../surprise-alerts";
 import { startSync } from "../sync";
@@ -44,6 +45,7 @@ function Screens() {
   useNotices();
   useInvitedVisits();
   useSurpriseAlerts();
+  usePlanAlerts();
 
   useEffect(clearLeftoverPhotos, []);
   useEffect(startSync, []);
@@ -100,6 +102,7 @@ function Screens() {
           }}
         />
         <Stack.Screen name="month" />
+        <Stack.Screen name="best/[dish]" />
         <Stack.Screen name="order" options={{ presentation: "modal" }} />
         <Stack.Screen name="where-to-eat" />
         <Stack.Screen name="idea" />
@@ -118,6 +121,8 @@ function Screens() {
         <Stack.Screen name="surprise" />
         <Stack.Screen name="plan-surprise" options={{ presentation: "modal" }} />
         <Stack.Screen name="planned/[id]" options={{ presentation: "modal" }} />
+        <Stack.Screen name="plan" />
+        <Stack.Screen name="plan-visit" options={{ presentation: "modal" }} />
         <Stack.Screen name="credits" options={{ presentation: "modal" }} />
       </Stack>
       <SavedCard />

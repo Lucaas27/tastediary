@@ -4,6 +4,7 @@ import { ActionSheetIOS } from "react-native";
 import { forgotten, stopSuggesting, weekOf, noteSuggested } from "../src/been-a-while";
 import { db } from "../src/db";
 import { deleteVisit, reloadPlaces, readEntries, saveVisit, today } from "../src/places";
+import { removePlan, savePlan } from "../src/plans";
 import { signOutAndClear } from "../src/sync";
 
 jest.mock("expo-crypto", () => jest.requireActual("node:crypto"));
@@ -160,6 +161,18 @@ describe("on the screen", () => {
     await waitFor(() => expect(placeCalled("The Tin Kettle").suggestedIn).toBe("2026-12-28"));
     await press(row);
     expect(await screen.findByText("Last visit")).toBeOnTheScreen();
+  });
+
+  it("leaves out a place that they plan to go back to", async () => {
+    recent();
+    log("The Tin Kettle", "2026-05-12");
+    log("Little Fern", "2026-05-12", 8);
+    const { name, kind } = placeCalled("The Tin Kettle");
+    const id = savePlan({ place: { name, kind }, on: "2027-01-07", at: "19:30", people: [] });
+    await open();
+    expect(await button(/^Little Fern, 1 visit,/)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /^The Tin Kettle, 1 visit,/ })).toBeNull();
+    await act(async () => removePlan(id));
   });
 
   it("says once when there was one visit, and the address of one of two with the same name", async () => {

@@ -7,25 +7,29 @@ import { Text } from "./text";
 export const mostDishes = 4;
 
 /**
- * The first few dishes, and a button that shows the rest in the same place. It is never for just one
+ * The first few dishes, or whatever else `what` says, and a button that shows the rest in the same place. It is never for just one
  * more, which would take no more room than the button.
  */
-export function useFew<T>(dishes: T[], most: number) {
+export function useFew<T>(dishes: T[], most: number, what = "dishes") {
   const [isOpen, setIsOpen] = useState(false);
   const hidden = dishes.length - most;
   if (hidden < 2) return { shown: dishes, more: null };
   return {
     shown: isOpen ? dishes : dishes.slice(0, most),
-    more: <ShowMore hidden={hidden} isOpen={isOpen} onPress={() => setIsOpen(!isOpen)} />,
+    more: (
+      <ShowMore hidden={hidden} what={what} isOpen={isOpen} onPress={() => setIsOpen(!isOpen)} />
+    ),
   };
 }
 
 function ShowMore({
   hidden,
+  what,
   isOpen,
   onPress,
 }: {
   hidden: number;
+  what: string;
   isOpen: boolean;
   onPress: () => void;
 }) {
@@ -33,7 +37,7 @@ function ShowMore({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={isOpen ? "Show less" : `${hidden} more dishes`}
+      accessibilityLabel={isOpen ? "Show less" : `${hidden} more ${what}`}
       accessibilityState={{ expanded: isOpen }}
       onPress={onPress}
       style={styles.more}

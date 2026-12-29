@@ -42,6 +42,7 @@ import { MonthView } from "../../ui/month-view";
 import { HavingLine, NearbyLine } from "../../ui/nearby-line";
 import { Photo } from "../../ui/photo";
 import { placeLine, PlaceRow } from "../../ui/place-row";
+import { DiaryPlans } from "../../ui/plan-lines";
 import {
   PictureButton,
   PictureTitle,
@@ -321,6 +322,7 @@ function Diary({
                 <PictureTitle title="Where did you last eat or drink?" />
               )}
             </RimWithSeat>
+            <DiaryPlans />
             <DiarySurprises />
             {having ? <HavingLine having={having} /> : <NearbyLine nearby={nearby} />}
             {!isTry && latest ? (

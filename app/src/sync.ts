@@ -48,6 +48,7 @@ import {
 } from "./outbox";
 import { clearLeftoverPhotos, deletePhoto, photoFinder, photoUri, writePhoto } from "./photos";
 import { reloadPlaces } from "./places";
+import { forgetPlans, movePlans, plansUnsent, watchPlans } from "./plans";
 import { forgetReminder } from "./reminder";
 import { forgetSetting } from "./settings";
 import { correctByOldSquares } from "./uk-places";
@@ -102,6 +103,9 @@ export function startSync() {
 function listen() {
   isListening = true;
   whenChanged(() => later(1));
+  watchPlans(() => {
+    if (plansUnsent() > 0) later(1);
+  });
   let key = readyAccount()?.key;
   whenAccountChanges(() => {
     const now = readyAccount()?.key;
@@ -190,6 +194,7 @@ async function goRound() {
   await fetchChanges(check);
   await sendPhotoFiles(check);
   await fetchPhotoFiles(check);
+  await movePlans(ask, check, failed);
 }
 
 /** The first time someone signs in here, everything on the phone is new to their account. */
@@ -680,11 +685,14 @@ function clearDiary() {
   forgetTaste();
   forgetHaving();
   forgetInvited();
+  forgetPlans();
   forgetReminder();
   forgetSetting("monthly-recap");
+  forgetSetting("best-dishes");
   clearLeftoverPhotos();
   reloadPlaces();
 }
 
 /** Nothing would be lost if this phone were. */
-export const isAllSaved = ({ unsent, photosToSend } = readStatus()) => unsent + photosToSend === 0;
+export const isAllSaved = ({ unsent, photosToSend } = readStatus()) =>
+  unsent + photosToSend + plansUnsent() === 0;

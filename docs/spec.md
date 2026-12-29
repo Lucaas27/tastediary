@@ -22,7 +22,7 @@ People who enjoy eating and drinking out and want their own record, not stranger
 - Your latest visit, the first place by rating or "Where next?" fills the top of the screen, and the two tabs sit either side of its score. It is in the list below as well, with its photo.
 - **Been** opens on **Latest**: every visit by date, newest first and grouped by month, each on its own card with its photo (or the drawing for its kind of place), what you had, who with and the note. Tap the photo to see all of that visit's, and the rest of the card to open the place.
 - **Rating** shows each place once, with your best photo, score and last visit. The highest score comes first, and tapping it again puts the lowest first.
-- **Month** is a calendar with your photos on the days you went out. A day with several visits shows how many. Tap a day to see its visits. The arrows or a swipe change the month, back to any month and up to this one. Places to try have no day, so that tab has no Month.
+- **Month** is a calendar with your photos on the days you went out. A day with several visits shows how many. Tap a day to see its visits. The arrows or a swipe change the month, back to any month and up to a year ahead. A day with a [planned visit](#plan-a-visit) has a dashed amber line, and any day to come can be tapped to plan one. Places to try have no day, so that tab has no Month.
 - **While the diary is empty,** "Choose past meals" is under the picture: see [Past meals](#past-meals). It goes with the first visit.
 - **Search**, at the top right, finds visits and places to try by place, kind, dish, person or note. It ignores capitals and accents, and runs on the phone. Visits with a dish you loved that matches come first. People whose name matches are above them.
 - **A person's page:** tap a name on a visit, in the search or on Taste to see every visit with them. It's worked out from the names on your visits, on the phone. Two people with the same name share a page. From there you can add them to your table: see [Your table](#your-table).
@@ -62,10 +62,25 @@ People who enjoy eating and drinking out and want their own record, not stranger
   4. "Your first visit in Leeds": only for a UK town, when the place is within it and every other place in the diary has a position.
   5. Otherwise "Visit 43 in your diary".
 - **When someone tagged you in it,** the card shows what they gave it in place of the fact, with your cup and theirs side by side: "You liked it more than Sam", "Sam liked it more than you", or "You two agree" when the scores are no more than 1 point apart. With several others the second cup is everyone's average, the line is "You liked it the most", "Everyone liked it more than you", "You all agree" or "Here’s what everyone thought", and each face has their score or "Not yet".
+- **When your taste twin has scored the place,** and it is your first visit there, both cups show in the same way: "You and Ana agree again" or "You and Ana don’t agree", with both scores and on how many places you agree by now. It comes before the facts, at any score, but after what a tag shows.
 - A visit written down after later ones is never a round number, because it wasn't the hundredth. The other facts hold in any order.
 - A score below 5 says only "Saved to your diary".
 - It rewards keeping a diary, never eating out more: no streaks, no points and no reminders. The phone works it out by itself, and nothing is sent or kept.
 - With Reduce Motion on, the cup is simply full.
+- **Your best of a dish** can take the place of the fact, and of your taste twin, because it needs an answer. See [Your best ramen](#your-best-ramen). When someone tagged you in it, what they gave it comes first, with "Next".
+- **It says one thing only,** and the first of these that fits: what those who tagged you gave it, your best of a dish, your taste twin, the fact.
+
+#### Your best ramen
+
+Finds your best place for one dish, a visit at a time. It is about the dish, not the place's score.
+
+- **The offer:** at the third place with a dish, the card says "That’s your third ramen", with "Find my best" and "No thanks". "No thanks" is for good. Closing the card is not an answer, so it comes again at the next new place. It is never offered for things like water, cola or bread.
+- **The question:** from then on, the first time you have it at a new place, the card asks "Which ramen was better?" with both places. Tap one, or "Can’t choose". Two questions at most, and once for each place. It is about one dish at a time.
+- **The answer:** "Your new best ramen" or "Your third best of 4", with "See all 4".
+- **What counts as the same dish:** every ramen is a ramen. A latte, flat white, cappuccino, espresso and the like are all coffee, but a chai latte, a matcha latte and a coffee cake aren't. Someone who chooses "Flat white" in Taste compares only those.
+- **Your order** starts from how you rated the dish, then your scores. Hold a row to move it. "Try next" has only places you added for it, or where someone in your lists or at your table had one, because the app can't know what a place serves.
+- **With friends:** choose people at your table. Once they say yes too, "All of us" puts everyone's orders together, "Just me" is still your own, and "You haven’t tried" has the rest. Friends see each place and where it came, never the price, the day or your score. Places added by hand, and those whose score you hide, stay out.
+- **Stopping** is in the menu of the page. The order goes, the visits stay, and the app doesn't offer that dish again.
 
 #### From photos
 
@@ -214,6 +229,21 @@ Hidden until it is switched on. A button at the top of Discover.
 - "Suggest something else" leaves out the dishes it already showed.
 - "I'm having these" opens the diary with that meal at the top. Tap it to log it, with the place and the dishes filled in. It stays until you log it or dismiss it, and from the next day on it asks how it was.
 
+### Plan a visit
+
+Put a visit in the diary before you go, and invite someone.
+
+- **It starts** at "Plan a visit" on the page of a place to try or one you visited, or at a day to come in the calendar, up to a year ahead. From the calendar you choose the place, with your places to try first.
+- You choose the place, the day, the time and who is going. It works without an account, and books nothing: "Book the table yourself."
+- **"Save and invite Ana"** saves it, then opens the iPhone's share menu with a link. Sending a link needs an account. The link shows the place, the day, the time and your name, never who else is going, and works until a week after the day.
+- **Ana** needs no account. She opens the link in the app, or in a browser without it, and "Add to my diary" gives her the plan too. Hers follows a change, and goes if you cancel before the day.
+- **Until the day,** the diary has a line, "Kiln House with Ana on 7 January, 7.30pm", and the place's page says so too. A tap changes or cancels the plan.
+- **At 11.00 the next morning,** one alert asks "How was Kiln House?" It opens Log a visit with the place, the day and the people filled in. The phone sets it by itself, and it has its own switch in Settings.
+- **For a week** the diary asks the same, with "Add your score" and "We didn’t go", which picks another day or removes the plan. After that only the calendar shows it: "Planned with Ana. How was it?" Nothing else brings it up.
+- A place with a plan isn’t suggested in "It’s been a while" until that week is over.
+- A plan never counts as a visit: not in scores, counts, Taste, your month or the weekly reminder. A visit there, on the day or in the week after, takes the plan's place, however you log it.
+- An iPhone keeps 64 alerts for each app. All kinds share them, and the soonest win.
+
 ### Surprise dinner
 
 Take someone to dinner without saying where. Hidden until it is switched on.
@@ -230,7 +260,7 @@ Take someone to dinner without saying where. Hidden until it is switched on.
 
 ### 5. Taste
 
-What your diary says about you. The phone works it out from your own visits, and only you see it, unless you share the picture of a month.
+What your diary says about you. The phone works it out from your own visits, and only you see it, unless you share the picture of a month or find your best of a dish with friends.
 
 - It needs five visits. Before that, the page says how many are to go.
 - It opens on the latest year with at least five visits. With visits in more than one year, you can pick another, or all time.
@@ -241,6 +271,11 @@ What your diary says about you. The phone works it out from your own visits, and
 - **Dishes you love:** up to three you marked as loved, those you had most often first. How often shows from the second time. A dish you have since rated lower isn't one of them. It is hidden while there are none.
 - **It’s been a while:** one row, for a place you scored 8 or more on average and haven't visited for three months. A tap opens its page. There is a new one each Monday, and none comes back before all the others that fit have been shown. If you go back to this week's place, or stop it, the next one takes its turn. It is never a list, and hidden while nothing fits. It sends no notification.
   - **Stop suggesting this place,** in the menu at the top of the place's page, is for somewhere that closed, or that you've gone off. "Suggest this place again" takes it back. Only a place you scored 8 or more has it. This phone keeps the choice, so signing out forgets it.
+- **Your taste twin:** the person at your table whose scores are closest to yours, with "You agree on 9 of 11 places". It counts the whole diary, whichever year is picked.
+  - You agree when your averages for a place are no more than 1 point apart. It takes five places you’ve both scored, and agreeing on more than half. With three or four, and nobody else, it says "Could it be Ana?" and how many more it takes. With nobody close, there is no row.
+  - A tap opens their page. At its top are up to ten places they loved (8 or more) that you haven’t been to, three at first, and up to three where you don’t agree. If they turned off their top three places, the places they loved aren’t there.
+  - Only you see it, and the other person is never told. Scores that are hidden, or that wait for yours, don’t count.
+- **Find your best:** the dishes whose best you are finding, such as "Ramen: Little Lantern is your best of 4", and who asks you to find one with them. "Choose another dish" starts one with any dish. What you have started shows before the fifth visit too. See [Your best ramen](#your-best-ramen).
 - **Your habits:** the place you go back to most, the kind of place you go out to most, and who is with you most often. Tap a name to open that person's page.
 - **Your 2026 plates:** a round plate with your best photo for each of the eight places you went to most, bigger the more you went. Its rim shows the kind of place. Places with as many visits go by score. Tap a plate to see the place below. With more than eight, a button opens a page with all of them.
 - **Where you’ve been:** the whole UK or the whole world, drawn in dots by the app itself, so it needs no signal. The dots light up around each town, with a circle for how many places. Towns too close to tell apart share one. In the world, whole countries light up. Below are the towns or countries with the best place in each, five at first. One opens on the diary's map.
@@ -284,7 +319,7 @@ What your diary says about you. The phone works it out from your own visits, and
 
 - A place's score for one person is the average of that person's visits.
 - A shared list is sorted by the average of its members' scores, so frequent visitors don't count more.
-- The page of a place to try shows one score, from people at your table, who share scores with you or are in a list with you. Up to three are named, and more are an average. Without one, nothing shows. It is never an average of strangers.
+- The page of a place to try shows one score, from people at your table, who share scores with you or are in a list with you. Up to three are named, and more are an average. If your taste twin gave it 8 or more, it shows their score alone: "Your taste twin loved it". Without one, nothing shows. It is never an average of strangers.
 - Logging a visit removes the place from "Want to try".
 - Hidden location details are removed from photos before they leave the phone.
 - The iPhone reads a menu by itself. The photo of it is deleted straight after, and never sent.

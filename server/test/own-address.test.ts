@@ -112,7 +112,12 @@ it("tells iPhones that invitations open our app, and nothing else does", async (
 			details: [
 				{
 					appIDs: [`LT44KP8XJX.${app.expo.ios.bundleIdentifier}`],
-					components: [{ "/": "/join" }, { "/": "/together" }, { "/": "/surprise" }],
+					components: [
+						{ "/": "/join" },
+						{ "/": "/together" },
+						{ "/": "/surprise" },
+						{ "/": "/plan" },
+					],
 				},
 			],
 		},

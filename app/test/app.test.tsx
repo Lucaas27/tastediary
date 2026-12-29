@@ -521,7 +521,7 @@ describe("the diary", () => {
     expect(screen.getByRole("button", { name: "Rating" })).not.toBeSelected();
   });
 
-  it("shows a month, the visits of a day, and never goes past this month", async () => {
+  it("shows a month, the visits of a day, and goes a year ahead for plans", async () => {
     saveVisit({ place: cafe, score: 6 });
     const now = new Date();
     const back = new Date(now.getFullYear(), now.getMonth() - 1, 15);
@@ -536,7 +536,10 @@ describe("the diary", () => {
     await open("/");
     await press("Month");
     expect(await screen.findByRole("button", { name: "Today, 1 visit" })).toBeSelected();
-    expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
+    await press("Next month");
+    expect(screen.getByText("0 plans")).toBeOnTheScreen();
+    expect(screen.getByText("Tap a day to plan a visit.")).toBeOnTheScreen();
+    await press("Today");
     await press("Previous month");
     expect(texts(/^Test/)).toEqual(["Test Bakery"]);
     await press(`${dayName(day)}, 2 visits`);
@@ -564,10 +567,14 @@ describe("the diary", () => {
     await swipeMonth(-200);
     await swipeMonth(-200);
     expect(screen.getByRole("header", { name: "January" })).toBeOnTheScreen();
-    // Too short a slide, and one past this month, both change nothing.
+    // Too short a slide changes nothing, and neither does one past the last day that can be planned.
     await swipeMonth(20);
-    await swipeMonth(-200);
     expect(screen.getByRole("header", { name: "January" })).toBeOnTheScreen();
+    for (let months = 0; months < 12; months += 1) await swipeMonth(-200);
+    expect(screen.getByRole("header", { name: "January 2028" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
+    await swipeMonth(-200);
+    expect(screen.getByRole("header", { name: "January 2028" })).toBeOnTheScreen();
     jest.useRealTimers();
   });
 

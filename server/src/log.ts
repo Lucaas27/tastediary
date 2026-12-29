@@ -4,10 +4,10 @@ import type { Context } from "hono";
  * Addresses that hold something private: a working invitation, where someone searched, or a place
  * they are writing about. Cloudflare may add a request's address to a line that we log. And what is sent
  * to `/voice` and `/what-to-order` is what someone said or eats, which an error could repeat. The same
- * goes for a surprise dinner: a code that works, names, and a place that is still a secret.
+ * goes for a surprise dinner: a code that works, names, and a place that is still a secret. And for a planned visit.
  */
 const isPrivate =
-	/^\/(?:invitations\/.+|public\/(?:lists|dishes|places\/scores)|sharing\/scores|surprises?|surprises\/.+|voice|what-to-order)$/;
+	/^\/(?:invitations\/.+|public\/(?:lists|dishes|places\/scores)|sharing\/scores|surprises?|surprises\/.+|plans?|plans\/.+|voice|what-to-order)$/;
 
 /**
  * Logs what went wrong with a request, for us to look at. For the private addresses it logs nothing,
