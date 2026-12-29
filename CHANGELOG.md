@@ -1,5 +1,20 @@
 # What's new in TasteDiary
 
+## 1.51.0 (2026-12-29)
+
+### New
+
+- Leave a place you plan to go back to out of It’s been a while
+- Plan a visit ahead, invite someone, and rate it the day after
+- Find your best dish on your own or with friends
+- Find your taste twin, and the places they loved that you haven’t been to
+
+### Fixed
+
+- Write every day the same way, and fit the place search at the largest text sizes
+- Keep long dish names on the screen with large text
+- Shade the whole picture above the scores at the largest text sizes
+
 ## 1.50.0 (2026-12-29)
 
 ### New
