@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useProfile } from "./account";
+import { lovedFrom } from "./compare-tastes";
 import { useHidden, useShownAverages } from "./hidden-scores";
 import { rounded } from "./list-places";
 import { readListContent, refreshListContent, subscribe, useLists } from "./lists";
 import { countOf, type PlaceInfo, samePlace } from "./places";
-import { refreshAverages, scoresHeardAt, useSharing } from "./sharing";
+import { nameOnPhone, refreshAverages, scoresHeardAt, useSharing } from "./sharing";
 import { useAccounts } from "./table-people";
 import { townNear } from "./towns";
+import { twinScoreAt, useTwin } from "./twin";
 import { sharedIn, sharersIn } from "./where-to-eat";
 
 // The one score on a place you want to try. It comes only from people you share something with, and never
@@ -62,6 +64,7 @@ export function useKnownScores(place: PlaceInfo): KnownScore | undefined {
   );
   const averages = useShownAverages(town);
   const hidden = useHidden();
+  const twin = useTwin();
   const canAsk = me !== undefined && people.length > 0;
   useEffect(() => {
     if (!town || !canAsk || Date.now() - scoresHeardAt(town) < askAgainAfter) return;
@@ -93,6 +96,14 @@ export function useKnownScores(place: PlaceInfo): KnownScore | undefined {
 
   return useMemo(() => {
     if (!me) return undefined;
+    // Someone whose taste is yours says more than an average with others in it.
+    const byTwin = twin && twinScoreAt(twin, place);
+    if (byTwin !== undefined && byTwin >= lovedFrom)
+      return {
+        score: byTwin,
+        words: "Your taste twin loved it",
+        about: `${nameOnPhone(twin!.person)}’s average for this place`,
+      };
     const here = lists.filter(({ id }) => read.includes(`${id}@`));
     const given = new Map<string, Omit<Given, "name">>();
     const inLists = new Map<string, number[]>();
@@ -115,5 +126,5 @@ export function useKnownScores(place: PlaceInfo): KnownScore | undefined {
         return one ? [{ ...one, name: names[0] ?? account.name }] : [];
       }),
     );
-  }, [me, lists, place, averages, hidden, overtureId, accounts, read]);
+  }, [me, lists, place, averages, hidden, overtureId, accounts, read, twin]);
 }

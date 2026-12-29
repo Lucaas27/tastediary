@@ -32,6 +32,7 @@ import { useReportOrBlock } from "../ui/report-or-block";
 import { PictureButton, StatusBarOverPicture, usePastPicture } from "../ui/rim";
 import { SameMeal } from "../ui/same-meal";
 import { ShareMealsSheet } from "../ui/share-meals";
+import { TasteTwin } from "../ui/taste-twin";
 import { Text } from "../ui/text";
 import { useWork } from "../ui/work";
 import { firstToAsk, mealsWith, useAround, useNotSame } from "../whole-meal";
@@ -122,6 +123,7 @@ export default function WithScreen() {
                 <LeftCard {...left} />
               </View>
             ) : null}
+            {sharer ? <TasteTwin sharer={sharer} /> : null}
             {isSharing ? null : (
               <View style={[styles.card, { backgroundColor: colours.card }]}>
                 <Text accessibilityRole="header" weight={600} size={17}>

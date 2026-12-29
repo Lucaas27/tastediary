@@ -228,6 +228,8 @@ Two people can agree to share scores, without a list. The server's part is `serv
 
 `POST /sharing/scores` gives each of those people's average for the real places around a town, for "Where should I eat?". It gives only the place's ID and the score, because the phone has the names from the place files. The index `diary_scores` holds everything it needs, so 20 people with 1,000 visits each cost under 25,000 rows read. `server/test/sharing-scores.test.ts` checks that.
 
+`GET /sharing/table-scores` gives the averages of everyone at the same table for every real place, with the names of those they loved, for "Your taste twin". `app/src/twin.ts` compares them on the phone, so the question names nobody and no place. See [the decision](adr/2026-12-28-the-phone-finds-your-taste-twin.md).
+
 `sharesWith` in `server/src/safety.ts` is the one rule for what they see of each other because of it. They can also ask each other into a list without a link. `hidden_scores` holds the real places whose score someone keeps to themselves.
 
 The answer about an account code is always an empty 204, whether the code is right or not, and someone has ten tries a day (`code_tries`). An invite, and a request of either kind, can name a list that its sender owns: then one yes also puts the other one in that list. The app always asks for both, so a list grows from your table. The server still takes invitations to a list alone, for older versions.

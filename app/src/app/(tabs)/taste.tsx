@@ -30,6 +30,7 @@ import {
   usePastPicture,
 } from "../../ui/rim";
 import { ScoreCup } from "../../ui/score-cup";
+import { TasteTwinRow } from "../../ui/taste-twin";
 import { Text } from "../../ui/text";
 import { WhereBeen } from "../../ui/where-been";
 import { YourTable } from "../../ui/your-table";
@@ -160,6 +161,7 @@ function YourTaste({ entries, height }: { entries: Entry[]; height: number }) {
       <View style={styles.body}>
         {taste.loved.length > 0 ? <DishesYouLove loved={taste.loved.slice(0, 3)} /> : null}
         <BeenAWhile />
+        <TasteTwinRow />
         <Habits taste={taste} />
         {/* Another year starts with its own first plate. */}
         <YourTable key={period} {...taste} period={period} />
