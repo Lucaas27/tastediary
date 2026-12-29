@@ -17,6 +17,7 @@ import {
   useTwin,
   useTwinOrMaybe,
 } from "../twin";
+import { CardRow, cardPicture } from "./card-row";
 import { Drawing } from "./drawing";
 import { PersonFace } from "./person-face";
 import { Photo } from "./photo";
@@ -46,26 +47,15 @@ export function TasteTwinRow() {
       <Text accessibilityRole="header" weight={600} size={20}>
         {title}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${first}${twin ? "," : ""} ${second}`}
+      <CardRow
+        face={<PersonFace person={{ name, visits: 0, sharer: person }} size={cardPicture} />}
+        title={first}
+        lines={[second]}
+        label={`${first}${twin ? "," : ""} ${second}`}
         onPress={() => router.push(pageOf(name, person.id))}
-        style={({ pressed }) => [
-          styles.row,
-          { backgroundColor: colours.card, opacity: pressed ? 0.8 : 1 },
-        ]}
       >
-        <PersonFace person={{ name, visits: 0, sharer: person }} size={46} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text weight={600} size={17}>
-            {first}
-          </Text>
-          <Text size={15} colour={colours.muted}>
-            {second}
-          </Text>
-        </View>
         <ChevronRight size={20} color={colours.muted} />
-      </Pressable>
+      </CardRow>
     </View>
   );
 }
@@ -213,7 +203,6 @@ function Cup({ score, whose, isTheirs }: { score: number; whose: string; isTheir
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 20 },
   block: { gap: 18, marginHorizontal: 20, marginTop: 20 },
   place: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 14 },
   picture: { width: 60, height: 60, borderRadius: 16 },
