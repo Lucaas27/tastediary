@@ -52,6 +52,17 @@ test("finds a place in the register, with its council", () => {
   assert.equal(atHome.council, "101");
 });
 
+test("says when a home in the register is called a restaurant or pub", () => {
+  const known = (type: string) => {
+    const entries = [{ ...home("Quuxo"), type }, neighbour];
+    return gather({ name: "Quuxo" }, { register: registerOf(entries) }).isPremises;
+  };
+  assert.equal(known("Restaurant/Cafe/Canteen"), true);
+  assert.equal(known("Pub/bar/nightclub"), true);
+  assert.equal(known("Mobile caterer"), undefined);
+  assert.equal(known("Other catering premises"), undefined);
+});
+
 test("a place that was never in the register isn't lost", () => {
   const register = registerOf([neighbour]);
   assert.equal(gather({}, { register }).register, "never");

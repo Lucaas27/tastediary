@@ -41,8 +41,8 @@ export function join(places: Tidied[], before: Before, language: string): Joined
     door: readDoor(place),
     alike: [],
   }));
-  shareOnlyNearby(entries, "phone", ({ phone }) => phone);
-  shareOnlyNearby(entries, "page", ({ website }) => website && pageOf(website));
+  shareOnlyNearby(entries, "phone");
+  shareOnlyNearby(entries, "page");
   findAlike(entries, language);
 
   // The surest goes first. An entry that is replaced never replaces others, so nothing chains.
@@ -128,27 +128,46 @@ const streetIn = (street: string) => doorOf(street)?.street ?? plainName(street)
 const pageOf = (website: string) =>
   website.replace(/^https?:\/\/(?:www\.)?/, "").replace(/\/$/, "");
 
+const contacts = {
+  phone: ({ phone }: Tidied) => phone,
+  page: ({ website }: Tidied) => website && pageOf(website),
+};
+
 /** Notes a phone number or page, unless places too far apart have it, like the head office of a chain. */
-function shareOnlyNearby(
-  entries: Entry[],
-  field: "phone" | "page",
+function shareOnlyNearby(entries: Entry[], field: "phone" | "page") {
+  for (const [value, group] of nearbyWith(entries, ({ place }) => place, contacts[field])) {
+    for (const entry of group) entry[field] = value;
+  }
+}
+
+/** The places with each phone number or page that several have, all within 100 m. */
+export const sharingContact = (places: Tidied[], field: "phone" | "page") =>
+  nearbyWith(places, (place) => place, contacts[field])
+    .map(([, group]) => group)
+    .filter((group) => group.length > 1);
+
+/** Everyone with each value, if they are all within 100 m. */
+function nearbyWith<One>(
+  all: One[],
+  placeOf: (one: One) => Tidied,
   read: (place: Tidied) => string | undefined,
 ) {
-  const sharing = new Map<string, Entry[]>();
-  for (const entry of entries) {
-    const value = read(entry.place);
+  const sharing = new Map<string, One[]>();
+  for (const one of all) {
+    const value = read(placeOf(one));
     if (!value) continue;
     const group = sharing.get(value);
-    if (group) group.push(entry);
-    else sharing.set(value, [entry]);
+    if (group) group.push(one);
+    else sharing.set(value, [one]);
   }
-  for (const [value, group] of sharing) {
-    // A chain has thousands, but one of the first few is nearly always too far already.
-    const isNearby = group.every((one, index) =>
-      group.slice(0, index).every((other) => metresBetween(one.place, other.place) <= furthest),
-    );
-    if (isNearby) for (const entry of group) entry[field] = value;
-  }
+  // A chain has thousands, but one of the first few is nearly always too far already.
+  return [...sharing].filter(([, group]) =>
+    group.every((one, index) =>
+      group
+        .slice(0, index)
+        .every((other) => metresBetween(placeOf(one), placeOf(other)) <= furthest),
+    ),
+  );
 }
 
 /** Fills `alike`. It looks only in the squares of 100 m around each, among names with the same first word. */

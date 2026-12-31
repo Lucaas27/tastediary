@@ -69,8 +69,8 @@ const everyone: Found[] = [
   place(8, "Maybe Café", { longitude: nearly(7), street: "Side Road", phones: [] }),
   place(9, "Nina's Test Bakes", { categories: bakery, postcode: "M1 9ZZ" }),
   place(10, "Example ParcelShop", { categories: delivery }),
-  // Another business has its door now.
-  place(11, "Old Example Diner", { confidence: 0.7 }),
+  // Another business has its door now, and its website is dead.
+  place(11, "Old Example Diner", { confidence: 0.7, websites: ["https://gone.example/"] }),
   place(12, "New Example Noodles", {
     ...{ longitude: nearly(11), street: "11 Example Street", postcode: "M11 1AA" },
   }),

@@ -47,22 +47,27 @@ test("removes what left the register, unless its website may still work", () => 
   assert.equal(said({}, { register: "lost", website: "refused" }), "shown fine");
 });
 
-test("removes what was replaced at its door only without a working website or a high score", () => {
+test("removes what was replaced at its door only with a dead website and without a high score", () => {
   const isReplacedAtDoor = true;
   const old = { confidence: 0.79 };
   assert.equal(said(old, { isReplacedAtDoor, website: "dead" }), "removed replaced-at-door");
-  assert.equal(said(old, { isReplacedAtDoor, website: "none" }), "removed replaced-at-door");
-  // Two can share a door, and Overture is sure of this one.
+  // Two can share a door, so another name there is no proof alone.
+  assert.equal(said(old, { isReplacedAtDoor, website: "none" }), "search maybe-closed");
   assert.equal(said({}, { isReplacedAtDoor, website: "dead" }), "search maybe-closed");
-  // Nobody could tell whether it works, so there is no proof.
-  assert.equal(said(old, { isReplacedAtDoor, website: "unknown" }), "search maybe-closed");
-  assert.equal(said(old, { isReplacedAtDoor, website: "refused" }), "search maybe-closed");
 });
 
-test("a website that names a replaced place keeps it on the map, any other only in the search", () => {
+test("only a website of its own keeps a replaced place on the map", () => {
   const replaced = { isReplacedAtDoor: true, website: "works" } as const;
-  assert.equal(said({}, replaced), "search maybe-closed");
+  const own = { name: "The Quuxo Grill", website: "https://www.quuxo-london.example/" };
+  assert.equal(said({ website: "https://pubs.example/quuxo" }, replaced), "search maybe-closed");
   assert.equal(said({}, { ...replaced, isAboutPlace: true }), "shown good-evidence");
+  assert.equal(said(own, replaced), "shown fine");
+  // It failed once, which isn't enough.
+  assert.equal(said(own, { ...replaced, website: "unknown" }), "shown fine");
+  assert.equal(said(own, { ...replaced, website: "dead" }), "search maybe-closed");
+  // Any grill can have that word.
+  const grills = { ...own, website: "https://grill.example/" };
+  assert.equal(said(grills, replaced), "search maybe-closed");
 });
 
 test("looks at how long Overture has left it out", () => {
@@ -78,6 +83,16 @@ test("looks at how long Overture has left it out", () => {
 test("removes a home in the register", () => {
   assert.equal(said({}, { register: "home" }), "removed maybe-home");
   assert.equal(said({}, { register: "home", website: "works" }), "removed maybe-home");
+});
+
+test("a restaurant or pub that only shares its name with a home is in the search", () => {
+  const home = { register: "home", isPremises: true } as const;
+  assert.equal(said({}, home), "search maybe-home");
+  assert.equal(said({}, { register: "home" }), "removed maybe-home");
+  assert.equal(said({ confidence: 0.79 }, home), "removed maybe-home");
+  assert.equal(said({ street: "Example Street" }, home), "removed maybe-home");
+  assert.equal(said(baker, home), "removed maybe-home");
+  assert.equal(said({ categories: ["food_truck_stand"] }, home), "removed maybe-home");
 });
 
 test("removes what may be someone cooking at home", () => {
@@ -143,13 +158,23 @@ test("'The Old Post Office' is a pub", () => {
   assert.equal(said({ ...pub, name: "The Post Office" }), "shown fine");
 });
 
-test("keeps a company with only a wide category off the map", () => {
+test("keeps a company off the map if nothing speaks for food", () => {
   const company = { name: "Example Holdings Ltd", categories: wide };
   assert.equal(said(company), "search maybe-not-food");
   assert.equal(said(company, { menu: "https://cafe.example/menu" }), "shown fine");
   assert.equal(said(company, { register: "public" }), "shown good-evidence");
-  assert.equal(said({ ...company, categories: bakery }), "shown fine");
-  assert.equal(said({ ...company, name: "Example Holdings" }), "shown fine");
+  // Overture guesses a narrow one for a company too. A word for food speaks against that.
+  assert.equal(said({ ...company, categories: bakery }), "search maybe-not-food");
+  const loaves = { name: "Example Bakery Ltd", categories: bakery };
+  assert.equal(said(loaves), "shown fine");
+  assert.equal(said({ ...company, name: "Example Place" }), "shown fine");
+});
+
+test("keeps who sells to shops, or owns them, in the search", () => {
+  for (const name of ["Quuxo Bakery Wholesale", "Quuxo Taverns Group", "Quuxo Wine Merchants"]) {
+    assert.equal(said({ name, categories: bakery }), "search maybe-not-food");
+    assert.equal(said({ name, categories: bakery }, { register: "public" }), "shown good-evidence");
+  }
 });
 
 test("without words for a language, a name takes nothing away", () => {
@@ -194,34 +219,40 @@ test("keeps one weak source with nothing else in the search", () => {
 // The fixture has a number and a street, "1 Example Street".
 const noDoor = { street: "Example Street" };
 
-test("a dead website counts at any score if the register should have the place", () => {
+test("a dead website counts below a high score if the register should have the place", () => {
   const known = { website: "dead" } as const;
-  assert.equal(said({ sources: 1 }, known), "search maybe-closed");
-  assert.equal(said({ sources: 1, hasSocial: true }, known), "search maybe-closed");
-  assert.equal(said({ sources: 2 }, known), "shown fine");
-  assert.equal(said({ sources: 1, ...noDoor }, known), "shown fine");
-  assert.equal(said({ sources: 1 }, { ...known, register: "unread" }), "shown fine");
-  assert.equal(said({ sources: 1 }, { ...known, register: "public" }), "shown good-evidence");
+  const old = { sources: 1, confidence: 0.79 };
+  assert.equal(said(old, known), "search maybe-closed");
+  assert.equal(said({ ...old, hasSocial: true }, known), "search maybe-closed");
+  assert.equal(said({ ...old, confidence: 0.8 }, known), "shown fine");
+  assert.equal(said({ ...old, sources: 2 }, known), "shown fine");
+  assert.equal(said({ ...old, ...noDoor }, known), "shown fine");
+  assert.equal(said(old, { ...known, register: "unread" }), "shown fine");
+  assert.equal(said(old, { ...known, register: "public" }), "shown good-evidence");
 });
 
 test("the score that everything of one source gets is as good as none", () => {
   const website = "none";
+  // The fixture has a phone number too.
   const same = { confidence: 0.77, sources: 1, website: undefined };
   assert.equal(said(same, { website }), "search one-weak-source");
+  assert.equal(said({ ...same, hasSocial: true }, { website }), "search one-weak-source");
   // Some come with a rounding error.
-  assert.equal(
-    said({ ...same, confidence: 0.7699999809265137 }, { website }),
-    "search one-weak-source",
-  );
+  const nearly = { ...same, confidence: 0.7699999809265137 };
+  assert.equal(said(nearly, { website }), "search one-weak-source");
   assert.equal(said({ ...same, confidence: 0.78 }, { website }), "shown fine");
   assert.equal(said({ ...same, confidence: 0.76 }, { website }), "shown fine");
   assert.equal(said({ ...same, sources: 2 }, { website }), "shown fine");
-  assert.equal(said({ ...same, hasSocial: true }, { website }), "shown fine");
+  // Somebody who was there added it.
+  assert.equal(said({ ...same, phone: undefined }, { website }), "shown fine");
   // Without a number, or without the register, not being found there says nothing.
   assert.equal(said({ ...same, ...noDoor }, { website }), "shown fine");
   assert.equal(said(same, { website, register: "unread" }), "shown fine");
-  assert.equal(said(same, { website: "unknown" }), "shown fine");
   assert.equal(said(same, { website, register: "public" }), "shown good-evidence");
+  // A website of its own speaks for it, and any other doesn't.
+  const site = { ...same, name: "Quuxo", website: "https://quuxo.example/" };
+  assert.equal(said(site, { website: "works" }), "shown fine");
+  assert.equal(said({ ...site, name: "Corge" }, { website: "works" }), "search one-weak-source");
 });
 
 test("keeps a low score in the search, unless something speaks for it", () => {

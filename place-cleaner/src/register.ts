@@ -2,7 +2,15 @@ import { Parser } from "htmlparser2";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { coreName, doorOf, isSameName, metresBetween } from "./names.ts";
+import {
+  coreName,
+  doorOf,
+  isSameName,
+  isTelling,
+  likenessOf,
+  metresBetween,
+  plainName,
+} from "./names.ts";
 import type { Position, Tidied } from "./types.ts";
 
 // The Food Standards Agency's hygiene register, one file for each council. It is only evidence: no place
@@ -292,11 +300,16 @@ export function matcher(
   const byOutward = new Lists<string, Registered>();
   /** Everyone with a name, and whether that is one entry. */
   const byName = new Lists<string, Registered>();
+  /** How many entries have each word in their name. */
+  const wordCounts = new Map<string, number>();
 
   for (const entry of entries) {
     const names = namesOf(entry.name);
     const cores = names.map((name) => coreName(name, language));
     for (const core of new Set(cores)) if (core) byName.add(core, entry);
+    for (const word of new Set(cores.flatMap((core) => core.split(" ")))) {
+      wordCounts.set(word, (wordCounts.get(word) ?? 0) + 1);
+    }
     if (entry.isHome) continue;
     const named = { entry, names, cores };
     if (entry.position) bySquare.add(squareKey(...squareOf(entry.position)), named);
@@ -313,8 +326,21 @@ export function matcher(
   const metresTo = (place: Position, { position }: Registered) =>
     position ? metresBetween(place, position) : Infinity;
 
-  const isAtDoor = (place: Tidied, entry: Registered) =>
-    byDoor.get(doorKey(place.street) ?? "")?.includes(entry) ?? false;
+  /** Few have it, so two at one door that do are one. "Golden" is in hundreds of names. */
+  const isRare = (word: string) => isTelling(word, language) && (wordCounts.get(word) ?? 0) <= 50;
+
+  /** For two at the very same door: "Exampel's Pizza" is "Exampels", and so is "Little Exampels". */
+  function isNearlyOne(one: string, other: string, address: string) {
+    if (likenessOf(one, other) >= 0.8) return true;
+    // The street and town are in the names of many.
+    const around = plainName(address).split(" ");
+    const saysWhich = (word: string) => isRare(word) && !around.includes(word);
+    const [words, others] = [one.split(" "), other.split(" ")];
+    const [first, second] = [words[0]!, others[0]!];
+    if (saysWhich(first) && saysWhich(second) && likenessOf(first, second) >= 0.75) return true;
+    const [short, long] = words.length < others.length ? [words, others] : [others, words];
+    return short.some(saysWhich) && short.every((word) => long.includes(word));
+  }
 
   const around = (place: Position) => {
     const [x, y] = squareOf(place);
@@ -327,14 +353,22 @@ export function matcher(
    * 2 for the same name, 1 for one with its street or town added, 0 for another. At the very same door
    * anything may be added, as in "Costa" and "Costa Coffee".
    */
-  function likeness(place: Tidied, core: string, { entry, names, cores }: Named) {
+  function likeness(
+    place: Tidied,
+    core: string,
+    { entry, names, cores }: Named,
+    atDoor: Registered[],
+  ) {
     if (cores.includes(core)) return 2;
+    const isAtDoor = atDoor.includes(entry);
+    if (isAtDoor && cores.some((other) => other && isNearlyOne(core, other, place.address)))
+      return 1;
     // Comparing names is slow, and most don't even start alike.
     const isLike = cores.some(
       (other, index) =>
         other &&
         (startsWithWords(core, other) || startsWithWords(other, core)) &&
-        (isAtDoor(place, entry) ||
+        (isAtDoor ||
           isSameName({ ...place, name: names[index]!, address: entry.street }, place, language)),
     );
     return isLike ? 1 : 0;
@@ -359,12 +393,13 @@ export function matcher(
     const core = coreName(place.name, language);
     if (!core) return undefined;
     const postcode = wholeOf(place.postcode);
+    const atDoor = byDoor.get(doorKey(place.street) ?? "") ?? [];
     let best: { entry: Registered; score: number[] } | undefined;
     for (const named of new Set([...around(place), ...(byPostcode.get(postcode) ?? [])])) {
       const { entry } = named;
       const metres = metresTo(place, entry);
       if (metres > near && (!postcode || entry.postcode !== postcode)) continue;
-      const like = likeness(place, core, named);
+      const like = likeness(place, core, named, atDoor);
       if (!like) continue;
       const score = [isElse(entry) ? 0 : 1, like, -metres];
       if (!best || isMore(score, best.score)) best = { entry, score };

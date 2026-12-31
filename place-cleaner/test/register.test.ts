@@ -102,9 +102,32 @@ test("takes a longer name for the same one only at the very same door", () => {
     matcher([longer], "en").find(tidied({ name: "Test Café Pizza and Grill House" })),
     longer,
   );
-  assert.equal(matcher([longer], "en").find(tidied({ name: "Test Caf" })), undefined);
+  const cafe = entry({ name: "Café Pizza and Grill" });
+  assert.equal(matcher([cafe], "en").find(tidied({ name: "Caf" })), undefined);
   assert.equal(matcher([longer], "en").find(tidied({ street: "3 Example Street" })), undefined);
   assert.equal(matcher([longer], "en").find(tidied({ street: "Example Street" })), undefined);
+});
+
+test("takes a slip or another ending for the same one only at the very same door", () => {
+  const find = (registered: string, name: string, changes = {}) =>
+    matcher([entry({ name: registered })], "en").find(tidied({ name, ...changes })) !== undefined;
+  assert.ok(find("Quuxos Tea Rooms", "Quuxo's Tearoom"));
+  assert.ok(find("Quuxos Kitchen", "Quuxo Pizza & Grill"));
+  assert.ok(find("Quuxo Noodles", "The Little Quuxo Noodles"));
+  assert.ok(!find("Quuxos Kitchen", "Quuxo Pizza & Grill", { street: "3 Example Street" }));
+  // What they share is about food, or is the town.
+  assert.ok(!find("Pizza Palace", "Pizza Corner"));
+  assert.ok(!find("Manchester Noodles", "Manchester Kebabs"));
+  assert.ok(!find("Quuxo Noodles", "Corge Noodles"));
+});
+
+test("a word that many names have doesn't make two of them one", () => {
+  const golden = Array.from({ length: 51 }, (_, n) =>
+    entry({ name: `Golden ${n}`, street: `${n + 10} Other Street` }),
+  );
+  const wok = entry({ name: "Golden Wok" });
+  assert.equal(matcher([wok], "en").find(tidied({ name: "Golden Fryer" })), wok);
+  assert.equal(matcher([wok, ...golden], "en").find(tidied({ name: "Golden Fryer" })), undefined);
 });
 
 test("doesn't take half a postcode for the same place", () => {

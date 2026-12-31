@@ -1,8 +1,7 @@
 import type { Joined } from "./join.ts";
-import { coreName, metresBetween, plainName } from "./names.ts";
+import { coreName, isTelling, metresBetween, plainName } from "./names.ts";
 import type { matcher, Registered } from "./register.ts";
 import type { Evidence, Tidied } from "./types.ts";
-import { words } from "./words.ts";
 
 /**
  * What we learned about websites, by their address in Overture. The first four are what `websites.json` has.
@@ -60,6 +59,7 @@ export function evidenceFor(place: Joined, known: Known): Evidence & { council?:
   const menu = site?.isDead ? undefined : site?.menu;
   return {
     register: inRegister(place, match, register, before),
+    ...(match?.isHome && /^(restaurant|pub)/i.test(match.type) && { isPremises: true as const }),
     isReplacedAtDoor: !match && register !== undefined && isReplaced(place, register, known),
     website: websiteOf(place, site),
     saysClosed: site?.saysClosed ?? false,
@@ -111,8 +111,7 @@ function isReplaced(place: Tidied, register: Matcher, { language, places }: Know
  */
 function startsAlike(one: string, other: string, language: string) {
   const [word = "", first] = [one.split(" ")[0], other.split(" ")[0]];
-  const list = words[language];
-  return word === first && word.length > 3 && !list?.food.test(word) && !list?.trade.test(word);
+  return word === first && isTelling(word, language);
 }
 
 const hasWords = (long: string, short: string) => ` ${long} `.includes(` ${short} `);

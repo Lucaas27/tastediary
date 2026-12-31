@@ -4,6 +4,8 @@ type Words = {
   company: RegExp;
   /** Says that it is something else. Only a removal if nothing speaks for food. */
   notFood: RegExp;
+  /** Sells to shops or runs others, so nobody eats there. Only for the search, because it can be over a door. */
+  trader: RegExp;
   /** Speaks for food. */
   food: RegExp;
   /** The whole of these is so common in names that it never stands for a street or town. */
@@ -83,6 +85,20 @@ export const words: Record<string, Words> = {
       // Chains of shops for frozen food.
       "(?<!of )iceland",
       "farmfoods",
+    ),
+    trader: whole(
+      "wholesale(?:rs?)?",
+      "distribut(?:ors?|ion)",
+      "suppl(?:ies|iers?)",
+      "importers?",
+      "manufactur(?:ing|ers?)",
+      "industries",
+      "solutions",
+      "group",
+      "holdings?",
+      "acquisitions?",
+      "head office",
+      "wine merchants?",
     ),
     food: whole(
       "restaurants?",

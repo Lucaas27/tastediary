@@ -1,5 +1,5 @@
 import type { Joined } from "./join.ts";
-import { coreName, doorOf, plainName } from "./names.ts";
+import { coreName, doorOf, isNamedIn, plainName } from "./names.ts";
 import type { Answer, Decision, Evidence, Reason, Tidied } from "./types.ts";
 import { words } from "./words.ts";
 
@@ -9,7 +9,15 @@ type One = {
   /** Whether we have words for its language. Without them a name takes nothing away. */
   hasWords: boolean;
   /** Empty without words. */
-  says: { notFood?: boolean; food?: boolean; homeKitchen?: boolean; company?: boolean };
+  says: {
+    notFood?: boolean;
+    food?: boolean;
+    homeKitchen?: boolean;
+    company?: boolean;
+    trader?: boolean;
+  };
+  /** Its name is in the website's address or on its pages, and we don't know it to be dead. */
+  hasOwnWebsite: boolean;
   /** No category says more than "restaurant" does. */
   isOnlyWide: boolean;
 };
@@ -31,8 +39,23 @@ const hasNoScore = ({ place }: One) => Math.abs(place.confidence - 0.77) < 1e-6;
  */
 const isMissed = ({ place, evidence }: One) =>
   evidence.register === "never" && doorOf(place.street) !== undefined;
-/** Its website still speaks for it, and isn't just a page that nobody took down. */
-const isOnItsWebsite = (one: One) => works(one) && one.evidence.isAboutPlace;
+/**
+ * An old entry from a phone book, that the register should have. Those without a phone number were mostly added
+ * by a visitor, and far more of them still exist.
+ */
+const isOldEntry = (one: One) =>
+  one.place.sources <= 1 && hasNoScore(one) && one.place.phone !== undefined && isMissed(one);
+/** What may well be someone's home, whatever else we know. */
+const isBakerOrVan = ({ place }: One) =>
+  ["Bakery", "Sweets and desserts"].includes(place.kind) ||
+  place.categories.includes("food_truck_stand");
+
+/** A restaurant or pub with a door on the street, matched to a home by its name alone. */
+const mayBePremises = (one: One) =>
+  one.evidence.isPremises === true &&
+  !isBakerOrVan(one) &&
+  one.place.confidence >= 0.8 &&
+  doorOf(one.place.street) !== undefined;
 
 /**
  * The first that fits decides. Removing needs proof, and without it a doubtful place stays in the search. The
@@ -42,18 +65,25 @@ const rules: Rule[] = [
   ["removed", "overture-closed", ({ place }) => place.status === "permanently_closed"],
   ["removed", "website-closed", ({ evidence }) => evidence.saysClosed],
   ["removed", "left-register", (one) => one.evidence.register === "lost" && isDeadOrNone(one)],
-  // A high score speaks for it: two can share a door.
+  // Two can share a door, so another name there is no proof alone. A high score speaks for it.
   [
     "removed",
     "replaced-at-door",
-    (one) => one.evidence.isReplacedAtDoor && isDeadOrNone(one) && one.place.confidence < 0.8,
+    (one) =>
+      one.evidence.isReplacedAtDoor &&
+      one.evidence.website === "dead" &&
+      one.place.confidence < 0.8,
   ],
   [
     "removed",
     "gone-from-overture",
     (one) => one.evidence.missing >= 6 && !works(one) && !isPublic(one),
   ],
-  ["removed", "maybe-home", ({ evidence }) => evidence.register === "home" && !evidence.isChain],
+  [
+    "removed",
+    "maybe-home",
+    (one) => one.evidence.register === "home" && !one.evidence.isChain && !mayBePremises(one),
+  ],
   [
     "removed",
     "maybe-home",
@@ -90,8 +120,8 @@ const rules: Rule[] = [
     (one) => one.says.notFood === true && !one.says.food && one.isOnlyWide && !servesFood(one),
   ],
   ["search", "closed-for-now", ({ place }) => place.status === "temporarily_closed"],
-  // Many a closed place left its website behind, or it is now the new one's.
-  ["search", "maybe-closed", (one) => one.evidence.isReplacedAtDoor && !isOnItsWebsite(one)],
+  // Its website can be a directory's, a chain's or the new one's.
+  ["search", "maybe-closed", (one) => one.evidence.isReplacedAtDoor && !one.hasOwnWebsite],
   ["search", "maybe-closed", (one) => one.evidence.register === "lost" && works(one)],
   [
     "search",
@@ -99,10 +129,12 @@ const rules: Rule[] = [
     (one) =>
       one.evidence.website === "dead" &&
       !isPublic(one) &&
-      (isLow(one) || (one.place.sources <= 1 && isMissed(one))),
+      (isLow(one) || (one.place.confidence < 0.8 && one.place.sources <= 1 && isMissed(one))),
   ],
   // Also after six, when something still speaks for it.
   ["search", "gone-from-overture", ({ evidence }) => evidence.missing >= 2],
+  // Only a name matched, and the register calls it a restaurant or pub. So it may be another one.
+  ["search", "maybe-home", (one) => one.evidence.register === "home" && !one.evidence.isChain],
   // Of 50 that we looked up, 12 were ordinary shops. So this alone is no sign of a home, only a doubt.
   [
     "search",
@@ -118,11 +150,12 @@ const rules: Rule[] = [
     "one-weak-source",
     (one) =>
       one.place.sources <= 1 &&
-      (isLow(one) || (hasNoScore(one) && isMissed(one))) &&
+      isLow(one) &&
       one.evidence.website === "none" &&
       !one.place.hasSocial &&
       !isPublic(one),
   ],
+  ["search", "one-weak-source", (one) => isOldEntry(one) && !one.hasOwnWebsite],
   ["search", "low-score", (one) => one.place.confidence < 0.5 && !isPublic(one) && !works(one)],
   [
     "search",
@@ -130,6 +163,14 @@ const rules: Rule[] = [
     (one) =>
       (one.says.company === true || one.says.notFood === true) &&
       one.isOnlyWide &&
+      !servesFood(one),
+  ],
+  // Also with a narrow category, because Overture guesses those for a company too.
+  [
+    "search",
+    "maybe-not-food",
+    (one) =>
+      (one.says.trader === true || (one.says.company === true && !one.says.food)) &&
       !servesFood(one),
   ],
   ["search", "maybe-double", ({ place }) => place.isMaybeDouble],
@@ -151,8 +192,11 @@ export function decide(place: Joined, evidence: Evidence, language: string): Dec
           food: list.food.test(name),
           homeKitchen: list.homeKitchen.test(name),
           company: coreName(place.name, language) !== name,
+          trader: list.trader.test(name),
         }
       : {},
+    hasOwnWebsite:
+      evidence.website !== "dead" && (evidence.isAboutPlace || isNamedIn(place, language)),
     isOnlyWide: place.categories.every((category) => list?.wideCategories.includes(category)),
   };
   const [answer, reason] = rules.find(([, , fits]) => fits(one))!;

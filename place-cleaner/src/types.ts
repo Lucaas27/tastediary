@@ -38,6 +38,8 @@ export type Tidied = Position & {
 export type Evidence = {
   /** "unread" when that council's file, or the whole register, is missing this time. */
   register: "public" | "home" | "lost" | "never" | "unread";
+  /** Its register entry without an address is of a restaurant, café or pub, and not of a caterer or shop. */
+  isPremises?: true;
   /** Another business in the register has this door now, and Overture lists it too. */
   isReplacedAtDoor: boolean;
   website: "works" | "dead" | "refused" | "unknown" | "none";

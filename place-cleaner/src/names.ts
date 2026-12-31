@@ -26,6 +26,33 @@ export const coreName = (name: string, language: string) => {
   return company ? plain.replace(company, "") : plain;
 };
 
+/** A word that says which one it is, unlike "pizza", "house" and the short ones. */
+export function isTelling(word: string, language: string) {
+  const list = words[language];
+  return word.length > 3 && !list?.food.test(word) && !list?.trade.test(word);
+}
+
+/** Whether the address of its website has its name, or a word of it that says which one it is. */
+export function isNamedIn({ name, website }: Tidied, language: string) {
+  const site = URL.parse(website ?? "")?.hostname.replaceAll("-", "") ?? "";
+  const plain = plainName(name);
+  const telling = plain.split(" ").filter((word) => isTelling(word, language));
+  return [plain.replaceAll(" ", ""), ...telling].some(
+    (word) => word.length > 3 && site.includes(word),
+  );
+}
+
+/** How many pairs of letters two names share, from 0 to 1. A slip changes only a few. */
+export function likenessOf(one: string, other: string) {
+  const pairsOf = (name: string) => {
+    const letters = [...name.replaceAll(" ", "")];
+    return new Set(letters.slice(1).map((letter, index) => letters[index]! + letter));
+  };
+  const [pairs, others] = [pairsOf(one), pairsOf(other)];
+  const shared = [...pairs].filter((pair) => others.has(pair)).length;
+  return shared ? (2 * shared) / (pairs.size + others.size) : 0;
+}
+
 /**
  * Whether two entries have one name, or one has the other's with its street or town added. It takes the
  * street and town from both, because one of them often lacks half of its address.
