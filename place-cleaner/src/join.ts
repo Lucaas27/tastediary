@@ -95,7 +95,7 @@ function surestFirst(before: Before) {
   // One that was left out once stays as it was, so a new entry doesn't take its place.
   const wasThere = ({ id }: Tidied) => {
     const old = before.get(id);
-    return old?.answer === "shown" ? 2 : Number(old?.missing === 1);
+    return old?.answer === "shown" ? 2 : Number(old?.answer === "search" && old.missing === 1);
   };
   const known = ({ website, phone, street, food }: Tidied) =>
     [website, phone, street, food].filter(Boolean).length;

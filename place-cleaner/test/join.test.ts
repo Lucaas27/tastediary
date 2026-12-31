@@ -328,6 +328,9 @@ test("a place that Overture left out once goes before a new entry, but not befor
     ["b", { answer: "shown", replaces: [], missing: 0 }],
   ]);
   assert.deepEqual(outcome([a, b], both), ["b < a"]);
+  // What was removed has nothing to keep.
+  const gone: Before = new Map([["a", { answer: "removed", replaces: [], missing: 1 }]]);
+  assert.deepEqual(outcome([a, b], gone), ["b < a"]);
 });
 
 test("never lets an entry that is closed for good replace one that isn't", () => {

@@ -23,11 +23,15 @@ export function withAnswers(
   decided: Decided[],
   corrections: Map<string, Correction>,
 ) {
-  // With what each replaces now, which may be more than before.
   for (const { remember } of decided) {
-    const old = before.get(remember.id);
     const answer = correctionFor(remember, corrections)?.answer;
-    if (old && answer) before.set(old.id, { ...old, answer });
+    if (!answer) continue;
+    // Also those that it replaces now, or they would seem to be gone when it is removed.
+    for (const { id } of [remember, ...remember.replaces]) {
+      const old = before.get(id);
+      if (old && (id === remember.id || old.answer !== "removed"))
+        before.set(id, { ...old, answer });
+    }
   }
   return before;
 }
@@ -50,8 +54,10 @@ export function decideOne(
       ? asItWas(before, place.confidence)
       : settle(now, before, release, isFirst);
 
-  // A new entry goes on with what we knew of those that it replaces.
-  const earlier = before ? [before] : replaces.flatMap(({ id }) => known.get(id) ?? []);
+  // A new entry goes on with what we knew of those that it replaces. So does one that was a double until now.
+  const isKnown = before && before.reason !== "double";
+  const replaced = isKnown ? [] : replaces.flatMap(({ id }) => known.get(id) ?? []);
+  const earlier = [...(before ? [before] : []), ...replaced];
   const council = evidence.council ?? earlier.find((old) => old.council)?.council;
   const remember: Remembered = {
     id: place.id,

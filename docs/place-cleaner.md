@@ -103,7 +103,7 @@ Add its ID to `place-cleaner/corrections.json`:
 - `why` is always needed. **The file is public, so never write who asked.**
 - A correction wins over every rule. Take it out, and the rules decide again.
 - If the entry became part of another place, the correction counts for that place. So `removed` takes that place away too. Only what we say of that place by its own ID goes before it.
-- If the run says that a correction changed nothing, nobody knows that ID. Look for a slip of the pen.
+- If the run says that a correction changed nothing, that ID is no place now. Look for a slip of the pen. It also says so for a removed place that Overture left out, and then nothing is wrong.
 
 ## The UK in December 2026
 

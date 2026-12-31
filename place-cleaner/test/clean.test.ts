@@ -476,6 +476,46 @@ test("a new entry takes over what we knew of the place that it replaces", async 
   );
 });
 
+test("a new entry that came in the month when the old one went takes over too", async () => {
+  const out = await newFolder();
+  const february = "2027-02-17.0";
+  const lost = register(inRegister.filter((entry) => !entry.includes("Café 22")));
+  await run(out, { release: october, now: new Date("2026-10-26") });
+  const source = await overture([...without(22), { ...place(22), id: id(32) }]);
+  const month = (release: string, day: string) =>
+    run(out, { ...next, release, now: new Date(day), register: lost, source });
+
+  // Left out once, the old one stays, and the new one is only its double.
+  await month(november, "2026-11-26");
+  assert.deepEqual(numbers((await listed(out, 22))?.replaces ?? []), [32]);
+
+  // Left out twice, the new one wins, and goes on with what we knew of the old one.
+  await month(december, "2026-12-26");
+  assert.deepEqual(numbers((await listed(out, 32))?.replaces ?? []), [22]);
+  const { wasInRegister, council, firstRelease } = memoryIn(out).of(32)!;
+  assert.deepEqual([wasInRegister, council, firstRelease], [true, "901", october]);
+
+  await month(january, "2027-01-26");
+  assert.equal((await listed(out, 32))?.answer, "shown");
+  assert.equal(memoryIn(out).of(32)?.waiting?.reason, "left-register");
+  await month(february, "2027-02-26");
+  assert.equal(await listed(out, 32), undefined);
+  assert.equal(memoryIn(out).of(32)?.reason, "left-register");
+});
+
+test("a place removed by hand is no surprise either when a third entry replaces it", async () => {
+  const out = await newFolder();
+  const removing = JSON.stringify({ [id(6)]: { answer: "removed", why: "It asked us to" } });
+  await run(out, { release: october, corrections: removing });
+  const left = { ...next, corrections: removing };
+  await run(out, { ...left, release: november, source: await overture(without(5, 6)) });
+  const source = await overture([...without(5, 6), { ...everyone[4]!, id: id(35) }]);
+  // Nobody has to accept it.
+  await run(out, { ...left, accept: false, release: december, source });
+  assert.equal(await listed(out, 35), undefined);
+  assert.deepEqual(numbers(memoryIn(out).of(35)!.replaces), [5, 6]);
+});
+
 test("a council that is no longer listed doesn't hide homes, and none of its places is lost", async () => {
   const out = await newFolder();
   const two = [...inRegister, registered(29, "Café 29", false, 902)];
