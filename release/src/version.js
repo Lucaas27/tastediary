@@ -2,7 +2,7 @@ import { analyzeCommits } from "@semantic-release/commit-analyzer";
 import semver from "semver";
 
 // The version is the iPhone app's, so a change to only these parts doesn't raise it.
-const elsewhere = ["server", "place-data"];
+const elsewhere = ["server", "place-data", "place-cleaner"];
 const preset = "conventionalcommits";
 
 /** The app's next version, from the commits since its last one. Null if none of them raises it. */

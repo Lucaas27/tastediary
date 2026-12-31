@@ -54,7 +54,7 @@ jobs:
 
           # Expo chooses the versions in app/package.json. A fix deeper down only changes the lock file.
           files="$(gh api --paginate "repos/$GH_REPO/pulls/$pr/files" --jq '.[].filename')"
-          if grep -vqE '^(app/package-lock|(server|place-data|release)/package(-lock)?)\.json$' <<< "$files"; then
+          if grep -vqE '^(app/package-lock|(server|place-data|place-cleaner|release)/package(-lock)?)\.json$' <<< "$files"; then
             ask "it changes more than the packages that may update by themselves."
           fi
 

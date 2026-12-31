@@ -12,6 +12,7 @@ TasteDiary is an iPhone-first app for logging the places you eat and drink. `doc
 - `server/`: Cloudflare Worker (Hono) and its D1 database. Settings are in `cloudflare.config.ts`. It also shows the website: words in `src/site-words.ts`, look in `src/site-look.ts`, pictures and video in `public/site/`. Run `node site/name-files.ts` after changing one of those files.
 - `app/`: Expo app. Screens are in `src/app/`, shared parts in `src/ui/`, colours in `src/theme.tsx`, saved places and visits in `src/places.ts`, the people on them in `src/people.ts`, names that stand for an account in `src/linked.ts`, agreeing to share meals with them in `src/sharing.ts`, invites that wait in `src/invited.ts`, account codes in `src/account-code.ts`, everyone on the "Your table" page in `src/table-people.ts`, who sees a visit in `src/tagging.ts`, the meals others tagged you in in `src/meals.ts`, their scores that wait for yours in `src/hidden-scores.ts`, the one fact on the card after saving in `src/after-saving.ts`, whose taste is closest to yours in `src/twin.ts`, several past meals from photos in `src/past-meals.ts`, the regular places on "Log a visit" in `src/same-again.ts`, the order behind "Your best ramen" in `src/best-dishes.ts`, which dishes count as the same in `src/dish-groups.ts`, friends' orders in `src/best-with.ts`, the search for real places in `src/uk-places.ts`, location in `src/search-area.ts`, what other apps share in `src/from-other-apps.ts`, planned visits in `src/plans.ts`, every alert that the phone sets for itself in `src/phone-alerts.ts`, the weekly reminder in `src/reminder.ts`, the month to look back on in `src/recap.ts`, the place you haven't been back to in `src/been-a-while.ts`, the account in `src/account.ts`, saving to it in `src/sync.ts`, reading menus in `src/menu.ts` with its native part in `modules/menu-reader/`, logging by voice in `src/voice.ts`, and the towns that someone says in `src/spoken-town.ts`, with its native part in `modules/visit-listener/`.
 - `place-data/`: the job that copies UK places from Overture Maps to the `places` bucket. See `docs/place-data.md`.
+- `place-cleaner/`: the job that cleans Overture's places into a list, with a reason for each. It runs on the VPS only, never on this Mac: use `scripts/on-vps.sh`. It imports nothing from the other projects. See `docs/place-cleaner.md`, and `docs/superpowers/specs/2026-12-29-clean-places-design.md` for the design.
 - `release/`: works out the app's version from commit messages, and checks how they are written.
 - `.claude/hooks/guard.mjs`: stops Claude Code from editing a database step that is on `main`, using the `booted` simulated iPhone, running the full checks here instead of on GitHub, running other heavy work outside the queue, and putting AI attribution on a pull request. The rules hold for every agent, with or without it. Its tests are in `release/`.
 - `docs/privacy-promises.md`: what each promise on the privacy page (`server/src/privacy-page.ts`) rests on. Read it before changing what is kept, shared, logged or sent to another company, and change the page first.
@@ -19,11 +20,11 @@ TasteDiary is an iPhone-first app for logging the places you eat and drink. `doc
 - `docs/our-own-address.md`: the live server's two addresses, and what may never be part of one. Read it before adding a route.
 - `docs/runbook.md`: what to do when the server, the data or a key goes wrong. Read it before changing the live database by hand.
 - `docs/outside-services.md`: what we rely on that others run, their terms, and what happens when one stops. Add to it with any new service.
-- The four are separate npm projects. Run `npm install` inside the one you are changing.
+- The five are separate npm projects. Run `npm install` inside the one you are changing.
 
 ## Commands
 
-- `npm run setup`: install all four. `npm run check`: format, lint, types and tests for all of them.
+- `npm run setup`: install all but `place-cleaner/`. `npm run check`: format, lint, types and tests for the same ones. GitHub and `scripts/on-vps.sh` check `place-cleaner/`, which never runs on this Mac.
 - `npm run check` or `npm run format` inside `server/`, `app/` or `place-data/` for one of them.
 - Only the tests for what you changed: `npx jest --findRelatedTests FILE...` in `app/`, `npx vp test run FILE...` in `server/`, `node --test FILE...` in `place-data/` and `release/`.
 - `cd place-data && npm run publish-places -- --dry-run`: build and check the place files without uploading them. Needs no key.
@@ -67,7 +68,7 @@ Write every commit as `type(scope): summary`. A check on each pull request enfor
 | `feat!:` | A change that breaks what people already had | 1.0.0 to 2.0.0 |
 | `docs:` `test:` `refactor:` `build:` `ci:` `chore:` | Everything else | Stays the same |
 
-- Use the scope `server` or `place-data` for a change to only that part. It never raises the app's version. For the app, leave the scope out or use `app`.
+- Use the scope `server`, `place-data` or `place-cleaner` for a change to only that part. It never raises the app's version. For the app, leave the scope out or use `app`.
 - The summary of a `feat` or `fix` appears in the release notes, and later in the App Store, so write it for the people using the app. Each release adds them to `CHANGELOG.md` by itself. Never edit that by hand for a new version.
 
 ## Pull Requests

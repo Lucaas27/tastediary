@@ -175,6 +175,7 @@ Overture's places come from several sources, each with its own licence. All allo
 - "Copyright 2024 Foursquare Labs, Inc. All rights reserved", a link to Foursquare's [notice](https://opensource.foursquare.com/places-notice-txt/), and a copy of the [Apache 2.0 licence](https://www.apache.org/licenses/LICENSE-2.0).
 - A line saying that we changed the data: we kept only UK food and drink places, shortened addresses and sorted them into our own kinds.
 - A link to the [CDLA Permissive 2.0 licence](https://cdla.dev/permissive-2-0/), which covers Meta, BrightQuery, Microsoft and most of the others. AllThePlaces is CC0 and asks for nothing.
+- From the first list that `place-cleaner/` makes: "Contains public sector information licensed under the Open Government Licence v3.0.", linked to the [licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). It is for the Food Standards Agency's hygiene register, which we only use to check places. The agency's [terms](https://ratings.food.gov.uk/terms-and-conditions) name the licence but no words of their own, so these are the licence's. They don't cover the agency's logo or the rating pictures, and the licence doesn't cover personal data, so never show or keep the name of a business at someone's home from it.
 
 The wording and links also travel with every version, under `credits` in `current.json`. Change both together. Check Overture's list again now and then, because sources change. The map needs its own credit, to OpenFreeMap and OpenStreetMap.
 

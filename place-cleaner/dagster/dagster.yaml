@@ -1,0 +1,26 @@
+# Dagster's own settings. start.sh copies this to its folder each time it starts.
+
+# Nothing about how we use it goes to its makers, and no pop-up asks for an email address.
+telemetry:
+  enabled: false
+nux:
+  enabled: false
+
+# There is memory for one run. The others wait.
+concurrency:
+  runs:
+    max_concurrent_runs: 1
+
+# A full run takes minutes. One that hangs would hold up all those that wait.
+run_monitoring:
+  enabled: true
+  max_runtime_seconds: 10800
+
+# How long it remembers when the schedule went off. The runs themselves are few and small, so they stay.
+retention:
+  schedule:
+    purge_after_days: 90
+  sensor:
+    purge_after_days: 7
+  auto_materialize:
+    purge_after_days: 7

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Checks the server, the app, the place data job and the release tools at the same time. Fails if any does.
+# Not the place cleaner, which never runs on a Mac: GitHub and scripts/on-vps.sh check it.
 cd "$(dirname "$0")/.." || exit 1
 status=0
 

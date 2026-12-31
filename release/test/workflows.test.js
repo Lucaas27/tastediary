@@ -24,7 +24,7 @@ test("nothing is restored from a cache that only nearly matches", () => {
 });
 
 test("each project says which packages may run a script when they are installed", () => {
-  for (const project of ["app", "server", "place-data", "release"]) {
+  for (const project of ["app", "server", "place-data", "place-cleaner", "release"]) {
     const read = (file) => readFileSync(new URL(`${project}/${file}`, root), "utf8");
     assert.ok(JSON.parse(read("package.json")).allowScripts, project);
     assert.match(read(".npmrc"), /^strict-allow-scripts=true$/m, project);
