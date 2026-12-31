@@ -217,3 +217,13 @@ test("lets in cake shops that are chains, never someone who may bake at home", (
   assert.equal(said({ ...shop, name: "Cake Box Manchester" }), "shown fine");
   assert.equal(said({ ...shop, name: "Cakes by Someone" }), "removed maybe-home");
 });
+
+test("the register or a menu speaks for food, whatever the name of an added place says", () => {
+  const menu = "https://cafe.example/menu";
+  const shop = { name: "Cakes by Someone", kind: "Bakery", categories: cakes };
+  for (const place of [{ name: "Example Kitchen", categories: delivery }, shop]) {
+    assert.equal(said(place, { register: "public" }), "shown good-evidence");
+    assert.equal(said(place, { menu }), "shown fine");
+  }
+  assert.equal(said(shop, { register: "home", menu }), "removed maybe-home");
+});

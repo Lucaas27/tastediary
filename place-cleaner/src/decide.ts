@@ -15,6 +15,8 @@ type One = {
 type Rule = [answer: Answer, reason: Reason, fits: (one: One) => boolean];
 
 const isPublic = ({ evidence }: One) => evidence.register === "public";
+/** The register or a menu says so, whatever its name does. */
+const servesFood = (one: One) => isPublic(one) || one.evidence.menu !== undefined;
 const works = ({ evidence }: One) => evidence.website === "works";
 const isDeadOrNone = ({ evidence: { website } }: One) => website === "dead" || website === "none";
 
@@ -42,11 +44,14 @@ const rules: Rule[] = [
       !one.evidence.saysShop &&
       !one.evidence.isChain,
   ],
-  // Whatever else we know, as today: most of the others bake at home.
+  // Most of the others bake at home.
   [
     "removed",
     "maybe-home",
-    ({ place }) => place.categories.at(-1) === "patisserie_cake_shop" && !isLetIn(place),
+    (one) =>
+      one.place.categories.at(-1) === "patisserie_cake_shop" &&
+      !isLetIn(one.place) &&
+      !servesFood(one),
   ],
   [
     "removed",
@@ -57,17 +62,15 @@ const rules: Rule[] = [
       isDeadOrNone(one) &&
       !one.evidence.isChain,
   ],
-  // Whatever else we know, as today.
-  ["removed", "not-food", ({ place, says }) => says.notFood !== undefined && !isLetIn(place)],
   [
     "removed",
     "not-food",
-    (one) =>
-      one.says.notFood === true &&
-      !one.says.food &&
-      one.isOnlyWide &&
-      !isPublic(one) &&
-      !one.evidence.menu,
+    (one) => one.says.notFood !== undefined && !isLetIn(one.place) && !servesFood(one),
+  ],
+  [
+    "removed",
+    "not-food",
+    (one) => one.says.notFood === true && !one.says.food && one.isOnlyWide && !servesFood(one),
   ],
   ["search", "closed-for-now", ({ place }) => place.status === "temporarily_closed"],
   ["search", "maybe-closed", (one) => one.evidence.register === "lost" && works(one)],
@@ -95,8 +98,7 @@ const rules: Rule[] = [
     (one) =>
       (one.says.company === true || one.says.notFood === true) &&
       one.isOnlyWide &&
-      !isPublic(one) &&
-      !one.evidence.menu,
+      !servesFood(one),
   ],
   ["search", "maybe-double", ({ place }) => place.isMaybeDouble],
   ["shown", "good-evidence", (one) => isPublic(one) || (works(one) && one.evidence.isAboutPlace)],

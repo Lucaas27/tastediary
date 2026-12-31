@@ -128,13 +128,62 @@ export function placesIn(places: Tidied[], register: Matcher) {
   return (at: Registered) => found.has(at);
 }
 
-/** The core names that at least five places have. */
+// Social pages, website builders, delivery and booking sites, directories and short links. Two strangers can
+// both be there, so they say nothing about a chain. From the sites that most names in the UK's data use.
+const anybodys = [
+  ...["facebook.com", "fb.com", "fb.me", "instagram.com", "twitter.com", "x.com", "tiktok.com"],
+  ...["youtube.com", "linktr.ee", "linkedin.com", "pinterest.com", "pinterest.co.uk"],
+  ...["square.site", "wix.com", "wixsite.com", "business.site", "weebly.com", "wordpress.com"],
+  ...["blogspot.com", "webs.com", "ueniweb.com", "myshopify.com", "godaddysites.com", "etsy.com"],
+  ...["sumupstore.com", "sumup.link", "placeweb.site", "poi.place", "edan.io", "jany.io"],
+  ...["just-eat.co.uk", "just-eat.com", "justeat.co.uk", "deliveroo.co.uk", "ubereats.com"],
+  ...["hungryhouse.co.uk", "take-a-way.co.uk", "alleatapp.com", "touchtakeaway.net", "order.store"],
+  ...["foodhub.co.uk", "app4food.co.uk", "chefonline.co.uk", "takeaway-finder.co.uk", "hkpcl.com"],
+  ...[
+    "opentable.co.uk",
+    "opentable.com",
+    "resdiary.com",
+    "resos.com",
+    "sevenrooms.com",
+    "dojo.app",
+  ],
+  ...["dishcult.com", "tableagent.com", "designmynight.com", "eventbrite.co.uk", "skiddle.com"],
+  ...["google.com", "goo.gl", "g.co", "g.page", "share.google", "bit.ly", "tinyurl.com"],
+  ...["tripadvisor.co.uk", "tripadvisor.com", "yell.com", "yelp.co.uk", "yelp.com", "view.co.uk"],
+  ...["bigreddirectory.com", "whatpub.com", "beerintheevening.com", "useyourlocal.com", "192.com"],
+  ...["pubsgalore.co.uk", "inapub.co.uk", "cylex-uk.co.uk", "misterwhat.co.uk", "localstore.co.uk"],
+  ...["hungryhuman.co.uk", "placestars.com", "allinlondon.co.uk", "companiesintheuk.co.uk"],
+  ...["scoresonthedoors.org.uk", "foodhygieneratings.org.uk", "food.gov.uk", "wikipedia.org"],
+  // A row of directories, each at an address of its own, such as "1map.top".
+  ...["top", "pw"],
+];
+
+/** The site of a website, unless anybody can have a page there. */
+function ownSite(website: string) {
+  const site = new URL(website).hostname.replace(/^(?:www|m)\./, "");
+  return anybodys.some((one) => site === one || site.endsWith(`.${one}`)) ? undefined : site;
+}
+
+/**
+ * The core names that at least five places have, of which at least two share a website. The name alone isn't
+ * enough: five people who bake at home can all be "The Cake Lady", and a chain is never taken for a home.
+ */
 export function chainsIn(places: Tidied[], language: string): Set<string> {
-  const counts = new Map<string, number>();
+  const named = new Map<string, Tidied[]>();
   for (const place of places) {
     const name = coreName(place.name, language);
     // Nothing is left of a name of only signs.
-    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+    if (!name) continue;
+    const others = named.get(name);
+    if (others) others.push(place);
+    else named.set(name, [place]);
   }
-  return new Set([...counts].filter(([, count]) => count >= 5).map(([name]) => name));
+  return new Set(
+    [...named].filter(([, all]) => all.length >= 5 && shareSite(all)).map(([name]) => name),
+  );
+}
+
+function shareSite(places: Tidied[]) {
+  const sites = places.flatMap(({ website }) => (website && ownSite(website)) || []);
+  return new Set(sites).size < sites.length;
 }

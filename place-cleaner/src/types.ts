@@ -48,7 +48,7 @@ export type Evidence = {
   menu?: string;
   /** Overture's releases in a row without it. 0 when it is there. */
   missing: number;
-  /** At least five places in the country have this name. */
+  /** At least five places in the country have this name, and two of them share a website of their own. */
   isChain: boolean;
 };
 
