@@ -24,7 +24,7 @@ TasteDiary is an iPhone-first app for logging the places you eat and drink. `doc
 
 ## Commands
 
-- `npm run setup`: install all five. `npm run check`: format, lint, types and tests for all of them.
+- `npm run setup`: install all but `place-cleaner/`. `npm run check`: format, lint, types and tests for the same ones. GitHub and `scripts/on-vps.sh` check `place-cleaner/`, which never runs on this Mac.
 - `npm run check` or `npm run format` inside `server/`, `app/` or `place-data/` for one of them.
 - Only the tests for what you changed: `npx jest --findRelatedTests FILE...` in `app/`, `npx vp test run FILE...` in `server/`, `node --test FILE...` in `place-data/` and `release/`.
 - `cd place-data && npm run publish-places -- --dry-run`: build and check the place files without uploading them. Needs no key.
