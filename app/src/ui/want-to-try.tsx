@@ -3,12 +3,13 @@ import { Pressable, StyleSheet, View } from "react-native";
 import type { SharedPlace } from "../list-places";
 import { samePlace, saveWant, usePlaces, useWants } from "../places";
 import { useTheme } from "../theme";
-import { withOtherIds } from "../uk-places";
+import { useArrivals, withOtherIds } from "../uk-places";
 import { Text } from "./text";
 import { useWork } from "./work";
 
 /** Saves a place from someone else's public list, or says that this person has it already. */
 export function WantToTry({ place: theirs }: { place: SharedPlace["place"] }) {
+  useArrivals();
   const place = withOtherIds(theirs);
   const { colours } = useTheme();
   const { busy, problem, run } = useWork();

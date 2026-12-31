@@ -16,7 +16,7 @@ import { type Area, mapStart, type OnArea } from "../search-area";
 import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
-import { recentUkPlace, withOtherIds } from "../uk-places";
+import { recentUkPlace, useArrivals, withOtherIds } from "../uk-places";
 import { Button } from "./button";
 import { Field } from "./field";
 import { KindPicker } from "./kind-picker";
@@ -52,6 +52,8 @@ export function useChosenPlace(choice: PlaceChoice): {
   missing?: string;
 } {
   const all = [...usePlaces(), ...useWants()];
+  // Squares that arrive can tell that the place has another ID, while the form is open.
+  useArrivals();
   if (choice.step === "saved") {
     const saved = all.find(({ id }) => id === choice.id);
     return saved ? { saved, place: saved } : { missing: "Add a place to save" };

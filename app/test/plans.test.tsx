@@ -285,6 +285,42 @@ describe("planning one", () => {
     expect(screen.getByText("7.30pm")).toBeOnTheScreen();
   });
 
+  it("goes to the saved place when squares arrive while the form is open", async () => {
+    const position = { longitude: -2.2374, latitude: 55.4809 };
+    const { longitude, latitude } = position;
+    saveVisit({
+      place: { ...place, position, overtureId: "early-id" },
+      score: 8,
+      visitedOn: inDays(-40),
+    });
+    noteOpened({ ...place, position, overtureId: "late-id", name: "Kiln House Leeds" });
+    await open("/plan-visit?overtureId=late-id");
+    expect(await screen.findByText("Kiln House Leeds")).toBeOnTheScreen();
+    await press("When, Choose a day");
+    await press("Tomorrow");
+    jest.mocked(globalThis.fetch).mockImplementation(async (address) => {
+      const path = String(address);
+      if (path.endsWith("/current")) return Response.json({ version: "later" });
+      const row = [
+        "late-id",
+        "Kiln House Leeds",
+        "Restaurant",
+        "",
+        longitude,
+        latitude,
+        0.9,
+        null,
+        null,
+        null,
+        [["early-id", longitude, latitude]],
+      ];
+      return Response.json({ places: path.endsWith(squareAt(position)) ? [row] : [] });
+    });
+    await act(async () => void (await savePlacesAround(position)));
+    await press("Save the plan");
+    expect(readPlans()[0]!.place).toMatchObject({ overtureId: "early-id", name: "Kiln House" });
+  });
+
   it("goes a year ahead and no further", async () => {
     await open(`/plan-visit?on=${daysAfter(lastPlanDay(), 1)}`);
     expect(await button("When, Choose a day")).toBeOnTheScreen();

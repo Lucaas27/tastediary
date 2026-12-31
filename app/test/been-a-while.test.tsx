@@ -6,6 +6,8 @@ import { db } from "../src/db";
 import { deleteVisit, reloadPlaces, readEntries, saveVisit, today } from "../src/places";
 import { removePlan, savePlan } from "../src/plans";
 import { signOutAndClear } from "../src/sync";
+import { squareAt } from "../src/squares";
+import { savePlacesAround } from "../src/uk-places";
 
 jest.mock("expo-crypto", () => jest.requireActual("node:crypto"));
 
@@ -161,6 +163,42 @@ describe("on the screen", () => {
     await waitFor(() => expect(placeCalled("The Tin Kettle").suggestedIn).toBe("2026-12-28"));
     await press(row);
     expect(await screen.findByText("Last visit")).toBeOnTheScreen();
+  });
+
+  it("leaves it out once squares arrive that join it with the place of a plan", async () => {
+    const position = { longitude: -2.2374, latitude: 53.4809 };
+    const { longitude, latitude } = position;
+    const place = { name: "The Tin Kettle", kind: "Restaurant", position } as const;
+    saveVisit({ place: { ...place, overtureId: "new-id" }, score: 9, visitedOn: "2026-05-01" });
+    savePlan({
+      place: { ...place, overtureId: "old-id" },
+      on: "2027-01-07",
+      at: "19:30",
+      people: [],
+    });
+    recent();
+    await open();
+    expect(await screen.findByText("It’s been a while")).toBeOnTheScreen();
+    jest.spyOn(globalThis, "fetch").mockImplementation(async (address) => {
+      const path = String(address);
+      if (path.endsWith("/current")) return Response.json({ version: "v1" });
+      const row = [
+        "new-id",
+        "The Tin Kettle",
+        "Restaurant",
+        "",
+        longitude,
+        latitude,
+        0.9,
+        null,
+        null,
+        null,
+        [["old-id", longitude, latitude]],
+      ];
+      return Response.json({ places: path.endsWith(squareAt(position)) ? [row] : [] });
+    });
+    await act(async () => void (await savePlacesAround(position)));
+    expect(screen.queryByText("It’s been a while")).toBeNull();
   });
 
   it("leaves out a place that they plan to go back to", async () => {

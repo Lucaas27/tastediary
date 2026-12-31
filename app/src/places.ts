@@ -104,8 +104,8 @@ export type PlaceInfo = {
   /** Someone just picked the kind themselves, so place files must never correct it. */
   isKindChosen?: boolean;
   /**
-   * From the place files only, never saved: the IDs of the entries that became this place. For a place from
-   * elsewhere, all its other IDs. See `withOtherIds`.
+   * From the place files only, never in the diary or the account; a draft on this phone may hold it: the IDs
+   * of the entries that became this place. For a place from elsewhere, all its other IDs. See `withOtherIds`.
    */
   replaces?: string[];
 };

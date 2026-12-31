@@ -26,6 +26,7 @@ import { readRecords } from "../src/records";
 import { forgetSetting, readSetting, saveSetting } from "../src/settings";
 import { squareAt } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
+import { savePlacesAround } from "../src/uk-places";
 import { downloadWords } from "../src/voice-words";
 
 const { orderFrom } = jest.requireActual<{
@@ -767,6 +768,26 @@ describe("guessing the place", () => {
     await open();
     expect(await screen.findByText("Real Bistro")).toBeOnTheScreen();
     expect(screen.queryByText("Closed Bistro")).toBeNull();
+  });
+
+  it("leaves out the new public name of a saved place that was joined", async () => {
+    saveWant({ name: "Old Bistro", kind: "Restaurant", overtureId: "old-id", position: north(5) });
+    nearby = { "New Bistro": 5 };
+    replaced = { "New Bistro": ["old-id"] };
+    await act(async () => void (await savePlacesAround(spot)));
+    mockRead.mockResolvedValue({
+      ...menu,
+      lines: [line("NEW BISTRO", 20), ...menu.lines.slice(1)],
+    });
+    await open();
+    await press("Choose place");
+    await press(/^Old Bistro/);
+    await press(eachTimeWords.next);
+    await press(eachTimeWords.library);
+    await waitFor(() => expect(orders()).toHaveLength(1));
+    const sent = (orders()[0]!.body as Sent).menu.map(({ name }) => name);
+    expect(sent).toContain("Black daal");
+    expect(sent).not.toContain("New bistro");
   });
 
   it("never guesses a doubtful place, but keeps its name out of what is sent", async () => {

@@ -21,6 +21,7 @@ import { scanWords } from "../order-words";
 import { reasonFor, skipReason } from "../order-reasons";
 import { findSaved, type Place, type PlaceInfo, usePlaces } from "../places";
 import { useSeemHere } from "../seem-here";
+import { rowOnPhone } from "../uk-places";
 import { EachTime, WhichPlace } from "../ui/order-each-time";
 import { useMenuPhoto } from "../ui/menu-photo";
 import {
@@ -172,7 +173,10 @@ function WhatToOrder() {
     if (!read) return;
     const { place: at, near } = latest.current;
     const lines = read.dishes.map(({ name, pence }) => ({ name, pence }));
-    const next = { lines: withoutPlace(lines, at?.name, near), place: at };
+    const next = {
+      lines: withoutPlace(lines, at?.name, near, at && rowOnPhone(at)?.[1]),
+      place: at,
+    };
     setMenu(next);
     setStep("finding");
     AccessibilityInfo.announceForAccessibility(scanWords.finding);
