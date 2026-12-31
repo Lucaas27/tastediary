@@ -1,6 +1,6 @@
 # Clean places, ready for the world
 
-**Status:** approved by Lucas on 29 December 2026, with Dagster. Nothing is built.
+**Status:** approved by Lucas on 29 December 2026, with Dagster. Step 1's cleaning is built, waits for Lucas's yes to the rules.
 
 ## Why
 
