@@ -7,7 +7,7 @@
 - **A job of our own cleans Overture's places** before they reach a phone. It gives each place one of three answers, always with a reason: shown, search only, or removed. [Cleaning the list of places](../place-cleaner.md) explains how.
 - **Removing needs proof.** A doubtful place is search only: off the map, but someone standing in it can still log it.
 - **A possible home is the one exception.** It is removed without proof, because a pin could show where somebody lives.
-- **A worse answer needs two of Overture's releases** that say so for the same reason. Closed for good, joined, and corrected by hand count at once. The first clean list doesn't wait, so it needs a person's yes.
+- **A worse answer needs two of Overture's releases** that say so for the same reason. Closed for good, joined, a possible home that is removed, and corrected by hand count at once. The first clean list doesn't wait, so it needs a person's yes.
 - **A correction by hand wins over every rule.** It never says who asked.
 - **A register that can't be read takes nothing away.** A place is lost from it only when its very own entry is gone.
 
@@ -54,8 +54,8 @@ Lucas left these to us, and can change them:
 - **Vans, stalls and mobile caterers that the register has at a private address stay removed.** 15 of the 19 open places among the possible homes are such ones. Their pin could be somebody's home.
 - **The bakery rule stays,** although it takes open shops off the map. Without it, Haggerston would lose 1.7 points instead of 2.3.
 - **The 45 restaurants, cafés and pubs** that match a home by name stay search only.
+- **A place on the map that turns out to be a possible home goes at once,** not after a second release.
 
 ## Questions for Lucas
 
 1. **Are these rules good enough to publish,** with three targets missed?
-2. **A place on the map that turns out to be a possible home** stays there for one release more, like any other worse answer. Should it go at once?
