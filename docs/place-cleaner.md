@@ -251,9 +251,9 @@ Measured on 31 December 2026 with Overture's release of 16 December, as a first 
 |---|---|---|
 | Entries in Overture | 408,306 | 408,306 |
 | Shown | 391,406 | 319,060 |
-| Search only | 0 | 65,348 |
-| Removed | 16,900 | 23,898 |
-| In the list | 391,406 | 384,408 |
+| Search only | 0 | 68,190 |
+| Removed | 16,900 | 21,056 |
+| In the list | 391,406 | 387,250 |
 
 Today's rules give exactly the same 391,406 places as the code of `place-data/`, with the same names, addresses, foods, websites and Instagram pages. The only difference is 2,803 menus of chains, which the publisher adds.
 
@@ -263,16 +263,16 @@ With all rules, each place got its answer for one of these reasons. The first th
 |---|---|---|---|
 | Shown | `fine` | 173,377 | Nothing speaks against it |
 | Shown | `good-evidence` | 145,683 | The hygiene register has it, with an address. Later also: its website works and names it |
-| Search only | `one-weak-source` | 29,342 | Only one source has it, and [little else speaks for it](#one-weak-source) |
-| Search only | `maybe-closed` | 26,916 | [Something says that it may have closed](#maybe-closed), but nothing proves it |
+| Search only | `one-weak-source` | 29,436 | Only one source has it, and [little else speaks for it](#one-weak-source) |
+| Search only | `maybe-closed` | 26,945 | [Something says that it may have closed](#maybe-closed), but nothing proves it |
 | Search only | `maybe-double` | 2,666 | The same name close by, without proof that it is the same place. Or it shares a phone number or web page with a surer place beside it that is in the register |
-| Search only | `maybe-not-food` | 1,674 | A company's name, or a word such as "wholesale". No match in the register and no menu |
+| Search only | `maybe-not-food` | 2,354 | A company's name, a word such as "wholesale", or a delivery service whose name doesn't say what it cooks. No match in the register and no menu |
+| Search only | `replaced-at-door` | 2,038 | The register has one other business at its door, and Overture has that one too, not closed for good. Its own website is dead, and its score is below 0.8 |
 | Search only | `closed-for-now` | 34 | Overture says that it is closed for a while |
 | Removed | `overture-closed` | 13,414 | Overture says that it has closed for good |
 | Removed | `double` | 2,808 | Became part of another entry |
-| Removed | `not-food` | 2,447 | Its name or category says something else, such as a parcel shop, and nothing speaks for food |
-| Removed | `replaced-at-door` | 2,038 | The register has one other business at its door, and Overture has that one too, not closed for good. Its own website is dead, and its score is below 0.8 |
-| Removed or search only | `maybe-home` | 7,907 | [May be someone's home](#maybe-home): 3,191 removed and 4,716 search only |
+| Removed | `not-food` | 1,643 | Its name or category says something else, such as a parcel shop, and nothing speaks for food |
+| Removed or search only | `maybe-home` | 7,908 | [May be someone's home](#maybe-home): 3,191 removed and 4,717 search only |
 
 These reasons had no places yet:
 
@@ -292,7 +292,7 @@ One of these two is true:
 
 One of these is true:
 
-- The register has another business at its door, but that isn't enough to remove it. A website under its own name saves it, unless that website is dead.
+- The register has another business at its door, but its website isn't dead or its score is high. A website under its own name saves it, unless that website is dead.
 - The register no longer has it, but its website works.
 - Its website is dead, the register doesn't have it, and its score is below 0.6. Below 0.8 is enough if only one source has it and we know its number and street.
 
@@ -307,17 +307,17 @@ A pin could show where somebody lives. So this is the one reason that removes pl
 
 ### Time and memory
 
-The whole run took 462 seconds, so just under 8 minutes, and at most 1.8 GB of memory.
+The whole run took 480 seconds, so 8 minutes, and at most 1.8 GB of memory.
 
 | Stage | Seconds |
 |---|---|
 | Reading the register, before the first stage | About 30, once it is downloaded |
-| `collect` | 83 |
-| `tidy` | 36 |
-| `evidence` | 153 |
-| `join` | 63 |
-| `decide` | 45 |
-| `hand_over` | 19 |
+| `collect` | 93 |
+| `tidy` | 37 |
+| `evidence` | 155 |
+| `join` | 65 |
+| `decide` | 46 |
+| `hand_over` | 18 |
 
 `memory.db` is about 340 MB after the first release, and about 675 MB once it holds two.
 
@@ -333,11 +333,19 @@ The whole run took 462 seconds, so just under 8 minutes, and at most 1.8 GB of m
 |---|---|---|---|
 | Closed places in the judging half that are off the map | At least half | 17 of 32 | Yes |
 | Shown places listed twice | At most 2 of 200 | 2 | Yes |
-| Removed places that are real and open | At most 4 of 200 | 18 | **No** |
+| Removed places that are real and open | At most 4 of 200 | 20 | **No**, because of possible homes |
 | Shown places that aren't food | At most 2 of 200 | 9 | **No** |
 | OpenStreetMap's places on our map, compared with today | At most 2 points fewer | Haggerston 2.3 fewer, Shrewsbury 1.3 fewer, Hawes the same | **No**, in Haggerston |
 
-- **Removed but open:** 12 of the 18 were taken for homes. Of those, 7 are vans, stalls or mobile caterers registered at a private address. Of the others, 4 had another business at their door, and 2 didn't look like food.
+- **Removed but open** was counted again, on 200 new places, after the rules became gentler on 31 December 2026: another business at the door, and a delivery service with an unclear name, now lead to search only. What is shown stayed exactly the same, so the other rows still hold.
+
+| Why it was removed | Looked up | Really open |
+|---|---|---|
+| Not food | 82 | 1 |
+| A possible home | 118 | 19, of which 15 are vans, stalls or mobile caterers |
+
+So a doubt hardly ever removes an open place any more. What is left is the price of never showing where somebody lives. Before the change it was 18 of 200, but of 7,676 places instead of 4,834.
+
 - **Shown but closed:** 16 of 200. There was no target for this.
 - **In the search,** hardly anything is lost: Haggerston has 0.1 points fewer of OpenStreetMap's places than today, and the other two have the same.
 - **Well-known places:** 199 of the 200 are shown, and 1 is search only. It is a bakery.
