@@ -1,0 +1,394 @@
+import { Parser } from "htmlparser2";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { coreName, doorOf, isSameName, metresBetween } from "./names.ts";
+import type { Position, Tidied } from "./types.ts";
+
+// The Food Standards Agency's hygiene register, one file for each council. It is only evidence: no place
+// comes from it. A name without an address can be a person at home, so never show or keep one.
+
+export type Registered = {
+  id: string;
+  /** The council's code, which is also in the name of its file. */
+  council: string;
+  name: string;
+  type: string;
+  /** Every line of the address, with commas. */
+  street: string;
+  postcode: string;
+  position?: Position;
+  /** The register leaves out where someone lives, so an entry without an address is at a home. */
+  isHome: boolean;
+};
+
+export type Register = {
+  entries: Registered[];
+  /** The codes of the councils that were read, and of the ones that weren't. */
+  councils: string[];
+  failed: string[];
+  /** The council's name for each code, failed or not. */
+  names: Map<string, string>;
+};
+
+const spaced = (text = "") => text.replace(/\s+/g, " ").trim();
+
+/** "m11aa" becomes "M1 1AA". */
+const toPostcode = (text: string | undefined) =>
+  spaced(text)
+    .toUpperCase()
+    .replaceAll(" ", "")
+    .replace(/(?<=^[A-Z]{1,2}\d[A-Z\d]?)(?=\d[A-Z]{2}$)/, " ");
+
+/** The entries of one council's file. It throws for one that was cut off, because each missing entry would look closed. */
+export function readCouncil(xml: string): Registered[] {
+  const entries: Registered[] = [];
+  // Few different ones, so each is kept once.
+  const kept = new Map<string, string>();
+  const once = (text: string) => kept.get(text) ?? (kept.set(text, text), text);
+  let fields: Record<string, string> = {};
+  let text = "";
+  let count: number | undefined;
+  const parser = new Parser(
+    {
+      onopentagname(tag) {
+        if (tag === "EstablishmentDetail") fields = {};
+        text = "";
+      },
+      ontext(part) {
+        text += part;
+      },
+      onclosetag(tag, isImplied) {
+        if (isImplied) return;
+        if (tag === "ItemCount") count = Number(text);
+        else if (tag === "EstablishmentDetail") entries.push(toEntry(fields, once));
+        // A copy, because a piece of a string keeps the whole file in memory.
+        else if (wanted.has(tag)) fields[tag] = Buffer.from(text).toString();
+        text = "";
+      },
+    },
+    { xmlMode: true },
+  );
+  parser.end(xml);
+  if (!entries.length || entries.length !== count) {
+    throw new Error(`A council's file has ${entries.length} entries and says ${count}`);
+  }
+  return entries;
+}
+
+const lines = ["AddressLine1", "AddressLine2", "AddressLine3", "AddressLine4"];
+const wanted = new Set([
+  ...["FHRSID", "BusinessName", "BusinessType", "PostCode", "LocalAuthorityCode"],
+  ...["Longitude", "Latitude", ...lines],
+]);
+
+function toEntry(fields: Record<string, string>, once: (text: string) => string): Registered {
+  const street = lines
+    .map((line) => spaced(fields[line]))
+    .filter(Boolean)
+    .join(", ");
+  const postcode = toPostcode(fields.PostCode);
+  const [longitude, latitude] = [Number(fields.Longitude), Number(fields.Latitude)];
+  // Without one it is empty or 0, 0.
+  const position = longitude && latitude ? { longitude, latitude } : undefined;
+  return {
+    id: spaced(fields.FHRSID),
+    council: once(spaced(fields.LocalAuthorityCode)),
+    name: spaced(fields.BusinessName),
+    type: once(spaced(fields.BusinessType)),
+    street,
+    postcode,
+    ...(position && { position }),
+    isHome: !street && !postcode && !position,
+  };
+}
+
+const site = "https://ratings.food.gov.uk";
+const fileOf = (code: string) => `${site}/api/open-data-files/FHRS${code}en-GB.xml`;
+
+type Options = {
+  get: (url: string, options: RequestInit) => Promise<Response>;
+  wait: (ms: number) => Promise<unknown>;
+  /** With fewer councils than this, something is wrong with the whole register. */
+  fewest: number;
+  /** In bytes. The largest is about 10 MB. */
+  largest: number;
+};
+
+/**
+ * The whole register, through a folder that keeps the files. It uses the files that are there and asks for
+ * the others, so a run that was cut off goes on. Give each month a new folder. It throws if the register
+ * can't be read at all.
+ */
+export async function download(folder: string, options: Partial<Options> = {}): Promise<Register> {
+  const { fewest = 300, ...others } = options;
+  const { get, wait, largest }: Omit<Options, "fewest"> = {
+    get: fetch,
+    wait: (ms) => new Promise((done) => setTimeout(done, ms)),
+    largest: 64_000_000,
+    ...others,
+  };
+  await mkdir(folder, { recursive: true });
+
+  /** What `read` makes of a file: from the folder, or else from the site, in two tries. */
+  async function fetched<T>(name: string, url: string, read: (text: string) => T) {
+    const path = join(folder, name);
+    try {
+      return read(await readFile(path, "utf8"));
+    } catch {
+      // It isn't there, or isn't whole.
+    }
+    const attempt = async () => {
+      const text = await getText(url, get, largest);
+      const result = read(text);
+      await writeFile(`${path}.new`, text);
+      await rename(`${path}.new`, path);
+      return result;
+    };
+    return attempt().catch(async () => {
+      await wait(10_000);
+      return attempt();
+    });
+  }
+
+  const tooFew = (count: number, cause?: unknown) =>
+    new Error(`The register can't be read: only ${count} councils`, { cause });
+  const names = await fetched("open-data.html", `${site}/open-data`, (html) => {
+    const found = councilsIn(html);
+    if (found.size < fewest) throw tooFew(found.size);
+    return found;
+  }).catch((error: unknown) => {
+    throw tooFew(0, error);
+  });
+
+  const codes = [...names.keys()];
+  const read = new Map<string, Registered[]>();
+  const left = codes.values();
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (const code of left) {
+        const entries = await fetched(`${code}.xml`, fileOf(code), readCouncil).catch(() => []);
+        if (entries.length) read.set(code, entries);
+      }
+    }),
+  );
+  if (read.size < fewest) throw tooFew(read.size);
+  return {
+    entries: codes.flatMap((code) => read.get(code) ?? []),
+    councils: codes.filter((code) => read.has(code)),
+    failed: codes.filter((code) => !read.has(code)),
+    names,
+  };
+}
+
+async function getText(url: string, get: Options["get"], largest: number) {
+  const response = await get(url, {
+    headers: { "user-agent": "TasteDiary place-cleaner" },
+    // The address is ours to choose, not the answer's.
+    redirect: "error",
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!response.ok || !response.body) throw new Error(`${url} answered ${response.status}`);
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for await (const part of response.body) {
+    size += part.length;
+    if (size > largest) throw new Error(`${url} is too large`);
+    parts.push(part);
+  }
+  return Buffer.concat(parts).toString();
+}
+
+/** The code and name of each council with an English file. Only the digits are used from a link. */
+function councilsIn(html: string) {
+  const names = new Map<string, string>();
+  let code: string | undefined;
+  let text = "";
+  const parser = new Parser({
+    onopentag(tag, { href }) {
+      if (tag !== "a") return;
+      code = /^\/api\/open-data-files\/FHRS(\d{1,6})en-GB\.xml$/.exec(href ?? "")?.[1];
+      text = "";
+    },
+    ontext(part) {
+      text += part;
+    },
+    onclosetag(tag) {
+      if (tag !== "a" || !code) return;
+      if (!names.has(code)) names.set(code, spaced(text).replace(/ \(English language\)$/, ""));
+      code = undefined;
+    },
+  });
+  parser.end(html);
+  return names;
+}
+
+/** They cook, but aren't where someone goes to eat. */
+const isElse = ({ type }: Registered) =>
+  /^(school|hospital|manufacturer|importer|distributor|farmer)/i.test(type);
+
+const near = 150;
+// At least 150 m each way as far north as Shetland, so whatever is near is in one of nine squares.
+const squareOf = ({ longitude, latitude }: Position) =>
+  [Math.floor(longitude / 0.0028), Math.floor(latitude / 0.00135)] as const;
+const squareKey = (x: number, y: number) => x * 1_000_000 + y;
+
+const wholePostcode = /^([A-Z]{1,2}\d[A-Z\d]?) \d[A-Z]{2}$/;
+const outwardOf = (postcode: string) => wholePostcode.exec(postcode)?.[1];
+/** Empty unless it is whole. Some have only "M1", which is half a town. */
+const wholeOf = (postcode: string) => {
+  const tidy = toPostcode(postcode);
+  return wholePostcode.test(tidy) ? tidy : "";
+};
+
+/** A company often gives both its own name and the one over the door. */
+const tradesAs = /\s(?:t\/a|trading as)\s/i;
+const namesOf = (name: string) => (tradesAs.test(name) ? [name, ...name.split(tradesAs)] : [name]);
+
+const startsWithWords = (long: string, short: string) => long.startsWith(`${short} `);
+
+/** A list for each key. */
+class Lists<Key, One> extends Map<Key, One[]> {
+  add(key: Key, one: One) {
+    const list = this.get(key);
+    if (list) list.push(one);
+    else this.set(key, [one]);
+  }
+}
+
+type Named = { entry: Registered; names: string[]; cores: string[] };
+
+/** Finds places in the register. `failed` has the councils that couldn't be read this time. */
+export function matcher(entries: Registered[], language: string, failed: string[] = []) {
+  const bySquare = new Lists<number, Named>();
+  const byPostcode = new Lists<string, Named>();
+  const byDoor = new Lists<string, Registered>();
+  const byOutward = new Lists<string, Registered>();
+  /** Everyone with a name, and whether that is one entry. */
+  const byName = new Lists<string, Registered>();
+
+  for (const entry of entries) {
+    const names = namesOf(entry.name);
+    const cores = names.map((name) => coreName(name, language));
+    for (const core of new Set(cores)) if (core) byName.add(core, entry);
+    if (entry.isHome) continue;
+    const named = { entry, names, cores };
+    if (entry.position) bySquare.add(squareKey(...squareOf(entry.position)), named);
+    const postcode = wholeOf(entry.postcode);
+    if (postcode) byPostcode.add(postcode, named);
+    const outward = outwardOf(entry.postcode);
+    if (outward) byOutward.add(outward, entry);
+    const door = isElse(entry) ? undefined : doorKey(entry.street);
+    if (door) byDoor.add(door, entry);
+  }
+
+  const metresTo = (place: Position, { position }: Registered) =>
+    position ? metresBetween(place, position) : Infinity;
+
+  const isAtDoor = (place: Tidied, entry: Registered) =>
+    byDoor.get(doorKey(place.street) ?? "")?.includes(entry) ?? false;
+
+  const around = (place: Position) => {
+    const [x, y] = squareOf(place);
+    return [-1, 0, 1].flatMap((right) =>
+      [-1, 0, 1].flatMap((up) => bySquare.get(squareKey(x + right, y + up)) ?? []),
+    );
+  };
+
+  /**
+   * 2 for the same name, 1 for one with its street or town added, 0 for another. At the very same door
+   * anything may be added, as in "Costa" and "Costa Coffee".
+   */
+  function likeness(place: Tidied, core: string, { entry, names, cores }: Named) {
+    if (cores.includes(core)) return 2;
+    // Comparing names is slow, and most don't even start alike.
+    const isLike = cores.some(
+      (other, index) =>
+        other &&
+        (startsWithWords(core, other) || startsWithWords(other, core)) &&
+        (isAtDoor(place, entry) ||
+          isSameName({ ...place, name: names[index]!, address: entry.street }, place, language)),
+    );
+    return isLike ? 1 : 0;
+  }
+
+  /** Whether the councils with something in this very postcode were read, or none failed. */
+  const isAreaRead = (place: Tidied) =>
+    entries.length > 0 && (!failed.length || byPostcode.has(wholeOf(place.postcode)));
+
+  /** The only entry with this name, if it is a home and its council can be the place's. */
+  function homeOf(place: Tidied, core: string) {
+    const [only, ...others] = byName.get(core) ?? [];
+    if (!only?.isHome || others.length || !isAreaRead(place)) return undefined;
+    const neighbours = byOutward.get(outwardOf(toPostcode(place.postcode)) ?? "");
+    return !neighbours || neighbours.some(({ council }) => council === only.council)
+      ? only
+      : undefined;
+  }
+
+  function find(place: Tidied): Registered | undefined {
+    const core = coreName(place.name, language);
+    if (!core) return undefined;
+    const postcode = wholeOf(place.postcode);
+    let best: { entry: Registered; score: number[] } | undefined;
+    for (const named of new Set([...around(place), ...(byPostcode.get(postcode) ?? [])])) {
+      const { entry } = named;
+      const metres = metresTo(place, entry);
+      if (metres > near && (!postcode || entry.postcode !== postcode)) continue;
+      const like = likeness(place, core, named);
+      if (!like) continue;
+      const score = [isElse(entry) ? 0 : 1, like, -metres];
+      if (!best || isMore(score, best.score)) best = { entry, score };
+    }
+    return best && !isElse(best.entry) ? best.entry : (homeOf(place, core) ?? best?.entry);
+  }
+
+  /** Every business at the same number, street and unit, whatever its name. */
+  function atDoor(place: Tidied): Registered[] {
+    const postcode = wholeOf(place.postcode);
+    return (byDoor.get(doorKey(place.street) ?? "") ?? []).filter(
+      (entry) => metresTo(place, entry) <= near || (postcode !== "" && entry.postcode === postcode),
+    );
+  }
+
+  /** The council of the nearest entry in the first half of its postcode, or else within about 150 m. */
+  function councilNear(place: Tidied): string | undefined {
+    const neighbours =
+      byOutward.get(outwardOf(toPostcode(place.postcode)) ?? "") ??
+      around(place).map(({ entry }) => entry);
+    let best: { council: string; metres: number } | undefined;
+    for (const entry of neighbours) {
+      const metres = metresTo(place, entry);
+      if (!best || metres < best.metres) best = { council: entry.council, metres };
+    }
+    return best?.council;
+  }
+
+  /**
+   * Whether the register could have said something about this place. When a council failed, we don't know
+   * where it begins. So it takes the place itself, or a neighbour with the very same postcode.
+   */
+  const isRead = (place: Tidied) => isAreaRead(place) || find(place) !== undefined;
+
+  return { find, atDoor, councilNear, isRead };
+}
+
+function doorKey(street: string) {
+  const door = doorOf(street);
+  return door && [door.numbers, door.street, door.unit ?? ""].join("|");
+}
+
+/** Compares the first number, then the second, and so on. */
+function isMore(one: number[], other: number[]) {
+  const at = one.findIndex((number, index) => number !== other[index]);
+  return at >= 0 && one[at]! > other[at]!;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const folder = process.argv[2];
+  if (!folder) throw new Error("Say which folder: node src/register.ts out/register");
+  const { entries, councils, failed, names } = await download(folder);
+  const homes = entries.filter(({ isHome }) => isHome).length;
+  console.log(`${councils.length} councils, ${entries.length} entries, ${homes} of them homes`);
+  console.log(`Failed: ${failed.map((code) => `${code} ${names.get(code)}`).join(", ") || "none"}`);
+}

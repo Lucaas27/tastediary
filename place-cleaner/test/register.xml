@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<FHRSEstablishment xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Header><ExtractDate>2026-12-25</ExtractDate><ItemCount>3</ItemCount><ReturnCode>Success</ReturnCode></Header>
+  <EstablishmentCollection>
+    <EstablishmentDetail>
+      <FHRSID>1</FHRSID>
+      <BusinessName>Salt &amp; Example</BusinessName>
+      <BusinessType>Restaurant/Cafe/Canteen</BusinessType>
+      <AddressLine1>Unit 2</AddressLine1>
+      <AddressLine2>12 Example  Street</AddressLine2>
+      <AddressLine3>Manchester</AddressLine3>
+      <PostCode>M1 1AA</PostCode>
+      <LocalAuthorityCode>901</LocalAuthorityCode>
+      <LocalAuthorityName>Exampleton</LocalAuthorityName>
+      <Geocode><Longitude>-2.2374</Longitude><Latitude>53.4809</Latitude></Geocode>
+    </EstablishmentDetail>
+    <EstablishmentDetail>
+      <FHRSID>2</FHRSID>
+      <BusinessName>Tasty Test Bakes</BusinessName>
+      <BusinessType>Other catering premises</BusinessType>
+      <LocalAuthorityCode>901</LocalAuthorityCode>
+      <LocalAuthorityName>Exampleton</LocalAuthorityName>
+      <Geocode />
+    </EstablishmentDetail>
+    <EstablishmentDetail>
+      <FHRSID>3</FHRSID>
+      <BusinessName>The Example Arms</BusinessName>
+      <BusinessType>Pub/bar/nightclub</BusinessType>
+      <AddressLine1>Mill Lane</AddressLine1>
+      <PostCode>m11ab</PostCode>
+      <LocalAuthorityCode>901</LocalAuthorityCode>
+      <LocalAuthorityName>Exampleton</LocalAuthorityName>
+      <Geocode><Longitude>0</Longitude><Latitude>0</Latitude></Geocode>
+    </EstablishmentDetail>
+  </EstablishmentCollection>
+</FHRSEstablishment>
