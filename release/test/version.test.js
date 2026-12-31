@@ -17,6 +17,7 @@ const cases = [
   ["a breaking change in the footer", ["fix: a\n\nBREAKING CHANGE: b"], "2.0.0"],
   ["nothing people would notice", ["docs: a", "ci: b", "chore: c"], null],
   ["only the server or the place data", ["feat(server): a", "fix(place-data)!: b"], null],
+  ["only the place cleaner", ["feat(place-cleaner): x"], null],
   ["old commits and merges", ["Merge pull request #1 from a/b", "Add a map"], null],
   ["no commits", [], null],
 ];

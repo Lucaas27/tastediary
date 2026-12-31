@@ -73,6 +73,22 @@ jobs:
       - run: npm ci
       - run: npm run check
 
+  place-cleaner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: place-cleaner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: place-cleaner/package-lock.json
+      - run: npm ci
+      - run: npm run check
+
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -190,7 +206,7 @@ jobs:
   # Nobody is watching when a security fix merges by itself, and GitHub would email nobody.
   report:
     if: failure() && github.event_name == 'workflow_dispatch'
-    needs: [app, server, place-data, release, deploy-server]
+    needs: [app, server, place-data, place-cleaner, release, deploy-server]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
