@@ -219,7 +219,7 @@ test("gives the IDs alone, and a fingerprint that changes with what is saved", (
   const states = [memory.fingerprint("GB")];
   memory.save("GB", june!, [a!, b!]);
   states.push(memory.fingerprint("GB"));
-  memory.save("GB", july!, [b!, a!]);
+  memory.save("GB", july!, [b!]);
   states.push(memory.fingerprint("GB"));
   memory.save("GB", july!, [a!, { ...b!, missing: 1 }]);
   states.push(memory.fingerprint("GB"));
@@ -228,5 +228,47 @@ test("gives the IDs alone, and a fingerprint that changes with what is saved", (
   memory.save("SE", july!, [a!]);
   assert.equal(memory.fingerprint("GB"), states.at(-1));
   assert.deepEqual(memory.ids("GB"), new Set(["a", "b"]));
+  memory.close();
+});
+
+test("gives what it knew before a release, however often that is saved", () => {
+  const memory = openMemory(newFile());
+  const [a, b, c] = ["a", "b", "c"].map((id) => remembered({ place: tidied({ id }) }));
+  const known = (release?: string) => [...memory.all("GB", release).keys()];
+
+  // Nothing came before the first one.
+  const empty = memory.fingerprint("GB", june);
+  for (const places of [[a!], [a!, b!]]) {
+    memory.save("GB", june!, places);
+    assert.deepEqual(known(june), []);
+    assert.equal(memory.ids("GB", june).size, 0);
+    assert.equal(memory.fingerprint("GB", june), empty);
+  }
+
+  const before = memory.fingerprint("GB", july);
+  assert.deepEqual(known(july), ["a", "b"]);
+  for (const places of [[b!, c!], [c!]]) {
+    memory.save("GB", july!, places);
+    assert.deepEqual(known(july), ["a", "b"]);
+    assert.deepEqual(memory.ids("GB", july), new Set(["a", "b"]));
+    assert.equal(memory.fingerprint("GB", july), before);
+  }
+  assert.deepEqual(known(), ["c"]);
+  assert.deepEqual(known(august), ["c"]);
+  // Another country has its own.
+  memory.save("SE", july!, [a!]);
+  assert.deepEqual([...memory.all("SE", july).keys()], []);
+  assert.deepEqual(known(july), ["a", "b"]);
+  memory.close();
+});
+
+test("a save that fails leaves what it knew before a release as it was too", () => {
+  const memory = openMemory(newFile());
+  const [a, b, twice] = ["a", "b", "c"].map((id) => remembered({ place: tidied({ id }) }));
+  memory.save("GB", june!, [a!]);
+  memory.save("GB", july!, [b!]);
+  assert.throws(() => memory.save("GB", august!, [twice!, twice!]));
+  assert.deepEqual([...memory.all("GB", july).keys()], ["a"]);
+  assert.deepEqual([...memory.all("GB").keys()], ["b"]);
   memory.close();
 });

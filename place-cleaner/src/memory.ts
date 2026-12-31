@@ -24,14 +24,21 @@ export type Remembered = {
 };
 
 export type Memory = {
-  all(country: string): Map<string, Remembered>;
+  /**
+   * With a release: what it knew before that one, also when that one is saved already. So running a release
+   * again starts from the same place as the first time. This goes for the next two as well.
+   */
+  all(country: string, release?: string): Map<string, Remembered>;
   /** Only the IDs, because all of it takes much room. */
-  ids(country: string): Set<string>;
+  ids(country: string, release?: string): Set<string>;
   /** Changes when anything that it holds of the country does. */
-  fingerprint(country: string): string;
-  /** The release that was saved last, so that running it again doesn't count twice. */
+  fingerprint(country: string, release?: string): string;
+  /** The release that was saved last. */
   lastRelease(country: string): string | undefined;
-  /** Puts these in the place of everything it has of the country, all at once or not at all. */
+  /**
+   * Puts these in the place of everything it has of the country. What a new release replaces is kept as what
+   * was known before it. All at once or not at all.
+   */
   save(country: string, release: string, places: Remembered[]): void;
   close(): void;
 };
@@ -43,39 +50,60 @@ export function openMemory(file: string): Memory {
     CREATE TABLE IF NOT EXISTS places (
       country TEXT NOT NULL, id TEXT NOT NULL, place TEXT NOT NULL, PRIMARY KEY (country, id)
     ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS previous (
+      country TEXT NOT NULL, id TEXT NOT NULL, place TEXT NOT NULL, PRIMARY KEY (country, id)
+    ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS releases (country TEXT PRIMARY KEY, release TEXT NOT NULL);
   `);
-  const select = database.prepare("SELECT place FROM places WHERE country = ?");
-  const selectIds = database.prepare("SELECT id FROM places WHERE country = ?");
-  const selectInOrder = database.prepare("SELECT place FROM places WHERE country = ? ORDER BY id");
+  /** The same for the newest state and for the one before it. */
+  const reading = (table: "places" | "previous") => ({
+    places: database.prepare(`SELECT place FROM ${table} WHERE country = ? ORDER BY id`),
+    ids: database.prepare(`SELECT id FROM ${table} WHERE country = ?`),
+  });
+  const newest = reading("places");
+  const previous = reading("previous");
   const selectRelease = database.prepare("SELECT release FROM releases WHERE country = ?");
+  const clearPrevious = database.prepare("DELETE FROM previous WHERE country = ?");
+  const keepPrevious = database.prepare(
+    "INSERT INTO previous SELECT country, id, place FROM places WHERE country = ?",
+  );
   const clear = database.prepare("DELETE FROM places WHERE country = ?");
   const insert = database.prepare("INSERT INTO places VALUES (?, ?, ?)");
   const setRelease = database.prepare("INSERT OR REPLACE INTO releases VALUES (?, ?)");
 
+  const lastRelease = (country: string) =>
+    selectRelease.get(country)?.release as string | undefined;
+  const before = (country: string, release?: string) =>
+    release !== undefined && release === lastRelease(country) ? previous : newest;
+
   return {
-    all(country) {
+    all(country, release) {
       const places = new Map<string, Remembered>();
-      for (const row of select.iterate(country)) {
+      for (const row of before(country, release).places.iterate(country)) {
         const place = JSON.parse(row.place as string) as Remembered;
         places.set(place.id, place);
       }
       return places;
     },
-    ids(country) {
+    ids(country, release) {
       const ids = new Set<string>();
-      for (const { id } of selectIds.iterate(country)) ids.add(id as string);
+      for (const { id } of before(country, release).ids.iterate(country)) ids.add(id as string);
       return ids;
     },
-    fingerprint(country) {
-      const hash = createHash("sha256").update(`${this.lastRelease(country)}\n`);
-      for (const { place } of selectInOrder.iterate(country)) hash.update(`${place as string}\n`);
+    fingerprint(country, release) {
+      const hash = createHash("sha256");
+      for (const { place } of before(country, release).places.iterate(country))
+        hash.update(`${place as string}\n`);
       return hash.digest("hex");
     },
-    lastRelease: (country) => selectRelease.get(country)?.release as string | undefined,
+    lastRelease,
     save(country, release, places) {
       database.exec("BEGIN IMMEDIATE");
       try {
+        if (release !== lastRelease(country)) {
+          clearPrevious.run(country);
+          keepPrevious.run(country);
+        }
         clear.run(country);
         for (const place of places) insert.run(country, place.id, JSON.stringify(place));
         setRelease.run(country, release);
