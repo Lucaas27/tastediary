@@ -185,6 +185,22 @@ function memoryIn(out: string) {
   return { state, places, of: (n: number): Remembered | undefined => places.get(id(n)) };
 }
 
+/** Everything that a run leaves behind for the next one or for the publisher. */
+const leftIn = async (out: string) => ({
+  list: await listIn(out),
+  about: await readFile(join(out, "GB", "about.json"), "utf8"),
+  memory: memoryIn(out).state,
+});
+
+/** Runs it, and then again with all the work done anew, which must change nothing. */
+async function twice(out: string, changes: Partial<Options>) {
+  const lines = await run(out, changes);
+  const once = await leftIn(out);
+  await run(out, { ...changes, againFrom: "collect" });
+  assert.deepEqual(await leftIn(out), once);
+  return lines;
+}
+
 const line = (n: number, name: string, answer: string, changes: object = {}) => ({
   id: id(n),
   name,
@@ -299,13 +315,11 @@ for (const name of stages) {
 
 test("running a finished month again changes nothing", async () => {
   const out = await newFolder();
-  await run(out);
-  const { state } = memoryIn(out);
-  for (const isFirst of [false, true, false]) {
-    await run(out, { isFirst });
-    assert.deepEqual(await listIn(out), whole);
-    assert.equal(memoryIn(out).state, state);
-  }
+  await twice(out, {});
+  assert.deepEqual(await listIn(out), whole);
+  // Nothing has to be done again then, also for a stage alone.
+  assert.ok((await run(out))[1]!.endsWith("(saved before)"));
+  assert.ok((await run(out, { only: "join" }))[1]!.endsWith("(saved before)"));
 });
 
 test("a correction of an entry that was joined goes to the place that replaced it", async () => {
@@ -435,32 +449,32 @@ const without = (...left: number[]) => everyone.filter((one) => !left.includes(n
 
 test("a place that Overture left out goes on from the memory", async () => {
   const out = await newFolder();
-  await run(out, { release: october });
+  await twice(out, { release: october });
 
-  // Left out once: it stays as it was, however often that release is run.
+  // Left out once: it stays as it was.
   const once = await overture(without(1, 2, 30));
-  for (const _ of [1, 2]) {
-    await run(out, { ...next, release: november, source: once });
-    assert.deepEqual(await listIn(out), whole);
-    const { missing, firstRelease, lastRelease } = memoryIn(out).of(2)!;
-    assert.deepEqual([missing, firstRelease, lastRelease], [1, october, october]);
-  }
+  await twice(out, { ...next, release: november, source: once });
+  assert.deepEqual(await listIn(out), whole);
+  const { missing, firstRelease, lastRelease } = memoryIn(out).of(2)!;
+  assert.deepEqual([missing, firstRelease, lastRelease], [1, october, october]);
 
   // Left out twice: a new entry of the same place replaces it. Without one it is only in the search.
   const again = place(31, "Plain Grill", { ...everyone[1], id: id(31) });
-  const twice = await overture([...without(1, 2, 30), again]);
-  for (const _ of [1, 2]) {
-    await run(out, { ...next, release: december, source: twice });
-    const replacing = await listed(out, 31);
-    assert.deepEqual(replacing?.replaces, [{ id: id(2), longitude: -2.22, latitude: 53.48 }]);
-    assert.equal(await listed(out, 2), undefined);
-    const { answer, reason, sure } = (await listed(out, 30))!;
-    assert.deepEqual([answer, reason, sure], ["search", "gone-from-overture", 0.4]);
-    assert.equal(memoryIn(out).of(2)?.reason, "double");
-  }
+  const gone = await overture([...without(1, 2, 30), again]);
+  await twice(out, { ...next, release: december, source: gone });
+  const replacing = await listed(out, 31);
+  assert.deepEqual(replacing?.replaces, [{ id: id(2), longitude: -2.22, latitude: 53.48 }]);
+  assert.equal(await listed(out, 2), undefined);
+  const { answer, reason, sure } = (await listed(out, 30))!;
+  assert.deepEqual([answer, reason, sure], ["search", "gone-from-overture", 0.4]);
+  assert.equal(memoryIn(out).of(2)?.reason, "double");
 
   // A month later, what it replaced is still known, and one that came back is as before.
-  await run(out, { ...next, release: january, source: await overture([...without(1, 2), again]) });
+  await twice(out, {
+    ...next,
+    release: january,
+    source: await overture([...without(1, 2), again]),
+  });
   assert.deepEqual(numbers((await listed(out, 31))?.replaces ?? []), [2]);
   assert.equal((await listed(out, 30))?.reason, "fine");
   assert.equal(memoryIn(out).of(30)?.missing, 0);
@@ -469,25 +483,25 @@ test("a place that Overture left out goes on from the memory", async () => {
 test("a release without the place doesn't confirm an answer that waits", async () => {
   const out = await newFolder();
   const low = await overture([...without(2), place(2, "Plain Grill", { confidence: 0.3 })]);
-  await run(out, { release: october });
-  await run(out, { ...next, release: november, source: low });
+  await twice(out, { release: october });
+  await twice(out, { ...next, release: november, source: low });
   const waiting = { answer: "search", reason: "low-score", release: november };
   assert.deepEqual(memoryIn(out).of(2)?.waiting, waiting);
-  await run(out, { ...next, release: december, source: await overture(without(2)) });
+  await twice(out, { ...next, release: december, source: await overture(without(2)) });
   assert.equal((await listed(out, 2))?.answer, "shown");
   assert.deepEqual(memoryIn(out).of(2)?.waiting, waiting);
-  await run(out, { ...next, release: january, source: low });
+  await twice(out, { ...next, release: january, source: low });
   assert.equal((await listed(out, 2))?.reason, "low-score");
 });
 
 test("a place that the register lost in two releases is removed", async () => {
   const out = await newFolder();
   const lost = register(inRegister.filter((entry) => !entry.includes("Café 22")));
-  await run(out, { release: october, now: new Date("2026-10-26") });
-  await run(out, { ...next, release: november, now: new Date("2026-11-26"), register: lost });
+  await twice(out, { release: october, now: new Date("2026-10-26") });
+  await twice(out, { ...next, release: november, now: new Date("2026-11-26"), register: lost });
   assert.equal((await listed(out, 22))?.reason, "good-evidence");
   assert.equal(memoryIn(out).of(22)?.wasInRegister, true);
-  await run(out, { ...next, release: december, now: new Date("2026-12-26"), register: lost });
+  await twice(out, { ...next, release: december, now: new Date("2026-12-26"), register: lost });
   assert.equal(await listed(out, 22), undefined);
   assert.equal(memoryIn(out).of(22)?.reason, "left-register");
 });
@@ -522,11 +536,11 @@ test("a place left out once keeps its own score, whatever we would say of it now
 test("a new entry takes over what we knew of the place that it replaces", async () => {
   const out = await newFolder();
   const lost = register(inRegister.filter((entry) => !entry.includes("Café 22")));
-  await run(out, { release: october, now: new Date("2026-10-26") });
+  await twice(out, { release: october, now: new Date("2026-10-26") });
   const source = await overture(without(22));
-  await run(out, { ...next, release: november, register: lost, source });
+  await twice(out, { ...next, release: november, register: lost, source });
   const again = await overture([...without(22), { ...place(22), id: id(32) }]);
-  await run(out, { ...next, release: december, register: lost, source: again });
+  await twice(out, { ...next, release: december, register: lost, source: again });
   assert.deepEqual(numbers((await listed(out, 32))?.replaces ?? []), [22]);
   const { wasInRegister, council, firstRelease, lastRelease } = memoryIn(out).of(32)!;
   assert.deepEqual(
@@ -539,10 +553,10 @@ test("a new entry that came in the month when the old one went takes over too", 
   const out = await newFolder();
   const february = "2027-02-17.0";
   const lost = register(inRegister.filter((entry) => !entry.includes("Café 22")));
-  await run(out, { release: october, now: new Date("2026-10-26") });
+  await twice(out, { release: october, now: new Date("2026-10-26") });
   const source = await overture([...without(22), { ...place(22), id: id(32) }]);
   const month = (release: string, day: string) =>
-    run(out, { ...next, release, now: new Date(day), register: lost, source });
+    twice(out, { ...next, release, now: new Date(day), register: lost, source });
 
   // Left out once, the old one stays, and the new one is only its double.
   await month(november, "2026-11-26");
@@ -562,15 +576,26 @@ test("a new entry that came in the month when the old one went takes over too", 
   assert.equal(memoryIn(out).of(32)?.reason, "left-register");
 });
 
+test("a new entry keeps the website that it took from the place it replaces", async () => {
+  const out = await newFolder();
+  await twice(out, { release: october });
+  await twice(out, { ...next, release: november, source: await overture(without(16)) });
+  const source = await overture([...without(16), { ...everyone[15]!, id: id(36), websites: [] }]);
+  await twice(out, { ...next, release: december, source });
+  const { website, menu, replaces } = (await listed(out, 36))!;
+  assert.deepEqual([website, menu], ["https://menu.example/", "https://menu.example/menu"]);
+  assert.deepEqual(numbers(replaces!), [16]);
+});
+
 test("a place removed by hand is no surprise either when a third entry replaces it", async () => {
   const out = await newFolder();
   const removing = JSON.stringify({ [id(6)]: { answer: "removed", why: "It asked us to" } });
   await run(out, { release: october, corrections: removing });
-  const left = { ...next, corrections: removing };
-  await run(out, { ...left, release: november, source: await overture(without(5, 6)) });
+  const later = { ...next, corrections: removing };
+  await run(out, { ...later, release: november, source: await overture(without(5, 6)) });
   const source = await overture([...without(5, 6), { ...everyone[4]!, id: id(35) }]);
   // Nobody has to accept it.
-  await run(out, { ...left, accept: false, release: december, source });
+  await run(out, { ...later, accept: false, release: december, source });
   assert.equal(await listed(out, 35), undefined);
   assert.deepEqual(numbers(memoryIn(out).of(35)!.replaces), [5, 6]);
 });
@@ -578,7 +603,7 @@ test("a place removed by hand is no surprise either when a third entry replaces 
 test("a council that is no longer listed doesn't hide homes, and none of its places is lost", async () => {
   const out = await newFolder();
   const two = [...inRegister, registered(29, "Café 29", false, 902)];
-  await run(out, { release: october, now: new Date("2026-10-26"), register: register(two) });
+  await twice(out, { release: october, now: new Date("2026-10-26"), register: register(two) });
   assert.equal(memoryIn(out).of(29)?.council, "902");
   const home = place(33, "Ann's Test Bakes", { categories: bakery, postcode: "M1 8ZZ" });
   const later = [registered(33, "Ann's Test Bakes", true), ...inRegister];
@@ -588,7 +613,7 @@ test("a council that is no longer listed doesn't hide homes, and none of its pla
     [december, "2026-12-26"],
     [january, "2027-01-26"],
   ] as const) {
-    const lines = await run(out, {
+    const lines = await twice(out, {
       ...{ ...next, release, now: new Date(day), source },
       register: register(later),
     });
@@ -601,6 +626,9 @@ test("a council that is no longer listed doesn't hide homes, and none of its pla
 test("refuses to start with the wrong memory", async () => {
   const out = await newFolder();
   await assert.rejects(run(out, { isFirst: false }), /knows nothing yet.*--first/);
+  await run(out, { release: november });
+  // The first one again: still nothing came before it.
+  await assert.rejects(run(out, { isFirst: false, release: november }), /knows nothing yet/);
   await run(out, { release: november });
   await assert.rejects(run(out, { release: december }), /already knows.*without --first/);
   await assert.rejects(run(out, { ...next, release: october }), /older than 2026-11-18\.0/);

@@ -21,9 +21,10 @@ scripts/on-vps.sh npm --prefix place-cleaner run clean -- GB --websites place-cl
 | Option | Use it to |
 |---|---|
 | `--websites FILE` | Say what we know about each website: whether it works, and its menu. Without it, the websites are as Overture has them, and they count as neither working nor dead. |
-| `--first` | Make a country's first clean list. Its answers don't wait for a second release, and nothing is compared with last month. It is needed when the memory has nothing of the country, and refused once it has a later month. |
+| `--first` | Make a country's first clean list. Its answers don't wait for a second release, and nothing is compared with last month. It is needed when the memory has nothing of the country from before this release, also when you run the first one again. Otherwise it is refused. |
 | `--accept` | Hand over a list that changed a lot, once you know why. |
 | `--again-from STAGE` | Do a stage again, with all those after it. |
+| `--only STAGE` | Do one stage alone. It needs the saved result of the stage before it, made with the same options, and says so if there is none. Dagster starts each stage like this. |
 | `--rules today` | Use only the rules of `place-data/`, to compare with. Its list goes to `out/GB/today/`, and the memory stays as it was. |
 
 If something is wrong, it says what, one problem on each line, and ends with the code 1.
@@ -41,7 +42,74 @@ If something is wrong, it says what, one problem on each line, and ends with the
 
 - **A run that stopped goes on where it was.** Each stage saves its result in `out/GB/`. The next run uses it if nothing else changed: Overture's release, the code, the corrections, the register, the websites, the options and the memory. Otherwise it starts again from the beginning.
 - **Only one run at a time** can work on a country. A second one stops at once and says so.
-- **Running a finished month again** changes nothing in the list or the memory.
+- **Running a finished month again** starts from what we knew before that month. So with the same options it gives the same list and the same memory. If a rule or correction changed, its list is compared with last month's, not with the first try.
+
+## Dagster: seeing the stages
+
+[Dagster](https://docs.dagster.io/) is a page that shows the stages, their counts and their history, and starts them. It runs on the VPS in a container of its own. It only starts our command, so everything also works without it.
+
+**It has no login,** so it answers only inside the VPS. To open it from the Mac:
+
+```sh
+ssh -L 3070:127.0.0.1:3070 vps
+```
+
+Leave that open, and go to `http://localhost:3070`. Close it when you are done: whoever can open the page can start runs.
+
+- **Run a country:** Jobs, `clean_country`, Materialize, and choose `GB`.
+- **The first list of a country, or one that changed a lot:** open the Launchpad instead, and set `first` or `accept` to `true` under `resources`, `options`, `config`. That counts for all stages of the run.
+- **Go on after a failure:** open the run and choose "Re-execute from failure". If the code, the options or Overture's release changed since then, it says that a stage has no saved result. Start the whole run again then.
+- **A list with problems** fails the check `is_safe` on `hand_over`, which lists them. Nothing that comes after it starts.
+- **Websites:** it uses `out/websites.json` if that is there.
+- **The schedule** `every_month`, on the 26th at 03:00 UTC, is written but switched off.
+- One run at a time. The others wait.
+
+### Setting it up, and updating it
+
+First send the code with `on-vps.sh`, with its packages. Then, from the top of the repository:
+
+```sh
+scripts/on-vps.sh npm --prefix place-cleaner ci
+COPYFILE_DISABLE=1 tar -c .nvmrc place-cleaner/vps place-cleaner/dagster/requirements.txt |
+  ssh vps 'set -e; d=$(mktemp -d); trap "rm -rf $d" EXIT
+    tar -x -C "$d"; sudo bash "$d/place-cleaner/vps/set-up.sh" --dagster'
+```
+
+Running it again changes nothing, unless its files changed. Then it makes the container again.
+
+| To | Do this on the VPS |
+|---|---|
+| Stop it | `sudo docker stop places-dagster`. It stays off, also after a restart of the VPS. |
+| Start it | `sudo docker start places-dagster` |
+| Use a changed `definitions.py`, `start.sh` or `dagster.yaml` | Send the code with `on-vps.sh`, then `sudo docker restart places-dagster` |
+| See why it doesn't start | `sudo docker logs places-dagster` |
+| Remove only Dagster | `sudo docker rm --force places-dagster`. Its history stays in `/data/places/dagster`. |
+| Remove everything | The command above with `--remove`. **It also deletes the memory and all lists.** |
+
+After a restart of the VPS, Docker starts it again. A run that was cut off then counts as failed, so it can go on.
+
+### What it may use
+
+- **Files:** only `/data/places`, as the user `places`. No Docker controls and no extra rights.
+- **Memory:** 4 GB for Dagster and 3 GB for `on-vps.sh`, so 7 GB together. `set-up.sh` stops if that wouldn't leave 1.5 GB for the other programs.
+- **Processor:** 0.75 of a core each, so 1.5 of the two cores together.
+- **Its makers hear nothing** about how we use it: that is off in `dagster.yaml`.
+
+### The code that it runs
+
+For now it runs the working copy that `on-vps.sh` sends, in `/data/places/work`. So don't send other code while a run is busy: the next stage would find no saved result of the same code. Sending code without `dagster/`, such as from an older branch, takes the files away, and Dagster then can't start again.
+
+Later, each full run starts with fresh code from `main`, in a folder of its own. Only `dagster_code` in `set-up.sh` has to change for that.
+
+### Its packages
+
+`requirements.in` says what we ask for. `requirements.txt` has the exact version and hash of every package, and only ready-made ones are installed, so none of them runs anything on the way in. To make it again after changing `requirements.in`:
+
+```sh
+uv pip compile requirements.in --universal --python-version 3.14 --generate-hashes --only-binary :all: -o requirements.txt
+```
+
+The tests are in `dagster/test_definitions.py`. GitHub runs them.
 
 ## What it makes
 
@@ -52,7 +120,7 @@ Everything is in `place-cleaner/out/`, which git ignores:
 | `GB/list.ndjson.gz` | The clean list, with one place on each line. Removed places aren't in it. |
 | `GB/about.json` | When and from what it was made, and how many places got each answer and reason. |
 | `GB/list.refused.ndjson.gz` | A list with problems, to look at. It never goes further. |
-| `memory.db` | What we knew last time, for all countries. **Keep this one.** Everything else can be made again. |
+| `memory.db` | What we knew last time and the time before, for all countries. **Keep this one.** Everything else can be made again. |
 | `register/2026-12/` | The hygiene register of that month, about 580 MB. A run that worked deletes the months before the last one. |
 
 In the list, `sure` goes from 0 to 1. Search only is always 0.4, and shown at least 0.5. `replaces` has the IDs of the other entries that became this place, with where they were.

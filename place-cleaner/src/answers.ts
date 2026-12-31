@@ -106,12 +106,12 @@ function asItWas({ answer, reason, waiting }: Remembered, confidence: number) {
 }
 
 /** Removed places that Overture left out. They stay in the memory for a while, in case they come back. */
-export function keptOnly(rows: Together[], before: Map<string, Remembered>, isNewRelease: boolean) {
+export function keptOnly(rows: Together[], before: Map<string, Remembered>) {
   const here = new Set(rows.map(({ place }) => place.id));
   return [...before.values()]
     .filter(({ id }) => !here.has(id))
     .map((old): Decided => ({
-      remember: { ...old, missing: old.missing + Number(isNewRelease) },
+      remember: { ...old, missing: old.missing + 1 },
     }))
     .filter(({ remember }) => remember.missing <= forgottenAfter);
 }

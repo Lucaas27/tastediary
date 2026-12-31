@@ -110,13 +110,14 @@ function checkMemory(memory: Memory, { country, release, isFirst }: Options) {
   if (last && release < last) {
     throw new Error(`Overture ${release} is older than ${last}, which the memory already has`);
   }
-  const isEmpty = memory.ids(code).size === 0;
+  // Before this release, so that the first run can be done again in the same way.
+  const isEmpty = memory.ids(code, release).size === 0;
   if (!isFirst && isEmpty) {
-    throw new Error(`The memory knows nothing yet of ${country.name}. Use --first.`);
+    throw new Error(
+      `The memory knows nothing yet of ${country.name} from before ${release}. Use --first.`,
+    );
   }
-  // The first run may be done again, as long as nothing came after it.
-  const isLater = () => [...memory.all(code).values()].some((old) => old.firstRelease !== release);
-  if (isFirst && isLater()) {
+  if (isFirst && !isEmpty) {
     throw new Error(`The memory already knows ${country.name}. Run it without --first.`);
   }
 }
@@ -126,8 +127,9 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
   const { log = console.log, now = new Date(), websites: websitesText } = options;
   const { code, language } = country;
   const corrections = rules === "today" ? new Map() : readCorrections(options.corrections);
+  // As it was before this release, also when this isn't its first run. So the same run always gives the same.
   // Read anew for each stage that needs it, so that the others have the room.
-  const remembered = () => memory?.all(code) ?? new Map<string, Remembered>();
+  const remembered = () => memory?.all(code, release) ?? new Map<string, Remembered>();
 
   if (memory) checkMemory(memory, options);
 
@@ -149,7 +151,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
       register: register ?? "unread",
       websites: websitesText === undefined ? "none" : hashOf(websitesText),
       options: JSON.stringify([rules, isFirst]),
-      memory: memory?.fingerprint(code) ?? "none",
+      memory: memory?.fingerprint(code, release) ?? "none",
     }),
   };
   if (options.againFrom) {
@@ -189,7 +191,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
   const collected = () =>
     step(
       "collect",
-      async () => memory?.ids(code) ?? new Set<string>(),
+      async () => memory?.ids(code, release) ?? new Set<string>(),
       (known) => collect(country, release, known, join(folder, "duckdb"), source),
       (rows) => `${rows.length} entries in Overture ${release}`,
     );
@@ -209,11 +211,10 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
       tidied,
       async (places) => {
         const before = remembered();
-        const isNewRelease = memory?.lastRelease(code) !== release;
         return gather([...places, ...leftOut(places, before, corrections)], {
           language,
           before,
-          missing: missingIn(places, isNewRelease),
+          missing: missingIn(places),
           websites: websitesText === undefined ? undefined : readWebsites(websitesText),
           register: register
             ? await readRegister(registerFolder, options.register, before, log)
@@ -243,10 +244,9 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
       (rows) => {
         if (rules === "today") return asToday(rows, release);
         const before = remembered();
-        const isNewRelease = memory?.lastRelease(code) !== release;
         return [
           ...rows.map((row) => decideOne(row, before, corrections, { language, release, isFirst })),
-          ...keptOnly(rows, before, isNewRelease),
+          ...keptOnly(rows, before),
         ];
       },
       (rows) => {

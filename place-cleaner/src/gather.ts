@@ -33,10 +33,10 @@ export function leftOut(
     .map(({ place }) => place);
 }
 
-/** Overture's releases in a row without a place, this one included. The same release counts once. */
-export function missingIn(places: Tidied[], isNewRelease: boolean) {
+/** Overture's releases in a row without a place, this one included. */
+export function missingIn(places: Tidied[]) {
   const here = new Set(places.map(({ id }) => id));
-  return ({ id, missing }: Remembered) => (here.has(id) ? 0 : missing + Number(isNewRelease));
+  return ({ id, missing }: Remembered) => (here.has(id) ? 0 : missing + 1);
 }
 
 type Sources = {
