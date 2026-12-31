@@ -14,7 +14,7 @@ import {
   startOf,
   type SurprisePlace,
 } from "./surprises";
-import { withOtherIds } from "./uk-places";
+import { useArrivals, withOtherIds } from "./uk-places";
 import { daysAfter, daysBetween, ukToday } from "./uk-time";
 
 // Visits that someone plans. A plan is not a visit: it has no score, and nothing that counts visits may
@@ -143,7 +143,12 @@ export const isDone = ({ place, on }: Plan, entries: Entry[]) => {
 export function useOpenPlans(): Plan[] {
   const plans = useSyncExternalStore(watchPlans, readPlans);
   const entries = useEntries();
-  return useMemo(() => plans.filter((plan) => !isDone(plan, entries)), [plans, entries]);
+  // More squares can tell that a visit was to the place of a plan, under another ID.
+  const arrived = useArrivals();
+  return useMemo(
+    () => (arrived >= 0 ? plans.filter((plan) => !isDone(plan, entries)) : []),
+    [plans, entries, arrived],
+  );
 }
 
 /** Still to come, asked about in the diary, or only in the calendar. */

@@ -450,6 +450,86 @@ describe("a place that replaced another entry", () => {
       expect(phone.withOtherIds(one)).toBe(one);
   });
 
+  /** Opens the app, with the squares that it had if it is given them, and gives those that it has. */
+  function openApp(before?: unknown) {
+    let has: unknown;
+    jest.isolateModules(() => {
+      const sqlite = require("expo-sqlite");
+      const open = sqlite.openDatabaseSync;
+      sqlite.openDatabaseSync = (name: string) => {
+        if (name !== "uk-places.db") return open(name);
+        has = before ?? open(name);
+        return has;
+      };
+      phone = require("../src/uk-places");
+      sqlite.openDatabaseSync = open;
+    });
+    return has;
+  }
+  const bigSquares = () => {
+    for (const [index, across] of [-1, 0, 1].entries())
+      for (const up of [-1, 0, 1]) {
+        const at = {
+          longitude: here.longitude + (across * 360) / 8192,
+          latitude: here.latitude + up * 0.026,
+        };
+        fill(...Array.from({ length: 5000 }, (_, one) => row(`Café ${one}`, at)));
+        // Only the squares in one column have a place that replaced others.
+        if (index === 0) fill(replacing(as(`new-${up}`, row("New", at)), `old-${up}`));
+      }
+  };
+  /** How many whole squares are read while something happens. */
+  const reads = (act: () => void) => {
+    const parse = jest.spyOn(JSON, "parse");
+    act();
+    const all = parse.mock.calls.filter(([text]) => text.length > 100_000).length;
+    parse.mockRestore();
+    return all;
+  };
+
+  it("knows the IDs of a hundred places at once, also after the app was closed", async () => {
+    const squaresHere = openApp();
+    bigSquares();
+    await phone.savePlacesAround(here);
+    const askAll = () => {
+      for (let one = 0; one < 100; one += 1)
+        phone.idsOnPhone({ overtureId: `made-up-${one}`, position: here });
+      expect(phone.idsOnPhone({ overtureId: "old-1", position: here })).toEqual(["old-1", "new-1"]);
+    };
+    expect(reads(askAll)).toBe(0);
+    openApp(squaresHere);
+    expect(reads(askAll)).toBeLessThanOrEqual(3);
+    const from = performance.now();
+    askAll();
+    // Far more than it takes, so that a busy computer passes too.
+    expect(performance.now() - from).toBeLessThan(100);
+  });
+
+  it("forgets what a square said once a newer one is saved, and only then", async () => {
+    jest.useFakeTimers({ now: new Date("2026-12-23T12:00:00Z") });
+    fill(replacing(as("new-id", row("New name")), "old-id"));
+    await phone.savePlacesAround(here);
+    const ids = () => phone.idsOnPhone({ overtureId: "old-id", position: here });
+    expect(ids()).toEqual(["old-id", "new-id"]);
+    const before = phone.arrivalsNow();
+
+    version = "v2";
+    squares = {};
+    fill(as("new-id", row("New name")));
+    jest.setSystemTime(new Date("2026-12-24T12:01:00Z"));
+    const good = answer;
+    answer = (path) => {
+      if (path !== "current") throw new Error("dropped");
+      return good(path);
+    };
+    await phone.savePlacesAround(here);
+    // Nothing came, so no screen has to look again.
+    expect([phone.arrivalsNow(), ids()]).toEqual([before, ["old-id", "new-id"]]);
+    answer = good;
+    await phone.savePlacesAround(here);
+    expect([phone.arrivalsNow(), ids()]).toEqual([before + 1, ["old-id"]]);
+  });
+
   it("gives its row for the old ID, unless that still has a row", async () => {
     fill(replacing(as("new-id", row("New name")), "old-id"));
     await phone.savePlacesAround(here);

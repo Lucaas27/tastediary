@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
 import * as Notifications from "expo-notifications";
 import { renderRouter } from "expo-router/testing-library";
@@ -22,6 +22,7 @@ import {
   removePlan,
   savePlan,
   stageOf,
+  useOpenPlans,
 } from "../src/plans";
 import { dayName, monthName, readEntries, reloadPlaces, saveVisit, saveWant } from "../src/places";
 import { recapOf } from "../src/recap";
@@ -406,6 +407,8 @@ describe("the day after", () => {
     saveVisit({ place: visited, score: 8, visitedOn: inDays(-1) });
     const [plan] = readPlans();
     expect(isDone(plan!, readEntries())).toBe(false);
+    const list = await renderHook(useOpenPlans);
+    expect(list.result.current).toHaveLength(1);
     jest.mocked(globalThis.fetch).mockImplementation(async (address) => {
       const path = String(address);
       if (path.endsWith("/current")) return Response.json({ version: "joined" });
@@ -424,8 +427,10 @@ describe("the day after", () => {
       const places = [[...row, [["gone-id", longitude, latitude]]]];
       return Response.json({ places: path.endsWith(squareAt(place.position)) ? places : [] });
     });
-    await savePlacesAround(place.position);
+    await act(async () => void (await savePlacesAround(place.position)));
     expect(isDone(plan!, readEntries())).toBe(true);
+    // A screen that was open hears of it too.
+    expect(list.result.current).toEqual([]);
   });
 
   it("isn't answered by a visit from before the plan", async () => {

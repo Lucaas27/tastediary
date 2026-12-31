@@ -136,21 +136,22 @@ async function currentVersion(): Promise<{ version?: string; noSignal?: boolean 
 /** Higher than any square's so far. */
 const newest = "(SELECT coalesce(max(last_used), 0) + 1 FROM squares)";
 
-/** Says whether it failed for want of a signal. */
+/** Says whether it came, or failed for want of a signal. */
 async function saveSquare(name: string, version: string) {
   try {
     const file = (await download(`${version}/${name}`)) as Partial<SquareFile>;
-    if (!Array.isArray(file.places)) return false;
+    if (!Array.isArray(file.places)) return { isSaved: false, noSignal: false };
     db.runSync(
       `INSERT OR REPLACE INTO squares (name, version, places, last_used) VALUES (?, ?, ?, ${newest})`,
       [name, version, JSON.stringify(file.places)],
     );
     opened.delete(name);
+    joined.set(name, joinedIn(file.places));
     correct(file.places);
-    return false;
+    return { isSaved: true, noSignal: false };
   } catch (error) {
     // The copy from before, if there is one, stays.
-    return error instanceof NoSignal;
+    return { isSaved: false, noSignal: error instanceof NoSignal };
   }
 }
 
@@ -204,8 +205,9 @@ export async function savePlacesAround(
   if (version) {
     const saved = versionsOf(names);
     const wanted = names.filter((name) => saved.get(name) !== version);
-    failures.push(...(await Promise.all(wanted.map((name) => saveSquare(name, version)))));
-    if (wanted.length > 0) sayArrived();
+    const tried = await Promise.all(wanted.map((name) => saveSquare(name, version)));
+    failures.push(...tried.map((one) => one.noSignal));
+    if (tried.some(({ isSaved }) => isSaved)) sayArrived();
   }
   db.runSync(`UPDATE squares SET last_used = ${newest} WHERE name IN (${marks(names)})`, names);
   db.runSync(
@@ -220,7 +222,6 @@ let arrivals = 0;
 const waiting = new Set<() => void>();
 function sayArrived() {
   arrivals++;
-  knownIds.clear();
   for (const hear of waiting) hear();
 }
 const listen = (hear: () => void) => {
@@ -560,42 +561,65 @@ export function recentUkPlace(id: string): UkPlace | undefined {
 
 type OnPhone = Pick<PlaceInfo, "overtureId" | "position">;
 
-/** What the squares around a place on this phone say that has its ID in it. It downloads nothing. */
-function rowsNaming({ overtureId, position }: OnPhone): PlaceRow[] {
-  if (!overtureId || !position) return [];
+/**
+ * The row of a saved place, or of the one that replaced it, from the squares around it that are on the
+ * phone. It downloads nothing, so our server never hears that someone opened a place.
+ */
+export function rowOnPhone({ overtureId, position }: OnPhone): PlaceRow | undefined {
+  if (!overtureId || !position) return undefined;
   const names = squaresAround(position);
   // SQLite finds the right square, because reading all nine of a city's takes a moment.
   const saved = db.getAllSync<{ places: string }>(
     `SELECT places FROM squares WHERE name IN (${marks(names)}) AND instr(places, ?) > 0`,
     [...names, JSON.stringify(overtureId)],
   );
-  return saved
-    .flatMap(({ places }) => JSON.parse(places) as PlaceRow[])
-    .filter((row) => row[0] === overtureId || replacedIn(row).includes(overtureId));
+  const rows = saved.flatMap(({ places }) => JSON.parse(places) as PlaceRow[]);
+  return (
+    rows.find(([id]) => id === overtureId) ??
+    rows.find((row) => replacedIn(row).includes(overtureId))
+  );
 }
 
-/**
- * The row of a saved place, or of the one that replaced it, from the squares around it that are on the
- * phone. It downloads nothing, so our server never hears that someone opened a place.
- */
-export function rowOnPhone(place: OnPhone): PlaceRow | undefined {
-  const rows = rowsNaming(place);
-  return rows.find(([id]) => id === place.overtureId) ?? rows[0];
+/** For each ID of a place that replaced others, all of its IDs, the new one first. */
+type JoinedIds = Map<string, string[]>;
+/** That of each square, read once, because many screens ask about hundreds of places at a time. */
+const joined = new Map<string, JoinedIds>();
+
+function joinedIn(rows: PlaceRow[]): JoinedIds {
+  const found: JoinedIds = new Map();
+  for (const row of rows) {
+    const oldIds = replacedIn(row);
+    if (oldIds.length === 0) continue;
+    const ids = [row[0], ...oldIds];
+    for (const id of ids) found.set(id, [...(found.get(id) ?? []), ...ids]);
+  }
+  return found;
 }
 
-/** Until more squares come, because many screens ask about the same places again and again. */
-const knownIds = new Map<string, string[]>();
+/** Those squares that the app had when it opened. Few have such a place, and only those are read whole. */
+function readJoined(names: string[]) {
+  const missing = names.filter((name) => !joined.has(name));
+  if (missing.length === 0) return;
+  for (const name of missing) joined.set(name, new Map());
+  const saved = db.getAllSync<{ name: string; places: string }>(
+    // Only what a place replaced is a list in a list in a row. In a name, a quotation mark has a \ before it.
+    `SELECT name, places FROM squares WHERE name IN (${marks(missing)}) AND instr(places, ',[["') > 0`,
+    missing,
+  );
+  for (const { name, places } of saved) {
+    joined.set(name, joinedIn(JSON.parse(places) as PlaceRow[]));
+  }
+}
 
 /** Every ID that a real place has in the squares on this phone, its own first. None for one without an ID. */
 export function idsOnPhone({ overtureId, position }: OnPhone): string[] {
   if (!overtureId) return [];
-  const key = JSON.stringify([overtureId, position?.longitude, position?.latitude]);
-  const known = knownIds.get(key);
-  if (known) return known;
-  const rows = rowsNaming({ overtureId, position });
-  const ids = [...new Set([overtureId, ...rows.flatMap((row) => [row[0], ...replacedIn(row)])])];
-  knownIds.set(key, ids);
-  return ids;
+  if (!position) return [overtureId];
+  const names = squaresAround(position);
+  readJoined(names);
+  return [
+    ...new Set([overtureId, ...names.flatMap((name) => joined.get(name)?.get(overtureId) ?? [])]),
+  ];
 }
 
 /**

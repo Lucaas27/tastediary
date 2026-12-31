@@ -22,16 +22,17 @@ import { withOtherIds } from "../uk-places";
 export function BeenAWhile() {
   const router = useRouter();
   const places = usePlaces();
+  // A new list each time that squares arrive too, which can tell that two IDs are one place.
   const plans = useOpenPlans();
   // Taste stays open under the menu. Only a place that someone could see counts as shown.
   const isFocused = useIsFocused();
   const day = today();
   const place = useMemo(() => {
     // They are going back already, or the diary is asking how it was.
-    const planned = plans.filter((plan) => stageOf(plan) !== "past");
-    const others = places.filter(
-      (one) => !planned.some((plan) => samePlace(withOtherIds(placeOf(plan.place)), one)),
-    );
+    const planned = plans
+      .filter((plan) => stageOf(plan) !== "past")
+      .map((plan) => withOtherIds(placeOf(plan.place)));
+    const others = places.filter((one) => !planned.some((plan) => samePlace(plan, one)));
     return forgotten(others, day);
   }, [places, plans, day]);
   const week = weekOf(day);

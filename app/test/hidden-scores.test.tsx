@@ -18,7 +18,7 @@ import {
   saveWant,
 } from "../src/places";
 import { refreshSharing } from "../src/sharing";
-import { type PlaceRow, squareAt } from "../src/squares";
+import { type PlaceRow, squareAt, squaresAround } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
 import { atTable } from "../src/twin";
 import { savePlacesAround } from "../src/uk-places";
@@ -569,6 +569,48 @@ describe("a meal at a place that replaced another entry", () => {
       { id: "old-kiln", score: 6 },
       { id: "old-kiln", score: 9 },
     ]);
+  });
+
+  it("is quick with a hundred meals that wait for your score, in the middle of a city", async () => {
+    const version = `v${++days}`;
+    const middle = kiln.position;
+    const around = squaresAround(middle);
+    jest.mocked(globalThis.fetch).mockImplementation(async (address, options) => {
+      const [, path] = String(address).split("/places/");
+      if (!path) {
+        const answer =
+          answers[`${options?.method ?? "GET"} ${String(address).replace(/^https:\/\/[^/]+/, "")}`];
+        if (!answer) throw new Error("no signal");
+        return answer();
+      }
+      if (path === "current") return Response.json({ version });
+      const square = around.indexOf(path.split("/")[1]!);
+      const rows = Array.from({ length: 5000 }, (_, one) => {
+        const row = [`uk-${square}-${one}`, `Example ${one}`, "Coffee", `${one} Example Street`];
+        const replaced = one < 12 ? [[`old-${square}-${one}`, longitude, latitude]] : undefined;
+        return [...row, longitude, latitude, 0.9, null, null, null, replaced];
+      });
+      return Response.json({ places: rows });
+    });
+    const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() + days * 48 * 3_600_000);
+    await savePlacesAround(middle);
+    clock.mockRestore();
+    theirs = Array.from({ length: 100 }, (_, one) =>
+      meal({
+        id: `m${one}`,
+        body: said(7.5, { place: { ...kiln, overtureId: `uk-${one % 9}-${Math.floor(one / 9)}` } }),
+      }),
+    );
+    await act(refreshMeals);
+    const parse = jest.spyOn(JSON, "parse");
+    const from = performance.now();
+    const isHidden = isHiddenIn(aroundNow());
+    const took = performance.now() - from;
+    expect(isHidden("sam", "old-4-3")).toBe(true);
+    expect(isHidden("sam", "old-4-11")).toBe(false);
+    expect(parse.mock.calls.filter(([text]) => text.length > 100_000).length).toBeLessThan(10);
+    // Far more than it takes, so that a busy computer passes too.
+    expect(took).toBeLessThan(200);
   });
 
   it("asks whether a visit of yours to the other entry is the same one", async () => {
