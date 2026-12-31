@@ -54,7 +54,7 @@ If something is wrong, it says what, one problem on each line, and ends with the
 ssh -L 3070:127.0.0.1:3070 vps
 ```
 
-Leave that open, and go to `http://localhost:3070`. Close it when you are done: whoever can open the page can start runs.
+Leave that open, and go to `http://localhost:3070` **in a browser profile that you use for nothing else.** While the connection is open, another page in the same browser could press Dagster's buttons without you seeing it. Close it when you are done: whoever can open the page can start runs. The login that comes later must cover this too.
 
 - **Run a country:** Jobs, `clean_country`, Materialize, and choose `GB`.
 - **The first list of a country, or one that changed a lot:** open the Launchpad instead, and set `first` or `accept` to `true` under `resources`, `options`, `config`. That counts for all stages of the run. A country's first month needs `first` again when you repeat it.
@@ -75,7 +75,7 @@ COPYFILE_DISABLE=1 tar -c .nvmrc place-cleaner/vps place-cleaner/dagster/require
     tar -x -C "$d"; sudo bash "$d/place-cleaner/vps/set-up.sh" --dagster'
 ```
 
-Running it again changes nothing, unless its files changed. Then it makes the container again, which cuts off a run that is busy.
+Running it again changes nothing, unless its files changed. Then it first tests the new version, and only then makes the container again. It refuses while a run is going.
 
 | To | Do this on the VPS |
 |---|---|
@@ -91,7 +91,7 @@ After a restart of the VPS, Docker starts it again. A run that was cut off then 
 ### What it may use
 
 - **Files:** only `/data/places`, as the user `places`. No Docker controls and no extra rights.
-- **Memory:** 4 GB for Dagster and 3 GB for `on-vps.sh`, so 7 GB together. `set-up.sh` stops if that wouldn't leave 1.5 GB for the other programs.
+- **Memory:** 3600 MiB for Dagster and 3072 MiB for `on-vps.sh`, so just under 7 GB together. `set-up.sh` stops if that wouldn't leave 1.5 GB for the other programs.
 - **Processor:** 0.75 of a core each, so 1.5 of the two cores together. A full run of the UK then takes about 9 minutes, and at most 2.8 GB of memory.
 - **Its makers hear nothing** about how we use it: that is off in `dagster.yaml`.
 
@@ -103,10 +103,10 @@ Later, each full run starts with fresh code from `main`, in a folder of its own.
 
 ### Its packages
 
-`requirements.in` says what we ask for. `requirements.txt` has the exact version and hash of every package, and only ready-made ones are installed, so none of them runs anything on the way in. To make it again after changing `requirements.in`:
+`requirements.in` says what we ask for. `requirements.txt` has the exact version and hash of every package, and only ready-made ones are installed, so none of them runs anything on the way in. Take versions that are at least two weeks old, because a bad one is mostly found by then. To make it again after changing `requirements.in`, with the date of two weeks ago:
 
 ```sh
-uv pip compile requirements.in --universal --python-version 3.14 --generate-hashes --only-binary :all: -o requirements.txt
+uv pip compile requirements.in --universal --python-version 3.14 --generate-hashes --exclude-newer 2026-12-17 --only-binary :all: -o requirements.txt
 ```
 
 The tests are in `dagster/test_definitions.py`. GitHub runs them.

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -408,6 +409,25 @@ test("a stage alone needs the saved result of the one before it", async () => {
   await run(out, { only: "tidy" });
   // Again changes nothing.
   assert.match((await run(out, { only: "tidy" })).join("\n"), /^tidy: .*\(saved before\)$/m);
+});
+
+test("the command refuses a stage it doesn't know, and --only with --again-from", async () => {
+  const command = join(import.meta.dirname, "../src/clean.ts");
+  for (const wrong of [
+    ["--only", "wash"],
+    ["--only", ""],
+    ["--again-from", "wash"],
+    ["--only", "join", "--again-from", "join"],
+  ]) {
+    // Each stops before it reads or writes anything.
+    const [code, said] = await new Promise<[unknown, string]>((done) =>
+      execFile(process.execPath, [command, "GB", ...wrong], (error, _, stderr) =>
+        done([error?.code, stderr]),
+      ),
+    );
+    assert.equal(code, 1);
+    assert.match(said, /^usage: /);
+  }
 });
 
 test("a later stage alone never asks for the register", async () => {

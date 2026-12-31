@@ -12,8 +12,8 @@ from unittest.mock import Mock, patch
 
 import dagster as dg
 
-import cut_off
 import definitions
+import runs
 from definitions import CODE, STAGES, Options, countries, every_month, stages
 
 IS_SAFE = dg.AssetCheckKey(dg.AssetKey("hand_over"), "is_safe")
@@ -41,6 +41,10 @@ class Definitions(unittest.TestCase):
     def test_the_countries_are_those_of_the_command(self) -> None:
         source = (CODE / "src/countries.ts").read_text()
         self.assertEqual(re.findall(r'^    code: "(\w+)"', source, re.MULTILINE), countries.get_partition_keys())
+
+    def test_the_words_of_a_refusal_are_those_of_the_command(self) -> None:
+        source = (CODE / "src/clean.ts").read_text()
+        self.assertIn(f"new Error(`{definitions.REFUSED}\\n- ${{", source)
 
     def test_the_schedule_is_off_and_has_a_run_for_each_country(self) -> None:
         self.assertEqual(every_month.default_status, dg.DefaultScheduleStatus.STOPPED)
@@ -154,7 +158,9 @@ class Settings(unittest.TestCase):
             job = definitions.defs.resolve_job_def("clean_country")
             started = instance.create_run_for_job(job, status=dg.DagsterRunStatus.STARTED)
             waiting = instance.create_run_for_job(job, status=dg.DagsterRunStatus.QUEUED)
-            cut_off.main(instance)
+            self.assertEqual([run.run_id for run in runs.going(instance)], [started.run_id])
+            runs.cut_off(instance)
+            self.assertEqual(runs.going(instance), [])
             statuses = [instance.get_run_by_id(run.run_id).status for run in (started, waiting)]
             self.assertEqual(statuses, [dg.DagsterRunStatus.FAILURE, dg.DagsterRunStatus.QUEUED])
 

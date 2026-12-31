@@ -9,7 +9,7 @@ mkdir -p "$DAGSTER_HOME"
 cp dagster.yaml "$DAGSTER_HOME/dagster.yaml"
 
 # Nothing runs yet, so a run that says so was cut off. Marked as failed it can go on, and holds up no other.
-python cut_off.py
+python runs.py cut-off
 
 # 0.0.0.0 is only inside the container. Docker passes on nothing but the VPS's own 127.0.0.1.
 dagster-webserver --host 0.0.0.0 --port 3070 --python-file definitions.py &

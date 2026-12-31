@@ -32,8 +32,8 @@ readonly home=/nonexistent
 readonly image_limit_mb=950
 readonly keep_free_mb=5000
 readonly dagster_packages_mb=600
-# Of memory. Together at most 7 GB. on-vps.sh gives places-work its part, and must fit with this.
-readonly dagster_memory_mb=4096
+# Of memory. Together at most 7,000,000,000 bytes, which is 6675 MiB. on-vps.sh gives places-work its part.
+readonly dagster_memory_mb=3600
 readonly work_memory_mb=3072
 readonly keep_free_memory_mb=1536
 
@@ -176,8 +176,54 @@ check_memory() {
     stop "$free MB of memory is free, and it needs $((dagster_memory_mb + work_memory_mb + keep_free_memory_mb)) MB"
 }
 
+# A run that is going would be cut off. If Dagster can't say, it is broken, and has none.
+check_not_busy() {
+  if is_running "$dagster" &&
+    [[ $(docker exec "$dagster" python "$dagster_code/dagster/runs.py" busy 2> /dev/null) == busy ]]; then
+    stop "a run is going in Dagster. Wait for it, or stop it on the page"
+  fi
+}
+
+remove_failed() {
+  docker rm --force "$dagster" > /dev/null 2>&1 || true
+  stop "Docker couldn't start $dagster. Removed its container"
+}
+
+# How often Docker had to start Dagster again by itself.
+restarts() { docker inspect --type container --format '{{.RestartCount}}' "$dagster"; }
+
+# Takes the container away and stops, unless Dagster works, stays up, and answers on this machine's own address alone.
+check_dagster() {
+  local before=$1 i why="" addresses
+  local query='{"query":"{ workspaceOrError { ... on Workspace { locationEntries { locationOrLoadError { __typename } } } } }"}'
+  for ((i = 0; i < 60; i++)); do
+    # The page also answers when our definitions don't load, so ask for them. The daemon starts the runs.
+    if ! curl --silent --max-time 10 --header "Content-Type: application/json" --data "$query" \
+      "http://$dagster_page/graphql" | grep '"RepositoryLocation"' > /dev/null; then
+      why="Dagster doesn't answer at $dagster_page with our stages"
+    elif ! docker exec "$dagster" dagster-daemon liveness-check > /dev/null 2>&1; then
+      why="Dagster's daemon isn't alive"
+    else
+      why=""
+      break
+    fi
+    sleep 3
+  done
+  addresses=$(ss --listening --tcp --numeric --no-header "sport = :${dagster_page#*:}" | awk '{ print $4 }' | sort -u)
+  if [[ -z $why && ($(docker port "$dagster") != "3070/tcp -> $dagster_page" || $addresses != "$dagster_page") ]]; then
+    why="Dagster answers elsewhere than at $dagster_page: ${addresses//$'\n'/, }"
+  elif [[ -z $why ]] && ! { is_running "$dagster" && [[ $(restarts) == "$before" ]]; }; then
+    why="Dagster doesn't stay up"
+  fi
+  if [[ -n $why ]]; then
+    docker logs --tail 30 "$dagster" >&2 || true
+    docker rm --force "$dagster" > /dev/null
+    stop "$why. Removed its container"
+  fi
+}
+
 add_dagster() {
-  local recipe image_recipe packages ids inside i ready=""
+  local recipe image_recipe packages ids inside once
   image_recipe=$(recipe_of "$here/dagster.Dockerfile")
   # Its container is made again when anything here changes.
   recipe=$(recipe_of "$here/set-up.sh" "$here/dagster.Dockerfile" "$here/../dagster/requirements.txt" "$here/../../.nvmrc")
@@ -189,16 +235,19 @@ add_dagster() {
   fi
   if [[ $(label_of container "$dagster") == "$recipe" ]]; then
     if is_running "$dagster"; then
+      check_dagster "$(restarts)"
       echo "Dagster runs already, at $dagster_page"
     else
       check_memory
-      docker start "$dagster" > /dev/null
+      docker start "$dagster" > /dev/null || remove_failed
+      check_dagster "$(restarts)"
       echo "Started Dagster again, at $dagster_page"
     fi
     return
   fi
 
-  if is_running "$container"; then stop "a command still runs in $container"; fi
+  if has_container "$container"; then stop "a command still runs in $container"; fi
+  check_not_busy
   [[ -f $dagster_code/dagster/start.sh && -d $dagster_code/node_modules ]] ||
     stop "the code isn't in $dagster_code. Send it first: scripts/on-vps.sh npm --prefix place-cleaner ci"
   if ! is_running "$dagster" && [[ -n $(ss --listening --tcp --numeric --no-header "sport = :${dagster_page#*:}") ]]; then
@@ -216,12 +265,14 @@ add_dagster() {
   inside=(
     --init --pull never --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp:size=256m
     --mount "type=bind,src=$folder,dst=$folder" --workdir "$folder" --user "$ids" --env "HOME=$folder"
-    --cpus 0.75 --pids-limit 512
+    --cpus 0.75 --pids-limit 512 --env PYTHONDONTWRITEBYTECODE=1 --env "PATH=$packages/bin:/usr/local/bin:/usr/bin:/bin"
   )
+  # For a command that ends. It takes the name and the room of on-vps.sh's container, so the two never run together.
+  once=(--rm --name "$container" "${inside[@]}" --memory "${work_memory_mb}m" --memory-swap "${work_memory_mb}m")
 
   # Not in the image, because Docker's builds here can't look up names. Only ready-made packages with a hash that we
   # know, so nothing of theirs runs while they are put in place. "complete" comes last.
-  docker run --rm --interactive "${inside[@]}" --memory 1g --memory-swap 1g "$dagster:$version" bash -c '
+  docker run --interactive "${once[@]}" "$dagster:$version" bash -c '
     set -euo pipefail
     if [[ -e $1/complete ]]; then exit; fi
     rm -rf -- "$1"
@@ -234,31 +285,22 @@ add_dagster() {
     touch "$1/complete"' packages "$packages" < "$here/../dagster/requirements.txt"
   echo "Dagster's packages are in $packages"
 
+  # Before the old one goes: do our stages load, and do they do what they should?
+  docker run "${once[@]}" --network none --workdir "$dagster_code/dagster" "$dagster:$version" python -m unittest ||
+    stop "the tests of $dagster_code/dagster fail. Nothing of Dagster changed"
+
+  check_not_busy
   if has_container "$dagster"; then docker rm --force "$dagster" > /dev/null; fi
   docker run --detach --name "$dagster" --label "places.recipe=$recipe" --restart unless-stopped "${inside[@]}" \
     --memory "${dagster_memory_mb}m" --memory-swap "${dagster_memory_mb}m" \
     --log-driver local --log-opt max-size=5m --log-opt max-file=2 \
-    --publish "$dagster_page:3070" --env "DAGSTER_HOME=$dagster_folder/home" --env PYTHONDONTWRITEBYTECODE=1 \
-    --env "PATH=$packages/bin:/usr/local/bin:/usr/bin:/bin" \
-    "$dagster:$version" bash "$dagster_code/dagster/start.sh" > /dev/null
-
-  for ((i = 0; i < 60; i++)); do
-    if curl --silent --fail --max-time 5 --output /dev/null "http://$dagster_page/server_info"; then
-      ready=yes
-      break
-    fi
-    sleep 3
-  done
-  # Docker must have given it this one address and no other.
-  if [[ -z $ready || $(docker port "$dagster") != "3070/tcp -> $dagster_page" ]]; then
-    docker logs --tail 30 "$dagster" >&2 || true
-    docker rm --force "$dagster" > /dev/null
-    stop "Dagster didn't answer at $dagster_page alone. Removed its container"
-  fi
+    --publish "$dagster_page:3070" --env "DAGSTER_HOME=$dagster_folder/home" \
+    "$dagster:$version" bash "$dagster_code/dagster/start.sh" > /dev/null || remove_failed
+  check_dagster 0
   echo "Dagster runs at $dagster_page"
 
   # As the user in the container: root would follow a link that something in there made.
-  docker run --rm "${inside[@]}" --network none --memory 256m --memory-swap 256m "$dagster:$version" \
+  docker run "${once[@]}" --network none "$dagster:$version" \
     find "$dagster_folder" -mindepth 1 -maxdepth 1 -name 'packages-*' ! -path "$packages" -exec rm -rf -- {} +
   remove_older_images
 }
