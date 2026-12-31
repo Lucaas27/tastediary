@@ -2,10 +2,10 @@ import { MapPin } from "lucide-react-native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
+  findSaved,
   type Kind,
   type Place,
   type PlaceInfo,
-  samePlace,
   usePlaces,
   useWants,
   type Want,
@@ -57,13 +57,16 @@ export function useChosenPlace(choice: PlaceChoice): {
     return saved ? { saved, place: saved } : { missing: "Add a place to save" };
   }
   if (choice.step === "found") {
-    return { saved: all.find((other) => samePlace(other, choice.place)), place: choice.place };
+    const saved = findSaved(all, choice.place);
+    // Under another ID, it is the saved one that everything is about: a visit, a plan and who was there.
+    const isSaved = saved && saved.overtureId !== choice.place.overtureId;
+    return { saved, place: isSaved ? saved : choice.place };
   }
   if (choice.step === "search" || !choice.name.trim()) return { missing: "Add a place to save" };
   const { name, kind, position } = choice;
   // The kind doesn't matter when it turns out to be somewhere already saved.
   const place = { name, kind: kind ?? "Restaurant", position };
-  const saved = all.find((other) => samePlace(other, place));
+  const saved = findSaved(all, place);
   return saved || kind ? { saved, place } : { missing: "Choose what kind of place" };
 }
 
@@ -98,7 +101,7 @@ export function PlacePicker({
   /** Offers the places they go to often: see `PlaceSearch`. */
   onAgain?: (again: SameAgain) => void;
 }) {
-  const { saved } = useChosenPlace(choice);
+  const { saved, place: chosen } = useChosenPlace(choice);
   const search = (text = "") => onChoice({ step: "search", text });
 
   if (choice.step === "search" || (choice.step === "saved" && !saved)) {
@@ -145,11 +148,10 @@ export function PlacePicker({
     );
   }
 
-  const place = choice.step === "found" ? choice.place : saved!;
   return (
     <View style={{ gap: 14 }}>
       <PlaceCard
-        place={place}
+        place={chosen!}
         onChange={() => search()}
         onKind={
           choice.step === "found" && !saved

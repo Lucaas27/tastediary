@@ -18,7 +18,7 @@ import {
   townSaid,
 } from "./spoken-town";
 import type { PlaceRow, Position } from "./squares";
-import { allPlacesAround, metresBetween, placeOf } from "./uk-places";
+import { allPlacesAround, metresBetween, placeOf, replacedIn } from "./uk-places";
 
 // Looks for a place in the town that someone said, when that isn't where the search is. The phone
 // compares all of that town's places itself. None of their names may be sent, only the one that is
@@ -108,7 +108,7 @@ async function placesIn(area: SaidArea, saved: (Place | Want)[]) {
     .map((place): Known => ({ place, saved: place, area }));
   const ids = new Set(mine.map(({ place }) => place.overtureId).filter(Boolean));
   const others = rows
-    .filter(([id]) => !ids.has(id))
+    .filter((row) => ![row[0], ...replacedIn(row)].some((id) => ids.has(id)))
     .map((row): Known => ({ place: { name: row[1], kind: "Restaurant" }, row, area }));
   return { known: [...mine, ...others], isAll };
 }

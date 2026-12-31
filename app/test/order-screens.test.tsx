@@ -91,6 +91,8 @@ let isOn: boolean;
 let nearby: Record<string, number>;
 /** How sure we are that each exists. */
 let sureness: Record<string, number>;
+/** The IDs of the entries that a place nearby replaced. */
+let replaced: Record<string, string[]>;
 /** Somewhere else in each test, as the phone keeps the places it has. */
 let spot = { longitude: -2.2374, latitude: 53.4809 };
 const north = (metres: number) => ({
@@ -131,6 +133,7 @@ beforeEach(async () => {
   spot = { ...spot, longitude: spot.longitude - 0.2 };
   nearby = {};
   sureness = {};
+  replaced = {};
   suggest = (order) =>
     Response.json({
       picks: [
@@ -187,6 +190,10 @@ beforeEach(async () => {
           longitude,
           latitude,
           sureness[name] ?? 0.9,
+          null,
+          null,
+          null,
+          replaced[name]?.map((id) => [id, longitude, latitude]),
         ];
       });
       return Response.json({
@@ -734,6 +741,22 @@ describe("guessing the place", () => {
     readAt(10);
     await open();
     expect(await screen.findByText("Small Bistro")).toBeOnTheScreen();
+  });
+
+  it("guesses their own when the entry that is nearest replaced it", async () => {
+    saveWant({
+      name: "Old Bistro",
+      kind: "Restaurant",
+      overtureId: "old-id",
+      position: north(95),
+    });
+    nearby = { "New Bistro": 5 };
+    replaced = { "New Bistro": ["old-id"] };
+    permission({ granted: true });
+    readAt(10);
+    await open();
+    expect(await screen.findByText("Old Bistro")).toBeOnTheScreen();
+    expect(screen.queryByText("New Bistro")).toBeNull();
   });
 
   it("passes over a doubtful place for a shown one further away", async () => {

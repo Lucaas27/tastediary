@@ -365,3 +365,65 @@ it("asks at the address where nobody keeps a record of the area, in a build for 
   await phone.savePlacesAround(here);
   expect([...servers]).toEqual(["https://tastediary.lucasggomees.workers.dev"]);
 });
+
+describe("a place that replaced another entry", () => {
+  const as = (id: string, [, ...rest]: PlaceRow) => [id, ...rest] as PlaceRow;
+  const replacing = (one: PlaceRow, ...ids: string[]) =>
+    [
+      ...one.slice(0, 7),
+      null,
+      null,
+      null,
+      ids.map((id) => [id, here.longitude, here.latitude]),
+    ] as unknown as PlaceRow;
+
+  it("says which, and what makes no sense there is ignored", () => {
+    const read = (end: unknown) =>
+      phone.replacedIn([...row("Any"), null, null, null, end] as unknown as PlaceRow);
+    expect(
+      [undefined, null, "x", [], [["a", 1, 2]], [["a", 1, 2], 7, [8], ["b"]]].map(read),
+    ).toEqual([[], [], [], [], ["a"], ["a", "b"]]);
+    expect(phone.replacedIn(row("Short"))).toEqual([]);
+  });
+
+  it("is the only one to show while the next square is older and still has the other", async () => {
+    const next = { ...here, longitude: here.longitude + 360 / 8192 };
+    fill(as("old-id", row("Old name", next)), row("Next door", next));
+    fill(replacing(as("new-id", row("New name")), "old-id"));
+    await phone.savePlacesAround(here);
+    expect(names("").sort()).toEqual(["New name", "Next door"]);
+    expect(names("old name")).toEqual([]);
+    expect(phone.ukPlacesNear(here, 10_000)).toHaveLength(2);
+    const { rows, isAll } = await phone.allPlacesAround(here, 1000);
+    expect([rows.map(([id]) => id).includes("old-id"), rows.length, isAll]).toEqual([
+      false,
+      2,
+      true,
+    ]);
+  });
+
+  it("stays when a file says that it replaced itself, or two say so of each other", async () => {
+    fill(replacing(as("self", row("Self")), "self"));
+    fill(replacing(as("a", row("One")), "b"), replacing(as("b", row("Two")), "a"));
+    await phone.savePlacesAround(here);
+    expect(names("").sort()).toEqual(["One", "Self", "Two"]);
+  });
+
+  it("gives its row for the old ID, unless that still has a row", async () => {
+    fill(replacing(as("new-id", row("New name")), "old-id"));
+    await phone.savePlacesAround(here);
+    const find = (overtureId: string) => phone.rowOnPhone({ overtureId, position: here })?.[1];
+    expect([find("old-id"), find("new-id"), find("New name")]).toEqual([
+      "New name",
+      "New name",
+      undefined,
+    ]);
+    const next = { ...here, longitude: here.longitude + 360 / 8192 };
+    fill(as("old-id", row("Old name", next)));
+    await phone.savePlacesAround({ ...here, longitude: here.longitude + 360 / 4096 });
+    version = "v2";
+    jest.spyOn(Date, "now").mockReturnValue(Date.now() + 48 * 60 * 60 * 1000);
+    await phone.savePlacesAround(here);
+    expect(find("old-id")).toBe("Old name");
+  });
+});

@@ -5,6 +5,7 @@ import { Modal, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View } f
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Area } from "../areas";
 import {
+  findSaved,
   type Kind,
   kindWords,
   type Place,
@@ -86,10 +87,7 @@ function Picker({ start, onArea, onPlace, onClose }: Props) {
   const pick = (place: Place | Want | UkPlace) => {
     if ("id" in place) return onPlace(place, place);
     const { metresAway: _, ...real } = place;
-    onPlace(
-      real,
-      saved.find((mine) => samePlace(mine, real)),
-    );
+    onPlace(real, findSaved(saved, real));
   };
 
   return (

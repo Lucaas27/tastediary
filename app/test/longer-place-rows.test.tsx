@@ -2,8 +2,8 @@ import type { PlaceRow } from "../src/squares";
 import { squareAt } from "../src/squares";
 import { filesFood } from "../src/where-to-eat";
 
-// Place files grow a row's end: the exact kind is ninth, and the links tenth. This app reads the ninth. It
-// must lose nothing for the tenth, and nothing where a row is short.
+// Place files grow a row's end: the exact kind is ninth, the links tenth, and the entries that the place
+// replaced eleventh. The app must lose nothing for what it doesn't read, and nothing where a row is short.
 
 const here = { longitude: -2.2374, latitude: 53.4809 };
 const short: PlaceRow[] = [
@@ -27,9 +27,9 @@ const ends: unknown[][] = [
   ["ice_cream", "Sweets and desserts", ["", "", "1610000000", "@example"]],
   [null, null, ["http://example.com/a"]],
 ];
-const long = short.map(
-  (row, index) => [...row.slice(0, 7), ...ends[index]!] as unknown as PlaceRow,
-);
+const longer = (end: (index: number) => unknown[]) =>
+  short.map((row, index) => [...row.slice(0, 7), ...end(index)] as unknown as PlaceRow);
+const long = longer((index) => ends[index]!);
 
 /** Everything that a phone with these places says about them. */
 async function whatAPhoneSays(places: PlaceRow[]) {
@@ -104,3 +104,28 @@ it("shows a place whose exact kind makes no sense by the kind that it can read",
     unknown: "Restaurant",
   });
 });
+
+it("says all else of a place that replaced others as it did before", async () => {
+  const replaced = [["old", here.longitude, here.latitude]];
+  const joined = longer((index) => [null, null, null, ...(index === 3 ? [replaced] : [])]);
+  const [says, before] = [await whatAPhoneSays(joined), await whatAPhoneSays(short)];
+  const others = (all: { name: string }[]) => all.filter(({ name }) => name !== "Example Arms");
+  const arms = (all: { name: string }[]) => all.find(({ name }) => name === "Example Arms");
+  expect(others(says.all)).toEqual(others(before.all));
+  expect(arms(before.all)).not.toHaveProperty("replaces");
+  expect(arms(says.all)).toEqual({ ...arms(before.all), replaces: ["old"] });
+  expect({ ...says, all: [], near: [], foods: [] }).toEqual({
+    ...before,
+    all: [],
+    near: [],
+    foods: [],
+  });
+});
+
+it.each([null, "old", 7, {}, [], [7, null, [], [8], [""]]])(
+  "takes no notice of %j as the entries that a place replaced",
+  async (nonsense) => {
+    const says = await whatAPhoneSays(longer(() => [null, null, null, nonsense]));
+    expect(says.all).toEqual((await whatAPhoneSays(short)).all);
+  },
+);

@@ -315,6 +315,35 @@ describe("saying where you went", () => {
     expect(readRecords().visits).toEqual([expect.objectContaining({ score: 9, pricePence: 3150 })]);
   });
 
+  it.each(["Old Momo", "New Momo"])("knows a saved place as %s too", async (name) => {
+    const [id, ...rest] = row("New Momo", 40);
+    const replaced = [["old-id", here.longitude, here.latitude]];
+    near = [[id, ...rest, null, null, null, replaced] as unknown as PlaceRow];
+    const old = { kind: "Restaurant" as const, position: here, overtureId: "old-id" };
+    saveVisit({ place: { ...old, name: "Old Momo" }, score: 9 });
+    read = () => Response.json({ ...answer, place: name, score: 9 });
+    await openLog();
+    await screen.findByText("Old Momo");
+    await speak(`${name}, a nine`, "Say it instead");
+    expect(await button("Save visit")).toBeOnTheScreen();
+    expect(screen.getByText("Old Momo")).toBeOnTheScreen();
+  });
+
+  it("knows both of two saved entries when one replaced the other", async () => {
+    const [id, ...rest] = row("New Momo", 40);
+    const replaced = [["old-id", here.longitude, here.latitude]];
+    near = [[id, ...rest, null, null, null, replaced] as unknown as PlaceRow];
+    const kept = { kind: "Restaurant" as const, position: here };
+    saveVisit({ place: { ...kept, name: "Old Momo", overtureId: "old-id" }, score: 9 });
+    saveVisit({ place: { ...kept, name: "New Momo", overtureId: id }, score: 5 });
+    read = () => Response.json({ ...answer, place: "Old Momo", score: 9 });
+    await openLog();
+    await screen.findByText("New Momo");
+    await speak("Old Momo, a nine", "Say it instead");
+    expect(await button("Save visit")).toBeOnTheScreen();
+    expect(screen.getByText("Old Momo")).toBeOnTheScreen();
+  });
+
   it("finds a doubtful place by its name, although it isn't suggested", async () => {
     near = [row("Kiln House", 40), row("Momo Shack", 80, 0.4)];
     read = () => Response.json({ ...answer, place: "Momo Shack", score: 9 });

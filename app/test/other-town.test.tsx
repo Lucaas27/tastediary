@@ -1,7 +1,9 @@
 import { loadSmallAreas } from "../src/areas";
-import { otherTown } from "../src/other-town";
+import { lookElsewhere, otherTown } from "../src/other-town";
 import { placesSaid } from "../src/phone-match";
+import type { Place } from "../src/places";
 import { townSaid } from "../src/spoken-town";
+import { type PlaceRow, squareAt } from "../src/squares";
 import { places, towns, traps } from "./fixtures/said-towns.json";
 import { visits } from "./fixtures/spoken-visits.json";
 
@@ -146,5 +148,55 @@ describe("finding one name among a whole town's", () => {
       "Crooked Lantern",
     ]);
     expect({ sure, found }).toEqual({ sure: true, found: ["Crooked Lantern"] });
+  });
+});
+
+describe("a saved place there that another entry replaced", () => {
+  const leeds = { latitude: 53.796, longitude: -1.548 };
+  const old = {
+    id: "mine",
+    overtureId: "old-id",
+    name: "Kiln House",
+    kind: "Restaurant",
+    position: leeds,
+    score: 8,
+  } as Place;
+  // Too far apart to be one place listed twice, so only the file says that they are.
+  const joined = [
+    "new-id",
+    "Kiln House",
+    "Restaurant",
+    "1 New St",
+    leeds.longitude,
+    leeds.latitude + 90 / 111_195,
+    0.9,
+    null,
+    null,
+    null,
+    [["old-id", leeds.longitude, leeds.latitude]],
+  ] as PlaceRow;
+  const look = async (saved: Place[]) => {
+    const town = await otherTown(["Kiln House in Leeds, a nine"], [], [], manchester);
+    return lookElsewhere(town!, [], saved);
+  };
+  beforeEach(() => {
+    jest.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const isHere = String(url).endsWith(`/${squareAt(leeds)}`);
+      const isCurrent = String(url).endsWith("/current");
+      const answer = isCurrent ? { version: "v1" } : { places: isHere ? [joined] : [] };
+      return { ok: true, json: async () => answer } as Response;
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("is found without asking which of the two", async () => {
+    expect(await look([old])).toMatchObject({ found: { saved: { id: "mine" } }, town: "Leeds" });
+  });
+
+  it("is one of two when both are saved", async () => {
+    const both = [old, { ...old, id: "other", overtureId: "new-id", position: undefined }];
+    const { found, ...rest } = (await look(both))!;
+    expect(found).toBeUndefined();
+    expect((rest as { could: unknown[] }).could).toHaveLength(2);
   });
 });

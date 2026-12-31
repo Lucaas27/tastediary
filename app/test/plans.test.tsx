@@ -12,6 +12,7 @@ import { onDay, planLine, plannedFor } from "../src/plan-words";
 import {
   addSeenPlan,
   forgetPlans,
+  isDone,
   lastPlanDay,
   type Plan,
   plansUnsent,
@@ -25,6 +26,7 @@ import {
 import { dayName, monthName, readEntries, reloadPlaces, saveVisit, saveWant } from "../src/places";
 import { recapOf } from "../src/recap";
 import { forgetSetting, readSetting } from "../src/settings";
+import { noteOpened } from "../src/uk-places";
 import { isAllSaved, signOutAndClear, startSync, sync } from "../src/sync";
 import { daysAfter, ukMoment, ukToday } from "../src/uk-time";
 
@@ -376,6 +378,24 @@ describe("the day after", () => {
     await open("/");
     expect(await screen.findByText("How was Little Fern?")).toBeOnTheScreen();
     expect(screen.queryByText("How was Kiln House?")).toBeNull();
+  });
+
+  it("is answered by a visit to a place saved under an ID that another replaced", async () => {
+    // Saved long before the public list joined the two, and then planned from the map.
+    saveVisit({ place: { ...place, overtureId: "old-id" }, score: 8, visitedOn: inDays(-40) });
+    noteOpened({ ...place, name: "Kiln House Leeds", replaces: ["old-id"] });
+    await open(`/plan-visit?overtureId=${place.overtureId}`);
+    expect(await screen.findByText("Kiln House")).toBeOnTheScreen();
+    await press("When, Choose a day");
+    await press("Tomorrow");
+    await press("Save the plan");
+    const [plan] = readPlans();
+    expect(plan!.place).toMatchObject({ overtureId: "old-id", name: "Kiln House" });
+    expect(readSetting("plans")).not.toContain("replaces");
+    expect(isDone(plan!, readEntries())).toBe(false);
+    const newer = { ...place, replaces: ["old-id"] };
+    saveVisit({ place: newer, score: 9, visitedOn: plan!.on });
+    expect(isDone(plan!, readEntries())).toBe(true);
   });
 
   it("isn't answered by a visit from before the plan", async () => {

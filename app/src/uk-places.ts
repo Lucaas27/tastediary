@@ -265,7 +265,35 @@ function openSquares(names: string[]) {
     if (places) next.set(name, places);
   }
   opened = next;
-  return [...next.values()].flat();
+  return withoutReplaced([...next.values()].flat(), ({ row }) => row);
+}
+
+/** The IDs of the entries that a place replaced. Anything that makes no sense there is ignored. */
+export function replacedIn(row: PlaceRow): string[] {
+  const replaced: unknown = row[10];
+  if (!Array.isArray(replaced)) return [];
+  return replaced.flatMap((one: unknown) => {
+    const id: unknown = Array.isArray(one) ? one[0] : undefined;
+    return typeof id === "string" && id ? [id] : [];
+  });
+}
+
+/**
+ * Two squares side by side can be from different months. Then one may still have an entry that a place in
+ * the other replaced. Two that say so of each other both stay, or neither would show.
+ */
+function withoutReplaced<One>(all: One[], rowOf: (one: One) => PlaceRow) {
+  const newIds = new Map<string, string>();
+  for (const one of all) {
+    const row = rowOf(one);
+    for (const old of replacedIn(row)) newIds.set(old, row[0]);
+  }
+  if (newIds.size === 0) return all;
+  return all.filter((one) => {
+    const [id] = rowOf(one);
+    const newId = newIds.get(id);
+    return newId === undefined || newIds.get(newId) === id;
+  });
 }
 
 /**
@@ -288,7 +316,10 @@ export async function allPlacesAround(position: Position, patience: number) {
     names,
   );
   return {
-    rows: saved.flatMap(({ places }) => JSON.parse(places) as PlaceRow[]),
+    rows: withoutReplaced(
+      saved.flatMap(({ places }) => JSON.parse(places) as PlaceRow[]),
+      (row) => row,
+    ),
     isAll: saved.length === names.length,
   };
 }
@@ -523,8 +554,8 @@ export function recentUkPlace(id: string): UkPlace | undefined {
 }
 
 /**
- * The row of a saved place, from the squares around it that are on the phone. It downloads nothing, so
- * our server never hears that someone opened a place.
+ * The row of a saved place, or of the one that replaced it, from the squares around it that are on the
+ * phone. It downloads nothing, so our server never hears that someone opened a place.
  */
 export function rowOnPhone({
   overtureId,
@@ -537,14 +568,17 @@ export function rowOnPhone({
     `SELECT places FROM squares WHERE name IN (${marks(names)}) AND instr(places, ?) > 0`,
     [...names, JSON.stringify(overtureId)],
   );
-  return saved
-    .flatMap(({ places }) => JSON.parse(places) as PlaceRow[])
-    .find(([id]) => id === overtureId);
+  const rows = saved.flatMap(({ places }) => JSON.parse(places) as PlaceRow[]);
+  return (
+    rows.find(([id]) => id === overtureId) ??
+    rows.find((row) => replacedIn(row).includes(overtureId))
+  );
 }
 
 export function placeOf(row: PlaceRow, near: Position): UkPlace {
   const [overtureId, name, , address, longitude, latitude] = row;
   const position = { longitude, latitude };
+  const replaces = replacedIn(row);
   return {
     overtureId,
     name,
@@ -552,6 +586,7 @@ export function placeOf(row: PlaceRow, near: Position): UkPlace {
     address: address || undefined,
     position,
     metresAway: metresBetween(near, position),
+    ...(replaces.length > 0 && { replaces }),
   };
 }
 

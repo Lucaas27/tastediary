@@ -1,6 +1,6 @@
 import { getForegroundPermissionsAsync, requestForegroundPermissionsAsync } from "expo-location";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type PlaceInfo, samePlace, usePlaces, useWants } from "./places";
+import { findSaved, type PlaceInfo, usePlaces, useWants } from "./places";
 import { whereYouAreClosely } from "./search-area";
 import type { Position } from "./squares";
 import { metresBetween, savePlacesAround, ukPlacesNear } from "./uk-places";
@@ -48,7 +48,7 @@ function lookAround(own: PlaceInfo[], here: Reading): Seen {
   if (isAsClose && first.metres <= reach) return { place: first.place, near };
   if (!found || found.metresAway > reach) return { near };
   const { metresAway: _, ...place } = found;
-  return { place: own.find((other) => samePlace(other, place)) ?? place, near };
+  return { place: findSaved(own, place) ?? place, near };
 }
 
 /**

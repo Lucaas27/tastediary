@@ -3,9 +3,17 @@ import * as Location from "expo-location";
 import { renderRouter } from "expo-router/testing-library";
 import { AppState, Linking } from "react-native";
 import { db } from "../src/db";
-import { reloadPlaces, saveVisit, saveWant } from "../src/places";
+import {
+  findSaved,
+  type PlaceInfo,
+  reloadPlaces,
+  samePlace,
+  saveVisit,
+  saveWant,
+} from "../src/places";
 import { forgetChosenArea, manchester } from "../src/search-area";
 import { type PlaceRow, type Position, squareAt } from "../src/squares";
+import { placeOf } from "../src/uk-places";
 
 const open = (initialUrl: string) => renderRouter("./src/app", { initialUrl });
 const press = async (name: string | RegExp) =>
@@ -484,4 +492,138 @@ it("won't let you confirm a spot on a map that didn't load", async () => {
   expect(screen.getByRole("button", { name: "The map couldn’t load" })).toBeDisabled();
   await press("Close the map");
   expect(screen.getByRole("button", { name: "Add a place by hand" })).toBeOnTheScreen();
+});
+
+describe("a saved place that another entry replaced", () => {
+  /** Twenty metres away, under another name. */
+  const joined = () =>
+    [
+      "new-id",
+      "New Name Café",
+      "Coffee",
+      "1 New St",
+      here.longitude,
+      metresNorth(20).latitude,
+      0.9,
+      null,
+      null,
+      null,
+      [["old-id", here.longitude, here.latitude]],
+    ] as PlaceRow;
+  const old = (): PlaceInfo => ({
+    name: "Old Name Café",
+    kind: "Bakery",
+    overtureId: "old-id",
+    address: "1 Old St",
+    position: here,
+  });
+  const table = () =>
+    db.getAllSync(
+      "SELECT overture_id, name, kind, address, longitude, latitude FROM places ORDER BY rowid",
+    );
+  const visits = () =>
+    db.getAllSync(
+      `SELECT places.overture_id AS id, visits.score FROM visits
+       JOIN places ON places.id = visits.place_id ORDER BY visits.score`,
+    );
+  const oldRow = () => ({
+    overture_id: "old-id",
+    name: "Old Name Café",
+    kind: "Bakery",
+    address: "1 Old St",
+    ...here,
+  });
+
+  it("is offered once, with its own name and score, and gets the visit", async () => {
+    nearby();
+    places = [joined()];
+    saveVisit({ place: old(), score: 8 });
+    await open("/log");
+    expect(await screen.findByText("Old Name Café")).toBeOnTheScreen();
+    expect(screen.queryByText("New Name Café")).toBeNull();
+    expect(screen.getByRole("image", { name: "8 out of 10" })).toBeOnTheScreen();
+    await type("name café");
+    expect(screen.getAllByText("Old Name Café")).toHaveLength(1);
+    expect(screen.queryByText("New Name Café")).toBeNull();
+    await fireEvent.press(screen.getByText("Old Name Café"));
+    await press("9");
+    await press("Save visit");
+    expect(visits()).toEqual([
+      { id: "old-id", score: 8 },
+      { id: "old-id", score: 9 },
+    ]);
+    expect(table()).toEqual([oldRow()]);
+  });
+
+  it("gets a visit to the new entry, and nothing about it changes", () => {
+    saveWant(old());
+    saveVisit({ place: placeOf(joined(), here), score: 9 });
+    expect(visits()).toEqual([{ id: "old-id", score: 9 }]);
+    expect(db.getAllSync("SELECT * FROM wants")).toEqual([]);
+    expect(table()).toEqual([oldRow()]);
+  });
+
+  it("gets no pin from the new entry either", () => {
+    saveVisit({ place: { ...old(), position: undefined }, score: 8 });
+    saveVisit({ place: placeOf(joined(), here), score: 9 });
+    expect(table()).toEqual([{ ...oldRow(), longitude: null, latitude: null }]);
+  });
+
+  it("can't be saved again as a place to try", () => {
+    saveVisit({ place: old(), score: 8 });
+    expect(() => saveWant(placeOf(joined(), here))).toThrow("Already on the list");
+    expect(table()).toHaveLength(1);
+  });
+
+  it("stays apart from the new one when both are saved, and each gets its own visits", async () => {
+    nearby();
+    places = [joined()];
+    // The old one comes first in the diary, with the higher score.
+    saveVisit({ place: old(), score: 8 });
+    const { replaces: _, ...plain } = placeOf(joined(), here);
+    saveVisit({ place: { ...plain, overtureId: "between" }, score: 7 });
+    db.runSync("UPDATE places SET overture_id = 'new-id' WHERE overture_id = 'between'");
+    reloadPlaces();
+    saveVisit({ place: placeOf(joined(), here), score: 6 });
+    saveVisit({ place: old(), score: 9 });
+    expect(visits()).toEqual([
+      { id: "new-id", score: 6 },
+      { id: "new-id", score: 7 },
+      { id: "old-id", score: 8 },
+      { id: "old-id", score: 9 },
+    ]);
+    await open("/log");
+    await type("name café");
+    expect(await screen.findByText("Old Name Café")).toBeOnTheScreen();
+    expect(screen.getByText("New Name Café")).toBeOnTheScreen();
+  });
+
+  it("doesn't hide the other saved one behind the places to go again", async () => {
+    nearby();
+    places = [joined()];
+    for (const score of [8, 8, 8]) saveVisit({ place: old(), score });
+    saveVisit({ place: { ...old(), overtureId: "new-id", name: "New Name Café" }, score: 7 });
+    await open("/log");
+    expect(await screen.findByText("Same again")).toBeOnTheScreen();
+    expect(await screen.findByText("New Name Café")).toBeOnTheScreen();
+    expect(screen.getAllByText("Old Name Café")).toHaveLength(1);
+  });
+
+  it("is the same place only by an ID, never because one is missing", () => {
+    const [a, b] = [placeOf(joined(), here), old()];
+    const byHand: PlaceInfo = { name: "New Name Café", kind: "Coffee" };
+    expect([samePlace(a, b), samePlace(b, a), samePlace(a, byHand), samePlace(byHand, a)]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(samePlace(b, { ...b, overtureId: "other" })).toBe(false);
+    expect(samePlace(byHand, { ...byHand, kind: "Bakery" })).toBe(true);
+    expect(samePlace(byHand, { ...byHand, name: "Another" })).toBe(false);
+    const exact = { ...b, overtureId: "new-id" };
+    expect(findSaved([b, exact], a)).toBe(exact);
+    expect(findSaved([byHand, b], a)).toBe(b);
+    expect(findSaved([exact, b], byHand)).toBeUndefined();
+  });
 });
