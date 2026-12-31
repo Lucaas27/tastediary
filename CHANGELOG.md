@@ -1,5 +1,19 @@
 # What's new in TasteDiary
 
+## 1.53.0 (2026-12-31)
+
+### New
+
+- Keep a saved place’s buttons, pin and visits together when its public entry changes
+
+### Fixed
+
+- Leave a place’s name out of what is sent when its menu is read, also when it was renamed
+- Keep a friend’s score hidden until you add yours, also when a place was listed twice
+- Add a visit from a friend’s meal, a list or a plan to the place you already saved
+- Count friends’ scores in “Where should I eat?” when a place was listed twice
+- Places that may have closed come last in the search and are no longer suggested
+
 ## 1.52.0 (2026-12-29)
 
 ### New
