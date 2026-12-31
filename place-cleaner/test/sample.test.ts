@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { Decided } from "../src/answers.ts";
 import { inTodaysList, pickDecided, sample } from "../src/sample.ts";
@@ -70,4 +73,24 @@ test("decided places are picked by the seed, not by the order", () => {
   const chosen = ids(pickDecided(rows, "shown", 7, 1));
   assert.equal(chosen.length, 1);
   assert.deepEqual(ids(pickDecided(rows.toReversed(), "shown", 7, 1)), chosen);
+});
+
+test("the command starts from where you stand, and says its random seed", async () => {
+  const command = join(import.meta.dirname, "../src/sample.ts");
+  // The file isn't there, so it stops before it writes anything.
+  const seedOf = async () => {
+    const [said, wrong] = await new Promise<[string, string]>((done) =>
+      execFile(
+        process.execPath,
+        [command, "shown", "--from", "not-there.gz"],
+        { env: { ...process.env, INIT_CWD: tmpdir() } },
+        (_, stdout, stderr) => done([stdout, stderr]),
+      ),
+    );
+    assert.ok(wrong.includes(join(tmpdir(), "not-there.gz")), wrong);
+    return /^seed (\d+)$/m.exec(said)?.[1];
+  };
+  const seed = await seedOf();
+  assert.ok(seed);
+  assert.notEqual(await seedOf(), seed);
 });

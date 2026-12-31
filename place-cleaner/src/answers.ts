@@ -1,9 +1,10 @@
 import { toListed, type Listed } from "./clean-list.ts";
 import { correct, correctionFor, type Correction } from "./corrections.ts";
 import { decide } from "./decide.ts";
-import { settle, type Remembered } from "./memory.ts";
+import type { Joined } from "./join.ts";
+import { isWorse, settle, type Remembered } from "./memory.ts";
 import type { Together } from "./together.ts";
-import type { Cleaned, Decision, Reason } from "./types.ts";
+import type { Cleaned, Decision, Evidence, Reason } from "./types.ts";
 
 // The fifth stage: the answer for each place, and what to remember of it.
 
@@ -40,7 +41,7 @@ export const removed = (reason: Reason): Decision => ({ answer: "removed", reaso
 
 /** The rules, then what last month allows, then what we changed by hand. The memory doesn't keep the last. */
 export function decideOne(
-  { place: joined, evidence, link, isInRegister, isDouble }: Together,
+  { place: joined, evidence, link, isInRegister, registerSaid, isDouble }: Together,
   known: Map<string, Remembered>,
   corrections: Map<string, Correction>,
   { language, release, isFirst }: { language: string; release: string; isFirst: boolean },
@@ -50,7 +51,7 @@ export function decideOne(
   const now = isDouble ? removed("double") : decide(joined, evidence, language);
   const { decision, waiting } = isDouble
     ? { decision: now, waiting: undefined }
-    : before && evidence.missing === 1
+    : before && (evidence.missing === 1 || isOldNews(now, before, joined, evidence, language))
       ? asItWas(before, place.confidence)
       : settle(now, before, release, isFirst);
 
@@ -58,7 +59,11 @@ export function decideOne(
   const isKnown = before && before.reason !== "double";
   const replaced = isKnown ? [] : replaces.flatMap(({ id }) => known.get(id) ?? []);
   const earlier = [...(before ? [before] : []), ...replaced];
-  const council = evidence.council ?? earlier.find((old) => old.council)?.council;
+  // The entry of the register, its council and what was said of it stay together.
+  const own = { registerId: evidence.registerId, registerSaid, council: evidence.council };
+  const inherited = earlier.find((old) => old.registerId);
+  const last = isInRegister || own.registerId || !inherited ? own : inherited;
+  const council = last.council ?? earlier.find((old) => old.council)?.council;
   const remember: Remembered = {
     id: place.id,
     answer: decision.answer,
@@ -67,7 +72,13 @@ export function decideOne(
     // Also after the register lost it, or a second release couldn't say so again.
     wasInRegister: isInRegister || earlier.some((old) => old.wasInRegister),
     // From an entry that it replaces too, as the evidence of both was put together.
-    ...(evidence.register === "home" && { wasHome: true }),
+    ...(evidence.register === "home" && {
+      wasHome: true,
+      ...(evidence.isPremises && { wasPremises: true }),
+    }),
+    ...(last.registerId && { registerId: last.registerId }),
+    ...(last.registerSaid && { registerSaid: last.registerSaid }),
+    ...(evidence.isReplacedAtDoor && { wasReplaced: true }),
     ...(council && { council }),
     missing: evidence.missing,
     firstRelease: earlier.map((old) => old.firstRelease).toSorted()[0] ?? release,
@@ -93,6 +104,24 @@ export function decideOne(
     decision: { answer, reason, sure },
     ...(answer !== "removed" && { listed: toListed(corrected) }),
   };
+}
+
+/**
+ * Whether a worse answer rests on what the register said last time. A month in which it wasn't read can't
+ * say that again, so the answer goes on waiting.
+ */
+function isOldNews(
+  now: Decision,
+  before: Remembered,
+  place: Joined,
+  evidence: Evidence,
+  language: string,
+) {
+  const { register, lastRegister } = evidence;
+  // Having been in it only speaks for a place.
+  if (register !== "unread" || lastRegister === "public" || !isWorse(now, before)) return false;
+  const unread = { ...evidence, lastRegister: undefined, isReplacedAtDoor: false };
+  return decide(place, unread, language).reason !== now.reason;
 }
 
 /**

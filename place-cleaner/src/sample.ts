@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createGunzip } from "node:zlib";
@@ -73,28 +73,36 @@ async function rowsOf<T>(path: string, keep: (row: T) => boolean) {
 
 const usage =
   "usage: npm run sample -- baseline|removed|shown [--count N] [--seed N] [--from FILE]\n" +
-  "  --count: 200. For baseline that many of each third of the scores.";
+  "  --count: 200. For baseline that many of each third of the scores.\n" +
+  "  --seed: random. It says which one, and the same one gives the same places again.";
 
 async function main() {
   const { values, positionals } = parseArgs({
     options: {
       from: { type: "string" },
       count: { type: "string", default: "200" },
-      seed: { type: "string", default: "20261231" },
+      seed: { type: "string" },
     },
     allowPositionals: true,
   });
   const [what] = positionals;
-  const [count, seed] = [Number(values.count), Number(values.seed)];
+  const [count, seed] = [
+    Number(values.count),
+    // Never one that is in the code, or anybody could draw our samples again.
+    values.seed === undefined ? randomInt(1_000_000_000) : Number(values.seed),
+  ];
   const isKnown = what === "baseline" || what === "removed" || what === "shown";
   if (!isKnown || !Number.isInteger(count) || count < 1 || !Number.isInteger(seed)) {
     throw new Error(usage);
   }
+  console.log(`seed ${seed}`);
 
   const out = fileURLToPath(new URL("../out/", import.meta.url));
-  // What the last run saved.
-  const from =
-    values.from ?? join(out, "GB", what === "baseline" ? "tidy.ndjson.gz" : "decide.ndjson.gz");
+  // Without --from, what the last run saved. npm runs this from the project's folder, and says where the
+  // person was.
+  const from = values.from
+    ? resolve(process.env.INIT_CWD ?? process.cwd(), values.from)
+    : join(out, "GB", what === "baseline" ? "tidy.ndjson.gz" : "decide.ndjson.gz");
   const chosen =
     what === "baseline"
       ? sample(await rowsOf<Tidied>(from, inTodaysList), seed, baseline(count))

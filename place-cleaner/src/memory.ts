@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
-import type { Answer, Decision, Old, Reason, Tidied } from "./types.ts";
+import type { Answer, Decision, Evidence, Old, Reason, Tidied } from "./types.ts";
 
 /** What we knew of a place when it was last cleaned. There is nothing about people in it. */
 export type Remembered = {
@@ -13,6 +13,14 @@ export type Remembered = {
   wasInRegister: boolean;
   /** Its last match in the register was a home. */
   wasHome?: boolean;
+  /** That home's entry is called a restaurant, café or pub. */
+  wasPremises?: boolean;
+  /** The register's ID for its last match, if that has an address. Never a home's. */
+  registerId?: string;
+  /** What the register said of it when it was last read, unless that was a home. */
+  registerSaid?: Evidence["lastRegister"];
+  /** Another business had its door. */
+  wasReplaced?: boolean;
   /** The council of its last match in the register. */
   council?: string;
   /** Overture's releases in a row without it. */
@@ -131,6 +139,9 @@ const atOnce = new Set<Reason>([
   "gone-from-overture",
 ]);
 
+export const isWorse = (now: Decision, before: Remembered) =>
+  rank[now.answer] < rank[before.answer];
+
 /**
  * The answer that goes out. A worse one than last time waits until a later release of Overture says it
  * with the same reason, so that one bad month can't empty a town. Only what both releases said counts:
@@ -143,8 +154,8 @@ export function settle(
   release: string,
   isFirst: boolean,
 ): { decision: Decision; waiting?: Remembered["waiting"] } {
-  const isWorse = before && rank[now.answer] < rank[before.answer];
-  if (isFirst || !isWorse || atOnce.has(now.reason)) return { decision: now };
+  if (isFirst || !before || !isWorse(now, before) || atOnce.has(now.reason))
+    return { decision: now };
   let { answer, reason } = before;
   const { waiting } = before;
   if (waiting?.reason === now.reason && waiting.release < release) {

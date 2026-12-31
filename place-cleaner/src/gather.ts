@@ -54,7 +54,11 @@ export function gather(
 ) {
   const matched =
     register && matcher(register.entries, language, register.failed, register.councils);
-  const has = matched ? placesIn(places, matched) : () => false;
+  const missed = ({ id }: Tidied) => {
+    const old = before.get(id);
+    return old ? missing(old) : 0;
+  };
+  const has = matched ? placesIn(places, matched, missed) : () => false;
   return places.map((place): Known => {
     const old = before.get(place.id);
     const evidence = evidenceFor(

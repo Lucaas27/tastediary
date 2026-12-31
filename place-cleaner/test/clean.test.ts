@@ -526,6 +526,148 @@ test("a place that the register lost in two releases is removed", async () => {
   assert.equal(memoryIn(out).of(22)?.reason, "left-register");
 });
 
+const down = { ...register(), get: () => Promise.reject(new Error("no answer")) };
+
+test("two months without the register change nothing", async () => {
+  const out = await newFolder();
+  const cakes = ["shopping", "food_and_beverage_store", "patisserie_cake_shop"];
+  const source = await overture([
+    ...everyone,
+    // Only the register speaks for these.
+    place(41, "Test Cakes", { categories: cakes }),
+    place(42, "Test Parcels", { categories: delivery }),
+    place(43, "Faint Café", { confidence: 0.55, websites: ["https://gone.example/"] }),
+    // These the register should have, and doesn't.
+    place(44, "Test Loaves", { categories: bakery }),
+    place(45, "Test Rolls", { sources: ["Foursquare"], confidence: 0.77 }),
+    // Another name for one that it has.
+    place(46, "Other Name", { ...{ longitude: nearly(22) }, phones: ["+441610001022"] }),
+    // Only its name matches a home, and the register calls that a restaurant.
+    place(47, "Quuxo Tapas", { postcode: "M1 8ZZ" }),
+  ]);
+  const names = { 41: "Test Cakes", 42: "Test Parcels", 43: "Faint Café" };
+  const more = Object.entries(names).map(([n, name]) => registered(Number(n), name));
+  const entries = [...inRegister, ...more, registered(47, "Quuxo Tapas", true)];
+  await twice(out, {
+    release: october,
+    now: new Date("2026-10-26"),
+    register: register(entries),
+    source,
+  });
+  const list = await listIn(out);
+  const reasons = [41, 42, 43, 44, 45, 46, 47].map(
+    (n) => list.find((one) => one.id === id(n))?.reason,
+  );
+  assert.deepEqual(reasons, [
+    ...["good-evidence", "good-evidence", "good-evidence"],
+    ...["maybe-home", "one-weak-source", "maybe-double", "maybe-home"],
+  ]);
+  for (const [release, day] of [
+    [november, "2026-11-26"],
+    [december, "2026-12-26"],
+  ] as const) {
+    const now = new Date(day);
+    const lines = await twice(out, { ...next, release, now, register: down, source });
+    assert.match(lines[0]!, /Going on without it/);
+    assert.deepEqual(await listIn(out), list);
+  }
+});
+
+test("without the register, other news still counts", async () => {
+  const out = await newFolder();
+  const cakes = ["shopping", "food_and_beverage_store", "patisserie_cake_shop"];
+  const source = (status: Found["status"]) =>
+    overture([...everyone, place(41, "Test Cakes", { categories: cakes, status })]);
+  const entries = register([...inRegister, registered(41, "Test Cakes")]);
+  await twice(out, { release: october, register: entries, source: await source("open") });
+  const resting = await source("temporarily_closed");
+  for (const [release, day] of [
+    [november, "2027-01-26"],
+    [december, "2027-02-26"],
+  ] as const) {
+    const lines = await twice(out, {
+      ...{ ...next, release, now: new Date(day), register: down, source: resting },
+    });
+    assert.match(lines[0]!, /Going on without it/);
+  }
+  assert.equal((await listed(out, 41))?.reason, "closed-for-now");
+});
+
+test("a month without the register doesn't confirm that it lost a place, nor take it back", async () => {
+  const out = await newFolder();
+  const february = "2027-02-17.0";
+  const lost = register(inRegister.filter((entry) => !entry.includes("Café 22")));
+  const month = (release: string, day: string, from: Options["register"]) =>
+    twice(out, { ...next, release, now: new Date(day), register: from });
+  await twice(out, { release: october, now: new Date("2026-10-26") });
+  await month(november, "2026-11-26", lost);
+  await month(december, "2026-12-26", down);
+  assert.equal((await listed(out, 22))?.reason, "good-evidence");
+  assert.equal(memoryIn(out).of(22)?.waiting?.release, november);
+  await month(january, "2027-01-26", lost);
+  assert.equal(memoryIn(out).of(22)?.reason, "left-register");
+  await month(february, "2027-02-26", down);
+  assert.equal(memoryIn(out).of(22)?.reason, "left-register");
+  assert.equal(await listed(out, 22), undefined);
+});
+
+test("two months in which one council fails change nothing", async () => {
+  const out = await newFolder();
+  const two = [
+    ...inRegister,
+    registered(29, "Café 29", false, 902),
+    // Matched to a home by its name, and the register calls it a restaurant.
+    registered(30, "Café 30", true),
+  ];
+  const source = await overture([...without(30), place(30, "Café 30", { postcode: "M1 8ZZ" })]);
+  await twice(out, {
+    release: october,
+    now: new Date("2026-10-26"),
+    register: register(two),
+    source,
+  });
+  const list = await listIn(out);
+  assert.equal((await listed(out, 30))?.reason, "maybe-home");
+  assert.equal((await listed(out, 29))?.reason, "good-evidence");
+  const get = async (url: string) =>
+    url.includes("FHRS902") ? Promise.reject(new Error("no answer")) : site(two)(url);
+  for (const [release, day] of [
+    [november, "2026-11-26"],
+    [december, "2026-12-26"],
+  ] as const) {
+    const failing = { ...register(), get };
+    const now = new Date(day);
+    const lines = await twice(out, { ...next, release, now, register: failing, source });
+    assert.ok(lines.includes("register: Council 902 can't be read: no answer"));
+    assert.deepEqual(await listIn(out), list);
+  }
+});
+
+test("another way to write its address doesn't take a place out of the register", async () => {
+  const out = await newFolder();
+  const entries = [...inRegister, registered(48, "Exampel's Pizza")];
+  const source = async (street: string) =>
+    overture([...everyone, place(48, "Exampels", { street })]);
+  const before = await source("48 Example Street");
+  await twice(out, {
+    release: october,
+    now: new Date("2026-10-26"),
+    register: register(entries),
+    source: before,
+  });
+  assert.equal((await listed(out, 48))?.reason, "good-evidence");
+  assert.equal(memoryIn(out).of(48)?.registerId, "48");
+  const moved = await source("Example House");
+  for (const [release, day] of [
+    [november, "2026-11-26"],
+    [december, "2026-12-26"],
+  ] as const) {
+    const changes = { release, now: new Date(day), register: register(entries), source: moved };
+    await twice(out, { ...next, ...changes });
+    assert.equal((await listed(out, 48))?.reason, "good-evidence");
+  }
+});
+
 test("a removed place that Overture left out is forgotten in the end, unless we want it", async () => {
   const out = await newFolder();
   await run(out, { release: "2025-01-15.0" });
@@ -681,7 +823,6 @@ test("keeps the register of this month and the last one", async () => {
 
 test("goes on without the register when it can't be read", async () => {
   const out = await newFolder();
-  const down = { ...register(), get: () => Promise.reject(new Error("no answer")) };
   const lines = await run(out, { register: down });
   assert.match(lines[0]!, /can't be read: no answer\. Going on without it\.$/);
   assert.equal((await listed(out, 1))?.reason, "fine");

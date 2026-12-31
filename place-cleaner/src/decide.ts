@@ -1,3 +1,4 @@
+import { registerOf } from "./evidence.ts";
 import type { Joined } from "./join.ts";
 import { coreName, doorOf, isNamedIn, plainName } from "./names.ts";
 import type { Answer, Decision, Evidence, Reason, Tidied } from "./types.ts";
@@ -24,7 +25,7 @@ type One = {
 
 type Rule = [answer: Answer, reason: Reason, fits: (one: One) => boolean];
 
-const isPublic = ({ evidence }: One) => evidence.register === "public";
+const isPublic = ({ evidence }: One) => registerOf(evidence) === "public";
 /** The register or a menu says so, whatever its name does. */
 const servesFood = (one: One) => isPublic(one) || one.evidence.menu !== undefined;
 const isCakeShop = ({ place }: One) => place.categories.at(-1) === "patisserie_cake_shop";
@@ -38,7 +39,7 @@ const hasNoScore = ({ place }: One) => Math.abs(place.confidence - 0.77) < 1e-6;
  * a number and street we often miss it. It still proves nothing alone.
  */
 const isMissed = ({ place, evidence }: One) =>
-  evidence.register === "never" && doorOf(place.street) !== undefined;
+  registerOf(evidence) === "never" && doorOf(place.street) !== undefined;
 /**
  * An old entry from a phone book, that the register should have. Those without a phone number were mostly added
  * by a visitor, and far more of them still exist.
@@ -64,7 +65,7 @@ const mayBePremises = (one: One) =>
 const rules: Rule[] = [
   ["removed", "overture-closed", ({ place }) => place.status === "permanently_closed"],
   ["removed", "website-closed", ({ evidence }) => evidence.saysClosed],
-  ["removed", "left-register", (one) => one.evidence.register === "lost" && isDeadOrNone(one)],
+  ["removed", "left-register", (one) => registerOf(one.evidence) === "lost" && isDeadOrNone(one)],
   // Two can share a door, so another name there is no proof alone. A high score speaks for it.
   [
     "removed",
@@ -122,7 +123,7 @@ const rules: Rule[] = [
   ["search", "closed-for-now", ({ place }) => place.status === "temporarily_closed"],
   // Its website can be a directory's, a chain's or the new one's.
   ["search", "maybe-closed", (one) => one.evidence.isReplacedAtDoor && !one.hasOwnWebsite],
-  ["search", "maybe-closed", (one) => one.evidence.register === "lost" && works(one)],
+  ["search", "maybe-closed", (one) => registerOf(one.evidence) === "lost" && works(one)],
   [
     "search",
     "maybe-closed",
@@ -141,7 +142,7 @@ const rules: Rule[] = [
     "maybe-home",
     (one) =>
       one.place.kind === "Bakery" &&
-      one.evidence.register === "never" &&
+      registerOf(one.evidence) === "never" &&
       isDeadOrNone(one) &&
       !one.evidence.isChain,
   ],
@@ -174,7 +175,14 @@ const rules: Rule[] = [
       !servesFood(one),
   ],
   ["search", "maybe-double", ({ place }) => place.isMaybeDouble],
-  ["shown", "good-evidence", (one) => isPublic(one) || (works(one) && one.evidence.isAboutPlace)],
+  // A register that wasn't read is no new evidence.
+  [
+    "shown",
+    "good-evidence",
+    (one) =>
+      (isPublic(one) && (one.evidence.register === "public" || one.evidence.wasGood === true)) ||
+      (works(one) && one.evidence.isAboutPlace),
+  ],
   ["shown", "fine", () => true],
 ];
 

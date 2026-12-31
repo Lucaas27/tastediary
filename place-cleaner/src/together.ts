@@ -1,4 +1,4 @@
-import { chainsIn, isBranch } from "./evidence.ts";
+import { chainsIn, isBranch, isOpenNow, registerOf } from "./evidence.ts";
 import type { Known, Seen } from "./gather.ts";
 import { join, sharingContact, type Joined } from "./join.ts";
 import type { Remembered } from "./memory.ts";
@@ -10,16 +10,27 @@ export type Together = Omit<Known, "place"> & {
   place: Joined;
   /** By itself, not through an entry that it replaces, which may be gone next month. */
   isInRegister: boolean;
+  /** What the register says, or said last time, of itself too. */
+  registerSaid?: Remembered["registerSaid"];
   /** Another place replaces it. */
   isDouble?: true;
 };
 
 const isIn = ({ register }: Seen) => register === "public" || register === "home";
 
+/** What to remember of an entry by itself. */
+function ownRegister({ evidence }: Pick<Known, "evidence">) {
+  const said = registerOf(evidence);
+  return {
+    isInRegister: isIn(evidence),
+    ...(said !== "home" && said !== "unread" && { registerSaid: said }),
+  };
+}
+
 export const alone = ({ place, ...rest }: Known): Together => ({
   ...rest,
   place: { ...place, replaces: [], isMaybeDouble: false },
-  isInRegister: isIn(rest.evidence),
+  ...ownRegister(rest),
 });
 
 /** The places after joining, and behind them the entries that went into another. */
@@ -56,7 +67,7 @@ export function together(
         place: others.has(place.id) ? { ...place, isMaybeDouble: true } : place,
         evidence: { ...evidence, isChain },
         ...(link && { link }),
-        isInRegister: isIn(own.evidence),
+        ...ownRegister(own),
       };
     }),
     ...rows
@@ -75,8 +86,8 @@ function otherNames(rows: { place: Joined; evidence: Seen }[], language: string)
   const inRegister = new Set<string>();
   const hasOwnWebsite = new Set<string>();
   for (const { place, evidence } of rows) {
-    const isOpen = place.status !== "permanently_closed";
-    if (evidence.register === "public" && isOpen) inRegister.add(place.id);
+    const isOnMap = isOpenNow(place, evidence.missing) && !evidence.saysClosed;
+    if (registerOf(evidence) === "public" && isOnMap) inRegister.add(place.id);
     if (evidence.website !== "dead" && isNamedIn(place, language)) hasOwnWebsite.add(place.id);
   }
   // Overture's score counts too, because the register can have the right place under its company's name.
@@ -99,6 +110,7 @@ function combined(own: Known, doubles: Known[]): Omit<Known, "place"> {
   const door = all.find(({ place }) => place.street) ?? own;
   const match =
     all.find(({ evidence }) => evidence.register === "public") ??
+    all.find(({ evidence }) => registerOf(evidence) === "public") ??
     all.find(({ evidence }) => evidence.register === "home") ??
     own;
   const { website, saysClosed, saysShop, isAboutPlace, menu } = site.evidence;
@@ -107,8 +119,11 @@ function combined(own: Known, doubles: Known[]): Omit<Known, "place"> {
     evidence: {
       ...own.evidence,
       register: match.evidence.register,
+      lastRegister: match.evidence.lastRegister,
+      wasGood: match.evidence.wasGood ?? own.evidence.wasGood,
       isPremises: match.evidence.isPremises,
-      isReplacedAtDoor: !isIn(match.evidence) && door.evidence.isReplacedAtDoor,
+      isReplacedAtDoor:
+        !["public", "home"].includes(registerOf(match.evidence)) && door.evidence.isReplacedAtDoor,
       website,
       saysClosed,
       saysShop,

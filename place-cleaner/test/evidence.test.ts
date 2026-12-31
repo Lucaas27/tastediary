@@ -71,7 +71,7 @@ test("a place that was never in the register isn't lost", () => {
 });
 
 test("only a place that was there is lost, and only if its own council was read", () => {
-  const before = { wasInRegister: true, council: "101", missing: 0 };
+  const before = { wasInRegister: true, registerId: "gone", council: "101", missing: 0 };
   const lost = gather({}, { register: registerOf([neighbour]), before });
   assert.equal(lost.register, "lost");
   // To know which council to ask next month.
@@ -93,6 +93,90 @@ test("only a place that was there is lost, and only if its own council was read"
     gather({}, { register: failed, before: { ...before, council: undefined } }).register,
     "unread",
   );
+});
+
+test("a place isn't lost while the register still has the entry that it matched", () => {
+  const entry = registered({ id: "still-there" });
+  const first = gather({}, { register: registerOf([entry]) });
+  assert.equal(first.registerId, "still-there");
+  const before = { wasInRegister: true, registerId: "still-there", council: "101", missing: 0 };
+  const now = (name: string, entries: Registered[], street = "1 Example Street") => {
+    const known = gather({ name, street }, { register: registerOf(entries), before });
+    return [known.register, known.lastRegister, known.registerId];
+  };
+  const stays = ["unread", "public", "still-there"];
+  // Overture writes the address in another way, so its nearly equal name is no match any more.
+  const misspelt = [{ ...entry, name: "Exampel's Pizza" }];
+  assert.equal(now("Exampels", misspelt)[0], "public");
+  assert.deepEqual(now("Exampels", misspelt, "Example House"), stays);
+  // One more business gets the word that was rare until now.
+  const house = { ...entry, name: "House Quuxo" };
+  const others = (count: number) =>
+    Array.from({ length: count }, (_, n) =>
+      registered({ name: `Quuxo ${n}`, postcode: "LS1 1AA", position: undefined }),
+    );
+  assert.equal(now("Quuxo Grill Kitchen House", [house, ...others(49)])[0], "public");
+  assert.deepEqual(now("Quuxo Grill Kitchen House", [house, ...others(50)]), stays);
+  // Only when the entry itself is gone.
+  assert.deepEqual(now("Exampels", [neighbour]), ["lost", undefined, "still-there"]);
+  // From before we remembered which one it was.
+  const unknown = { ...before, registerId: undefined };
+  assert.equal(
+    gather({}, { register: registerOf([neighbour]), before: unknown }).register,
+    "unread",
+  );
+});
+
+test("a place whose own entry is still there wasn't replaced at its door", () => {
+  const next = registered({ name: "Example Noodles" });
+  const own = registered({ id: "own", street: "Example House", name: "Exampel's Pizza" });
+  const isReplaced = (registerId: string) =>
+    gather(
+      { name: "Exampels" },
+      {
+        register: registerOf([next, own]),
+        places: () => true,
+        before: { wasInRegister: true, registerId, council: "101", missing: 0 },
+      },
+    ).isReplacedAtDoor;
+  assert.ok(!isReplaced("own"));
+  assert.ok(isReplaced("gone"));
+});
+
+test("without the register, what it said last time still stands", () => {
+  const failed = registerOf([registered({ name: "Example Bar", postcode: "M1 9ZZ" })], ["103"]);
+  for (const register of [undefined, failed]) {
+    for (const registerSaid of ["public", "lost", "never"] as const) {
+      const before = { wasInRegister: true, registerSaid, wasReplaced: true as const, missing: 0 };
+      const known = gather({}, { register, before });
+      assert.deepEqual([known.register, known.lastRegister], ["unread", registerSaid]);
+      assert.equal(known.isReplacedAtDoor, registerSaid !== "public");
+    }
+  }
+});
+
+test("an entry that lost its address is a home from then on", () => {
+  const before = { wasInRegister: true, registerId: "own", council: "101", missing: 0 };
+  // Its name alone wouldn't say so, because there are two.
+  const entries = [{ ...home("Cakes by Someone"), id: "own" }, home("Cakes by Someone"), neighbour];
+  const known = gather({ name: "Cakes by Someone" }, { register: registerOf(entries), before });
+  assert.deepEqual([known.register, known.registerId], ["home", undefined]);
+});
+
+test("never remembers which entry of the register is a home", () => {
+  const before = { wasInRegister: true, registerId: "shop", council: "101", missing: 0 };
+  const cakes = registerOf([home("Cakes by Someone"), neighbour]);
+  const known = gather({ name: "Cakes by Someone" }, { register: cakes, before });
+  assert.deepEqual([known.register, known.registerId], ["home", undefined]);
+});
+
+test("a home that is called a restaurant stays one while its match is hidden", () => {
+  const before = { wasInRegister: true, wasHome: true, council: "101", missing: 0 };
+  const failed = registerOf([{ ...home("Quuxo") }, neighbour], ["103"]);
+  const known = (wasPremises?: true) =>
+    gather({ name: "Quuxo" }, { register: failed, before: { ...before, wasPremises } });
+  assert.deepEqual([known(true).register, known(true).isPremises], ["home", true]);
+  assert.equal(known().isPremises, undefined);
 });
 
 test("says unread without a register, or where a council may have failed", () => {
@@ -132,6 +216,8 @@ test("is replaced only by another business at its door that Overture has too", (
   // Overture doesn't have it, or says that it has closed.
   assert.ok(!isReplaced([next], []));
   assert.ok(!isReplaced([next], [{ ...noodles, status: "permanently_closed" }]));
+  // Closed for a while, it still has the door.
+  assert.ok(isReplaced([next], [{ ...noodles, status: "temporarily_closed" }]));
   // The old one is there too, under its own name or a longer one.
   assert.ok(!isReplaced([next, registered()], [noodles]));
   assert.ok(!isReplaced([registered({ name: "Test Café Bar" })], [{ name: "Test Café Bar" }]));
@@ -161,6 +247,13 @@ test("is replaced only by another business at its door that Overture has too", (
   assert.ok(!isReplaced([registered(hotel)], [hotel]));
   // A name of only signs can't be compared.
   assert.ok(!isReplaced([next], [noodles], { name: "🍜" }));
+});
+
+test("a business that Overture left out twice doesn't count as one that it has", () => {
+  const entry = registered();
+  const register = registerOf([entry]);
+  const has = (missing: number) => placesIn([joined()], register, () => missing)(entry);
+  assert.deepEqual([0, 1, 2, 8].map(has), [true, true, false, false]);
 });
 
 test("knows what the last look at its website found", () => {

@@ -123,6 +123,26 @@ test("a register that couldn't be read is not the same as never", () => {
   assert.equal(said(baker, { register: "unread", website: "none" }), "shown fine");
 });
 
+test("a register that couldn't be read says what it said last time", () => {
+  const last = (lastRegister: Evidence["lastRegister"], known: Partial<Evidence> = {}) =>
+    ({ register: "unread", lastRegister, ...known }) as const;
+  const was = last("public");
+  const low = { confidence: 0.4 };
+  // Each of these would go without it.
+  assert.equal(said({}, last("public", { missing: 6 })), "search gone-from-overture");
+  assert.equal(said({ categories: ["shopping", "custom_cakes_shop"] }, was), "shown fine");
+  assert.equal(said({ categories: cakes }, was), "shown fine");
+  assert.equal(said({ categories: delivery }, was), "shown fine");
+  assert.equal(said(low, was), "shown fine");
+  assert.equal(said(low, last("public", { website: "dead" })), "shown fine");
+  // It is only good evidence if it was so already.
+  assert.equal(said({}, last("public", { wasGood: true })), "shown good-evidence");
+  assert.equal(said({}, last("never", { wasGood: true })), "shown fine");
+  // What was off the map doesn't come back on it.
+  assert.equal(said({}, last("lost", { website: "dead" })), "removed left-register");
+  assert.equal(said(baker, last("never", { website: "none" })), "search maybe-home");
+});
+
 test("a branch of a chain is never a home", () => {
   assert.equal(said({}, { register: "home", isChain: true }), "shown fine");
   assert.equal(said(baker, { website: "none", isChain: true }), "shown fine");

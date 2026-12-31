@@ -1,5 +1,6 @@
 import type { Joined } from "./join.ts";
 import { coreName, isTelling, metresBetween, plainName } from "./names.ts";
+import type { Remembered } from "./memory.ts";
 import type { matcher, Registered } from "./register.ts";
 import type { Evidence, Tidied } from "./types.ts";
 
@@ -25,14 +26,19 @@ export type WebsiteMemory = Record<
 type Matcher = ReturnType<typeof matcher>;
 
 /** What we remember of the register and Overture from last time. */
-type Before = {
-  wasInRegister: boolean;
-  /** Its last match was a home. */
-  wasHome?: boolean;
-  /** The council of its last match. */
-  council?: string;
-  missing: number;
-};
+type Before = Pick<Remembered, "wasInRegister" | "missing"> &
+  Partial<
+    Pick<
+      Remembered,
+      | "reason"
+      | "wasHome"
+      | "wasPremises"
+      | "registerId"
+      | "registerSaid"
+      | "wasReplaced"
+      | "council"
+    >
+  >;
 
 type Known = {
   language: string;
@@ -46,11 +52,23 @@ type Known = {
   places: (at: Registered) => boolean;
 };
 
-/** Everything we know about one place, and the council of its last match, to remember for next time. */
-export function evidenceFor(place: Joined, known: Known): Evidence & { council?: string } {
+/** Everything we know about one place, and which entry of the register it matched last, to remember. */
+export function evidenceFor(
+  place: Joined,
+  known: Known,
+): Evidence & { council?: string; registerId?: string } {
   const { language, register, websites, before, chains } = known;
-  const match = register?.find(place);
+  const match =
+    register?.find(place) ??
+    // The entry that it had is a home now, because its address is gone.
+    (before?.registerId ? register?.homeWith(before.registerId) : undefined);
   const council = match?.council ?? before?.council;
+  // Never a home's.
+  const registerId = match ? (match.isHome ? undefined : match.id) : before?.registerId;
+  const said = inRegister(place, match, register, before);
+  const isPremises = match
+    ? match.isHome && /^(restaurant|pub)/i.test(match.type)
+    : said.register === "home" && before?.wasPremises;
   // The keys come from strangers, so "constructor" may not find what every object has.
   const site =
     place.website && websites && Object.hasOwn(websites, place.website)
@@ -58,9 +76,14 @@ export function evidenceFor(place: Joined, known: Known): Evidence & { council?:
       : undefined;
   const menu = site?.isDead ? undefined : site?.menu;
   return {
-    register: inRegister(place, match, register, before),
-    ...(match?.isHome && /^(restaurant|pub)/i.test(match.type) && { isPremises: true as const }),
-    isReplacedAtDoor: !match && register !== undefined && isReplaced(place, register, known),
+    ...said,
+    ...(before?.reason === "good-evidence" && { wasGood: true as const }),
+    ...(isPremises && { isPremises: true as const }),
+    isReplacedAtDoor:
+      !match &&
+      registerOf(said) !== "public" &&
+      ((said.register === "unread" && before?.wasReplaced === true) ||
+        (register !== undefined && isReplaced(place, register, known))),
     website: websiteOf(place, site),
     saysClosed: site?.saysClosed ?? false,
     saysShop: site?.saysShop ?? false,
@@ -69,23 +92,37 @@ export function evidenceFor(place: Joined, known: Known): Evidence & { council?:
     missing: before?.missing ?? 0,
     isChain: isBranch(place, chains, language),
     ...(council && { council }),
+    ...(registerId && { registerId }),
   };
 }
+
+/** What the register says, or what it said last time if it couldn't be read. */
+export const registerOf = ({ register, lastRegister }: Said) =>
+  register === "unread" ? (lastRegister ?? register) : register;
+
+type Said = Pick<Evidence, "register" | "lastRegister">;
 
 function inRegister(
   place: Tidied,
   match: Registered | undefined,
   register: Matcher | undefined,
   before: Before | undefined,
-): Evidence["register"] {
-  if (match) return match.isHome ? "home" : "public";
+): Said {
+  if (match) return { register: match.isHome ? "home" : "public" };
   // A second home with its name hides the match. That may not put a home back on the map.
-  if (before?.wasHome) return "home";
-  if (!register) return "unread";
-  if (!register.isRead(place)) return "unread";
-  if (!before?.wasInRegister) return "never";
+  if (before?.wasHome) return { register: "home" };
+  const unread = (lastRegister = before?.registerSaid): Said => ({
+    register: "unread",
+    ...(lastRegister && { lastRegister }),
+  });
+  if (!register) return unread();
+  // Its address or name changed, so we no longer find it. That doesn't make it gone.
+  if (before?.registerId && register.hasEntry(before.registerId)) return unread("public");
+  if (!register.isRead(place)) return unread();
+  if (!before?.wasInRegister) return { register: "never" };
   // Its neighbours may be another council's, so only its own can say that it is gone.
-  return before.council && register.hasRead(before.council) ? "lost" : "unread";
+  const isGone = before.registerId && before.council && register.hasRead(before.council);
+  return isGone ? { register: "lost" } : unread();
 }
 
 /**
@@ -133,11 +170,24 @@ function isAbout({ id, name, postcode }: Tidied, named: string[]) {
 
 const unspaced = (text: string) => text.toLowerCase().replaceAll(" ", "");
 
-/** Says of a business in the register whether Overture has it too, and doesn't call it closed for good. */
-export function placesIn(places: Tidied[], register: Matcher) {
+/** Whether Overture still has it, open. Otherwise it isn't on the map, so it may not keep another off it. */
+export const isOpenNow = ({ status }: Tidied, missing: number) =>
+  missing < 2 && status !== "permanently_closed" && status !== "temporarily_closed";
+
+/**
+ * Says of a business in the register whether Overture has it too, and doesn't call it closed for good. One that
+ * is closed for a while still has its door. `missing` says of a place for how many releases Overture has left
+ * it out.
+ */
+export function placesIn(
+  places: Tidied[],
+  register: Matcher,
+  missing: (place: Tidied) => number = () => 0,
+) {
   const found = new Set<Registered>();
   for (const place of places) {
-    const match = place.status === "permanently_closed" ? undefined : register.find(place);
+    const isThere = place.status !== "permanently_closed" && missing(place) < 2;
+    const match = isThere ? register.find(place) : undefined;
     if (match) found.add(match);
   }
   return (at: Registered) => found.has(at);

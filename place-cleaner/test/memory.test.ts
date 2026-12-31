@@ -151,6 +151,10 @@ test("reads back what it saved, after closing", () => {
     waiting: { answer: "search", reason: "low-score", release: june! },
     wasInRegister: true,
     wasHome: true,
+    wasPremises: true,
+    registerId: "made-up-entry",
+    registerSaid: "public",
+    wasReplaced: true,
     council: "Manchester",
     replaces: [{ id: "old", longitude: -2, latitude: 53 }],
   });

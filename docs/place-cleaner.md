@@ -271,7 +271,7 @@ With all rules, each place got its answer for one of these reasons. The first th
 | Removed | `overture-closed` | 13,414 | Overture says that it has closed for good |
 | Removed | `double` | 2,808 | Became part of another entry |
 | Removed | `not-food` | 2,447 | Its name or category says something else, such as a parcel shop, and nothing speaks for food |
-| Removed | `replaced-at-door` | 2,038 | The register has one other business at its door, and Overture has that one too, open. Its own website is dead, and its score is below 0.8 |
+| Removed | `replaced-at-door` | 2,038 | The register has one other business at its door, and Overture has that one too, not closed for good. Its own website is dead, and its score is below 0.8 |
 | Removed or search only | `maybe-home` | 7,907 | [May be someone's home](#maybe-home): 3,191 removed and 4,716 search only |
 
 These reasons had no places yet:

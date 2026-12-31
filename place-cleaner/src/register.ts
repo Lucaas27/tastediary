@@ -292,6 +292,8 @@ export function matcher(
   councils: string[] = entries.map(({ council }) => council),
 ) {
   const readCouncils = new Set(councils);
+  const ids = new Set(entries.map(({ id }) => id));
+  const homes = new Map(entries.flatMap((entry) => (entry.isHome ? [[entry.id, entry]] : [])));
   const bySquare = new Lists<number, Named>();
   const byPostcode = new Lists<string, Named>();
   const byDoor = new Lists<string, Registered>();
@@ -434,6 +436,12 @@ export function matcher(
   /** Whether this council was read. Not if it failed, nor if the agency no longer lists it. */
   const hasRead = (council: string) => readCouncils.has(council);
 
+  /** Whether it still has the entry with this ID, wherever that is now. */
+  const hasEntry = (id: string) => ids.has(id);
+
+  /** The entry with this ID, if it is a home. */
+  const homeWith = (id: string) => homes.get(id);
+
   /**
    * Whether we would know if this place were in the register. When a council failed, we don't know where
    * it begins. So it takes the place itself, or a neighbour with the very same postcode. A home with its
@@ -446,7 +454,7 @@ export function matcher(
     return byPostcode.has(wholeOf(place.postcode)) && !sameName.some(({ isHome }) => isHome);
   }
 
-  return { find, atDoor, atNumber, councilNear, hasRead, isRead };
+  return { find, atDoor, atNumber, councilNear, hasRead, hasEntry, homeWith, isRead };
 }
 
 function doorKey(street: string) {
