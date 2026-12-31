@@ -66,15 +66,6 @@ const rules: Rule[] = [
   ["removed", "overture-closed", ({ place }) => place.status === "permanently_closed"],
   ["removed", "website-closed", ({ evidence }) => evidence.saysClosed],
   ["removed", "left-register", (one) => registerOf(one.evidence) === "lost" && isDeadOrNone(one)],
-  // Two can share a door, so another name there is no proof alone. A high score speaks for it.
-  [
-    "removed",
-    "replaced-at-door",
-    (one) =>
-      one.evidence.isReplacedAtDoor &&
-      one.evidence.website === "dead" &&
-      one.place.confidence < 0.8,
-  ],
   [
     "removed",
     "gone-from-overture",
@@ -112,8 +103,7 @@ const rules: Rule[] = [
       one.hasWords &&
       !isLetIn(one.place) &&
       !servesFood(one) &&
-      // A cake shop that got this far isn't a home, so only its name can speak against it.
-      (!isCakeShop(one) || one.says.notFood === true),
+      (one.says.notFood === true || isJunk(plainName(one.place.name))),
   ],
   [
     "removed",
@@ -121,6 +111,15 @@ const rules: Rule[] = [
     (one) => one.says.notFood === true && !one.says.food && one.isOnlyWide && !servesFood(one),
   ],
   ["search", "closed-for-now", ({ place }) => place.status === "temporarily_closed"],
+  // Never removed: two can share a door, and of 62 that we looked up, 4 were still open.
+  [
+    "search",
+    "replaced-at-door",
+    (one) =>
+      one.evidence.isReplacedAtDoor &&
+      one.evidence.website === "dead" &&
+      one.place.confidence < 0.8,
+  ],
   // Its website can be a directory's, a chain's or the new one's.
   ["search", "maybe-closed", (one) => one.evidence.isReplacedAtDoor && !one.hasOwnWebsite],
   ["search", "maybe-closed", (one) => registerOf(one.evidence) === "lost" && works(one)],
@@ -165,6 +164,12 @@ const rules: Rule[] = [
       (one.says.company === true || one.says.notFood === true) &&
       one.isOnlyWide &&
       !servesFood(one),
+  ],
+  // A delivery service whose name doesn't say what it cooks. Most are takeaways, some bring milk or vegetables.
+  [
+    "search",
+    "maybe-not-food",
+    (one) => one.hasWords && !isLetIn(one.place) && !servesFood(one) && !isCakeShop(one),
   ],
   // Also with a narrow category, because Overture guesses those for a company too.
   [
@@ -240,6 +245,8 @@ const letIn: Record<string, (name: string) => boolean> = {
 const junk =
   /\b(post office|delivery office|parcel ?shop|parcels?|lockers?|haulage|cleaning|cleaners?|group)\b/;
 
+const isJunk = (plain: string) => junk.test(plain);
+
 /**
  * Whether today's list has it. Overture's own food and drink always is. Only the last category counts, not
  * the ones above it.
@@ -248,5 +255,5 @@ export function isLetIn({ name, categories }: Pick<Tidied, "name" | "categories"
   const narrowest = categories.at(-1) ?? "";
   if (!Object.hasOwn(letIn, narrowest)) return true;
   const plain = plainName(name);
-  return !junk.test(plain) && letIn[narrowest]!(plain);
+  return !isJunk(plain) && letIn[narrowest]!(plain);
 }
