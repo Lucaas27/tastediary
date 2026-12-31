@@ -6,7 +6,9 @@ import { words } from "./words.ts";
 type One = {
   place: Joined;
   evidence: Evidence;
-  /** Empty in a language that we have no words for. Then a name takes nothing away. */
+  /** Whether we have words for its language. Without them a name takes nothing away. */
+  hasWords: boolean;
+  /** Empty without words. */
   says: { notFood?: boolean; food?: boolean; homeKitchen?: boolean; company?: boolean };
   /** No category says more than "restaurant" does. */
   isOnlyWide: boolean;
@@ -17,6 +19,7 @@ type Rule = [answer: Answer, reason: Reason, fits: (one: One) => boolean];
 const isPublic = ({ evidence }: One) => evidence.register === "public";
 /** The register or a menu says so, whatever its name does. */
 const servesFood = (one: One) => isPublic(one) || one.evidence.menu !== undefined;
+const isCakeShop = ({ place }: One) => place.categories.at(-1) === "patisserie_cake_shop";
 const works = ({ evidence }: One) => evidence.website === "works";
 const isDeadOrNone = ({ evidence: { website } }: One) => website === "dead" || website === "none";
 
@@ -28,7 +31,7 @@ const rules: Rule[] = [
   ["removed", "overture-closed", ({ place }) => place.status === "permanently_closed"],
   ["removed", "website-closed", ({ evidence }) => evidence.saysClosed],
   ["removed", "left-register", (one) => one.evidence.register === "lost" && isDeadOrNone(one)],
-  ["removed", "replaced-at-door", (one) => one.evidence.isReplacedAtDoor && !works(one)],
+  ["removed", "replaced-at-door", (one) => one.evidence.isReplacedAtDoor && isDeadOrNone(one)],
   [
     "removed",
     "gone-from-overture",
@@ -49,9 +52,11 @@ const rules: Rule[] = [
     "removed",
     "maybe-home",
     (one) =>
-      one.place.categories.at(-1) === "patisserie_cake_shop" &&
+      isCakeShop(one) &&
       !isLetIn(one.place) &&
-      !servesFood(one),
+      !servesFood(one) &&
+      !one.evidence.saysShop &&
+      !one.evidence.isChain,
   ],
   [
     "removed",
@@ -65,7 +70,12 @@ const rules: Rule[] = [
   [
     "removed",
     "not-food",
-    (one) => one.says.notFood !== undefined && !isLetIn(one.place) && !servesFood(one),
+    (one) =>
+      one.hasWords &&
+      !isLetIn(one.place) &&
+      !servesFood(one) &&
+      // A cake shop that got this far isn't a home, so only its name can speak against it.
+      (!isCakeShop(one) || one.says.notFood === true),
   ],
   [
     "removed",
@@ -73,6 +83,8 @@ const rules: Rule[] = [
     (one) => one.says.notFood === true && !one.says.food && one.isOnlyWide && !servesFood(one),
   ],
   ["search", "closed-for-now", ({ place }) => place.status === "temporarily_closed"],
+  // Nobody could tell whether its website works.
+  ["search", "maybe-closed", (one) => one.evidence.isReplacedAtDoor && !works(one)],
   ["search", "maybe-closed", (one) => one.evidence.register === "lost" && works(one)],
   [
     "search",
@@ -112,6 +124,7 @@ export function decide(place: Joined, evidence: Evidence, language: string): Dec
   const one: One = {
     place,
     evidence,
+    hasWords: list !== undefined,
     says: list
       ? {
           notFood: list.notFood.test(name),

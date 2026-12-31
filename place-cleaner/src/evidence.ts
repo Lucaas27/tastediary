@@ -1,5 +1,5 @@
 import type { Joined } from "./join.ts";
-import { coreName, plainName } from "./names.ts";
+import { coreName, metresBetween, plainName } from "./names.ts";
 import type { matcher, Registered } from "./register.ts";
 import type { Evidence, Tidied } from "./types.ts";
 
@@ -95,6 +95,8 @@ function inRegister(
 function isReplaced(place: Tidied, register: Matcher, { language, places }: Known) {
   const [only, ...others] = register.atDoor(place);
   if (!only || others.length || !places(only)) return false;
+  // The old one can be its restaurant or bar.
+  if (/hotel/i.test(`${only.type} ${only.name}`)) return false;
   const [old, now] = [coreName(place.name, language), coreName(only.name, language)];
   return old !== "" && !hasWords(old, now) && !hasWords(now, old);
 }
@@ -165,8 +167,8 @@ function ownSite(website: string) {
 }
 
 /**
- * The core names that at least five places have, of which at least two share a website. The name alone isn't
- * enough: five people who bake at home can all be "The Cake Lady", and a chain is never taken for a home.
+ * The core names that at least five places have and that are one business. The name alone isn't enough: five
+ * people who bake at home can all be "The Cake Lady", and a chain is never taken for a home.
  */
 export function chainsIn(places: Tidied[], language: string): Set<string> {
   const named = new Map<string, Tidied[]>();
@@ -183,7 +185,17 @@ export function chainsIn(places: Tidied[], language: string): Set<string> {
   );
 }
 
+/**
+ * Whether one website has places more than 300 m apart, so not one place that is listed twice. They must be
+ * a third of those with a website, because a few of the many called "Village Bakery" can be a chain.
+ */
 function shareSite(places: Tidied[]) {
-  const sites = places.flatMap(({ website }) => (website && ownSite(website)) || []);
-  return new Set(sites).size < sites.length;
+  const withWebsite = places.filter(({ website }) => website);
+  const bySite = Map.groupBy(withWebsite, ({ website }) => ownSite(website!));
+  return [...bySite].some(
+    ([site, sharing]) =>
+      site !== undefined &&
+      sharing.length * 3 >= withWebsite.length &&
+      sharing.some((one) => sharing.some((other) => metresBetween(one, other) > 300)),
+  );
 }

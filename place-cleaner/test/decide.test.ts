@@ -47,10 +47,13 @@ test("removes what left the register, unless its website may still work", () => 
   assert.equal(said({}, { register: "lost", website: "refused" }), "shown fine");
 });
 
-test("removes what was replaced at its door, unless its website works", () => {
+test("removes what was replaced at its door only without a working website", () => {
   const isReplacedAtDoor = true;
-  assert.equal(said({}, { isReplacedAtDoor }), "removed replaced-at-door");
   assert.equal(said({}, { isReplacedAtDoor, website: "dead" }), "removed replaced-at-door");
+  assert.equal(said({}, { isReplacedAtDoor, website: "none" }), "removed replaced-at-door");
+  // Nobody could tell whether it works, so there is no proof.
+  assert.equal(said({}, { isReplacedAtDoor, website: "unknown" }), "search maybe-closed");
+  assert.equal(said({}, { isReplacedAtDoor, website: "refused" }), "search maybe-closed");
   assert.equal(said({}, { isReplacedAtDoor, website: "works" }), "shown fine");
 });
 
@@ -226,4 +229,12 @@ test("the register or a menu speaks for food, whatever the name of an added plac
     assert.equal(said(place, { menu }), "shown fine");
   }
   assert.equal(said(shop, { register: "home", menu }), "removed maybe-home");
+});
+
+test("a cake shop of a chain, or one that says it is a shop, isn't a home", () => {
+  const shop = { name: "Example Patisserie", kind: "Bakery", categories: cakes };
+  assert.equal(said(shop), "removed maybe-home");
+  assert.equal(said(shop, { isChain: true }), "shown fine");
+  assert.equal(said(shop, { saysShop: true }), "shown fine");
+  assert.equal(said({ ...shop, name: "Post Office" }, { isChain: true }), "removed not-food");
 });
