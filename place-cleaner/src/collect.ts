@@ -87,7 +87,7 @@ export async function collect(
   await mkdir(temporary, { recursive: true });
   // Room for Node beside it in its container, and for Dagster in the other one. What doesn't fit goes to disk.
   const database = await DuckDBInstance.create(":memory:", {
-    memory_limit: "1000MB",
+    memory_limit: "1500MB",
     temp_directory: temporary,
   });
   const connection = await database.connect();
@@ -101,15 +101,21 @@ export async function collect(
       appender.endRow();
     }
     appender.closeSync();
-    const reader = await connection.runAndReadAll(query);
-    return (reader.getRowObjectsJson() as unknown as Row[]).map((row) => ({
-      ...row,
-      categories: listed(row.categories),
-      websites: listed(row.websites),
-      socials: listed(row.socials),
-      phones: listed(row.phones),
-      sources: listed(row.sources),
-    }));
+    // In pieces, because all rows twice in memory is the most that a whole run needs.
+    const found: Found[] = [];
+    for await (const rows of (await connection.stream(query)).yieldRowObjectJson()) {
+      for (const row of rows as unknown as Row[]) {
+        found.push({
+          ...row,
+          categories: listed(row.categories),
+          websites: listed(row.websites),
+          socials: listed(row.socials),
+          phones: listed(row.phones),
+          sources: listed(row.sources),
+        });
+      }
+    }
+    return found;
   } finally {
     connection.closeSync();
     database.closeSync();

@@ -92,7 +92,7 @@ After a restart of the VPS, Docker starts it again. A run that was cut off then 
 
 - **Files:** only `/data/places`, as the user `places`. No Docker controls and no extra rights.
 - **Memory:** 3600 MiB for Dagster and 3072 MiB for `on-vps.sh`, so just under 7 GB together. `set-up.sh` stops if that wouldn't leave 1.5 GB for the other programs.
-- **Processor:** 0.75 of a core each, so 1.5 of the two cores together. A full run of the UK then takes about 9 minutes, and at most 2.8 GB of memory.
+- **Processor:** 0.75 of a core each, so 1.5 of the two cores together. A full run of the UK then takes about 12 minutes in Dagster and 8 with the command. Dagster itself uses about 0.6 GB of its memory.
 - **Its makers hear nothing** about how we use it: that is off in `dagster.yaml`.
 
 ### The code that it runs
