@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { chainsIn, evidenceFor, placesIn } from "../src/evidence.ts";
+import { matcher, type Registered } from "../src/register.ts";
+import type { Tidied } from "../src/types.ts";
+import { tidied } from "./fixtures.ts";
+
+let made = 0;
+
+/** The register's entry for the café in the fixtures, unless something else is given. */
+const registered = (changes: Partial<Registered> = {}): Registered => ({
+  id: `made-up-${++made}`,
+  council: "101",
+  name: "Test Café",
+  type: "Restaurant/Cafe/Canteen",
+  street: "1 Example Street",
+  postcode: "M1 1AA",
+  position: { longitude: -2.2374, latitude: 53.4809 },
+  isHome: false,
+  ...changes,
+});
+const home = (name: string) =>
+  registered({ name, street: "", postcode: "", position: undefined, isHome: true });
+
+const joined = (changes: Partial<Tidied> = {}) => ({
+  ...tidied(changes),
+  replaces: [],
+  isMaybeDouble: false,
+});
+
+type Known = Partial<Parameters<typeof evidenceFor>[1]>;
+const gather = (place: Partial<Tidied>, known: Known = {}) =>
+  evidenceFor(joined(place), { language: "en", chains: new Set(), places: () => false, ...known });
+
+/** A register with these, in which council 102 is read too, and 103 failed if `failed` says so. */
+const registerOf = (entries: Registered[], failed: string[] = []) => {
+  const far = { longitude: -1.5, latitude: 53.8 };
+  const other = registered({ council: "102", name: "Far Bar", postcode: "LS1 1AA", position: far });
+  return matcher([...entries, other], "en", failed);
+};
+const neighbour = registered({ name: "Example Bar", street: "8 Example Street" });
+
+test("finds a place in the register, with its council", () => {
+  const known = gather({}, { register: registerOf([registered()]) });
+  assert.equal(known.register, "public");
+  assert.equal(known.council, "101");
+  const atHome = gather(
+    { name: "Cakes by Someone" },
+    { register: registerOf([home("Cakes by Someone"), neighbour]) },
+  );
+  assert.equal(atHome.register, "home");
+  assert.equal(atHome.council, "101");
+});
+
+test("a place that was never in the register isn't lost", () => {
+  const register = registerOf([neighbour]);
+  assert.equal(gather({}, { register }).register, "never");
+  const before = { wasInRegister: false, missing: 0 };
+  assert.equal(gather({}, { register, before }).register, "never");
+});
+
+test("only a place that was there is lost, and only if its own council was read", () => {
+  const before = { wasInRegister: true, council: "101", missing: 0 };
+  const lost = gather({}, { register: registerOf([neighbour]), before });
+  assert.equal(lost.register, "lost");
+  // To know which council to ask next month.
+  assert.equal(lost.council, "101");
+  const failed = registerOf([neighbour], ["103"]);
+  assert.equal(gather({}, { register: failed, before }).register, "lost");
+  // Its neighbours are another council's, on a border.
+  const own = { ...before, council: "103" };
+  assert.equal(gather({}, { register: failed, before: own }).register, "unread");
+  // Its council was read, but it may be another's now.
+  const elsewhere = registerOf([registered({ ...neighbour, postcode: "M1 9ZZ" })], ["103"]);
+  assert.equal(gather({}, { register: elsewhere, before }).register, "unread");
+  // A council that is gone from the list, or that we never knew.
+  assert.equal(
+    gather({}, { register: failed, before: { ...before, council: "999" } }).register,
+    "unread",
+  );
+  assert.equal(
+    gather({}, { register: failed, before: { ...before, council: undefined } }).register,
+    "unread",
+  );
+});
+
+test("says unread without a register, or where a council may have failed", () => {
+  const before = { wasInRegister: true, council: "101", missing: 0 };
+  assert.equal(gather({}).register, "unread");
+  assert.equal(gather({}, { before }).register, "unread");
+  const failed = registerOf([registered({ name: "Example Bar", postcode: "M1 9ZZ" })], ["103"]);
+  assert.equal(gather({}, { register: failed }).register, "unread");
+});
+
+test("a home stays a home until it has a public address", () => {
+  const before = { wasInRegister: true, wasHome: true, council: "101", missing: 0 };
+  const cakes = { name: "Cakes by Someone" };
+  // A second one with the name, so neither is a match any more.
+  const two = registerOf([home("Cakes by Someone"), home("Cakes by Someone"), neighbour]);
+  assert.equal(gather(cakes, { register: two }).register, "never");
+  assert.equal(gather(cakes, { register: two, before }).register, "home");
+  assert.equal(gather(cakes, { register: registerOf([neighbour]), before }).register, "home");
+  assert.equal(gather(cakes, { before }).register, "home");
+  const shop = registerOf([registered({ name: "Cakes by Someone" })]);
+  assert.equal(gather(cakes, { register: shop, before }).register, "public");
+});
+
+test("is replaced only by another business at its door that Overture has too", () => {
+  const next = registered({ name: "Example Noodles" });
+  const isReplaced = (
+    entries: Registered[],
+    places: Partial<Tidied>[],
+    old: Partial<Tidied> = {},
+  ) => {
+    const register = registerOf(entries);
+    const all = [joined(old), ...places.map((place) => joined(place))];
+    return gather(old, { register, places: placesIn(all, register) }).isReplacedAtDoor;
+  };
+  const noodles = { name: "Example Noodles" };
+  assert.ok(isReplaced([next], [noodles]));
+  // Overture doesn't have it, or says that it has closed.
+  assert.ok(!isReplaced([next], []));
+  assert.ok(!isReplaced([next], [{ ...noodles, status: "permanently_closed" }]));
+  // The old one is there too, under its own name or a longer one.
+  assert.ok(!isReplaced([next, registered()], [noodles]));
+  assert.ok(!isReplaced([registered({ name: "Test Café Bar" })], [{ name: "Test Café Bar" }]));
+  // Several names in one, as shared kitchens have.
+  const shared = { name: "Example Noodles / Test Café / Example Tacos" };
+  assert.ok(!isReplaced([registered(shared)], [shared]));
+  // Next door, or in another unit.
+  assert.ok(!isReplaced([registered({ ...next, street: "3 Example Street" })], [noodles]));
+  assert.ok(!isReplaced([registered({ ...next, street: "Unit 2, 1 Example Street" })], [noodles]));
+  // With several at one door it is a shared building, which says little.
+  assert.ok(!isReplaced([next, registered({ name: "Example Tacos" })], [noodles]));
+  // A name of only signs can't be compared.
+  assert.ok(!isReplaced([next], [noodles], { name: "🍜" }));
+});
+
+test("knows what the last look at its website found", () => {
+  const look = (website: string | undefined, known: Known = {}) =>
+    gather({ website }, known).website;
+  const websites = {
+    "https://works.example/": { menu: "https://works.example/menu" },
+    "https://dead.example/": {
+      isDead: true,
+      failed: "2026-12-01",
+      menu: "https://dead.example/menu",
+    },
+    "https://failed.example/": { failed: "2026-12-01" },
+  } as const;
+  assert.equal(look("https://works.example/", { websites }), "works");
+  assert.equal(look("https://dead.example/", { websites }), "dead");
+  assert.equal(look("https://failed.example/", { websites }), "unknown");
+  assert.equal(look("https://new.example/", { websites }), "unknown");
+  assert.equal(look("https://works.example/"), "unknown");
+  assert.equal(look(undefined, { websites }), "none");
+  // The keys are strangers' text, and so is this.
+  assert.equal(look("constructor", { websites }), "unknown");
+  assert.equal(look("__proto__", { websites }), "unknown");
+
+  assert.equal(
+    gather({ website: "https://works.example/" }, { websites }).menu,
+    "https://works.example/menu",
+  );
+  assert.equal(gather({ website: "https://dead.example/" }, { websites }).menu, undefined);
+});
+
+test("knows what its website says", () => {
+  const website = "https://cafe.example/";
+  const about = (isAbout: string[], place: Partial<Tidied> = {}) =>
+    gather({ website, ...place }, { websites: { [website]: { isAbout } } }).isAboutPlace;
+  assert.ok(about(["THE TEST CAFE"]));
+  assert.ok(about(["Example Bar", "m11aa"]));
+  assert.ok(about(["one"], { id: "one" }));
+  assert.ok(!about(["Example Bar", "M1 1AB"]));
+  assert.ok(!about([]));
+  // Nothing isn't a name or a postcode.
+  assert.ok(!about(["", "!"], { name: "🍜", postcode: "" }));
+
+  const plain = gather({ website }, { websites: { [website]: {} } });
+  assert.deepEqual([plain.isAboutPlace, plain.saysClosed, plain.saysShop], [false, false, false]);
+  const websites = { [website]: { saysClosed: true, saysShop: true } } as const;
+  const said = gather({ website }, { websites });
+  assert.deepEqual([said.saysClosed, said.saysShop], [true, true]);
+});
+
+test("takes how long Overture has left it out from the memory", () => {
+  assert.equal(gather({}).missing, 0);
+  assert.equal(gather({}, { before: { wasInRegister: false, missing: 3 } }).missing, 3);
+});
+
+test("a chain is a name that at least five places have", () => {
+  const branches = ["Example Pies", "EXAMPLE PIES", "The Example Pies", "Example Pies Ltd"];
+  const five = [...branches, "Example Piés"].map((name) => tidied({ name }));
+  const signs = Array.from({ length: 6 }, () => tidied({ name: "🍜" }));
+  const chains = chainsIn([...five, ...signs, tidied()], "en");
+  assert.deepEqual([...chains], ["example pies"]);
+  assert.deepEqual([...chainsIn(five.slice(1), "en")], []);
+  assert.ok(gather({ name: "Example Pies Limited" }, { chains }).isChain);
+  assert.ok(!gather({}, { chains }).isChain);
+});

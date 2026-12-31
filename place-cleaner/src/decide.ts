@@ -1,0 +1,165 @@
+import type { Joined } from "./join.ts";
+import { coreName, plainName } from "./names.ts";
+import type { Answer, Decision, Evidence, Reason, Tidied } from "./types.ts";
+import { words } from "./words.ts";
+
+type One = {
+  place: Joined;
+  evidence: Evidence;
+  /** Empty in a language that we have no words for. Then a name takes nothing away. */
+  says: { notFood?: boolean; food?: boolean; homeKitchen?: boolean; company?: boolean };
+  /** No category says more than "restaurant" does. */
+  isOnlyWide: boolean;
+};
+
+type Rule = [answer: Answer, reason: Reason, fits: (one: One) => boolean];
+
+const isPublic = ({ evidence }: One) => evidence.register === "public";
+const works = ({ evidence }: One) => evidence.website === "works";
+const isDeadOrNone = ({ evidence: { website } }: One) => website === "dead" || website === "none";
+
+/**
+ * The first that fits decides. Removing needs proof, and without it a doubtful place stays in the search. The
+ * exception is a possible home, because a pin could show where someone lives.
+ */
+const rules: Rule[] = [
+  ["removed", "overture-closed", ({ place }) => place.status === "permanently_closed"],
+  ["removed", "website-closed", ({ evidence }) => evidence.saysClosed],
+  ["removed", "left-register", (one) => one.evidence.register === "lost" && isDeadOrNone(one)],
+  ["removed", "replaced-at-door", (one) => one.evidence.isReplacedAtDoor && !works(one)],
+  [
+    "removed",
+    "gone-from-overture",
+    (one) => one.evidence.missing >= 6 && !works(one) && !isPublic(one),
+  ],
+  ["removed", "maybe-home", ({ evidence }) => evidence.register === "home" && !evidence.isChain],
+  [
+    "removed",
+    "maybe-home",
+    (one) =>
+      (one.place.categories.includes("custom_cakes_shop") || one.says.homeKitchen === true) &&
+      !isPublic(one) &&
+      !one.evidence.saysShop &&
+      !one.evidence.isChain,
+  ],
+  // Whatever else we know, as today: most of the others bake at home.
+  [
+    "removed",
+    "maybe-home",
+    ({ place }) => place.categories.at(-1) === "patisserie_cake_shop" && !isLetIn(place),
+  ],
+  [
+    "removed",
+    "maybe-home",
+    (one) =>
+      one.place.kind === "Bakery" &&
+      one.evidence.register === "never" &&
+      isDeadOrNone(one) &&
+      !one.evidence.isChain,
+  ],
+  // Whatever else we know, as today.
+  ["removed", "not-food", ({ place, says }) => says.notFood !== undefined && !isLetIn(place)],
+  [
+    "removed",
+    "not-food",
+    (one) =>
+      one.says.notFood === true &&
+      !one.says.food &&
+      one.isOnlyWide &&
+      !isPublic(one) &&
+      !one.evidence.menu,
+  ],
+  ["search", "closed-for-now", ({ place }) => place.status === "temporarily_closed"],
+  ["search", "maybe-closed", (one) => one.evidence.register === "lost" && works(one)],
+  [
+    "search",
+    "maybe-closed",
+    (one) => one.evidence.website === "dead" && one.place.confidence < 0.6 && !isPublic(one),
+  ],
+  // Also after six, when something still speaks for it.
+  ["search", "gone-from-overture", ({ evidence }) => evidence.missing >= 2],
+  [
+    "search",
+    "one-weak-source",
+    (one) =>
+      one.place.sources <= 1 &&
+      one.place.confidence < 0.6 &&
+      one.evidence.website === "none" &&
+      !one.place.hasSocial &&
+      !isPublic(one),
+  ],
+  ["search", "low-score", (one) => one.place.confidence < 0.5 && !isPublic(one) && !works(one)],
+  [
+    "search",
+    "maybe-not-food",
+    (one) =>
+      (one.says.company === true || one.says.notFood === true) &&
+      one.isOnlyWide &&
+      !isPublic(one) &&
+      !one.evidence.menu,
+  ],
+  ["search", "maybe-double", ({ place }) => place.isMaybeDouble],
+  ["shown", "good-evidence", (one) => isPublic(one) || (works(one) && one.evidence.isAboutPlace)],
+  ["shown", "fine", () => true],
+];
+
+/** The answer for one place, why, and how sure the app may be of it. */
+export function decide(place: Joined, evidence: Evidence, language: string): Decision {
+  const name = plainName(place.name);
+  const list = words[language];
+  const one: One = {
+    place,
+    evidence,
+    says: list
+      ? {
+          notFood: list.notFood.test(name),
+          food: list.food.test(name),
+          homeKitchen: list.homeKitchen.test(name),
+          company: coreName(place.name, language) !== name,
+        }
+      : {},
+    isOnlyWide: place.categories.every((category) => list?.wideCategories.includes(category)),
+  };
+  const [answer, reason] = rules.find(([, , fits]) => fits(one))!;
+  return { answer, reason, sure: sureness(answer, reason, place.confidence) };
+}
+
+/** The app leaves what is below 0.5 off the map and out of "Where should I eat?". */
+function sureness(answer: Answer, reason: Reason, confidence: number) {
+  if (answer === "removed") return 0;
+  if (answer === "search") return 0.4;
+  return Math.max(confidence, reason === "good-evidence" ? 0.9 : 0.5);
+}
+
+// Copied from `place-data/src/also-food.ts`. Overture files some takeaways and cake shops outside food and
+// drink. What a place in each of those categories must say to be let in was checked by reading 200 random
+// names of each on 28 December 2026: docs/place-data.md has the counts.
+const letIn: Record<string, (name: string) => boolean> = {
+  pizza_delivery_service: () => true,
+  // Nearly half are parcel shops, and most of the rest that name no food sell milk, vegetable boxes or
+  // diet meals. So the name has to say what they cook.
+  food_delivery_service: (name) =>
+    /pizz|kebab|grill|chicken|\bfish|chip|curr(y|ies)|spic(e|y)|indian|tandoori|balti|masala|tikka|burger|take ?away|noodle|sushi|\bthai\b|chinese|\bwok|peri|biryani|karahi|bbq|barbecue|dragon|cantonese|peking|oriental|bengal|\braj\b|jerk|caribbean|taco|burrito|wings|fried|don?ner|doner|shawarma|pasta|ramen|domino|papa john|restaurant|diner/.test(
+      name,
+    ),
+  // Too many of the others are people who bake at home, as in `custom_cakes_shop`. These chains are shops.
+  patisserie_cake_shop: (name) =>
+    /^(cake box|cooplands|greggs|greenhalghs|warrens bakery|wenzels|nafees bakers|waterfields|poundbakery)\b/.test(
+      name,
+    ),
+};
+
+/** Something else whatever the rest of the name says. */
+const junk =
+  /\b(post office|delivery office|parcel ?shop|parcels?|lockers?|haulage|cleaning|cleaners?|group)\b/;
+
+/**
+ * Whether today's list has it. Overture's own food and drink always is. Only the last category counts, not
+ * the ones above it.
+ */
+export function isLetIn({ name, categories }: Pick<Tidied, "name" | "categories">) {
+  const narrowest = categories.at(-1) ?? "";
+  if (!Object.hasOwn(letIn, narrowest)) return true;
+  const plain = plainName(name);
+  return !junk.test(plain) && letIn[narrowest]!(plain);
+}
