@@ -86,17 +86,93 @@ function readPart(text: string) {
   const afterUnit = part.slice(unitText.length);
   const [numberText = "", numbers] = numbersAtStart.exec(afterUnit) ?? [];
   const rest = plainName(afterUnit.slice(numberText.length)).replace(postcodeAtEnd, "");
-  return { unit, numbers: numbers?.replace(/[/ ]/g, "-"), rest: shortStreet(rest) };
+  return {
+    unit,
+    numbers: numbers?.replace(/[/ ]/g, "-"),
+    mayBeFlat: /[/ ]/.test(numbers ?? ""),
+    rest: shortStreet(rest),
+  };
 }
 
+type DoorOf = {
+  numbers: string;
+  street: string;
+  unit?: string;
+  /** Written as "3/12", which can be flat 3 at number 12 instead of two numbers. */
+  mayBeFlat?: true;
+};
+
 /** The number, street and unit in an address, each written in one way. Undefined without a number. */
-export function doorOf(
-  street: string,
-): { numbers: string; street: string; unit?: string } | undefined {
+export function doorOf(street: string): DoorOf | undefined {
   const parts = partsOf(street).map(readPart);
   const door = parts.find(({ numbers }) => numbers);
   const unit = parts.find((part) => part.unit)?.unit;
-  return door && { numbers: door.numbers!, street: door.rest, ...(unit && { unit }) };
+  return (
+    door && {
+      numbers: door.numbers!,
+      street: door.rest,
+      ...(unit && { unit }),
+      ...(door.mayBeFlat && { mayBeFlat: true }),
+    }
+  );
+}
+
+// "3", "1a", "su3", "su 3", "g.12", "3-4" or "a", but not the "a" of "a12".
+const unitAnywhere =
+  /(?<![\p{L}\p{N}])(units?|shops?|kiosk|stall|stand|flat|suite|arch(?:es)?|pod|pitch|bay|block|platform|floor|level|terminal|gate)\s+(?:no\.?\s*)?((?:[a-z]{1,3}[.-]|[a-z]{2,3} )?[a-z]{0,3}\d+[a-z]?\d*(?:[-/.][a-z]{0,3}\d+[a-z]?)*|[a-z])(?![\p{L}\p{N}])/gu;
+/** The others are all a "unit". */
+const unitKinds = new Map([
+  ["block", "block"],
+  ["platform", "platform"],
+  ["floor", "floor"],
+  ["level", "floor"],
+  ["terminal", "terminal"],
+  ["gate", "gate"],
+]);
+
+const floors = new Map([
+  ["lower ground", "lg"],
+  ["upper ground", "ug"],
+  ["ground", "g"],
+  ["basement", "b"],
+  ["mezzanine", "m"],
+  ["lower", "lower"],
+  ["upper", "upper"],
+  ["top", "top"],
+  ...["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"].map(
+    (word, index) => [word, String(index + 1)] as const,
+  ),
+]);
+const oneFloor = String.raw`(?:${[...floors.keys()].join("|")}|\d+(?:st|nd|rd|th))`;
+const floorWords = new RegExp(oneFloor, "g");
+/** "Ground and 1st floor" too. A basement or mezzanine needs no "floor" after it. */
+const floorsAnywhere = new RegExp(
+  String.raw`\b(?:${oneFloor}(?:(?: floor)?\s*(?:and|&|\+|/|-)\s*${oneFloor})*\s+(?:floors?|levels?)|basement|mezzanine)\b`,
+  "g",
+);
+
+/**
+ * Every unit, floor, platform and the like, anywhere in an address, by its kind. `doorOf` sees only the plain
+ * ones, which is enough to look up a door. This is for telling two places at one door apart.
+ */
+export function unitsOf(address: string): Map<string, Set<string>> {
+  const units = new Map<string, Set<string>>();
+  const add = (kind: string, value: string) =>
+    units.set(kind, (units.get(kind) ?? new Set()).add(value));
+  for (const part of partsOf(address)) {
+    const text = part.replace(postcodeAtEnd, "");
+    for (const [, word, value] of text.matchAll(unitAnywhere)) {
+      const tidy = value!.replace(/^([a-z]+)[ .-]/, "$1").replace(/(?<!\d)0+(?=\d)/g, "");
+      const kind = unitKinds.get(word!) ?? "unit";
+      add(kind, kind === "floor" && tidy === "0" ? "g" : tidy);
+    }
+    for (const [some] of text.matchAll(floorsAnywhere)) {
+      for (const [word] of some.matchAll(floorWords)) {
+        add("floor", floors.get(word) ?? String(Number.parseInt(word, 10)));
+      }
+    }
+  }
+  return units;
 }
 
 /** Close enough over a few kilometres. */

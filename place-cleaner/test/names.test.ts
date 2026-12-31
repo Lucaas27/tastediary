@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coreName, doorOf, isSameName, metresBetween, plainName } from "../src/names.ts";
+import { coreName, doorOf, isSameName, metresBetween, plainName, unitsOf } from "../src/names.ts";
 import { words } from "../src/words.ts";
 import { tidied } from "./fixtures.ts";
 
@@ -96,9 +96,10 @@ test("reads the door", () => {
     ["12-14 Mill Street", { numbers: "12-14", street: "mill st" }],
     ["12 – 14 Mill Street", { numbers: "12-14", street: "mill st" }],
     ["12 & 14 Mill Street", { numbers: "12-14", street: "mill st" }],
-    ["12/14 Mill Street", { numbers: "12-14", street: "mill st" }],
+    ["12/14 Mill Street", { numbers: "12-14", street: "mill st", mayBeFlat: true }],
     ["12A St. Mary's Road", { numbers: "12a", street: "st marys rd" }],
     ["12 Mill Street, Leeds", { numbers: "12", street: "mill st" }],
+    ["12-14 Mill Street, LS1 1AA", { numbers: "12-14", street: "mill st" }],
     ["12 Mill Street LS1 1AA", { numbers: "12", street: "mill st" }],
     ["Example House, 12 Mill Street", { numbers: "12", street: "mill st" }],
     ["Unit 3, 12 Mill St", { numbers: "12", street: "mill st", unit: "3" }],
@@ -112,6 +113,27 @@ test("reads the door", () => {
     ["", undefined],
   ];
   for (const [street, door] of doors) assert.deepEqual(doorOf(street), door, street);
+});
+
+test("reads the units in an address", () => {
+  const all: [string, Record<string, string[]>][] = [
+    ["Unit 3, 12 Mill Street", { unit: ["3"] }],
+    ["12 Mill Street Unit A", { unit: ["a"] }],
+    ["Units 3 & 4, Mill Street", { unit: ["3-4"] }],
+    ["Unit No. 7, Mill Street", { unit: ["7"] }],
+    ["Unit SU 3, Mill Street", { unit: ["su3"] }],
+    ["Unit G.12, Mill Street", { unit: ["g12"] }],
+    ["Unit A 12 Mill Street", { unit: ["a"] }],
+    ["Lower Ground Floor, Platform 2, Mill Station", { floor: ["lg"], platform: ["2"] }],
+    ["Ground & 1st Floors, Mill Street", { floor: ["g", "1"] }],
+    ["Kiosk, Mill Station", {}],
+    ["12 Millgate, 5 Standard Street", {}],
+    ["", {}],
+  ];
+  for (const [address, units] of all) {
+    const read = [...unitsOf(address)].map(([kind, some]) => [kind, [...some]]);
+    assert.deepEqual(Object.fromEntries(read), units, address);
+  }
 });
 
 test("measures metres", () => {

@@ -136,6 +136,62 @@ test("doesn't join across different numbers or units, whatever else they share",
   }
 });
 
+test("knows a unit wherever and however it is written", () => {
+  const website = "https://cafe.example/";
+  for (const [one, other] of [
+    ["Platform 1, 1 Station Road", "Platform 8, 1 Station Road"],
+    ["Ground Floor, 1 Mill Street", "First Floor, 1 Mill Street"],
+    ["Level 1, 1 Mill Street", "2nd Floor, 1 Mill Street"],
+    ["Basement, 1 Mill Street", "Ground Floor, 1 Mill Street"],
+    ["Stand 4, 1 Mill Street", "Stand 9, 1 Mill Street"],
+    ["Arch 4, 1 Mill Street", "Arches 5-6, 1 Mill Street"],
+    ["Pod 1, 1 Mill Street", "Pod 2, 1 Mill Street"],
+    ["Unit 3, Block A, 1 Mill Street", "Unit 3, Block B, 1 Mill Street"],
+    ["Terminal 2, 1 Airport Way", "Terminal 3, 1 Airport Way"],
+    ["Gate 5, 1 Airport Way", "Gate 12, 1 Airport Way"],
+    ["Unit SU3, 1 Mill Street", "Unit SU4, 1 Mill Street"],
+    ["Unit G.12, 1 Mill Street", "Unit G.14, 1 Mill Street"],
+    ["Unit 1A Mill Ln", "Mill Lane Unit 2"],
+    ["1 Mill Street Unit A", "Unit 1 1 Mill Street"],
+    ["Unit 3, Level 1, 1 Mill Street", "Unit 3, Level 2, 1 Mill Street"],
+    ["Unit 3, Stall 4, 1 Mill Street", "Unit 3, Stall 5, 1 Mill Street"],
+  ] as const) {
+    // Whatever they share. Also when they share only the door.
+    for (const shared of [{ phone, website }, {}]) {
+      const places = [
+        bare({ id: "a", ...shared, ...at(one) }),
+        bare({ id: "b", ...shared, ...at(other) }),
+      ];
+      assert.deepEqual(outcome(places), ["a", "b"], `${one} / ${other}`);
+    }
+  }
+  for (const [one, other] of [
+    ["Unit G.12, 1 Mill Street", "Shop G12, 1 Mill St"],
+    ["First Floor, 1 Mill Street", "Level 1, 1 Mill Street"],
+    ["Unit 03, 1 Mill Street", "Unit 3, 1 Mill Street"],
+  ] as const) {
+    const places = [bare({ id: "a", ...at(one) }), bare({ id: "b", ...at(other) })];
+    assert.deepEqual(outcome(places), ["a < b"], `${one} / ${other}`);
+  }
+  // One says more than the other, so the door alone is no proof.
+  for (const [one, other] of [
+    ["Ground Floor, 1 Mill Street", "Ground and First Floor, 1 Mill Street"],
+    ["Unit 3, 1 Mill Street", "Unit 3, Level 2, 1 Mill Street"],
+  ] as const) {
+    const pair = [bare({ id: "a", ...at(one) }), bare({ id: "b", ...at(other) })];
+    assert.deepEqual(outcome(pair), ["a", "b?"], `${one} / ${other}`);
+    assert.deepEqual(outcome(pair.map((place) => ({ ...place, phone }))), ["a < b"]);
+  }
+});
+
+test("doesn't take the door for proof when both the phone number and page differ", () => {
+  const a = tidied({ id: "a", phone, website: "https://a.example/" });
+  const b = tidied({ id: "b", phone: otherPhone, website: "https://b.example/" });
+  assert.deepEqual(outcome([a, b]), ["a", "b?"]);
+  assert.deepEqual(outcome([a, { ...b, website: undefined }]), ["a < b"]);
+  assert.deepEqual(outcome([a, { ...b, phone }]), ["a < b"]);
+});
+
 test("doesn't join two that differ in both phone number and door", () => {
   const website = "https://cafe.example/";
   const a = bare({ id: "a", website, phone, ...at("1 Mill Street") });
@@ -155,6 +211,14 @@ test("knows a number in a longer row of numbers", () => {
   // They overlap, which is neither proof nor against it.
   assert.deepEqual(pair("12-14 Mill Street", "14-16 Mill Street"), ["a", "b?"]);
   assert.deepEqual(pair("12-14 Mill Street", "14-16 Mill Street", { phone }), ["a < b"]);
+  // A postcode has nothing to do with it.
+  assert.deepEqual(pair("46-52 Mill Road", "46-52 Mill Road, TQ4 6AL"), ["a < b"]);
+  assert.deepEqual(pair("46-52 Mill Road", "46-52 Mill Road, TQ4 6AL", { phone }), ["a < b"]);
+  // The short way to write 114-116.
+  assert.deepEqual(pair("114-16 Mill Street", "16 Mill Street", { phone }), ["a", "b"]);
+  assert.deepEqual(pair("114-16 Mill Street", "116 Mill Street"), ["a < b"]);
+  // Another row that runs backwards says too little.
+  assert.deepEqual(pair("16-12 Mill Street", "12 Mill Street"), ["a", "b?"]);
   // This can be flat 3 at number 12.
   assert.deepEqual(pair("3/12 Mill Street", "12 Mill Street"), ["a", "b?"]);
 });
@@ -208,6 +272,18 @@ test("keeps the entry that was shown last month, though another is surer", () =>
   assert.deepEqual(outcome([a, b], lastMonth("a", "search")), ["b < a"]);
 });
 
+test("lets a new entry replace one that Overture hasn't had for two releases", () => {
+  const a = tidied({ id: "a", phone });
+  const b = bare({ id: "b", phone, confidence: 0.6 });
+  const missing = (releases: number): Before =>
+    new Map([["a", { answer: "shown", replaces: [], missing: releases }]]);
+  assert.deepEqual(outcome([a, b], missing(1)), ["a < b"]);
+  assert.deepEqual(outcome([a, b], missing(2)), ["b < a"]);
+  // Without another it stays, and an open one still goes before one that is closed for good.
+  assert.deepEqual(outcome([a], missing(2)), ["a"]);
+  assert.deepEqual(outcome([a, { ...b, status: "permanently_closed" }], missing(2)), ["a < b"]);
+});
+
 test("never lets an entry that is closed for good replace one that isn't", () => {
   const a = tidied({ id: "a", status: "permanently_closed" });
   const b = tidied({ id: "b", confidence: 0.6 });
@@ -231,6 +307,16 @@ test("takes a website, phone or address that the winner lacks, never replaces on
   const own = tidied({ id: "a", website: "https://a.example/", phone: otherPhone });
   const [kept] = join([own, full], lastMonth("a", "shown"), "en");
   assert.deepEqual({ ...own, replaces: kept!.replaces, isMaybeDouble: false }, kept);
+
+  // A postcode belongs to its street.
+  const other = (street: string) =>
+    join(
+      [bare({ id: "a", phone, postcode: "", ...at(street) }), full],
+      lastMonth("a", "shown"),
+      "en",
+    );
+  assert.equal(other("1 Example St")[0]!.postcode, full.postcode);
+  assert.equal(other("Mill Street")[0]!.postcode, "");
 
   const byPage = bare({ id: "a", website: "https://b.example/" });
   assert.equal(join([byPage, full], lastMonth("a", "shown"), "en")[0]!.phone, phone);

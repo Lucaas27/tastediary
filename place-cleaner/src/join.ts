@@ -1,17 +1,18 @@
-import { coreName, doorOf, isSameName, metresBetween } from "./names.ts";
+import { coreName, doorOf, isSameName, metresBetween, plainName, unitsOf } from "./names.ts";
 import type { Answer, Old, Tidied } from "./types.ts";
 
 export type Joined = Tidied & { replaces: Old[]; isMaybeDouble: boolean };
 
-type Before = Map<string, { answer: Answer; replaces: Old[] }>;
+/** `missing` counts the releases in a row without it, this one included. */
+type Before = Map<string, { answer: Answer; replaces: Old[]; missing?: number }>;
 
 /** Two entries of one place are never further apart. */
 const furthest = 100;
 
 type Door = {
-  unit?: string;
+  units: ReturnType<typeof unitsOf>;
   /** Undefined without a number. Then there is no street either. */
-  numbers?: Set<string>;
+  numbers?: string[];
   street?: string;
   /** "3/12" can be flat 3 at number 12, so it isn't a row of numbers. */
   isUnclear: boolean;
@@ -25,7 +26,7 @@ type Entry = {
   phone?: string;
   page?: string;
   door: Door;
-  /** Others with the same name within 100 m, the surest first. */
+  /** Others with the same name within 100 m. The less sure ones among them go from surest to least sure. */
   alike: Entry[];
 };
 
@@ -37,7 +38,7 @@ export function join(places: Tidied[], before: Before, language: string): Joined
   const entries = places.toSorted(surestFirst(before)).map((place): Entry => ({
     place,
     name: coreName(place.name, language),
-    door: readDoor(place.street),
+    door: readDoor(place),
     alike: [],
   }));
   shareOnlyNearby(entries, "phone", ({ phone }) => phone);
@@ -89,11 +90,14 @@ const byId = (a: Tidied, b: Tidied) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 function surestFirst(before: Before) {
   // A place that is open would go with the closed entry that replaced it.
   const isOpen = ({ status }: Tidied) => Number(status !== "permanently_closed");
+  // What Overture has left out twice makes room for its new entry. After once it may come back.
+  const isThere = ({ id }: Tidied) => Number((before.get(id)?.missing ?? 0) < 2);
   const wasShown = ({ id }: Tidied) => Number(before.get(id)?.answer === "shown");
   const known = ({ website, phone, street, food }: Tidied) =>
     [website, phone, street, food].filter(Boolean).length;
   return (a: Tidied, b: Tidied) =>
     isOpen(b) - isOpen(a) ||
+    isThere(b) - isThere(a) ||
     wasShown(b) - wasShown(a) ||
     known(b) - known(a) ||
     b.confidence - a.confidence ||
@@ -107,9 +111,14 @@ function withLacking(place: Tidied, { website, phone, street, address, postcode 
     ...(!place.website && website && { website }),
     ...(!place.phone && phone && { phone }),
     // Without a street the address is only a town or postcode.
-    ...(!place.street && street && { street, address, postcode: place.postcode || postcode }),
+    ...(!place.street && street && { street, address }),
+    ...(!place.postcode &&
+      postcode &&
+      (!place.street || streetIn(place.street) === streetIn(street)) && { postcode }),
   };
 }
+
+const streetIn = (street: string) => doorOf(street)?.street ?? plainName(street);
 
 /** One page, however its address is written. */
 const pageOf = (website: string) =>
@@ -187,12 +196,19 @@ const shareSomethingHard = (a: Entry, b: Entry) =>
   (a.phone !== undefined && a.phone === b.phone) ||
   (a.page !== undefined && a.page === b.page) ||
   // When only one has a unit, the number can be that of a whole shopping centre.
-  (a.door.unit === b.door.unit &&
+  (compareUnits(a.door, b.door) === "same" &&
     a.door.street === b.door.street &&
-    compareNumbers(a.door, b.door) === "same");
+    compareNumbers(a.door, b.door) === "same" &&
+    !haveOtherContacts(a.place, b.place));
+
+/** Both the phone number and page differ. Then the door can be that of a building with two of them. */
+const haveOtherContacts = (a: Tidied, b: Tidied) =>
+  Boolean(a.phone && b.phone && a.website && b.website) &&
+  a.phone !== b.phone &&
+  pageOf(a.website!) !== pageOf(b.website!);
 
 function areDifferent({ door: a, place: one }: Entry, { door: b, place: other }: Entry) {
-  if (a.unit && b.unit && a.unit !== b.unit) return true;
+  if (compareUnits(a, b) === "different") return true;
   if (!a.street || !b.street) return false;
   const isOneStreet =
     a.street === b.street ||
@@ -204,30 +220,49 @@ function areDifferent({ door: a, place: one }: Entry, { door: b, place: other }:
   return Boolean(one.phone && other.phone && one.phone !== other.phone);
 }
 
-/** The unit, number and street, also of an address with only a unit. */
-function readDoor(street: string): Door {
-  // `doorOf` leaves out an address without a number, so it always gets one that we know again.
-  const { unit, numbers, street: name } = doorOf(`${street}, 0 none`)!;
-  if (name === "none") return { unit, isUnclear: false };
-  const parts = numbers.split("-");
-  const isUnclear = parts.length > 1 && /\d[a-z]?(?: | ?\/ ?)\d/i.test(street);
-  return { unit, street: name, isUnclear, numbers: new Set(isUnclear ? parts : allIn(parts)) };
+function readDoor({ street, address }: Tidied): Door {
+  const units = unitsOf(address);
+  const door = doorOf(street);
+  if (!door) return { units, isUnclear: false };
+  const parts = door.numbers.split("-");
+  const row = door.mayBeFlat ? undefined : rowOf(parts);
+  return { units, street: door.street, numbers: row ?? [...new Set(parts)], isUnclear: !row };
 }
 
 /** "12-16" is 12, 14 and 16, because the odd ones are across the street. "12-15" is all four. */
-function allIn(parts: string[]) {
-  const [first, last] = [Number(parts[0]), Number(parts.at(-1))];
-  // Not "12a-14", and not "114-16". A longer row is more likely something else.
-  if (!(last > first && last - first <= 40)) return parts;
+function rowOf(parts: string[]) {
+  // With a letter, such as "12a-14", only what it names.
+  if (parts.length === 1 || parts.some((part) => /\D/.test(part))) return parts;
+  const first = Number(parts[0]);
+  // "114-16" is short for 114-116.
+  const end = parts.at(-1)!;
+  const last = Number(parts[0]!.slice(0, -end.length) + end);
+  // It can't run backwards, and a longer one is more likely something else.
+  if (last < first || last - first > 40) return;
   const step = (last - first) % 2 ? 1 : 2;
-  const row = Array.from({ length: (last - first) / step + 1 }, (_, index) => first + index * step);
-  return [...parts, ...row.map(String)];
+  return Array.from({ length: (last - first) / step + 1 }, (_, index) => `${first + index * step}`);
+}
+
+/** Different when each has one that the other lacks. "maybe" when only one says more. */
+function compareUnits(a: Door, b: Door): "same" | "maybe" | "different" {
+  let isSame = a.units.size === b.units.size;
+  for (const [kind, some] of a.units) {
+    const others = b.units.get(kind);
+    if (!others) {
+      isSame = false;
+      continue;
+    }
+    const shared = [...some].filter((unit) => others.has(unit)).length;
+    if (shared < some.size && shared < others.size) return "different";
+    if (shared < some.size || shared < others.size) isSame = false;
+  }
+  return isSame ? "same" : "maybe";
 }
 
 /** "maybe" when they overlap but neither has all of the other. */
 function compareNumbers(a: Door, b: Door): "same" | "maybe" | "different" {
   if (!a.numbers || !b.numbers) return "maybe";
-  const [numbers, others] = [[...a.numbers], [...b.numbers]];
+  const [numbers, others] = [a.numbers, b.numbers];
   const shared = numbers.filter((number) => others.includes(number)).length;
   if (!shared) return "different";
   const isEqual = shared === numbers.length && shared === others.length;
