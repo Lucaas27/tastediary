@@ -47,7 +47,7 @@ function hiddenOnce(around: Around) {
 const useAllHidden = () => hiddenOnce(useAround());
 
 /** Whether someone's average for a real place is hidden from you. */
-type IsHidden = (personId: string, overtureId: string) => boolean;
+export type IsHidden = (personId: string, overtureId: string) => boolean;
 const hiddenAt =
   (places: AllHidden["places"]): IsHidden =>
   (personId, overtureId) =>

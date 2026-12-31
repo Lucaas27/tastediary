@@ -7,6 +7,7 @@ import { signIn } from "../src/account";
 import { db } from "../src/db";
 import { eatTitle, eatWords, saidWords, whoWords } from "../src/eat-words";
 import { refreshListContent, refreshLists } from "../src/lists";
+import { refreshMeals } from "../src/meals";
 import { forgetTaste } from "../src/my-taste";
 import { type Kind, reloadPlaces, saveVisit, saveWant, today } from "../src/places";
 import { forgetSetting } from "../src/settings";
@@ -14,6 +15,7 @@ import { refreshSharing } from "../src/sharing";
 import { type Food, squareAt } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
 import { keepTown, listedTowns } from "../src/towns";
+import { savePlacesAround } from "../src/uk-places";
 
 const mockListener = { startAsync: jest.fn(), stopAsync: jest.fn() };
 jest.mock("expo", () => {
@@ -52,6 +54,9 @@ const nearby: [name: string, metres: number, food?: Food][] = [
   ["Noodle Yard", 200, "ramen"],
   ["Curry Yard", 250, "indian"],
 ];
+/** The entry that Noodle Yard replaced in the files, if any. */
+let replaced: string | undefined;
+let meals: object[];
 let asked: { method: string; path: string; text: string }[];
 const scoresAsked = () => asked.filter(({ path }) => path === "/sharing/scores");
 const person = (id: string, name: string) => ({ id, name, photo: null, joined: true });
@@ -83,6 +88,8 @@ beforeEach(() => {
   forgetSetting("town");
   here = { ...here, longitude: here.longitude + 0.0001 };
   entries = [];
+  replaced = undefined;
+  meals = [];
   sharers = [];
   averages = [];
   averagesFail = false;
@@ -104,7 +111,10 @@ beforeEach(() => {
       const places = nearby.map(([name, metres, food]) => {
         const { address: street, position } = placeInfo(name, metres);
         const { longitude, latitude } = position;
-        return [`uk-${name}`, name, "Restaurant", street, longitude, latitude, 0.9, food];
+        const row = [`uk-${name}`, name, "Restaurant", street, longitude, latitude, 0.9, food];
+        return replaced && name === "Noodle Yard"
+          ? [...row, null, null, [[replaced, longitude, latitude]]]
+          : row;
       });
       return Response.json({ places: path.endsWith(`/${squareAt(here)}`) ? places : [] });
     }
@@ -117,6 +127,8 @@ beforeEach(() => {
     }
     if (path === "/sharing/scores" && averagesFail) return new Response(null, { status: 500 });
     if (path === "/sharing/scores") return Response.json({ people: averages });
+    if (path === "/meals") return Response.json({ meals, more: false });
+    if (path === "/meals/mine") return Response.json({ meals: [], more: false });
     if (path === "/me") return Response.json(profile);
     if (path === "/lists") {
       const people = [person("me", "Lee"), person("ana", "Ana"), person("sam", "Sam")];
@@ -335,6 +347,36 @@ describe("someone who shares scores", () => {
     expect(scoresAsked()).toHaveLength(1);
     const { latitude, longitude, km } = leeds;
     expect(JSON.parse(scoresAsked()[0]!.text)).toEqual({ latitude, longitude, km });
+  });
+
+  it.each([
+    ["shows what they gave an entry that another replaced", false],
+    ["keeps that hidden while a meal there waits for your score", true],
+  ])("%s", async (_what, isHidden) => {
+    replaced = "uk-Old Yard";
+    // Newer files than those of the tests before.
+    const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 1000 * 24 * 3_600_000);
+    await savePlacesAround(here);
+    clock.mockRestore();
+    averages = [{ id: "pri", places: [{ overtureId: "uk-Old Yard", score: 9 }] }];
+    if (isHidden) {
+      sharers = [{ ...pri, meals: { mine: true, theirs: true }, agreement: "key" } as typeof pri];
+      const place = placeInfo("Noodle Yard", 200);
+      const said = { visitedOn: today(), score: 9, dishes: [], dishRatings: [], photos: [] };
+      const guests = [{ id: "me", name: "Lee", photo: null }];
+      meals = [
+        { personId: "pri", id: "m1", body: { place, ...said }, guests, others: 0, parts: [] },
+      ];
+    }
+    await act(async () => {
+      await refreshSharing();
+      await refreshMeals();
+    });
+    saveWant(placeInfo("Curry Yard", 250));
+    await open();
+    await button(/^Curry Yard/);
+    const shown = screen.queryAllByRole("button", { name: /^Noodle Yard.*9 out of 10/ });
+    expect(shown).toHaveLength(isHidden ? 0 : 1);
   });
 
   it("is asked about once for a town, and never with where they are", async () => {
