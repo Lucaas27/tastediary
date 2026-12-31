@@ -129,7 +129,7 @@ it("picks up the squares that failed the next time", async () => {
   expect(names("test")).toEqual(["Test Café"]);
 });
 
-it("moves to newer places an hour later, and keeps the old ones until then", async () => {
+it("moves to newer places a day later, and keeps the old ones until then", async () => {
   jest.useFakeTimers({ now: new Date("2026-12-23T12:00:00Z") });
   fill(row("Closed since"));
   await phone.savePlacesAround(here);
@@ -139,12 +139,12 @@ it("moves to newer places an hour later, and keeps the old ones until then", asy
   squares = {};
   fill(row("Newly opened"));
   asked.length = 0;
-  jest.setSystemTime(new Date("2026-12-23T12:59:00Z"));
+  jest.setSystemTime(new Date("2026-12-24T11:59:00Z"));
   await phone.savePlacesAround(here);
   expect(asked).toEqual([]);
   expect(names("")).toEqual(["Closed since"]);
 
-  jest.setSystemTime(new Date("2026-12-23T13:01:00Z"));
+  jest.setSystemTime(new Date("2026-12-24T12:01:00Z"));
   online = false;
   await phone.savePlacesAround(here);
   expect(names("")).toEqual(["Closed since"]);
@@ -152,6 +152,39 @@ it("moves to newer places an hour later, and keeps the old ones until then", asy
   online = true;
   await phone.savePlacesAround(here);
   expect(names("")).toEqual(["Newly opened"]);
+});
+
+it("asks again at the next search after a try that failed, and only then waits a day", async () => {
+  jest.useFakeTimers({ now: new Date("2026-12-23T12:00:00Z") });
+  fill(row("Test Café"));
+  await phone.savePlacesAround(here);
+  jest.setSystemTime(new Date("2026-12-24T12:01:00Z"));
+  asked.length = 0;
+  const good = answer;
+
+  online = false;
+  await phone.savePlacesAround(here);
+  expect(asked).toEqual(["current"]);
+
+  online = true;
+  jest.mocked(globalThis.fetch).mockImplementationOnce(async (url) => {
+    asked.push(String(url).split("/places/")[1]!);
+    return { ok: false, status: 500 } as Response;
+  });
+  await phone.savePlacesAround(here);
+  expect(asked).toEqual(["current", "current"]);
+
+  answer = () => ({ hello: "please sign in" });
+  await phone.savePlacesAround(here);
+  expect(asked).toEqual(["current", "current", "current"]);
+
+  answer = good;
+  await phone.savePlacesAround(here);
+  expect(asked).toEqual(["current", "current", "current", "current"]);
+  jest.setSystemTime(new Date("2026-12-25T12:00:00Z"));
+  await phone.savePlacesAround(here);
+  expect(asked).toHaveLength(4);
+  expect(names("")).toEqual(["Test Café"]);
 });
 
 it("asks for the newest places at once after an update, and keeps the old ones until they come", async () => {
@@ -182,7 +215,7 @@ it("asks for the newest places at once after an update, and keeps the old ones u
   online = true;
   await phone.savePlacesAround(here);
   expect(names("")).toEqual(["With links"]);
-  // Only once: from then on, once an hour as before.
+  // Only once: from then on, once a day as before.
   asked.length = 0;
   start();
   await phone.savePlacesAround(here);

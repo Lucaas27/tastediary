@@ -19,7 +19,7 @@ import { noticeTooOld, saysVersion } from "./version";
 export type UkPlace = PlaceInfo & { overtureId: string; position: Position; metresAway: number };
 
 const server = `${placesAddress}/places`;
-const hour = 60 * 60 * 1000;
+const day = 24 * 60 * 60 * 1000;
 /** Enough for a dozen towns, at most a few dozen megabytes. */
 const squaresKept = 100;
 
@@ -66,7 +66,7 @@ function prepare(opened: SQLiteDatabase) {
   if (found?.user_version === layout) return;
   if (found?.user_version === 1) {
     // The same tables, but maybe squares from before places had links. It asks at once whether there
-    // are newer ones, instead of up to an hour later. The old ones stay until those arrive.
+    // are newer ones, instead of up to a day later. The old ones stay until those arrive.
     opened.execSync(`DELETE FROM current; PRAGMA user_version = ${layout};`);
     return;
   }
@@ -113,10 +113,13 @@ async function ask(path: string): Promise<unknown> {
   return response.json();
 }
 
-/** Asks at most once an hour. Without signal, the version we last heard of will do. */
+/**
+ * Asks at most once a day, and again at the next search after a try that failed. Without signal, the
+ * version we last heard of will do.
+ */
 async function currentVersion(): Promise<{ version?: string; noSignal?: boolean }> {
   const [known] = db.getAllSync<{ version: string; checked_at: number }>("SELECT * FROM current");
-  if (known && Math.abs(Date.now() - known.checked_at) < hour) return known;
+  if (known && Math.abs(Date.now() - known.checked_at) < day) return known;
   try {
     const { version } = (await download("current")) as { version?: unknown };
     if (typeof version !== "string") return { version: known?.version };
