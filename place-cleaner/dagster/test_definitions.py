@@ -1,4 +1,4 @@
-"""Run with `python -m unittest` in this folder. Made-up numbers only, and it never starts the real command."""
+"""Run with `python -m unittest --buffer` in this folder. Made-up numbers only, and it never starts the real command."""
 
 import json
 import os
@@ -157,12 +157,12 @@ class Settings(unittest.TestCase):
         with dg.DagsterInstance.ephemeral() as instance:
             job = definitions.defs.resolve_job_def("clean_country")
             started = instance.create_run_for_job(job, status=dg.DagsterRunStatus.STARTED)
-            waiting = instance.create_run_for_job(job, status=dg.DagsterRunStatus.QUEUED)
+            done = instance.create_run_for_job(job, status=dg.DagsterRunStatus.SUCCESS)
             self.assertEqual([run.run_id for run in runs.going(instance)], [started.run_id])
             runs.cut_off(instance)
             self.assertEqual(runs.going(instance), [])
-            statuses = [instance.get_run_by_id(run.run_id).status for run in (started, waiting)]
-            self.assertEqual(statuses, [dg.DagsterRunStatus.FAILURE, dg.DagsterRunStatus.QUEUED])
+            statuses = [instance.get_run_by_id(run.run_id).status for run in (started, done)]
+            self.assertEqual(statuses, [dg.DagsterRunStatus.FAILURE, dg.DagsterRunStatus.SUCCESS])
 
 
 if __name__ == "__main__":

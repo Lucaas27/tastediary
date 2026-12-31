@@ -106,7 +106,7 @@ jobs:
           cache-dependency-path: place-cleaner/dagster/requirements.txt
       - run: pip install --only-binary :all: --require-hashes --requirement requirements.txt
       - run: pip check
-      - run: python -m unittest
+      - run: python -m unittest --buffer
 
   release:
     runs-on: ubuntu-latest

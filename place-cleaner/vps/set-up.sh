@@ -286,7 +286,7 @@ add_dagster() {
   echo "Dagster's packages are in $packages"
 
   # Before the old one goes: do our stages load, and do they do what they should?
-  docker run "${once[@]}" --network none --workdir "$dagster_code/dagster" "$dagster:$version" python -m unittest ||
+  docker run "${once[@]}" --network none --workdir "$dagster_code/dagster" "$dagster:$version" python -m unittest --buffer ||
     stop "the tests of $dagster_code/dagster fail. Nothing of Dagster changed"
 
   check_not_busy

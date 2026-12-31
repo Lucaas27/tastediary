@@ -85,9 +85,9 @@ export async function collect(
   await rm(temporary, { recursive: true, force: true });
   // DuckDB doesn't make the folders above its own.
   await mkdir(temporary, { recursive: true });
-  // Room for Node beside it in the container's 3 GB. What doesn't fit goes to disk.
+  // Room for Node beside it in its container, and for Dagster in the other one. What doesn't fit goes to disk.
   const database = await DuckDBInstance.create(":memory:", {
-    memory_limit: "1500MB",
+    memory_limit: "1000MB",
     temp_directory: temporary,
   });
   const connection = await database.connect();
