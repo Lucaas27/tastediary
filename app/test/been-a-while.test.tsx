@@ -182,7 +182,7 @@ describe("on the screen", () => {
     jest.spyOn(globalThis, "fetch").mockImplementation(async (address) => {
       const path = String(address);
       if (path.endsWith("/current")) return Response.json({ version: "v1" });
-      const row = [
+      const joined = [
         "new-id",
         "The Tin Kettle",
         "Restaurant",
@@ -195,7 +195,7 @@ describe("on the screen", () => {
         null,
         [["old-id", longitude, latitude]],
       ];
-      return Response.json({ places: path.endsWith(squareAt(position)) ? [row] : [] });
+      return Response.json({ places: path.endsWith(squareAt(position)) ? [joined] : [] });
     });
     await act(async () => void (await savePlacesAround(position)));
     expect(screen.queryByText("It’s been a while")).toBeNull();
