@@ -117,12 +117,29 @@ export function doorOf(street: string): DoorOf | undefined {
   );
 }
 
-// "3", "1a", "su3", "su 3", "g.12", "3-4" or "a", but not the "a" of "a12".
-const unitAnywhere =
-  /(?<![\p{L}\p{N}])(units?|shops?|kiosk|stall|stand|flat|suite|arch(?:es)?|pod|pitch|bay|block|platform|floor|level|terminal|gate)\s+(?:no\.?\s*)?((?:[a-z]{1,3}[.-]|[a-z]{2,3} )?[a-z]{0,3}\d+[a-z]?\d*(?:[-/.][a-z]{0,3}\d+[a-z]?)*|[a-z])(?![\p{L}\p{N}])/gu;
+const unitWords =
+  "unit|shop|kiosk|stall|stand|flat|suite|room|arch|arche|pod|pitch|bay|block|building|hall|zone|platform|floor|level|terminal|gate";
+// "Hall Rd" is a street, and "the shops at" says nothing.
+const notUnits = "(?!(?:st|rd|ln|la|dr|sq|pl|av|ct|cl|at|by|in|is|no|of|on|to)(?![\\p{L}\\p{N}]))";
+const oneUnit = [
+  // The letters before a number: "g.12", "su 3" and "n 7", but in "unit a 12 mill st" the 12 is the door.
+  String.raw`(?:[a-z]{1,3}[.-]|[a-z]{2,3} |[a-z] (?=\d+[a-z]?\s*$))?`,
+  // "3", "su3" and "12ab".
+  String.raw`[a-z]{0,3}\d+[a-z]{0,2}\d*`,
+  // "3-4", "1-a" and "1 a".
+  String.raw`(?:[-/.][a-z]{0,3}\d+[a-z]{0,2}|[-/. ][a-z](?![\p{L}\p{N}]))*`,
+].join("");
+// The word and its number can touch, as in "unit3" and "unit #3", but a letter stands apart.
+const unitAnywhere = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(${unitWords})s?(?:[\s:#.-]+(?:no\.?[\s#]*)?|(?=\d))${notUnits}(${oneUnit}|[a-z]{1,2})(?![\p{L}\p{N}])`,
+  "gu",
+);
 /** The others are all a "unit". */
 const unitKinds = new Map([
   ["block", "block"],
+  ["building", "block"],
+  ["hall", "hall"],
+  ["zone", "zone"],
   ["platform", "platform"],
   ["floor", "floor"],
   ["level", "floor"],
@@ -147,7 +164,7 @@ const oneFloor = String.raw`(?:${[...floors.keys()].join("|")}|\d+(?:st|nd|rd|th
 const floorWords = new RegExp(oneFloor, "g");
 /** "Ground and 1st floor" too. A basement or mezzanine needs no "floor" after it. */
 const floorsAnywhere = new RegExp(
-  String.raw`\b(?:${oneFloor}(?:(?: floor)?\s*(?:and|&|\+|/|-)\s*${oneFloor})*\s+(?:floors?|levels?)|basement|mezzanine)\b`,
+  String.raw`\b(?:${oneFloor}(?:(?: floor)?\s*(?:and|&|\+|/|-)\s*${oneFloor})*\s+(?:floors?|levels?|mall)|basement|mezzanine)\b`,
   "g",
 );
 
@@ -162,7 +179,10 @@ export function unitsOf(address: string): Map<string, Set<string>> {
   for (const part of partsOf(address)) {
     const text = part.replace(postcodeAtEnd, "");
     for (const [, word, value] of text.matchAll(unitAnywhere)) {
-      const tidy = value!.replace(/^([a-z]+)[ .-]/, "$1").replace(/(?<!\d)0+(?=\d)/g, "");
+      const tidy = value!
+        .replace(/^([a-z]+)[ .-]/, "$1")
+        .replace(/(\d)[-/. ](?=[a-z]$)/, "$1")
+        .replace(/(?<!\d)0+(?=\d)/g, "");
       const kind = unitKinds.get(word!) ?? "unit";
       add(kind, kind === "floor" && tidy === "0" ? "g" : tidy);
     }

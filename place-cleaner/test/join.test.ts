@@ -147,6 +147,20 @@ test("knows a unit wherever and however it is written", () => {
     ["Arch 4, 1 Mill Street", "Arches 5-6, 1 Mill Street"],
     ["Pod 1, 1 Mill Street", "Pod 2, 1 Mill Street"],
     ["Unit 3, Block A, 1 Mill Street", "Unit 3, Block B, 1 Mill Street"],
+    ["Unit3, 1 Mill Street", "Unit4, 1 Mill Street"],
+    ["Unit #3, 1 Mill Street", "Unit #4, 1 Mill Street"],
+    ["Unit 1-A, 1 Mill Street", "Unit 1-B, 1 Mill Street"],
+    ["Unit 1 A, 1 Mill Street", "Unit 1 B, 1 Mill Street"],
+    ["Unit 12AB, 1 Mill Street", "Unit 12AC, 1 Mill Street"],
+    ["Unit AB, 1 Mill Street", "Unit AC, 1 Mill Street"],
+    ["Unit N 7, 1 Mill Street", "Unit N 8, 1 Mill Street"],
+    ["Stalls 4-5, 1 Mill Street", "Stalls 6-7, 1 Mill Street"],
+    ["Platforms 1-2, 1 Station Road", "Platforms 3-4, 1 Station Road"],
+    ["Building 1, 1 Mill Street", "Building 2, 1 Mill Street"],
+    ["Hall 1, 1 Mill Street", "Hall 2, 1 Mill Street"],
+    ["Zone A, 1 Mill Street", "Zone B, 1 Mill Street"],
+    ["Room 1, 1 Mill Street", "Room 2, 1 Mill Street"],
+    ["Upper Mall, 1 Mill Street", "Lower Mall, 1 Mill Street"],
     ["Terminal 2, 1 Airport Way", "Terminal 3, 1 Airport Way"],
     ["Gate 5, 1 Airport Way", "Gate 12, 1 Airport Way"],
     ["Unit SU3, 1 Mill Street", "Unit SU4, 1 Mill Street"],
@@ -169,6 +183,8 @@ test("knows a unit wherever and however it is written", () => {
     ["Unit G.12, 1 Mill Street", "Shop G12, 1 Mill St"],
     ["First Floor, 1 Mill Street", "Level 1, 1 Mill Street"],
     ["Unit 03, 1 Mill Street", "Unit 3, 1 Mill Street"],
+    ["Unit 1-A, 1 Mill Street", "Unit 1a, 1 Mill Street"],
+    ["Unit #3, 1 Mill Street", "Unit3, 1 Mill Street"],
   ] as const) {
     const places = [bare({ id: "a", ...at(one) }), bare({ id: "b", ...at(other) })];
     assert.deepEqual(outcome(places), ["a < b"], `${one} / ${other}`);
@@ -217,6 +233,11 @@ test("knows a number in a longer row of numbers", () => {
   // The short way to write 114-116.
   assert.deepEqual(pair("114-16 Mill Street", "16 Mill Street", { phone }), ["a", "b"]);
   assert.deepEqual(pair("114-16 Mill Street", "116 Mill Street"), ["a < b"]);
+  // This can be 10-12, or flat 10 at number 2.
+  for (const other of ["10 Mill Street", "12 Mill Street", "2 Mill Street"]) {
+    assert.deepEqual(pair("10-2 Mill Street", other), ["a", "b?"]);
+    assert.deepEqual(pair("10-2 Mill Street", other, { phone }), ["a < b"]);
+  }
   // Another row that runs backwards says too little.
   assert.deepEqual(pair("16-12 Mill Street", "12 Mill Street"), ["a", "b?"]);
   // This can be flat 3 at number 12.
@@ -243,6 +264,19 @@ test("doesn't guess which of two places an entry belongs to", () => {
   assert.deepEqual(outcome([a, b, unclear]), ["a", "b", "c?"]);
   // Nor when the unclear one would win.
   assert.deepEqual(outcome([a, b, unclear], lastMonth("c", "shown")), ["a?", "b?", "c"]);
+});
+
+test("doesn't guess by the door which of two businesses there an entry belongs to", () => {
+  const a = tidied({ id: "a", phone, website: "https://a.example/" });
+  const b = tidied({ id: "b", phone: otherPhone, website: "https://b.example/" });
+  const c = tidied({ id: "c", phone: undefined, website: undefined, confidence: 0.6 });
+  // It goes to the one whose phone number or page it has, though the other is surer.
+  assert.deepEqual(outcome([a, b, { ...c, phone: otherPhone }]), ["a", "b? < c"]);
+  assert.deepEqual(outcome([a, b, { ...c, website: b.website }]), ["a", "b? < c"]);
+  assert.deepEqual(outcome([a, b, { ...c, phone }]), ["a < c", "b?"]);
+  // It has nothing of either, or something of both.
+  assert.deepEqual(outcome([a, b, c]), ["a", "b?", "c?"]);
+  assert.deepEqual(outcome([a, b, { ...c, phone, website: b.website }]), ["a", "b?", "c?"]);
 });
 
 test("keeps both when nothing hard is shared, and marks the less sure one", () => {

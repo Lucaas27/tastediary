@@ -126,7 +126,12 @@ test("reads the units in an address", () => {
     ["Unit A 12 Mill Street", { unit: ["a"] }],
     ["Lower Ground Floor, Platform 2, Mill Station", { floor: ["lg"], platform: ["2"] }],
     ["Ground & 1st Floors, Mill Street", { floor: ["g", "1"] }],
+    ["Unit 1 A, Mill Street", { unit: ["1a"] }],
+    ["Halls 1-2, Mill Centre", { hall: ["1-2"] }],
     ["Kiosk, Mill Station", {}],
+    // Short words for a street, not units.
+    ["12 Hall Rd, Bay St", {}],
+    ["The Shops at Mill Street", {}],
     ["12 Millgate, 5 Standard Street", {}],
     ["", {}],
   ];

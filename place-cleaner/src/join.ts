@@ -185,21 +185,32 @@ const haveOneName = (a: Entry, b: Entry, language: string) =>
 
 /** For two that are alike: they share something hard, and nothing speaks against it. */
 const isSurelyOne = (a: Entry, b: Entry) =>
-  isLikelyOne(a, b) &&
-  // Costa at unit 3 and Costa at unit 4 are both like a Costa without a unit. Which one it is, is a guess.
-  !a.alike.some((other) => isLikelyOne(a, other) && areDifferent(b, other)) &&
-  !b.alike.some((other) => isLikelyOne(b, other) && areDifferent(a, other));
+  isLikelyOne(a, b) && !isRatherAnother(a, b) && !isRatherAnother(b, a);
 
-const isLikelyOne = (a: Entry, b: Entry) => shareSomethingHard(a, b) && !areDifferent(a, b);
+/** Whether `one` may as well be a third entry, which is another place than `two`. Then it would be a guess. */
+const isRatherAnother = (one: Entry, two: Entry) =>
+  one.alike.some(
+    (other) =>
+      isLikelyOne(one, other) &&
+      // A Costa without a unit can be the one at unit 3 and the one at unit 4.
+      (areDifferent(two, other) ||
+        // Of two businesses at one door it is the one whose phone number or page it has, if any.
+        (haveOtherContacts(two.place, other.place) &&
+          (shareContact(one, other) || !shareContact(one, two)))),
+  );
 
-const shareSomethingHard = (a: Entry, b: Entry) =>
-  (a.phone !== undefined && a.phone === b.phone) ||
-  (a.page !== undefined && a.page === b.page) ||
+const isLikelyOne = (a: Entry, b: Entry) =>
+  (shareContact(a, b) || shareDoor(a, b)) && !areDifferent(a, b);
+
+const shareContact = (a: Entry, b: Entry) =>
+  (a.phone !== undefined && a.phone === b.phone) || (a.page !== undefined && a.page === b.page);
+
+const shareDoor = (a: Entry, b: Entry) =>
   // When only one has a unit, the number can be that of a whole shopping centre.
-  (compareUnits(a.door, b.door) === "same" &&
-    a.door.street === b.door.street &&
-    compareNumbers(a.door, b.door) === "same" &&
-    !haveOtherContacts(a.place, b.place));
+  compareUnits(a.door, b.door) === "same" &&
+  a.door.street === b.door.street &&
+  compareNumbers(a.door, b.door) === "same" &&
+  !haveOtherContacts(a.place, b.place);
 
 /** Both the phone number and page differ. Then the door can be that of a building with two of them. */
 const haveOtherContacts = (a: Tidied, b: Tidied) =>
@@ -225,22 +236,31 @@ function readDoor({ street, address }: Tidied): Door {
   const door = doorOf(street);
   if (!door) return { units, isUnclear: false };
   const parts = door.numbers.split("-");
-  const row = door.mayBeFlat ? undefined : rowOf(parts);
-  return { units, street: door.street, numbers: row ?? [...new Set(parts)], isUnclear: !row };
+  const row = door.mayBeFlat ? { numbers: parts, isUnclear: true } : rowOf(parts);
+  return { units, street: door.street, ...row };
 }
 
 /** "12-16" is 12, 14 and 16, because the odd ones are across the street. "12-15" is all four. */
-function rowOf(parts: string[]) {
+function rowOf(parts: string[]): { numbers: string[]; isUnclear: boolean } {
   // With a letter, such as "12a-14", only what it names.
-  if (parts.length === 1 || parts.some((part) => /\D/.test(part))) return parts;
+  if (parts.length === 1 || parts.some((part) => /\D/.test(part))) {
+    return { numbers: [...new Set(parts)], isUnclear: false };
+  }
   const first = Number(parts[0]);
   // "114-16" is short for 114-116.
   const end = parts.at(-1)!;
   const last = Number(parts[0]!.slice(0, -end.length) + end);
   // It can't run backwards, and a longer one is more likely something else.
-  if (last < first || last - first > 40) return;
+  if (last < first || last - first > 40) return { numbers: parts, isUnclear: true };
   const step = (last - first) % 2 ? 1 : 2;
-  return Array.from({ length: (last - first) / step + 1 }, (_, index) => `${first + index * step}`);
+  const numbers = Array.from({ length: (last - first) / step + 1 }, (_, index) =>
+    String(first + index * step),
+  );
+  // "10-2" is short for 10-12, or flat 10 at number 2. Few buildings have a flat 114.
+  const mayBeFlat = first < 100 && Number(end) < first;
+  return mayBeFlat
+    ? { numbers: [...numbers, end], isUnclear: true }
+    : { numbers, isUnclear: false };
 }
 
 /** Different when each has one that the other lacks. "maybe" when only one says more. */
