@@ -44,9 +44,11 @@ on_vps() { ssh -T -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCount
 
 # Runs a command in the container, as the user places and with nothing but its folder.
 in_container() {
+  # With Dagster's container at most 7 GB and 1.5 cores, so that Lucas's other programs keep enough. set-up.sh
+  # counts with this.
   local options=(
     --rm --init --interactive --pull never --name "$container" --log-driver none
-    --memory 5g --memory-swap 5g --cpus 1.5 --pids-limit 512
+    --memory 3g --memory-swap 3g --cpus 0.75 --pids-limit 512
     --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp:size=512m
     --mount "type=bind,src=$folder,dst=$folder" --workdir "$folder"
     --env "HOME=$folder" --env "PLACES_COMMIT=$commit"
@@ -149,7 +151,9 @@ in_container bash -c '
   cd lists
   find . -type f ! -name "$1" -exec cat {} + | sort -zu | comm -z23 - <(sort -zu "$1") |
     (cd ../work && xargs -0r rm -f --)
-  find . -type f ! -name "$1" -delete' clear "$list" < /dev/null
+  find . -type f ! -name "$1" -delete
+  # For Dagster, which runs this code too and writes in the list which commit made it.
+  echo "$PLACES_COMMIT" > ../commit' clear "$list" < /dev/null
 
 # By content, because two worktrees can have different files of the same size and time.
 send -lptc --files-from="$temp/lists/$list" --from0 ./ "$host:$folder/work/"
