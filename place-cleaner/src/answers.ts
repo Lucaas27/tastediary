@@ -41,7 +41,7 @@ export const removed = (reason: Reason): Decision => ({ answer: "removed", reaso
 
 /** The rules, then what last month allows, then what we changed by hand. The memory doesn't keep the last. */
 export function decideOne(
-  { place: joined, evidence, link, isInRegister, registerSaid, isDouble }: Together,
+  { place: joined, evidence, link, isInRegister, registerSaid, replacesHome, isDouble }: Together,
   known: Map<string, Remembered>,
   corrections: Map<string, Correction>,
   { language, release, isFirst }: { language: string; release: string; isFirst: boolean },
@@ -61,7 +61,8 @@ export function decideOne(
   const earlier = [...(before ? [before] : []), ...replaced];
   // The entry of the register, its council and what was said of it stay together.
   const own = { registerId: evidence.registerId, registerSaid, council: evidence.council };
-  const inherited = earlier.find((old) => old.registerId);
+  // Never from a home: the ID that we knew can be of an entry that has lost its address since.
+  const inherited = replacesHome ? undefined : earlier.find((old) => old.registerId);
   const last = isInRegister || own.registerId || !inherited ? own : inherited;
   const council = last.council ?? earlier.find((old) => old.council)?.council;
   const remember: Remembered = {
@@ -72,12 +73,12 @@ export function decideOne(
     // Also after the register lost it, or a second release couldn't say so again.
     wasInRegister: isInRegister || earlier.some((old) => old.wasInRegister),
     // From an entry that it replaces too, as the evidence of both was put together.
-    ...(evidence.register === "home" && {
-      wasHome: true,
-      ...(evidence.isPremises && { wasPremises: true }),
-    }),
-    ...(last.registerId && { registerId: last.registerId }),
-    ...(last.registerSaid && { registerSaid: last.registerSaid }),
+    ...(evidence.register === "home"
+      ? { wasHome: true, ...(evidence.isPremises && { wasPremises: true }) }
+      : {
+          ...(last.registerId && { registerId: last.registerId }),
+          ...(last.registerSaid && { registerSaid: last.registerSaid }),
+        }),
     ...(evidence.isReplacedAtDoor && { wasReplaced: true }),
     ...(council && { council }),
     missing: evidence.missing,

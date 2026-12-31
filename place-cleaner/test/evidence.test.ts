@@ -155,6 +155,34 @@ test("without the register, what it said last time still stands", () => {
   }
 });
 
+test("an entry that the register gave to the next business isn't the old one's any more", () => {
+  const before = { wasInRegister: true, registerId: "reused", council: "101", missing: 0 };
+  const now = (name: string, entryName: string, isListed: boolean, street = "1 Example Street") => {
+    const register = registerOf([registered({ id: "reused", name: entryName })]);
+    const places = () => isListed;
+    const known = gather({ name, street }, { register, before, places });
+    return [known.register, known.lastRegister, known.isReplacedAtDoor];
+  };
+  assert.deepEqual(now("Quuxo Grill", "Corge Noodles", true), ["lost", undefined, true]);
+  // Overture has no other place for it, so this may be its new name.
+  assert.deepEqual(now("Quuxo Grill", "Corge Noodles", false), ["unread", "public", false]);
+  // Its own name in another spelling, at an address that we can't compare, also when Overture has both.
+  const own = ["unread", "public", false];
+  assert.deepEqual(now("Exampels Grill", "Exampel Griller", true, "Example House"), own);
+});
+
+test("a council that is no longer listed keeps nothing in the register for good", () => {
+  const known = (missing: number, council: string, failed: string[] = []) => {
+    const before = { wasInRegister: true, registerId: "gone", registerSaid: "public" } as const;
+    const register = registerOf([neighbour], failed);
+    return gather({}, { register, before: { ...before, council, missing } }).lastRegister;
+  };
+  assert.equal(known(5, "999"), "public");
+  assert.equal(known(6, "999"), undefined);
+  // This one only failed.
+  assert.equal(known(6, "103", ["103"]), "public");
+});
+
 test("an entry that lost its address is a home from then on", () => {
   const before = { wasInRegister: true, registerId: "own", council: "101", missing: 0 };
   // Its name alone wouldn't say so, because there are two.

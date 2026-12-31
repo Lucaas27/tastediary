@@ -668,6 +668,53 @@ test("another way to write its address doesn't take a place out of the register"
   }
 });
 
+test("a place goes when the register gives its entry to the next business", async () => {
+  const out = await newFolder();
+  const entry = (name: string) => register([...inRegister, registered(48, name)]);
+  const old = place(48, "Quuxo Grill", { confidence: 0.7, websites: ["https://gone.example/"] });
+  const before = await overture([...everyone, old]);
+  await twice(out, {
+    ...{ release: october, now: new Date("2026-10-26"), source: before },
+    register: entry("Quuxo Grill"),
+  });
+  const source = await overture([
+    ...[...everyone, old],
+    place(49, "Corge Noodles", {
+      street: "48 Example Street",
+      postcode: "M48 1AA",
+      longitude: -1.76,
+    }),
+  ]);
+  const month = (release: string, day: string) =>
+    twice(out, { ...next, release, now: new Date(day), register: entry("Corge Noodles"), source });
+  await month(november, "2026-11-26");
+  assert.equal((await listed(out, 48))?.reason, "good-evidence");
+  await month(december, "2026-12-26");
+  assert.equal(await listed(out, 48), undefined);
+  assert.equal(memoryIn(out).of(48)?.reason, "left-register");
+  assert.equal((await listed(out, 49))?.reason, "good-evidence");
+});
+
+test("a new entry never takes over the register's ID of what is a home now", async () => {
+  const out = await newFolder();
+  await twice(out, { release: october, now: new Date("2026-10-26") });
+  assert.equal(memoryIn(out).of(22)?.registerId, "22");
+  await twice(out, {
+    ...{ ...next, release: november, now: new Date("2026-11-26") },
+    source: await overture(without(22)),
+  });
+  // Two homes with the name, so only the ID says that it is one.
+  const others = inRegister.filter((entry) => !entry.includes("Café 22"));
+  const homes = [registered(22, "Café 22", true), registered(99, "Café 22", true)];
+  await twice(out, {
+    ...{ ...next, release: december, now: new Date("2026-12-26") },
+    register: register([...others, ...homes]),
+    source: await overture([...without(22), { ...place(22), id: id(32) }]),
+  });
+  const { wasHome, registerId, registerSaid } = memoryIn(out).of(32)!;
+  assert.deepEqual([wasHome, registerId, registerSaid], [true, undefined, undefined]);
+});
+
 test("a removed place that Overture left out is forgotten in the end, unless we want it", async () => {
   const out = await newFolder();
   await run(out, { release: "2025-01-15.0" });

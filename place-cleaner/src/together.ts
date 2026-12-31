@@ -12,6 +12,8 @@ export type Together = Omit<Known, "place"> & {
   isInRegister: boolean;
   /** What the register says, or said last time, of itself too. */
   registerSaid?: Remembered["registerSaid"];
+  /** One of those that it replaces is a home in the register. */
+  replacesHome?: true;
   /** Another place replaces it. */
   isDouble?: true;
 };
@@ -56,11 +58,12 @@ export function together(
   const all = places.map((place) => {
     // The other IDs in `replaces` are from earlier months and no longer here.
     const doubles = place.replaces.flatMap(({ id }) => byId.get(id) ?? []);
-    return { place, ...combined(byId.get(place.id)!, doubles) };
+    const replacesHome = doubles.some(({ evidence }) => evidence.register === "home");
+    return { place, replacesHome, ...combined(byId.get(place.id)!, doubles) };
   });
   const others = otherNames(all, language);
   return [
-    ...all.map(({ place, evidence, link }): Together => {
+    ...all.map(({ place, evidence, link, replacesHome }): Together => {
       const own = byId.get(place.id)!;
       const isChain = isBranch(place, chains, language);
       return {
@@ -68,6 +71,7 @@ export function together(
         evidence: { ...evidence, isChain },
         ...(link && { link }),
         ...ownRegister(own),
+        ...(replacesHome && { replacesHome }),
       };
     }),
     ...rows

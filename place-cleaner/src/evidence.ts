@@ -1,5 +1,5 @@
 import type { Joined } from "./join.ts";
-import { coreName, isTelling, metresBetween, plainName } from "./names.ts";
+import { coreName, isTelling, likenessOf, metresBetween, plainName } from "./names.ts";
 import type { Remembered } from "./memory.ts";
 import type { matcher, Registered } from "./register.ts";
 import type { Evidence, Tidied } from "./types.ts";
@@ -58,14 +58,14 @@ export function evidenceFor(
   known: Known,
 ): Evidence & { council?: string; registerId?: string } {
   const { language, register, websites, before, chains } = known;
-  const match =
-    register?.find(place) ??
-    // The entry that it had is a home now, because its address is gone.
-    (before?.registerId ? register?.homeWith(before.registerId) : undefined);
+  const found = register?.find(place);
+  const own = found ? undefined : ownEntry(place, known);
+  // The entry that it had is a home now, because its address is gone.
+  const match = found ?? (own?.isHome ? own : undefined);
   const council = match?.council ?? before?.council;
   // Never a home's.
   const registerId = match ? (match.isHome ? undefined : match.id) : before?.registerId;
-  const said = inRegister(place, match, register, before);
+  const said = inRegister(place, match, own, register, before);
   const isPremises = match
     ? match.isHome && /^(restaurant|pub)/i.test(match.type)
     : said.register === "home" && before?.wasPremises;
@@ -102,9 +102,22 @@ export const registerOf = ({ register, lastRegister }: Said) =>
 
 type Said = Pick<Evidence, "register" | "lastRegister">;
 
+/**
+ * The entry that it matched last, wherever that is now. Not when a council gave it to the next business: then
+ * it has quite another name, and Overture has a place for that one.
+ */
+function ownEntry(place: Tidied, { language, register, before, places }: Known) {
+  const entry = before?.registerId ? register?.entryWith(before.registerId) : undefined;
+  if (!entry || !places(entry)) return entry;
+  const [old, now] = [coreName(place.name, language), coreName(entry.name, language)];
+  // A slip in the spelling isn't another name.
+  return isOtherName(old, now, language) && likenessOf(old, now) < 0.5 ? undefined : entry;
+}
+
 function inRegister(
   place: Tidied,
   match: Registered | undefined,
+  own: Registered | undefined,
   register: Matcher | undefined,
   before: Before | undefined,
 ): Said {
@@ -117,12 +130,15 @@ function inRegister(
   });
   if (!register) return unread();
   // Its address or name changed, so we no longer find it. That doesn't make it gone.
-  if (before?.registerId && register.hasEntry(before.registerId)) return unread("public");
+  if (own) return unread("public");
   if (!register.isRead(place)) return unread();
   if (!before?.wasInRegister) return { register: "never" };
   // Its neighbours may be another council's, so only its own can say that it is gone.
-  const isGone = before.registerId && before.council && register.hasRead(before.council);
-  return isGone ? { register: "lost" } : unread();
+  const { council, registerId } = before;
+  if (registerId && council && register.hasRead(council)) return { register: "lost" };
+  // No later month can say more, so in the end that it was there once doesn't keep what Overture left out.
+  if (council && !register.isListed(council) && before.missing >= 6) return { register: "unread" };
+  return unread();
 }
 
 /**
@@ -137,10 +153,12 @@ function isReplaced(place: Tidied, register: Matcher, { language, places }: Know
   // The old one can be its restaurant or bar.
   if (/hotel/i.test(`${only.type} ${only.name}`)) return false;
   const [old, now] = [coreName(place.name, language), coreName(only.name, language)];
-  return (
-    old !== "" && !hasWords(old, now) && !hasWords(now, old) && !startsAlike(old, now, language)
-  );
+  return isOtherName(old, now, language);
 }
+
+/** Neither has the other inside, and they don't start alike. A name of only signs says nothing. */
+const isOtherName = (old: string, now: string, language: string) =>
+  old !== "" && !hasWords(old, now) && !hasWords(now, old) && !startsAlike(old, now, language);
 
 /**
  * Such as "Example London" and "Example Pizzeria", which is one place under two names. Only the first word,
