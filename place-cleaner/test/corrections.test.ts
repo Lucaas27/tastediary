@@ -121,3 +121,21 @@ test("refuses Instagram and Facebook as a website", () => {
 test("the file of corrections reads", async () => {
   readCorrections(await readFile(new URL("../corrections.json", import.meta.url), "utf8"));
 });
+
+test("refuses a name that nobody would see, and an address that isn't plain", () => {
+  const read = (fields: object) =>
+    readCorrections(
+      JSON.stringify({ "00000000-0000-4000-8000-000000000001": { ...fields, why: "A test" } }),
+    );
+  for (const name of ["\u200b\u200d", "Test\u0007Caf\u00e9", "a".repeat(501)]) {
+    assert.throws(() => read({ name }), /"name" can't be/);
+  }
+  for (const website of [
+    "https://caf\u00e9.example/",
+    "https://a.example.%C3%A9xn--caf-dma/",
+    "https://cafe.example/a page",
+  ]) {
+    assert.throws(() => read({ website }), /"website" can't be/);
+    assert.throws(() => read({ menu: website }), /"menu" can't be/);
+  }
+});

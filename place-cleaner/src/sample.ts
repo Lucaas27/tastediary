@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { gunzipSync } from "node:zlib";
+import { createGunzip } from "node:zlib";
+import type { Decided } from "./answers.ts";
 import { isLetIn } from "./decide.ts";
 import type { Tidied } from "./types.ts";
 
@@ -28,31 +32,82 @@ const hashOf = (text: string) => createHash("sha256").update(text).digest("hex")
 export const inTodaysList = (place: Tidied) =>
   place.confidence >= 0.5 && place.status !== "permanently_closed" && isLetIn(place);
 
-/** 200 for each third of the scores. */
-const baseline: Size[] = [
-  { below: 0.6, score: 200 },
-  { below: 0.8, score: 200 },
-  { below: Infinity, score: 200 },
-];
+/** For each third of the scores. */
+const baseline = (count: number): Size[] =>
+  [0.6, 0.8, Infinity].map((below) => ({ below, score: count }));
 
-/** Only "\n" ends a line, as in `stages.ts`. */
-const rowsOf = async (path: string) =>
-  gunzipSync(await readFile(path))
-    .toString()
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as Tidied);
+/** Not our rules: Overture's own closures, entries that were joined, and what somebody did by hand. */
+const notOurs = new Set(["overture-closed", "double", "by-hand"]);
 
-if (import.meta.main) {
+/** Random places from the decide stage's rows: those that our rules removed, or those that are shown. */
+export function pickDecided(
+  rows: Iterable<Decided>,
+  what: "removed" | "shown",
+  seed: number,
+  count: number,
+) {
+  const chosen = new Map<string, Tidied & { answer: string; reason: string }>();
+  for (const { remember, decision } of rows) {
+    if (decision?.answer !== what || (what === "removed" && notOurs.has(decision.reason))) continue;
+    const { answer, reason } = decision;
+    chosen.set(remember.id, { ...remember.place, answer, reason });
+  }
+  return sample([...chosen.values()], seed, [{ below: Infinity, score: count }]);
+}
+
+/** Line by line, because a whole stage is too long for one string. Only "\n" ends one, as in `stages.ts`. */
+async function rowsOf<T>(path: string, keep: (row: T) => boolean) {
+  const rows: T[] = [];
+  const decoder = new TextDecoder();
+  let rest = "";
+  for await (const chunk of createReadStream(path).pipe(createGunzip())) {
+    const lines = (rest + decoder.decode(chunk as Buffer, { stream: true })).split("\n");
+    rest = lines.pop()!;
+    for (const line of lines) {
+      const row = JSON.parse(line) as T;
+      if (keep(row)) rows.push(row);
+    }
+  }
+  return rows;
+}
+
+const usage =
+  "usage: npm run sample -- baseline|removed|shown [--count N] [--seed N] [--from FILE]\n" +
+  "  --count: 200. For baseline that many of each third of the scores.";
+
+async function main() {
   const { values, positionals } = parseArgs({
-    options: { from: { type: "string" }, seed: { type: "string", default: "20261231" } },
+    options: {
+      from: { type: "string" },
+      count: { type: "string", default: "200" },
+      seed: { type: "string", default: "20261231" },
+    },
     allowPositionals: true,
   });
-  if (positionals[0] !== "baseline" || !values.from) {
-    throw new Error("usage: sample.ts baseline --from <tidied.ndjson.gz> [--seed 20261231]");
+  const [what] = positionals;
+  const [count, seed] = [Number(values.count), Number(values.seed)];
+  const isKnown = what === "baseline" || what === "removed" || what === "shown";
+  if (!isKnown || !Number.isInteger(count) || count < 1 || !Number.isInteger(seed)) {
+    throw new Error(usage);
   }
-  const places = (await rowsOf(values.from)).filter(inTodaysList);
-  for (const place of sample(places, Number(values.seed), baseline)) {
-    process.stdout.write(`${JSON.stringify(place)}\n`);
-  }
+
+  const out = fileURLToPath(new URL("../out/", import.meta.url));
+  // What the last run saved.
+  const from =
+    values.from ?? join(out, "GB", what === "baseline" ? "tidy.ndjson.gz" : "decide.ndjson.gz");
+  const chosen =
+    what === "baseline"
+      ? sample(await rowsOf<Tidied>(from, inTodaysList), seed, baseline(count))
+      : pickDecided(
+          await rowsOf<Decided>(from, ({ decision }) => decision?.answer === what),
+          what,
+          seed,
+          count,
+        );
+  const file = join(out, "sample", `${what}-${seed}.ndjson`);
+  await mkdir(join(out, "sample"), { recursive: true });
+  await writeFile(file, chosen.map((place) => `${JSON.stringify(place)}\n`).join(""));
+  console.log(`${chosen.length} places: ${file}`);
 }
+
+if (import.meta.main) await main();

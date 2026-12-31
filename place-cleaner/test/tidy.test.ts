@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toFood, toKind } from "../src/kinds.ts";
-import { instagramPage, tidy, toAddress, webAddress } from "../src/tidy.ts";
+import { instagramPage, tidy, tidyAll, toAddress, webAddress } from "../src/tidy.ts";
 import { found } from "./fixtures.ts";
 
 const kindCases: [string, string][] = [
@@ -210,4 +210,69 @@ test("skips what isn't a phone number", () => {
     assert.equal(written(junk), undefined, junk);
   }
   assert.equal(written("12345", "0161 496 0000"), "+441614960000");
+});
+
+test("drops control characters and invisible ones from names and addresses", () => {
+  const { name, address } = tidy(
+    found({
+      name: "\u200eTest\u0000 Ca\u00adf\u00e9\u200b\u200d\tand\nBar\u0085\ufeff",
+      street: "1 Example\u202e Street\u0007",
+      town: "Man\u2066chester",
+    }),
+  );
+  assert.equal(name, "Test Caf\u00e9 and Bar");
+  assert.equal(address, "1 Example Street, Manchester");
+});
+
+test("keeps the invisible characters that emoji and other scripts need", () => {
+  const names = [
+    // A cook: two emoji and a joiner.
+    "Test \u{1f469}\u200d\u{1f373}",
+    // The flag of England, spelled with tags.
+    "Test \u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}",
+    // Sinhala and Persian.
+    "\u0dc1\u0dca\u200d\u0dbb\u0dd3",
+    "\u0645\u06cc\u200c\u0634",
+  ];
+  for (const name of names) assert.equal(tidy(found({ name })).name, name);
+});
+
+test("cuts a long name or address to 500 characters, never through an emoji", () => {
+  const long = tidy(found({ name: `${"a".repeat(499)}\u{1f355}`, street: "b".repeat(600) }));
+  assert.equal(long.name, "a".repeat(499));
+  assert.equal(long.address.length, 500);
+});
+
+test("leaves out a place whose name is empty once tidied", () => {
+  const places = [found({ id: "blank", name: "\u200b\u200d \u0001" }), found({ id: "named" })];
+  assert.deepEqual(
+    tidyAll(places).map(({ id }) => id),
+    ["named"],
+  );
+});
+
+test("refuses a site's name that would crash Node when the address is changed", () => {
+  for (const host of ["a.example.\u00e9xn--caf-dma", "a.example.%C3%A9xn--caf-dma"]) {
+    for (const rest of ["/", "/#menu", "/?utm_source=a&id=1", "/?"]) {
+      assert.equal(webAddress(`https://${host}${rest}`), undefined);
+    }
+  }
+});
+
+test("takes away what follows #, tracking names and an empty question mark", () => {
+  const cases = [
+    ["https://cafe.example/a#b?c", "https://cafe.example/a"],
+    ["https://cafe.example/?q=a+b%20c#top", "https://cafe.example/?q=a+b%20c"],
+    ["https://cafe.example/?utm_source=x&q=a%20b", "https://cafe.example/?q=a+b"],
+    ["https://cafe.example/?fbclid=x", "https://cafe.example/"],
+    ["https://cafe.example/menu?", "https://cafe.example/menu"],
+    ["https://cafe.example/?a=??", "https://cafe.example/"],
+    ["https://caf\u00e9.example/cr\u00e8me", "https://xn--caf-dma.example/cr%C3%A8me"],
+  ];
+  for (const [from, to] of cases) assert.equal(webAddress(from), to);
+});
+
+test("a name of only dots is nobody's page on Instagram", () => {
+  assert.equal(instagramPage("https://instagram.com/..."), undefined);
+  assert.equal(instagramPage("https://instagram.com/._."), "https://www.instagram.com/._.");
 });

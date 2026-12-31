@@ -93,13 +93,18 @@ const percent = (part: number, all: number) => `${((part / all) * 100).toFixed(1
 
 /**
  * Everything that makes a list unsafe to hand over. `before` is what we knew before this run. The first
- * clean list is meant to change a lot, and `accept` says that a person looked at the change.
+ * clean list is meant to change a lot, and `accept` says that a person looked at the change. Neither lets a
+ * well-known place go missing. `wellKnown` is each one's ID and name.
  */
 export function problems(
   list: Listed[],
   before: Map<string, Remembered>,
   country: Country,
-  { isFirst, accept }: { isFirst: boolean; accept: boolean },
+  {
+    isFirst,
+    accept,
+    wellKnown = {},
+  }: { isFirst: boolean; accept: boolean; wellKnown?: Record<string, string> },
 ): string[] {
   const found: string[] = [];
   const answers = new Map(list.map(({ id, answer }) => [id, answer]));
@@ -139,6 +144,15 @@ export function problems(
   const twice = replaced.length - new Set(replaced).size;
   if (twice > 0) found.push(`${twice} places are replaced twice.`);
   if (answers.size < list.length) found.push(`${list.length - answers.size} places appear twice.`);
+  const held = new Set([...answers.keys(), ...replaced]);
+  const missing = Object.entries(wellKnown).filter(([id]) => !held.has(id));
+  if (missing.length > 0) {
+    const named = missing.map(([id, name]) => `${name} (${id})`).join(", ");
+    found.push(
+      `${missing.length} well-known places are missing: ${named}. Look each one up. If it has closed, ` +
+        "which may be why Overture or the rules took it away, swap it for another in well-known.json.",
+    );
+  }
 
   if (list.length < country.fewest) {
     found.push(`Only ${list.length} places. Expected at least ${country.fewest}.`);

@@ -21,7 +21,7 @@ import {
 } from "./inputs.ts";
 import { openMemory, type Memory, type Remembered } from "./memory.ts";
 import { runKey, saved, stage, type Run } from "./stages.ts";
-import { tidy } from "./tidy.ts";
+import { tidyAll } from "./tidy.ts";
 import { asToday } from "./today.ts";
 import { alone, together } from "./together.ts";
 
@@ -50,6 +50,8 @@ export type Options = {
   websites?: string;
   /** The text of `corrections.json`. */
   corrections: string;
+  /** The text of the country's file of well-known places. Without it none is looked for. */
+  wellKnown?: string;
   commit?: string;
   now?: Date;
   /** For the tests: a Parquet file in the place of Overture, and where the register comes from. */
@@ -124,6 +126,8 @@ function checkMemory(memory: Memory, { country, release, isFirst }: Options) {
 
 async function cleanInto(folder: string, memory: Memory | undefined, options: Options) {
   const { country, release, rules, isFirst = false, accept = false, source, only } = options;
+  const wellKnownText = options.wellKnown ?? "{}";
+  const wellKnown = JSON.parse(wellKnownText) as Record<string, string>;
   const { log = console.log, now = new Date(), websites: websitesText } = options;
   const { code, language } = country;
   const corrections = rules === "today" ? new Map() : readCorrections(options.corrections);
@@ -150,7 +154,8 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
       country: JSON.stringify([country, source]),
       register: register ?? "unread",
       websites: websitesText === undefined ? "none" : hashOf(websitesText),
-      options: JSON.stringify([rules, isFirst]),
+      // The list of well-known places too, so that a change to it is checked against a list made before.
+      options: JSON.stringify([rules, isFirst, hashOf(wellKnownText)]),
       memory: memory?.fingerprint(code, release) ?? "none",
     }),
   };
@@ -200,7 +205,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
     step(
       "tidy",
       collected,
-      (rows) => rows.map(tidy),
+      tidyAll,
       (rows) =>
         `${rows.length} entries, ${rows.filter(({ website }) => website).length} with a website`,
     );
@@ -285,6 +290,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
         // Today's rules have no memory to compare with.
         isFirst: isFirst || rules === "today",
         accept,
+        wellKnown,
       });
       if (found.length > 0) {
         await writeList(join(folder, "list.refused.ndjson.gz"), made);
@@ -362,6 +368,9 @@ async function main() {
     only,
     ...(values.websites && { websites: await readFile(resolve(from, values.websites), "utf8") }),
     corrections: await readFile(join(top, "corrections.json"), "utf8"),
+    ...(countries[code]!.wellKnown && {
+      wellKnown: await readFile(join(top, countries[code]!.wellKnown!), "utf8"),
+    }),
     ...(process.env.PLACES_COMMIT && { commit: process.env.PLACES_COMMIT }),
   });
 }

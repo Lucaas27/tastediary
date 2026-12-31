@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "clean": "node src/clean.ts",
+    "sample": "node src/sample.ts",
     "format": "oxfmt",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.ts",
     "check": "oxfmt --check && oxlint --deny-warnings && tsc && npm test"

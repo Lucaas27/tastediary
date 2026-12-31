@@ -15,10 +15,10 @@ export function tidy(place: Found): Tidied {
   const phone = place.phones.map(phoneNumber).find(Boolean);
   return {
     id: place.id,
-    name: spaced(place.name),
+    name: cut(spaced(place.name)),
     kind: toKind(place.categories),
     ...(food && { food }),
-    address: toAddress(place),
+    address: cut(toAddress(place)),
     street: toStreet(place.street),
     postcode: toPostcode(place.postcode),
     longitude: place.longitude,
@@ -34,7 +34,30 @@ export function tidy(place: Found): Tidied {
   };
 }
 
-const spaced = (text: string | null) => (text ?? "").replace(/\s+/g, " ").trim();
+/** Every place, without those whose name is empty once tidied, as `collect` leaves out blank ones. */
+export const tidyAll = (places: Found[]) => places.map(tidy).filter(({ name }) => isVisible(name));
+
+/** Whether anybody would see something. The publisher asks the same of every name. */
+export const isVisible = (text: string) => /[\p{L}\p{N}\p{S}\p{P}]/u.test(text);
+
+/**
+ * Control characters and invisible ones, which nobody means to be in a name. Tabs and line breaks are
+ * left to become spaces. The tags stay after the black flag, which they spell a flag with.
+ */
+const unseen =
+  /(?![\t-\r]|\u200c|\u200d|[\u{e0020}-\u{e007f}])[\p{Cc}\p{Cf}]|(?<![\u{1f3f4}\u{e0020}-\u{e007f}])[\u{e0020}-\u{e007f}]/gu;
+/** The two joiners stay outside Latin text, where emoji and several scripts need them. */
+const strayJoiner = /(?<![^\p{Script=Latin}\0-\x7f\s])(?:\u200c|\u200d)+/gu;
+
+const spaced = (text: string | null) =>
+  (text ?? "").replace(unseen, "").replace(strayJoiner, "").replace(/\s+/g, " ").trim();
+
+/** The publisher refuses a whole list for one longer name or address. Never half of an emoji. */
+const cut = (text: string) =>
+  text
+    .slice(0, 500)
+    .replace(/[\ud800-\udbff]$/, "")
+    .trim();
 
 const capitalised = (text: string) =>
   text
@@ -101,12 +124,23 @@ export function webAddress(text: string | null | undefined, from?: string) {
   // Never a password, an unusual port, or a number or a name without a dot in place of a site.
   if (url.username || url.password || url.port) return undefined;
   if (!/^([a-z0-9_-]+\.)+([a-z]{2,}|xn--[a-z0-9-]+)$/.test(url.hostname)) return undefined;
-  url.hash = "";
-  for (const name of [...url.searchParams.keys()]) {
-    if (tracking.test(name)) url.searchParams.delete(name);
-  }
-  if (url.href.endsWith("?")) url.search = "";
-  return url.href.length <= longest ? url.href : undefined;
+  // Node 24 crashes, which nothing can catch, when it changes an address that it can't read again, as with some
+  // other letters in the site's name, also written with "%". So those are refused, and no URL is changed here.
+  if (!URL.canParse(url.href)) return undefined;
+  const href = withoutExtras(url);
+  return href.length <= longest ? href : undefined;
+}
+
+/** Without the part after "#", the names that only track, and an empty "?". */
+function withoutExtras(url: URL) {
+  const page = url.href.split("#")[0]!;
+  const at = page.indexOf("?");
+  if (at < 0) return page;
+  const names = new URLSearchParams(url.search);
+  const tracked = [...names.keys()].filter((name) => tracking.test(name));
+  for (const name of tracked) names.delete(name);
+  const query = tracked.length === 0 ? page.slice(at) : names.size > 0 ? `?${names}` : "";
+  return query === "" || query.endsWith("?") ? page.slice(0, at) : page.slice(0, at) + query;
 }
 
 /** The site without "www." or "m.", as people know it. */
@@ -123,7 +157,7 @@ export function instagramPage(text: string | null | undefined) {
   const address = webAddress(text);
   if (!address || !isOn(address, "instagram.com")) return undefined;
   const name = new URL(address).pathname.split("/").find(Boolean)?.replace(/^@/, "") ?? "";
-  if (!/^[\w.]{1,30}$/.test(name) || notSomeone.test(name)) return undefined;
+  if (!/^(?=.*\w)[\w.]{1,30}$/.test(name) || notSomeone.test(name)) return undefined;
   return `https://www.instagram.com/${name.toLowerCase()}`;
 }
 

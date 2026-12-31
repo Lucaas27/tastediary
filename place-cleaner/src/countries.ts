@@ -8,6 +8,8 @@ export type Country = {
   hasRegister: boolean;
   /** Whether to read the few categories that Overture files outside food and drink. */
   addsTakeaways: boolean;
+  /** A file of places that must never go missing, ID to name, from the project's folder. */
+  wellKnown?: string;
 };
 
 export const countries: Record<string, Country> = {
@@ -20,5 +22,6 @@ export const countries: Record<string, Country> = {
     language: "en",
     hasRegister: true,
     addsTakeaways: true,
+    wellKnown: "test/well-known.json",
   },
 };

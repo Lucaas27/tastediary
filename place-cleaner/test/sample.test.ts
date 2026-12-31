@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { inTodaysList, sample } from "../src/sample.ts";
+import type { Decided } from "../src/answers.ts";
+import { inTodaysList, pickDecided, sample } from "../src/sample.ts";
+import type { Answer, Reason } from "../src/types.ts";
 import { tidied } from "./fixtures.ts";
 
 const sizes = [
@@ -36,4 +38,36 @@ test("today's list leaves out low scores, closed places and most of the added ca
   assert.ok(!inTodaysList(tidied({ status: "permanently_closed" })));
   assert.ok(inTodaysList(tidied({ status: "temporarily_closed" })));
   assert.ok(!inTodaysList(tidied({ categories: ["shopping", "food_delivery_service"] })));
+});
+
+const row = (id: string, answer: Answer, reason: Reason): Decided => ({
+  remember: {
+    ...{ id, answer, reason, wasInRegister: false, missing: 0, replaces: [] },
+    ...{ firstRelease: "2026-12-16.0", lastRelease: "2026-12-16.0", place: tidied({ id }) },
+  },
+  decision: { answer, reason, sure: 0 },
+});
+const rows = [
+  row("home", "removed", "maybe-home"),
+  row("door", "removed", "replaced-at-door"),
+  row("closed", "removed", "overture-closed"),
+  row("double", "removed", "double"),
+  row("by-hand", "removed", "by-hand"),
+  row("fine", "shown", "fine"),
+  row("good", "shown", "good-evidence"),
+  row("quiet", "search", "maybe-closed"),
+  // Only kept in the memory.
+  { remember: row("kept", "removed", "not-food").remember },
+];
+
+test("removed means by our own rules, and shown means shown", () => {
+  const picked = (what: "removed" | "shown") => ids(pickDecided(rows, what, 7, 200)).toSorted();
+  assert.deepEqual(picked("removed"), ["door", "home"]);
+  assert.deepEqual(picked("shown"), ["fine", "good"]);
+});
+
+test("decided places are picked by the seed, not by the order", () => {
+  const chosen = ids(pickDecided(rows, "shown", 7, 1));
+  assert.equal(chosen.length, 1);
+  assert.deepEqual(ids(pickDecided(rows.toReversed(), "shown", 7, 1)), chosen);
 });

@@ -1,4 +1,4 @@
-import { isSocial, webAddress } from "./tidy.ts";
+import { isSocial, isVisible, webAddress } from "./tidy.ts";
 import type { Answer, Cleaned, Old } from "./types.ts";
 
 /**
@@ -15,13 +15,19 @@ export type Correction = {
 };
 
 const isText = (value: unknown) => typeof value === "string" && value.trim() !== "";
+/** As the publisher reads a name. */
+const isName = (value: unknown) =>
+  typeof value === "string" && value.length <= 500 && !/\p{Cc}/u.test(value) && isVisible(value);
+/** As the publisher asks: the site's name in plain letters, and no character that nobody sees. */
+const isPlain = (value: string) => /^https?:\/\/[a-z\d._-]+([/?#][\x21-\x7e]*)?$/i.test(value);
 const isLink = (value: unknown) =>
-  value === null || (typeof value === "string" && webAddress(value) !== undefined);
+  value === null ||
+  (typeof value === "string" && isPlain(value) && webAddress(value) !== undefined);
 
 /** What each field may hold. */
 const fields: Record<string, (value: unknown) => boolean> = {
   answer: (value) => value === "shown" || value === "search" || value === "removed",
-  name: isText,
+  name: isName,
   website: isLink,
   menu: isLink,
   why: isText,

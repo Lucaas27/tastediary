@@ -135,6 +135,26 @@ test("stops for a place outside the country", () => {
   alwaysStops(list, /^1 places are outside/);
 });
 
+test("stops when a well-known place is missing, also in a first or accepted run", () => {
+  const wellKnown = { "place-1": "Test Bakery", old: "Test Diner" };
+  const list = month();
+  list[0] = { ...list[0]!, replaces: [old("old")] };
+  for (const options of [later, { isFirst: true, accept: true }]) {
+    // Shown, search only and replaced all count as there.
+    assert.deepEqual(problems(list, before, country, { ...options, wellKnown }), []);
+    assert.deepEqual(
+      problems(list, before, country, {
+        ...options,
+        wellKnown: { ...wellKnown, "place-950": "Test Café", gone: "Gone Grill" },
+      }),
+      [
+        "1 well-known places are missing: Gone Grill (gone). Look each one up. If it has closed, " +
+          "which may be why Overture or the rules took it away, swap it for another in well-known.json.",
+      ],
+    );
+  }
+});
+
 test("a line has only what the publisher needs", () => {
   const place = cleaned("a", "shown", { food: "pizza", menu: "https://cafe.example/menu" });
   assert.deepEqual(toListed(place), {
