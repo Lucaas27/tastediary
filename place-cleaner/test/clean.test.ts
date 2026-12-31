@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -98,9 +98,14 @@ const corrections = JSON.stringify({
   [id(18)]: { name: "Right Name Café", menu: "https://right.example/menu", why: "Renamed" },
 });
 
-const registered = (n: number, name: string, isHome = false) => `<EstablishmentDetail>
+const registered = (
+  n: number,
+  name: string,
+  isHome = false,
+  council = 901,
+) => `<EstablishmentDetail>
   <FHRSID>${n}</FHRSID><BusinessName>${name}</BusinessName>
-  <BusinessType>Restaurant/Cafe/Canteen</BusinessType><LocalAuthorityCode>901</LocalAuthorityCode>
+  <BusinessType>Restaurant/Cafe/Canteen</BusinessType><LocalAuthorityCode>${council}</LocalAuthorityCode>
   ${
     isHome
       ? ""
@@ -116,14 +121,19 @@ const inRegister = [
   ...[22, 23, 24, 25, 26, 27, 28].map((n) => registered(n, `Café ${n}`)),
 ];
 
-/** The agency's site, with one council. */
-const site = (entries: string[]) => async (url: string) =>
-  new Response(
+/** The agency's site, with a file for each council in the entries. */
+const site = (all: string[]) => async (url: string) => {
+  const councils = Map.groupBy(all, (entry) => /<LocalAuthorityCode>(\d+)/.exec(entry)![1]!);
+  const entries = councils.get(/FHRS(\d+)en/.exec(url)?.[1] ?? "") ?? [];
+  return new Response(
     url.endsWith("/open-data")
-      ? `<a href="/api/open-data-files/FHRS901en-GB.xml">Exampleton (English language)</a>`
+      ? [...councils.keys()]
+          .map((code) => `<a href="/api/open-data-files/FHRS${code}en-GB.xml">Council ${code}</a>`)
+          .join("")
       : `<FHRSEstablishment><Header><ItemCount>${entries.length}</ItemCount></Header>
          <EstablishmentCollection>${entries.join("")}</EstablishmentCollection></FHRSEstablishment>`,
   );
+};
 
 const register = (entries = inRegister) => ({
   get: site(entries),
@@ -298,6 +308,44 @@ test("running a finished month again changes nothing", async () => {
   }
 });
 
+test("a correction of an entry that was joined goes to the place that replaced it", async () => {
+  const out = await newFolder();
+  const why = "It asked us to";
+  const removing = JSON.stringify({ [id(6)]: { answer: "removed", why } });
+  const lines = await run(out, { corrections: removing });
+  assert.equal(await listed(out, 5), undefined);
+  assert.ok(!lines.some((said) => said.startsWith("corrections: ")));
+  // The memory keeps what the rules said.
+  assert.equal(memoryIn(out).of(5)?.answer, "shown");
+
+  // Also when Overture no longer has the entry. It is no surprise, so nobody has to accept it.
+  const source = await overture(without(6));
+  await run(out, { isFirst: false, corrections: removing, release: january, source });
+  assert.equal(await listed(out, 5), undefined);
+
+  const renaming = JSON.stringify({
+    [id(5)]: { name: "Own Name", why },
+    [id(6)]: { name: "Other Name", menu: "https://twice.example/menu", why },
+  });
+  await run(out, { ...next, corrections: renaming, release: january, source });
+  const { name, menu, answer } = (await listed(out, 5))!;
+  assert.deepEqual([name, menu, answer], ["Own Name", "https://twice.example/menu", "shown"]);
+
+  // What it says of itself goes first.
+  const both = JSON.stringify({
+    [id(5)]: { answer: "shown", why },
+    [id(6)]: { answer: "removed", why },
+  });
+  await run(out, { ...next, corrections: both, release: january, source });
+  assert.equal((await listed(out, 5))?.answer, "shown");
+});
+
+test("says which correction fits no place", async () => {
+  const wrong = JSON.stringify({ [id(99)]: { answer: "removed", why: "A slip of the pen" } });
+  const lines = await run(await newFolder(), { corrections: wrong });
+  assert.equal(lines.filter((said) => said.includes(id(99))).length, 1);
+});
+
 test("a stage can be done again, with those after it", async () => {
   const out = await newFolder();
   const stop = (said: string) => {
@@ -388,14 +436,100 @@ test("a place that the register lost in two releases is removed", async () => {
 test("a removed place that Overture left out is forgotten in the end, unless we want it", async () => {
   const out = await newFolder();
   await run(out, { release: "2025-01-15.0" });
-  const source = await overture(without(3, 10));
+  const source = await overture(without(3, 10, 22));
   const wanted = JSON.stringify({ [id(10)]: { answer: "shown", why: "A real shop" } });
   for (let month = 1; month <= 13; month++) {
     const release = `2026-${String(month).padStart(2, "0")}-15.0`;
-    await run(out, { ...next, release, source, corrections: wanted });
+    const lines = await run(out, { ...next, release, source, corrections: wanted });
+    // The one that we want, and one that is still in the register.
+    const isSaid = lines.some((said) => said.includes("2 left out by Overture six times or more"));
+    assert.equal(isSaid, month >= 6);
     assert.equal(memoryIn(out).of(3)?.missing, month > 12 ? undefined : month);
     assert.equal((await listed(out, 10))?.reason, "by-hand");
   }
+});
+
+test("a place left out once keeps its own score, whatever we would say of it now", async () => {
+  const out = await newFolder();
+  const sure = await overture([...without(22), place(22, "Café 22", { confidence: 0.97 })]);
+  const lost = register(inRegister.filter((entry) => !entry.includes("Café 22")));
+  await run(out, { release: october, now: new Date("2026-10-26"), source: sure });
+  const source = await overture(without(22));
+  await run(out, { ...next, release: november, register: lost, source });
+  const { reason, sure: score } = (await listed(out, 22))!;
+  assert.deepEqual([reason, score], ["good-evidence", 0.97]);
+});
+
+test("a new entry takes over what we knew of the place that it replaces", async () => {
+  const out = await newFolder();
+  const lost = register(inRegister.filter((entry) => !entry.includes("Café 22")));
+  await run(out, { release: october, now: new Date("2026-10-26") });
+  const source = await overture(without(22));
+  await run(out, { ...next, release: november, register: lost, source });
+  const again = await overture([...without(22), { ...place(22), id: id(32) }]);
+  await run(out, { ...next, release: december, register: lost, source: again });
+  assert.deepEqual(numbers((await listed(out, 32))?.replaces ?? []), [22]);
+  const { wasInRegister, council, firstRelease, lastRelease } = memoryIn(out).of(32)!;
+  assert.deepEqual(
+    [wasInRegister, council, firstRelease, lastRelease],
+    [true, "901", october, december],
+  );
+});
+
+test("a council that is no longer listed doesn't hide homes, and none of its places is lost", async () => {
+  const out = await newFolder();
+  const two = [...inRegister, registered(29, "Café 29", false, 902)];
+  await run(out, { release: october, now: new Date("2026-10-26"), register: register(two) });
+  assert.equal(memoryIn(out).of(29)?.council, "902");
+  const home = place(33, "Ann's Test Bakes", { categories: bakery, postcode: "M1 8ZZ" });
+  const later = [registered(33, "Ann's Test Bakes", true), ...inRegister];
+  const source = await overture([...everyone, home]);
+  for (const [release, day] of [
+    [november, "2026-11-26"],
+    [december, "2026-12-26"],
+    [january, "2027-01-26"],
+  ] as const) {
+    const lines = await run(out, {
+      ...{ ...next, release, now: new Date(day), source },
+      register: register(later),
+    });
+    assert.ok(lines.includes("register: council 902 is no longer listed"));
+    assert.equal(memoryIn(out).of(33)?.wasHome, true);
+    assert.equal((await listed(out, 29))?.answer, "shown");
+  }
+});
+
+test("refuses to start with the wrong memory", async () => {
+  const out = await newFolder();
+  await assert.rejects(run(out, { isFirst: false }), /knows nothing yet.*--first/);
+  await run(out, { release: november });
+  await assert.rejects(run(out, { release: december }), /already knows.*without --first/);
+  await assert.rejects(run(out, { ...next, release: october }), /older than 2026-11-18\.0/);
+  await run(out, { ...next, release: december });
+  await assert.rejects(run(out, { release: december }), /already knows/);
+});
+
+test("lets go of the folder when the memory can't be opened", async () => {
+  const out = await newFolder();
+  await mkdir(join(out, "memory.db"));
+  await assert.rejects(run(out), /unable to open database file/);
+  await rm(join(out, "memory.db"), { recursive: true });
+  await run(out);
+});
+
+test("keeps the register of this month and the last one", async () => {
+  const out = await newFolder();
+  for (const name of ["2025-12", "2026-10", "2026-11", "2026-1", "notes"]) {
+    await mkdir(join(out, "register", name), { recursive: true });
+  }
+  const stop = (said: string) => {
+    if (said.startsWith("hand_over: ")) throw new Error("Stopped");
+  };
+  await assert.rejects(run(out, { log: stop }));
+  assert.ok(existsSync(join(out, "register", "2026-10")));
+  await run(out);
+  const kept = (await readdir(join(out, "register"))).toSorted();
+  assert.deepEqual(kept, ["2026-1", "2026-11", "2026-12", "notes"]);
 });
 
 test("goes on without the register when it can't be read", async () => {
@@ -455,6 +589,15 @@ test("--rules today gives what place-data lets through", async () => {
   assert.equal(list.find((one) => one.id === id(13))?.website, undefined);
   assert.equal(existsSync(join(out, "memory.db")), false);
   assert.equal(existsSync(listFile(out)), false);
+});
+
+test("today's rules can run beside the others", async () => {
+  const out = await newFolder();
+  await Promise.all([run(out), run(out, { rules: "today" })]);
+  assert.deepEqual(await listIn(out), whole);
+  for (const folder of ["GB", "GB/today"]) {
+    assert.equal(existsSync(join(out, folder, "duckdb")), false);
+  }
 });
 
 test("two runs never share a country's folder", async () => {

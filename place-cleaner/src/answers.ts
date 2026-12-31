@@ -1,5 +1,5 @@
 import { toListed, type Listed } from "./clean-list.ts";
-import { correct, type Correction } from "./corrections.ts";
+import { correct, correctionFor, type Correction } from "./corrections.ts";
 import { decide } from "./decide.ts";
 import { settle, type Remembered } from "./memory.ts";
 import type { Together } from "./together.ts";
@@ -18,10 +18,16 @@ export type Decided = {
 const forgottenAfter = 12;
 
 /** What we changed by hand is no surprise, so the answers from before get it too. */
-export function withAnswers(before: Map<string, Remembered>, corrections: Map<string, Correction>) {
-  for (const [id, { answer }] of corrections) {
-    const old = before.get(id);
-    if (old && answer) before.set(id, { ...old, answer });
+export function withAnswers(
+  before: Map<string, Remembered>,
+  decided: Decided[],
+  corrections: Map<string, Correction>,
+) {
+  // With what each replaces now, which may be more than before.
+  for (const { remember } of decided) {
+    const old = before.get(remember.id);
+    const answer = correctionFor(remember, corrections)?.answer;
+    if (old && answer) before.set(old.id, { ...old, answer });
   }
   return before;
 }
@@ -31,29 +37,34 @@ export const removed = (reason: Reason): Decision => ({ answer: "removed", reaso
 /** The rules, then what last month allows, then what we changed by hand. The memory doesn't keep the last. */
 export function decideOne(
   { place: joined, evidence, link, isInRegister, isDouble }: Together,
-  before: Remembered | undefined,
-  correction: Correction | undefined,
+  known: Map<string, Remembered>,
+  corrections: Map<string, Correction>,
   { language, release, isFirst }: { language: string; release: string; isFirst: boolean },
 ): Decided {
+  const before = known.get(joined.id);
   const { isMaybeDouble: _, replaces, ...place } = joined;
   const now = isDouble ? removed("double") : decide(joined, evidence, language);
   const { decision, waiting } = isDouble
     ? { decision: now, waiting: undefined }
     : before && evidence.missing === 1
-      ? asItWas(before, now)
+      ? asItWas(before, place.confidence)
       : settle(now, before, release, isFirst);
 
+  // A new entry goes on with what we knew of those that it replaces.
+  const earlier = before ? [before] : replaces.flatMap(({ id }) => known.get(id) ?? []);
+  const council = evidence.council ?? earlier.find((old) => old.council)?.council;
   const remember: Remembered = {
     id: place.id,
     answer: decision.answer,
     reason: decision.reason,
     ...(waiting && { waiting }),
     // Also after the register lost it, or a second release couldn't say so again.
-    wasInRegister: isInRegister || (before?.wasInRegister ?? false),
+    wasInRegister: isInRegister || earlier.some((old) => old.wasInRegister),
+    // From an entry that it replaces too, as the evidence of both was put together.
     ...(evidence.register === "home" && { wasHome: true }),
-    ...(evidence.council && { council: evidence.council }),
+    ...(council && { council }),
     missing: evidence.missing,
-    firstRelease: before?.firstRelease ?? release,
+    firstRelease: earlier.map((old) => old.firstRelease).toSorted()[0] ?? release,
     lastRelease: before && evidence.missing > 0 ? before.lastRelease : release,
     place,
     replaces,
@@ -69,7 +80,7 @@ export function decideOne(
     replaces,
     ...decision,
   };
-  const corrected = correct(cleaned, correction);
+  const corrected = correct(cleaned, correctionFor(joined, corrections));
   const { answer, reason, sure } = corrected;
   return {
     remember,
@@ -82,9 +93,9 @@ export function decideOne(
  * Missing from one release changes nothing. An answer that waits goes on waiting: a release without the
  * place can't say it again.
  */
-function asItWas({ answer, reason, waiting }: Remembered, now: Decision) {
+function asItWas({ answer, reason, waiting }: Remembered, confidence: number) {
   const least = reason === "good-evidence" ? 0.9 : 0.5;
-  const sure = { shown: Math.max(least, now.sure), search: 0.4, removed: 0 }[answer];
+  const sure = { shown: Math.max(least, confidence), search: 0.4, removed: 0 }[answer];
   return { decision: { answer, reason, sure }, waiting };
 }
 

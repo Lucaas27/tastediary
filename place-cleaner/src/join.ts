@@ -92,13 +92,17 @@ function surestFirst(before: Before) {
   const isOpen = ({ status }: Tidied) => Number(status !== "permanently_closed");
   // What Overture has left out twice makes room for its new entry. After once it may come back.
   const isThere = ({ id }: Tidied) => Number((before.get(id)?.missing ?? 0) < 2);
-  const wasShown = ({ id }: Tidied) => Number(before.get(id)?.answer === "shown");
+  // One that was left out once stays as it was, so a new entry doesn't take its place.
+  const wasThere = ({ id }: Tidied) => {
+    const old = before.get(id);
+    return old?.answer === "shown" ? 2 : Number(old?.missing === 1);
+  };
   const known = ({ website, phone, street, food }: Tidied) =>
     [website, phone, street, food].filter(Boolean).length;
   return (a: Tidied, b: Tidied) =>
     isOpen(b) - isOpen(a) ||
     isThere(b) - isThere(a) ||
-    wasShown(b) - wasShown(a) ||
+    wasThere(b) - wasThere(a) ||
     known(b) - known(a) ||
     b.confidence - a.confidence ||
     byId(a, b);

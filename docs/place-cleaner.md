@@ -21,7 +21,7 @@ scripts/on-vps.sh npm --prefix place-cleaner run clean -- GB --websites place-cl
 | Option | Use it to |
 |---|---|
 | `--websites FILE` | Say what we know about each website: whether it works, and its menu. Without it, the websites are as Overture has them, and they count as neither working nor dead. |
-| `--first` | Make a country's first clean list. Its answers don't wait for a second release, and nothing is compared with last month. |
+| `--first` | Make a country's first clean list. Its answers don't wait for a second release, and nothing is compared with last month. It is needed when the memory has nothing of the country, and refused once it has a later month. |
 | `--accept` | Hand over a list that changed a lot, once you know why. |
 | `--again-from STAGE` | Do a stage again, with all those after it. |
 | `--rules today` | Use only the rules of `place-data/`, to compare with. Its list goes to `out/GB/today/`, and the memory stays as it was. |
@@ -53,7 +53,7 @@ Everything is in `place-cleaner/out/`, which git ignores:
 | `GB/about.json` | When and from what it was made, and how many places got each answer and reason. |
 | `GB/list.refused.ndjson.gz` | A list with problems, to look at. It never goes further. |
 | `memory.db` | What we knew last time, for all countries. **Keep this one.** Everything else can be made again. |
-| `register/2026-12/` | The hygiene register of that month, about 580 MB. Older months can be deleted. |
+| `register/2026-12/` | The hygiene register of that month, about 580 MB. A run that worked deletes the months before the last one. |
 
 In the list, `sure` goes from 0 to 1. Search only is always 0.4, and shown at least 0.5. `replaces` has the IDs of the other entries that became this place, with where they were.
 
@@ -78,7 +78,9 @@ The old list and the memory then stay as they were.
 - **Left out six times,** with no working website and not in the register: removed.
 - A place that Overture moves out of food and drink counts as left out too.
 - A removed place that Overture no longer has is forgotten after 12 releases.
-- **When the register can't be read,** the run goes on without it and says so. Then nothing counts as gone from the register. The same is true for one council whose file is missing.
+- A new entry goes on with what we knew of the place that it replaces, such as that it was in the register.
+- **An older release** than the memory has is refused.
+- **When the register can't be read,** the run goes on without it and says so. Then nothing counts as gone from the register. The same is true for one council whose file is missing. When a council is no longer listed, for example after a merger, the run says so, and its places don't count as gone.
 
 ## Websites
 
@@ -100,7 +102,8 @@ Add its ID to `place-cleaner/corrections.json`:
 - `answer` is `shown`, `search` or `removed`. You can also give a `name`, a `website` or a `menu`. `null` takes a link away.
 - `why` is always needed. **The file is public, so never write who asked.**
 - A correction wins over every rule. Take it out, and the rules decide again.
-- If the run says that a correction changed nothing, that ID is no place of its own now. It may have become part of another: look for it under `replaces` in the list, and correct that place.
+- If the entry became part of another place, the correction counts for that place. So `removed` takes that place away too. Only what we say of that place by its own ID goes before it.
+- If the run says that a correction changed nothing, nobody knows that ID. Look for a slip of the pen.
 
 ## The UK in December 2026
 

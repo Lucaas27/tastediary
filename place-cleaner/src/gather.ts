@@ -1,4 +1,4 @@
-import type { Correction } from "./corrections.ts";
+import { correctionFor, type Correction } from "./corrections.ts";
 import { evidenceFor, placesIn, type WebsiteMemory } from "./evidence.ts";
 import type { Remembered } from "./memory.ts";
 import { matcher } from "./register.ts";
@@ -26,9 +26,9 @@ export function leftOut(
 ) {
   const here = new Set(places.map(({ id }) => id));
   return [...before.values()]
-    .filter(({ id, answer }) => {
-      const wanted = corrections.get(id)?.answer ?? answer;
-      return !here.has(id) && (answer !== "removed" || wanted !== "removed");
+    .filter((old) => {
+      const wanted = correctionFor(old, corrections)?.answer ?? old.answer;
+      return !here.has(old.id) && (old.answer !== "removed" || wanted !== "removed");
     })
     .map(({ place }) => place);
 }
@@ -88,6 +88,7 @@ export function countEvidence(rows: Known[]) {
     add(`register ${evidence.register}`);
     add(`website ${evidence.website}`);
     if (evidence.missing > 0) add("left out by Overture");
+    if (evidence.missing >= 6) add("left out by Overture six times or more");
     if (place.website && !link && evidence.website === "unknown")
       add("with a website that nobody opened");
   }

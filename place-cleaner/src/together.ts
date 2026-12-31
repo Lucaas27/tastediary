@@ -1,8 +1,7 @@
-import { chainsIn } from "./evidence.ts";
+import { chainsIn, isBranch } from "./evidence.ts";
 import type { Known, Seen } from "./gather.ts";
 import { join, type Joined } from "./join.ts";
 import type { Remembered } from "./memory.ts";
-import { coreName } from "./names.ts";
 
 // The fourth stage: joins the entries, and what we know about them.
 
@@ -48,7 +47,7 @@ export function together(
       // The other IDs in `replaces` are from earlier months and no longer here.
       const doubles = place.replaces.flatMap(({ id }) => byId.get(id) ?? []);
       const { evidence, link } = combined(own, doubles);
-      const isChain = chains.has(coreName(place.name, language));
+      const isChain = isBranch(place, chains, language);
       return {
         place,
         evidence: { ...evidence, isChain },

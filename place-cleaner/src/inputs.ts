@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { WebsiteMemory } from "./evidence.ts";
 import type { Remembered } from "./memory.ts";
@@ -44,18 +44,36 @@ export async function readRegister(
   folder: string,
   options: RegisterOptions,
   before: Map<string, Remembered>,
+  log: (line: string) => void,
 ) {
   const { entries, councils, failed } = await download(folder, {
     ...options,
     get: () => Promise.reject(new Error("It isn't in the folder")),
     wait: async () => {},
   });
-  return { entries, councils, failed: [...failed, ...vanished(councils, failed, before)] };
+  // Not as failed, or one merger of councils would hide all homes for ever. Its places aren't lost either,
+  // because it wasn't read.
+  for (const council of vanished([...councils, ...failed], before)) {
+    log(`register: council ${council} is no longer listed`);
+  }
+  return { entries, councils, failed };
 }
 
-/** Councils that had places of ours and that the agency no longer lists. They count as failed. */
-function vanished(councils: string[], failed: string[], before: Map<string, Remembered>) {
-  const listed = new Set([...councils, ...failed]);
+/** Deletes the months before the last one. Each is about 580 MB. */
+export async function forgetOldRegisters(folder: string, now: Date) {
+  const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1));
+  const oldest = lastMonth.toISOString().slice(0, 7);
+  const found = await readdir(folder, { withFileTypes: true }).catch(() => []);
+  for (const one of found) {
+    if (one.isDirectory() && /^\d{4}-\d\d$/.test(one.name) && one.name < oldest) {
+      await rm(join(folder, one.name), { recursive: true });
+    }
+  }
+}
+
+/** Councils that had places of ours and that the agency no longer lists. */
+function vanished(councils: string[], before: Map<string, Remembered>) {
+  const listed = new Set(councils);
   const ours = new Set([...before.values()].flatMap(({ council }) => council ?? []));
   return [...ours].filter((council) => !listed.has(council));
 }

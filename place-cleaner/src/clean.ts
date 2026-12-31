@@ -12,6 +12,7 @@ import { countries, type Country } from "./countries.ts";
 import { countEvidence, gather, leftOut, missingIn } from "./gather.ts";
 import {
   fetchRegister,
+  forgetOldRegisters,
   hashFiles,
   readRegister,
   readWebsites,
@@ -86,12 +87,31 @@ export async function clean(options: Options): Promise<About> {
   const folder = join(out, country.code, ...(rules === "today" ? ["today"] : []));
   await mkdir(folder, { recursive: true });
   const unlock = lock(folder);
-  const memory = rules === "today" ? undefined : openMemory(join(out, "memory.db"));
+  let memory: Memory | undefined;
   try {
+    if (rules !== "today") memory = openMemory(join(out, "memory.db"));
     return await cleanInto(folder, memory, options);
   } finally {
     memory?.close();
     unlock();
+  }
+}
+
+/** Stops a run that would spoil the memory, or that forgot to say that it is the first. */
+function checkMemory(memory: Memory, { country, release, isFirst }: Options) {
+  const { code } = country;
+  const last = memory.lastRelease(code);
+  if (last && release < last) {
+    throw new Error(`Overture ${release} is older than ${last}, which the memory already has`);
+  }
+  const isEmpty = memory.ids(code).size === 0;
+  if (!isFirst && isEmpty) {
+    throw new Error(`The memory knows nothing yet of ${country.name}. Use --first.`);
+  }
+  // The first run may be done again, as long as nothing came after it.
+  const isLater = () => [...memory.all(code).values()].some((old) => old.firstRelease !== release);
+  if (isFirst && isLater()) {
+    throw new Error(`The memory already knows ${country.name}. Run it without --first.`);
   }
 }
 
@@ -103,8 +123,11 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
   // Read anew for each stage that needs it, so that the others have the room.
   const remembered = () => memory?.all(code) ?? new Map<string, Remembered>();
 
+  if (memory) checkMemory(memory, options);
+
   // A new folder for each month, because `download` keeps what it has.
-  const registerFolder = join(options.out, "register", now.toISOString().slice(0, 7));
+  const registers = join(options.out, "register");
+  const registerFolder = join(registers, now.toISOString().slice(0, 7));
   const register =
     country.hasRegister && memory
       ? await fetchRegister(registerFolder, options.register, log)
@@ -154,7 +177,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
     step(
       "collect",
       async () => memory?.ids(code) ?? new Set<string>(),
-      (known) => collect(country, release, known, source),
+      (known) => collect(country, release, known, join(folder, "duckdb"), source),
       (rows) => `${rows.length} entries in Overture ${release}`,
     );
 
@@ -180,7 +203,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
           missing: missingIn(places, isNewRelease),
           websites: websitesText === undefined ? undefined : readWebsites(websitesText),
           register: register
-            ? await readRegister(registerFolder, options.register, before)
+            ? await readRegister(registerFolder, options.register, before, log)
             : undefined,
         });
       },
@@ -207,13 +230,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
       const before = remembered();
       const isNewRelease = memory?.lastRelease(code) !== release;
       return [
-        ...rows.map((row) =>
-          decideOne(row, before.get(row.place.id), corrections.get(row.place.id), {
-            language,
-            release,
-            isFirst,
-          }),
-        ),
+        ...rows.map((row) => decideOne(row, before, corrections, { language, release, isFirst })),
         ...keptOnly(rows, before, isNewRelease),
       ];
     },
@@ -222,10 +239,9 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
       return `${answers.shown} shown, ${answers.search} search only, ${answers.removed} removed`;
     },
   );
-  // Also when it went into another entry, which may then need the correction.
   const corrected = new Set(
-    decided.flatMap(({ remember, decision }) =>
-      decision && decision.reason !== "double" ? remember.id : [],
+    decided.flatMap(({ remember: { id, replaces }, decision }) =>
+      decision ? [id, ...replaces.map((old) => old.id)] : [],
     ),
   );
   for (const id of corrections.keys()) {
@@ -237,7 +253,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
     async () => decided,
     async (rows) => {
       const made = rows.flatMap(({ listed }) => listed ?? []);
-      const found = problems(made, withAnswers(remembered(), corrections), country, {
+      const found = problems(made, withAnswers(remembered(), rows, corrections), country, {
         // Today's rules have no memory to compare with.
         isFirst: isFirst || rules === "today",
         accept,
@@ -273,6 +289,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
     const all = decided.map(({ remember }) => remember);
     memory.save(code, release, all);
     log(`memory: ${all.length} places`);
+    await forgetOldRegisters(registers, now);
   }
   return about;
 }

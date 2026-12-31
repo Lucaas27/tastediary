@@ -85,7 +85,7 @@ async function parquet(rows: Made[]) {
 }
 
 const read = async (rows: Made[], known = new Set<string>(), country = countries.GB!) =>
-  collect(country, "2026-12-16.0", known, await parquet(rows));
+  collect(country, "2026-12-16.0", known, join(folder, "duckdb"), await parquet(rows));
 
 const ids = async (...args: Parameters<typeof read>) => (await read(...args)).map(({ id }) => id);
 

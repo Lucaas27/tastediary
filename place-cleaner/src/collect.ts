@@ -1,6 +1,5 @@
 import { DuckDBInstance } from "@duckdb/node-api";
-import { mkdir } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { mkdir, rm } from "node:fs/promises";
 import type { Country } from "./countries.ts";
 import type { Found } from "./types.ts";
 
@@ -72,19 +71,21 @@ const listed = (list: (string | null)[] | null) => (list ?? []).filter((one) => 
 
 /**
  * Reads one country's part of a release. It is public, so there is no key. `source` is what
- * `read_parquet` opens, instead of the release.
+ * `read_parquet` opens, instead of the release. `temporary` is a folder of its own, which it takes away.
  */
 export async function collect(
   country: Country,
   release: string,
   known: Set<string>,
+  temporary: string,
   source?: string,
 ): Promise<Found[]> {
   const query = queryFor(country, release, source);
-  const temporary = fileURLToPath(new URL("../out/duckdb", import.meta.url));
+  // A run that was killed leaves its files behind.
+  await rm(temporary, { recursive: true, force: true });
   // DuckDB doesn't make the folders above its own.
   await mkdir(temporary, { recursive: true });
-  // Room for Node beside it in the container's 5 GB. What doesn't fit goes to disk, in out/.
+  // Room for Node beside it in the container's 5 GB. What doesn't fit goes to disk.
   const database = await DuckDBInstance.create(":memory:", {
     memory_limit: "3GB",
     temp_directory: temporary,
@@ -112,5 +113,6 @@ export async function collect(
   } finally {
     connection.closeSync();
     database.closeSync();
+    await rm(temporary, { recursive: true, force: true });
   }
 }

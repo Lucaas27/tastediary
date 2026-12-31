@@ -1,5 +1,5 @@
 import { isSocial, webAddress } from "./tidy.ts";
-import type { Answer, Cleaned } from "./types.ts";
+import type { Answer, Cleaned, Old } from "./types.ts";
 
 /**
  * What we changed by hand, from `corrections.json`: the place's ID, and what to say of it. `why` is for
@@ -98,4 +98,20 @@ export function correct(place: Cleaned, correction?: Correction): Cleaned {
   if (website === null) delete corrected.website;
   if (menu === null) delete corrected.menu;
   return corrected;
+}
+
+/**
+ * The correction of a place. Where it says nothing itself, what we said of the entries that it replaced
+ * counts for it. If any of those had to go, so does the place.
+ */
+export function correctionFor(
+  { id, replaces }: { id: string; replaces: Old[] },
+  corrections: Map<string, Correction>,
+): Correction | undefined {
+  const own = corrections.get(id);
+  const others = replaces.flatMap((old) => corrections.get(old.id) ?? []);
+  if (others.length === 0) return own;
+  const all: Correction = Object.assign({}, ...others, own);
+  const mustGo = !own?.answer && others.some(({ answer }) => answer === "removed");
+  return mustGo ? { ...all, answer: "removed" } : all;
 }

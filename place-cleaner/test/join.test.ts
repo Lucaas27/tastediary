@@ -318,6 +318,18 @@ test("lets a new entry replace one that Overture hasn't had for two releases", (
   assert.deepEqual(outcome([a, { ...b, status: "permanently_closed" }], missing(2)), ["a < b"]);
 });
 
+test("a place that Overture left out once goes before a new entry, but not before one that was shown", () => {
+  const a = bare({ id: "a", phone });
+  const b = tidied({ id: "b", phone });
+  const missing = { answer: "search", replaces: [], missing: 1 } as const;
+  assert.deepEqual(outcome([a, b], new Map([["a", { ...missing, replaces: [] }]])), ["a < b"]);
+  const both: Before = new Map([
+    ["a", { ...missing, replaces: [] }],
+    ["b", { answer: "shown", replaces: [], missing: 0 }],
+  ]);
+  assert.deepEqual(outcome([a, b], both), ["b < a"]);
+});
+
 test("never lets an entry that is closed for good replace one that isn't", () => {
   const a = tidied({ id: "a", status: "permanently_closed" });
   const b = tidied({ id: "b", confidence: 0.6 });
