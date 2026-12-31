@@ -14,6 +14,7 @@ import { type Plan, removePlan, stageOf, useOpenPlans } from "../plans";
 import { type PlaceInfo, samePlace } from "../places";
 import { placeOf } from "../surprises";
 import { useTheme } from "../theme";
+import { withOtherIds } from "../uk-places";
 import { ukToday } from "../uk-time";
 import { Button } from "./button";
 import { Drawing } from "./drawing";
@@ -78,7 +79,7 @@ export function PlanVisit({
   const openPlan = useOpenPlan();
   const now = useNow();
   const plan = useOpenPlans().find(
-    (one) => stageOf(one, now) === "ahead" && samePlace(placeOf(one.place), place),
+    (one) => stageOf(one, now) === "ahead" && samePlace(withOtherIds(placeOf(one.place)), place),
   );
   return (
     <Button

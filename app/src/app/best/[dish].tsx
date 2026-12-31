@@ -49,6 +49,7 @@ import {
 } from "../../places";
 import { useTableName } from "../../table-people";
 import { onPicture, useTheme } from "../../theme";
+import { withOtherIds } from "../../uk-places";
 import { type Next, useTryNext, whyNext } from "../../try-next";
 import { BestIcon } from "../../ui/best-icon";
 import { BestAsk, BestPeople } from "../../ui/best-people";
@@ -494,7 +495,8 @@ function NotTried({ all, me, nameOf }: { all: Together[]; me: string; nameOf: Na
 }
 
 /** Somewhere to have it, with a bookmark that puts it on "Want to try". */
-function ToTry({ place, about }: { place: PlaceInfo; about: string }) {
+function ToTry({ place: theirs, about }: { place: PlaceInfo; about: string }) {
+  const place = withOtherIds(theirs);
   const { colours } = useTheme();
   const router = useRouter();
   const { busy, problem, run } = useWork();

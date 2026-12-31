@@ -220,6 +220,7 @@ let arrivals = 0;
 const waiting = new Set<() => void>();
 function sayArrived() {
   arrivals++;
+  knownIds.clear();
   for (const hear of waiting) hear();
 }
 const listen = (hear: () => void) => {
@@ -228,7 +229,11 @@ const listen = (hear: () => void) => {
 };
 
 /** Another number each time that squares have come to the phone, for a screen to read them again. */
-export const useArrivals = () => useSyncExternalStore(listen, () => arrivals);
+export const useArrivals = () => useSyncExternalStore(listen, arrivalsNow);
+/** The same outside a screen. */
+export function arrivalsNow() {
+  return arrivals;
+}
 
 const marks = (values: unknown[]) => values.map(() => "?").join(", ");
 
@@ -553,26 +558,54 @@ export function recentUkPlace(id: string): UkPlace | undefined {
   return place && placeOf(place.row, { longitude: place.row[4], latitude: place.row[5] });
 }
 
-/**
- * The row of a saved place, or of the one that replaced it, from the squares around it that are on the
- * phone. It downloads nothing, so our server never hears that someone opened a place.
- */
-export function rowOnPhone({
-  overtureId,
-  position,
-}: Pick<PlaceInfo, "overtureId" | "position">): PlaceRow | undefined {
-  if (!overtureId || !position) return undefined;
+type OnPhone = Pick<PlaceInfo, "overtureId" | "position">;
+
+/** What the squares around a place on this phone say that has its ID in it. It downloads nothing. */
+function rowsNaming({ overtureId, position }: OnPhone): PlaceRow[] {
+  if (!overtureId || !position) return [];
   const names = squaresAround(position);
   // SQLite finds the right square, because reading all nine of a city's takes a moment.
   const saved = db.getAllSync<{ places: string }>(
     `SELECT places FROM squares WHERE name IN (${marks(names)}) AND instr(places, ?) > 0`,
     [...names, JSON.stringify(overtureId)],
   );
-  const rows = saved.flatMap(({ places }) => JSON.parse(places) as PlaceRow[]);
-  return (
-    rows.find(([id]) => id === overtureId) ??
-    rows.find((row) => replacedIn(row).includes(overtureId))
-  );
+  return saved
+    .flatMap(({ places }) => JSON.parse(places) as PlaceRow[])
+    .filter((row) => row[0] === overtureId || replacedIn(row).includes(overtureId));
+}
+
+/**
+ * The row of a saved place, or of the one that replaced it, from the squares around it that are on the
+ * phone. It downloads nothing, so our server never hears that someone opened a place.
+ */
+export function rowOnPhone(place: OnPhone): PlaceRow | undefined {
+  const rows = rowsNaming(place);
+  return rows.find(([id]) => id === place.overtureId) ?? rows[0];
+}
+
+/** Until more squares come, because many screens ask about the same places again and again. */
+const knownIds = new Map<string, string[]>();
+
+/** Every ID that a real place has in the squares on this phone, its own first. None for one without an ID. */
+export function idsOnPhone({ overtureId, position }: OnPhone): string[] {
+  if (!overtureId) return [];
+  const key = JSON.stringify([overtureId, position?.longitude, position?.latitude]);
+  const known = knownIds.get(key);
+  if (known) return known;
+  const rows = rowsNaming({ overtureId, position });
+  const ids = [...new Set([overtureId, ...rows.flatMap((row) => [row[0], ...replacedIn(row)])])];
+  knownIds.set(key, ids);
+  return ids;
+}
+
+/**
+ * A place that didn't come from the place files, with its other IDs, so that `samePlace` and `findSaved`
+ * know it. Those from our server, a link or a plan have only the ID that someone saved.
+ */
+export function withOtherIds<One extends PlaceInfo>(place: One): One {
+  const others = idsOnPhone(place).filter((id) => id !== place.overtureId);
+  if (others.every((id) => place.replaces?.includes(id))) return place;
+  return { ...place, replaces: [...new Set([...(place.replaces ?? []), ...others])] };
 }
 
 export function placeOf(row: PlaceRow, near: Position): UkPlace {

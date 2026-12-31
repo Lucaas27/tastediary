@@ -193,6 +193,14 @@ describe("a saved place there that another entry replaced", () => {
     expect(await look([old])).toMatchObject({ found: { saved: { id: "mine" } }, town: "Leeds" });
   });
 
+  it("goes by its new name too", async () => {
+    const named = { ...old, name: "Crooked Lantern" };
+    expect(await look([named])).toMatchObject({
+      found: { place: { name: "Kiln House" }, saved: named },
+      town: "Leeds",
+    });
+  });
+
   it("is one of two when both are saved", async () => {
     const both = [old, { ...old, id: "other", overtureId: "new-id", position: undefined }];
     const { found, ...rest } = (await look(both))!;

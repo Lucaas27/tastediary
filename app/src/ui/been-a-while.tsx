@@ -16,6 +16,7 @@ import { placeOf } from "../surprises";
 import { CardRow } from "./card-row";
 import { ScoreCup } from "./score-cup";
 import { Text } from "./text";
+import { withOtherIds } from "../uk-places";
 
 /** One place in Taste that you loved and haven't been back to. Nothing at all when none fits. */
 export function BeenAWhile() {
@@ -29,7 +30,7 @@ export function BeenAWhile() {
     // They are going back already, or the diary is asking how it was.
     const planned = plans.filter((plan) => stageOf(plan) !== "past");
     const others = places.filter(
-      (one) => !planned.some((plan) => samePlace(placeOf(plan.place), one)),
+      (one) => !planned.some((plan) => samePlace(withOtherIds(placeOf(plan.place)), one)),
     );
     return forgotten(others, day);
   }, [places, plans, day]);

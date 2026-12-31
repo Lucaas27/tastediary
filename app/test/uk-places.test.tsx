@@ -1,3 +1,4 @@
+import type { PlaceInfo } from "../src/places";
 import type { PlaceRow } from "../src/squares";
 import { squareAt, squaresAround } from "../src/squares";
 
@@ -366,6 +367,24 @@ it("asks at the address where nobody keeps a record of the area, in a build for 
   expect([...servers]).toEqual(["https://tastediary.lucasggomees.workers.dev"]);
 });
 
+it("lets a group of equal matches keep its own spots among the others", async () => {
+  fill(
+    row("Anchor Mill Doubtful", here, 0.4),
+    // It fits less well, by its address, and comes between them because it is near.
+    row("Old Anchor", north(9), 0.9, "1 Mill St"),
+    row("Old Anchor Mill", north(22), 0.6),
+    row("The Anchor Mill Far", north(24), 0.4),
+  );
+  await phone.savePlacesAround(here);
+  // Without the two groups: Doubtful, Old Anchor, and then the ones further away.
+  expect(names("mill anchor")).toEqual([
+    "Old Anchor Mill",
+    "Old Anchor",
+    "Anchor Mill Doubtful",
+    "The Anchor Mill Far",
+  ]);
+});
+
 describe("a place that replaced another entry", () => {
   const as = (id: string, [, ...rest]: PlaceRow) => [id, ...rest] as PlaceRow;
   const replacing = (one: PlaceRow, ...ids: string[]) =>
@@ -407,6 +426,28 @@ describe("a place that replaced another entry", () => {
     fill(replacing(as("a", row("One")), "b"), replacing(as("b", row("Two")), "a"));
     await phone.savePlacesAround(here);
     expect(names("").sort()).toEqual(["One", "Self", "Two"]);
+  });
+
+  it("tells each of its IDs the others, once its square is here", async () => {
+    const ids = (overtureId?: string) => phone.idsOnPhone({ overtureId, position: here });
+    expect([ids("old-id"), ids()]).toEqual([["old-id"], []]);
+    fill(replacing(as("new-id", row("New name")), "old-id", "older-id"));
+    await phone.savePlacesAround(here);
+    expect(ids("old-id").sort()).toEqual(["new-id", "old-id", "older-id"]);
+    expect(ids("new-id").sort()).toEqual(["new-id", "old-id", "older-id"]);
+    expect(ids("other")).toEqual(["other"]);
+    const theirs: PlaceInfo = { name: "Theirs", kind: "Coffee", position: here };
+    expect(phone.withOtherIds({ ...theirs, overtureId: "old-id" }).replaces).toEqual([
+      "new-id",
+      "older-id",
+    ]);
+    // One that has none, or knows them already, is the same object.
+    for (const one of [
+      theirs,
+      { ...theirs, overtureId: "other" },
+      { ...theirs, overtureId: "new-id", replaces: ["old-id", "older-id"] },
+    ])
+      expect(phone.withOtherIds(one)).toBe(one);
   });
 
   it("gives its row for the old ID, unless that still has a row", async () => {

@@ -103,7 +103,10 @@ export type PlaceInfo = {
   position?: Position;
   /** Someone just picked the kind themselves, so place files must never correct it. */
   isKindChosen?: boolean;
-  /** From a place file only, never saved: the IDs of the entries that became this place. */
+  /**
+   * From the place files only, never saved: the IDs of the entries that became this place. For a place from
+   * elsewhere, all its other IDs. See `withOtherIds`.
+   */
   replaces?: string[];
 };
 

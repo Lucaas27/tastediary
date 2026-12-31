@@ -16,6 +16,7 @@ import { plainName, sameName } from "./names";
 import { sharerCalled } from "./people";
 import { type Entry, type Joins, readEntries, samePlace, useEntries } from "./places";
 import { nameOnPhone, readSharing, type Sharer, sharesMeals, useSharing } from "./sharing";
+import { withOtherIds } from "./uk-places";
 
 // Several people can log the same meal, each in their own diary. This puts those visits together, so that
 // a screen shows one meal with everyone's scores, and never the same one twice.
@@ -241,7 +242,7 @@ export const sayNotSame = (meal: Which, entry: Entry) =>
   keep(notSamePath, [...readNotSame(), pairOf(meal, entry)].slice(-mostKept));
 
 const isAlike = ({ visit, place }: Entry, meal: Meal) =>
-  visit.visitedOn === meal.visit.visitedOn && samePlace(place, meal.place);
+  visit.visitedOn === meal.visit.visitedOn && samePlace(place, withOtherIds(meal.place));
 
 /** What you logged that day of a meal that can't be joined, so that nobody is asked for it twice. */
 export const loggedApart = (meal: Meal, { entries }: Around) =>

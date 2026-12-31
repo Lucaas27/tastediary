@@ -4,9 +4,10 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { openIdea } from "../idea-opened";
 import { pageOf } from "../people";
-import { countOf, photosOf, type PlaceInfo, samePlace, useWants } from "../places";
+import { countOf, findSaved, photosOf, type PlaceInfo, useWants } from "../places";
 import { nameOnPhone, type Sharer } from "../sharing";
 import { useTheme } from "../theme";
+import { withOtherIds } from "../uk-places";
 import { whereIs } from "../towns-been";
 import {
   agreeWords,
@@ -120,7 +121,7 @@ function Part({ title: words, children }: { title: string; children: ReactNode }
 
 function LovedRow({ place, score, name, personId }: Loved & { name: string; personId: string }) {
   const router = useRouter();
-  const want = useWants().find((one) => samePlace(one, place));
+  const want = findSaved(useWants(), withOtherIds(place));
   const open = () => {
     if (want) return router.push({ pathname: "/place/[id]", params: { id: want.id } });
     openIdea({

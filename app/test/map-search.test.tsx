@@ -56,6 +56,10 @@ describe("from the map", () => {
     manchester.latitude,
     // Not sure enough to be on the map unasked.
     0.3,
+    null,
+    null,
+    null,
+    [["old-crumb", manchester.longitude, manchester.latitude]],
   ];
   const press = async (name: string | RegExp) =>
     fireEvent.press(await screen.findByRole("button", { name }));
@@ -115,6 +119,28 @@ describe("from the map", () => {
     expect(screen.getByText("Bakery, 2 Example Row")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Log a visit here" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "All" })).toBeSelected();
+  });
+
+  it("finds yours by the name of the entry that replaced it too, and once", async () => {
+    saveVisit({
+      place: {
+        name: "Corner Loaf",
+        kind: "Bakery",
+        overtureId: "old-crumb",
+        address: "2 Old Row",
+        position: manchester,
+      },
+      score: 8,
+    });
+    await openMap();
+    for (const text of ["zebra crumb", "corner loaf"]) {
+      await search(text);
+      expect(screen.getByText("Your places")).toBeOnTheScreen();
+      // In the list, and under the map behind it.
+      expect(screen.getAllByText("Bakery, 2 Old Row")).toHaveLength(2);
+      expect(screen.queryByText("On this part of the map")).toBeNull();
+      await press("Cancel");
+    }
   });
 
   it("finds yours by name or address, and opens one that isn't on the map", async () => {

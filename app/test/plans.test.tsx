@@ -26,7 +26,8 @@ import {
 import { dayName, monthName, readEntries, reloadPlaces, saveVisit, saveWant } from "../src/places";
 import { recapOf } from "../src/recap";
 import { forgetSetting, readSetting } from "../src/settings";
-import { noteOpened } from "../src/uk-places";
+import { squareAt } from "../src/squares";
+import { noteOpened, savePlacesAround } from "../src/uk-places";
 import { isAllSaved, signOutAndClear, startSync, sync } from "../src/sync";
 import { daysAfter, ukMoment, ukToday } from "../src/uk-time";
 
@@ -395,6 +396,35 @@ describe("the day after", () => {
     expect(isDone(plan!, readEntries())).toBe(false);
     const newer = { ...place, replaces: ["old-id"] };
     saveVisit({ place: newer, score: 9, visitedOn: plan!.on });
+    expect(isDone(plan!, readEntries())).toBe(true);
+  });
+
+  it("is answered under the new ID when the place was only planned, before the two were joined", async () => {
+    const { longitude, latitude } = place.position;
+    planned(-1, { place: { ...place, overtureId: "gone-id" } });
+    const visited = { ...place, overtureId: "joined-id" };
+    saveVisit({ place: visited, score: 8, visitedOn: inDays(-1) });
+    const [plan] = readPlans();
+    expect(isDone(plan!, readEntries())).toBe(false);
+    jest.mocked(globalThis.fetch).mockImplementation(async (address) => {
+      const path = String(address);
+      if (path.endsWith("/current")) return Response.json({ version: "joined" });
+      const row = [
+        "joined-id",
+        "Kiln",
+        "Restaurant",
+        "",
+        longitude,
+        latitude,
+        0.9,
+        null,
+        null,
+        null,
+      ];
+      const places = [[...row, [["gone-id", longitude, latitude]]]];
+      return Response.json({ places: path.endsWith(squareAt(place.position)) ? places : [] });
+    });
+    await savePlacesAround(place.position);
     expect(isDone(plan!, readEntries())).toBe(true);
   });
 

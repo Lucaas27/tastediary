@@ -329,6 +329,22 @@ describe("saying where you went", () => {
     expect(screen.getByText("Old Momo")).toBeOnTheScreen();
   });
 
+  it("offers a saved place with two names only once", async () => {
+    const [id, ...rest] = row("Momo Shack Bar", 40);
+    const replaced = [["old-id", here.longitude, here.latitude]];
+    const joined = [id, ...rest, null, null, null, replaced] as unknown as PlaceRow;
+    near = [joined, row("Momo Shed", 60)];
+    const old = { kind: "Restaurant" as const, position: here, overtureId: "old-id" };
+    saveVisit({ place: { ...old, name: "Momo Shack Grill" }, score: 9 });
+    read = () => Response.json({ ...answer, score: 9 });
+    await openLog();
+    await screen.findByText("Momo Shed");
+    await speak("Momo, a nine", "Say it instead");
+    expect(await screen.findByText("Which place was it?")).toBeOnTheScreen();
+    // One is in the search, behind the question.
+    expect(screen.getAllByText(/^Momo Shack/)).toHaveLength(2);
+  });
+
   it("knows both of two saved entries when one replaced the other", async () => {
     const [id, ...rest] = row("New Momo", 40);
     const replaced = [["old-id", here.longitude, here.latitude]];

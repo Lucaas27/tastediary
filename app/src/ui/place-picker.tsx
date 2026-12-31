@@ -16,7 +16,7 @@ import { type Area, mapStart, type OnArea } from "../search-area";
 import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
-import { recentUkPlace } from "../uk-places";
+import { recentUkPlace, withOtherIds } from "../uk-places";
 import { Button } from "./button";
 import { Field } from "./field";
 import { KindPicker } from "./kind-picker";
@@ -57,10 +57,12 @@ export function useChosenPlace(choice: PlaceChoice): {
     return saved ? { saved, place: saved } : { missing: "Add a place to save" };
   }
   if (choice.step === "found") {
-    const saved = findSaved(all, choice.place);
+    // Every place that didn't come from the search comes through here: from a meal, a list, a plan or a link.
+    const place = withOtherIds(choice.place);
+    const saved = findSaved(all, place);
     // Under another ID, it is the saved one that everything is about: a visit, a plan and who was there.
-    const isSaved = saved && saved.overtureId !== choice.place.overtureId;
-    return { saved, place: isSaved ? saved : choice.place };
+    const isSaved = saved && saved.overtureId !== place.overtureId;
+    return { saved, place: isSaved ? saved : place };
   }
   if (choice.step === "search" || !choice.name.trim()) return { missing: "Add a place to save" };
   const { name, kind, position } = choice;
