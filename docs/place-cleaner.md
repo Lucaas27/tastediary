@@ -324,7 +324,7 @@ The whole run took 480 seconds, so 8 minutes, and at most 1.8 GB of memory.
 
 ## How good it is
 
-**Not every target is met.** So [the rules wait for Lucas's yes](adr/2026-12-31-places-are-cleaned-with-three-answers.md).
+**Not every target is met.** Lucas knew that when he [said yes to the rules](adr/2026-12-31-places-are-cleaned-with-three-answers.md) for the first cleaned list.
 
 **Before any cleaning,** we looked up 600 places from today's list. About 1 in 10 had closed, and about 1 in 30 wasn't a place to eat. The rules were made with half of them. The other half was kept apart, to judge the rules.
 
