@@ -183,6 +183,23 @@ test("finds who has the same number and street now", () => {
   assert.deepEqual(door.atDoor(tidied({ street: "Example Street" })), []);
 });
 
+test("finds everyone at a number and street, whatever their unit or type", () => {
+  const all = [
+    entry({ name: "New Place", street: "1 Example St, Manchester" }),
+    entry({ street: "Unit 4, 1 Example Street" }),
+    entry({ type: "Manufacturers/packers" }),
+  ];
+  const others = [
+    entry({ street: "2 Example Street" }),
+    entry({ postcode: "LS1 1AA", position: north(9000) }),
+    home(),
+  ];
+  const register = matcher([...all, ...others], "en");
+  assert.deepEqual(register.atNumber(tidied()), all);
+  assert.deepEqual(register.atNumber(tidied({ street: "Unit 9, 1 Example Street" })), all);
+  assert.deepEqual(register.atNumber(tidied({ street: "Example Street" })), []);
+});
+
 test("says whose council it is by the nearest entry around the same postcode", () => {
   const near = entry({ postcode: "M1 2BB", position: north(300) });
   const further = entry({ postcode: "M1 3CC", position: north(900), council: "902" });

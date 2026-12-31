@@ -132,6 +132,11 @@ test("is replaced only by another business at its door that Overture has too", (
   assert.ok(!isReplaced([registered({ ...next, street: "Unit 2, 1 Example Street" })], [noodles]));
   // With several at one door it is a shared building, which says little.
   assert.ok(!isReplaced([next, registered({ name: "Example Tacos" })], [noodles]));
+  // Nor when the other is in a unit, or only makes food.
+  const upstairs = registered({ name: "Example Tacos", street: "Unit 2, 1 Example Street" });
+  assert.ok(!isReplaced([next, upstairs], [noodles]));
+  const maker = registered({ name: "Example Sauces", type: "Manufacturers/packers" });
+  assert.ok(!isReplaced([next, maker], [noodles]));
   // A hotel can have the old one inside.
   assert.ok(!isReplaced([registered({ ...next, type: "Hotel/bed & breakfast" })], [noodles]));
   const hotel = { name: "Example Hotel" };
@@ -197,8 +202,11 @@ test("takes how long Overture has left it out from the memory", () => {
 const named = (name: string, websites: (string | undefined)[], metres = 1000) =>
   websites.map((website, at) => tidied({ name, website, latitude: 53 + (at * metres) / 111_195 }));
 const none = undefined;
-const isChain = (websites: (string | undefined)[], metres?: number) =>
-  chainsIn(named("Example Cakes", websites, metres), "en").size === 1;
+/** Whether a place with this name and website, or without one, is a branch when these places are there. */
+const isChain = (websites: (string | undefined)[], metres?: number, website?: string) => {
+  const chains = chainsIn(named("Example Cakes", websites, metres), "en");
+  return gather({ name: "Example Cakes", website }, { chains }).isChain;
+};
 
 test("a chain is a name that at least five places have, some of them with one website", () => {
   const site = ["https://www.pies.example/leeds", "http://pies.example/", none, none, none];
@@ -211,8 +219,8 @@ test("a chain is a name that at least five places have, some of them with one we
   ];
   const five = named("", site).map((place, at) => ({ ...place, name: names[at]! }));
   const chains = chainsIn([...five, ...named("🍜", site), tidied()], "en");
-  assert.deepEqual([...chains], ["example pies"]);
-  assert.deepEqual([...chainsIn(five.slice(0, 4), "en")], []);
+  assert.equal(chainsIn(five.slice(0, 4), "en").size, 0);
+  assert.ok(!gather({ name: "🍜", website: site[0] }, { chains }).isChain);
   assert.ok(gather({ name: "Example Pies Limited" }, { chains }).isChain);
   assert.ok(!gather({}, { chains }).isChain);
 });
@@ -238,12 +246,17 @@ test("one place that is listed twice makes no chain", () => {
   assert.ok(isChain(twice, 310));
 });
 
-test("a common name isn't a chain because a few of them are", () => {
-  const shared = ["https://cakes.example/a", "https://cakes.example/b"];
-  const own = (count: number) =>
-    Array.from({ length: count }, (_, at) => `https://baker-${at}.example/`);
-  assert.ok(isChain([...shared, ...own(4)]));
-  assert.ok(!isChain([...shared, ...own(5)]));
-  // Without a website a place says nothing about it.
-  assert.ok(isChain([...shared, ...own(4), none, none, none]));
+test("a common name is a chain only for the places on the shared website", () => {
+  const shared = ["https://cakes.example/a", "https://www.cakes.example/b"];
+  const others = (count: number) => Array.from({ length: count }, () => none);
+  assert.ok(isChain([...shared, ...others(4)]));
+  // Two of seven are less than a third, also when no other has a website.
+  const few = [...shared, ...others(5)];
+  assert.ok(!isChain(few));
+  assert.ok(!isChain(few, undefined, "https://baker.example/"));
+  assert.ok(isChain(few, undefined, "https://cakes.example/c"));
+  // One place listed twice still isn't a chain, nor are two on a site that anybody can use.
+  assert.ok(!isChain(few, 290, "https://cakes.example/c"));
+  const anybodys = ["https://linktr.ee/a", "https://linktr.ee/b", ...others(5)];
+  assert.ok(!isChain(anybodys, undefined, "https://linktr.ee/c"));
 });

@@ -66,7 +66,7 @@ export function evidenceFor(place: Joined, known: Known): Evidence & { council?:
     isAboutPlace: isAbout(place, site?.isAbout ?? []),
     ...(menu && { menu }),
     missing: before?.missing ?? 0,
-    isChain: chains.has(coreName(place.name, language)),
+    isChain: isBranch(place, chains, language),
     ...(council && { council }),
   };
 }
@@ -95,6 +95,7 @@ function inRegister(
 function isReplaced(place: Tidied, register: Matcher, { language, places }: Known) {
   const [only, ...others] = register.atDoor(place);
   if (!only || others.length || !places(only)) return false;
+  if (register.atNumber(place).length > 1) return false;
   // The old one can be its restaurant or bar.
   if (/hotel/i.test(`${only.type} ${only.name}`)) return false;
   const [old, now] = [coreName(place.name, language), coreName(only.name, language)];
@@ -161,41 +162,45 @@ const anybodys = [
 ];
 
 /** The site of a website, unless anybody can have a page there. */
-function ownSite(website: string) {
-  const site = new URL(website).hostname.replace(/^(?:www|m)\./, "");
+function ownSite({ website }: Tidied) {
+  const site = URL.parse(website ?? "")?.hostname.replace(/^(?:www|m)\./, "");
+  if (!site) return undefined;
   return anybodys.some((one) => site === one || site.endsWith(`.${one}`)) ? undefined : site;
 }
 
 /**
- * The core names that at least five places have and that are one business. The name alone isn't enough: five
- * people who bake at home can all be "The Cake Lady", and a chain is never taken for a home.
+ * What `isBranch` needs: names that at least five places have and that share a website of their own, at more
+ * than 300 m from each other, so not one place that is listed twice. The name stands alone if a third of all
+ * places with it are on that website, and else together with the website.
  */
 export function chainsIn(places: Tidied[], language: string): Set<string> {
-  const named = new Map<string, Tidied[]>();
-  for (const place of places) {
-    const name = coreName(place.name, language);
-    // Nothing is left of a name of only signs.
-    if (!name) continue;
-    const others = named.get(name);
-    if (others) others.push(place);
-    else named.set(name, [place]);
+  const named = Map.groupBy(places, ({ name }) => coreName(name, language));
+  // Nothing is left of a name of only signs.
+  named.delete("");
+  const chains = new Set<string>();
+  for (const [name, all] of named) {
+    if (all.length < 5) continue;
+    for (const [site, sharing] of Map.groupBy(all, ownSite)) {
+      if (!site || !areApart(sharing)) continue;
+      chains.add(onSite(name, site));
+      if (sharing.length * 3 >= all.length) chains.add(name);
+    }
   }
-  return new Set(
-    [...named].filter(([, all]) => all.length >= 5 && shareSite(all)).map(([name]) => name),
-  );
+  return chains;
 }
 
 /**
- * Whether one website has places more than 300 m apart, so not one place that is listed twice. They must be
- * a third of those with a website, because a few of the many called "Village Bakery" can be a chain.
+ * Whether it is a branch of one of the chains. A common name isn't enough: five people who bake at home can
+ * all be "The Cake Lady", also when two others are a chain, and a branch is never taken for a home.
  */
-function shareSite(places: Tidied[]) {
-  const withWebsite = places.filter(({ website }) => website);
-  const bySite = Map.groupBy(withWebsite, ({ website }) => ownSite(website!));
-  return [...bySite].some(
-    ([site, sharing]) =>
-      site !== undefined &&
-      sharing.length * 3 >= withWebsite.length &&
-      sharing.some((one) => sharing.some((other) => metresBetween(one, other) > 300)),
-  );
+export function isBranch(place: Tidied, chains: Set<string>, language: string) {
+  const name = coreName(place.name, language);
+  const site = ownSite(place);
+  return chains.has(name) || (site !== undefined && chains.has(onSite(name, site)));
 }
+
+/** A plain name has no "|". */
+const onSite = (name: string, site: string) => `${name}|${site}`;
+
+const areApart = (places: Tidied[]) =>
+  places.some((one) => places.some((other) => metresBetween(one, other) > 300));

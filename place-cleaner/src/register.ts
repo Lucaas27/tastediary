@@ -287,6 +287,8 @@ export function matcher(
   const bySquare = new Lists<number, Named>();
   const byPostcode = new Lists<string, Named>();
   const byDoor = new Lists<string, Registered>();
+  /** Of every unit and type. */
+  const byNumber = new Lists<string, Registered>();
   const byOutward = new Lists<string, Registered>();
   /** Everyone with a name, and whether that is one entry. */
   const byName = new Lists<string, Registered>();
@@ -304,6 +306,8 @@ export function matcher(
     if (outward) byOutward.add(outward, entry);
     const door = isElse(entry) ? undefined : doorKey(entry.street);
     if (door) byDoor.add(door, entry);
+    const number = numberKey(entry.street);
+    if (number) byNumber.add(number, entry);
   }
 
   const metresTo = (place: Position, { position }: Registered) =>
@@ -369,9 +373,15 @@ export function matcher(
   }
 
   /** Every business at the same number, street and unit, whatever its name. */
-  function atDoor(place: Tidied): Registered[] {
+  const atDoor = (place: Tidied) => nearby(place, byDoor.get(doorKey(place.street) ?? ""));
+
+  /** Every business at the same number and street, in any unit and of any type. */
+  const atNumber = (place: Tidied) => nearby(place, byNumber.get(numberKey(place.street) ?? ""));
+
+  /** Many towns have the same street. */
+  function nearby(place: Tidied, list: Registered[] = []) {
     const postcode = wholeOf(place.postcode);
-    return (byDoor.get(doorKey(place.street) ?? "") ?? []).filter(
+    return list.filter(
       (entry) => metresTo(place, entry) <= near || (postcode !== "" && entry.postcode === postcode),
     );
   }
@@ -401,12 +411,17 @@ export function matcher(
     return byPostcode.has(wholeOf(place.postcode)) && !sameName.some(({ isHome }) => isHome);
   }
 
-  return { find, atDoor, councilNear, hasRead, isRead };
+  return { find, atDoor, atNumber, councilNear, hasRead, isRead };
 }
 
 function doorKey(street: string) {
   const door = doorOf(street);
   return door && [door.numbers, door.street, door.unit ?? ""].join("|");
+}
+
+function numberKey(street: string) {
+  const door = doorOf(street);
+  return door && [door.numbers, door.street].join("|");
 }
 
 /** Compares the first number, then the second, and so on. */
