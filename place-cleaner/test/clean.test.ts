@@ -70,7 +70,7 @@ const everyone: Found[] = [
   place(9, "Nina's Test Bakes", { categories: bakery, postcode: "M1 9ZZ" }),
   place(10, "Example ParcelShop", { categories: delivery }),
   // Another business has its door now.
-  place(11, "Old Example Diner"),
+  place(11, "Old Example Diner", { confidence: 0.7 }),
   place(12, "New Example Noodles", {
     ...{ longitude: nearly(11), street: "11 Example Street", postcode: "M11 1AA" },
   }),
