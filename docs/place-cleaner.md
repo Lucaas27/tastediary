@@ -173,8 +173,8 @@ The old list and the memory then stay as they were.
 
 **The hygiene register:**
 
-- **A place is lost from it only when the very entry that it matched is gone,** and its own council was read. When only the name or address is written in another way, nothing is lost.
-- **A register that can't be read takes nothing away.** The run goes on without it and says so, and what it said last time still counts. The same is true for one council whose file is missing.
+- **A place is lost from it only when the very entry that it matched is gone,** and its own council was read. When only the name or address is written in another way, nothing is lost. When the entry is still there without its address, it counts as a home.
+- **A register that can't be read takes nothing away.** The run goes on without it and says so, and what it said last time still counts. A worse answer that needs the register goes on waiting. The same is true for one council whose file is missing.
 - When a council is no longer listed, for example after a merger, the run says so, and its places don't count as gone.
 - A place that was matched to a home stays one until the register has it with an address.
 
@@ -241,7 +241,7 @@ scripts/on-vps.sh npm --prefix place-cleaner run sample -- removed
 
 `--count` changes the 200. Each run takes other places and says its seed. Give that number to `--seed` to get the same ones again. `--from` reads another file. The places go to `out/sample/`.
 
-**Never commit anything from there.** Some of the places may be someone's home.
+**Never commit anything from there, and never write down the seed in public.** Some of the places may be someone's home, and with the seed anybody could draw the same ones.
 
 ## The UK in December 2026
 
@@ -271,7 +271,7 @@ With all rules, each place got its answer for one of these reasons. The first th
 | Removed | `overture-closed` | 13,414 | Overture says that it has closed for good |
 | Removed | `double` | 2,808 | Became part of another entry |
 | Removed | `not-food` | 2,447 | Its name or category says something else, such as a parcel shop, and nothing speaks for food |
-| Removed | `replaced-at-door` | 2,038 | The register has one other business at its door, and so does Overture. Its own website is dead, and its score is below 0.8 |
+| Removed | `replaced-at-door` | 2,038 | The register has one other business at its door, and Overture has that one too, open. Its own website is dead, and its score is below 0.8 |
 | Removed or search only | `maybe-home` | 7,907 | [May be someone's home](#maybe-home): 3,191 removed and 4,716 search only |
 
 These reasons had no places yet:
