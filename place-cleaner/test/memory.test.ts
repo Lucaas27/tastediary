@@ -116,6 +116,14 @@ test("proof doesn't wait", () => {
   }
 });
 
+test("a possible home goes at once, and a doubt about one waits", () => {
+  const home = said("removed", "maybe-home", 0);
+  assert.deepEqual(settle(home, shown, july!, false), { decision: home });
+  const doubt = settle(said("search", "maybe-home", 0.4), shown, july!, false);
+  assert.equal(doubt.decision.answer, "shown");
+  assert.equal(doubt.waiting?.reason, "maybe-home");
+});
+
 test("gone from Overture doesn't wait twice", () => {
   const now = said("search", "gone-from-overture");
   assert.deepEqual(settle(now, shown, july!, false), { decision: now });

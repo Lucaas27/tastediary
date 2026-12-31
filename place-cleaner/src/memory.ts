@@ -139,6 +139,9 @@ const atOnce = new Set<Reason>([
   "gone-from-overture",
 ]);
 
+/** Every month on the map could show where somebody lives. Only a doubt about a bakery waits. */
+const isHome = ({ answer, reason }: Decision) => answer === "removed" && reason === "maybe-home";
+
 export const isWorse = (now: Decision, before: Remembered) =>
   rank[now.answer] < rank[before.answer];
 
@@ -154,8 +157,8 @@ export function settle(
   release: string,
   isFirst: boolean,
 ): { decision: Decision; waiting?: Remembered["waiting"] } {
-  if (isFirst || !before || !isWorse(now, before) || atOnce.has(now.reason))
-    return { decision: now };
+  if (isFirst || !before || !isWorse(now, before)) return { decision: now };
+  if (atOnce.has(now.reason) || isHome(now)) return { decision: now };
   let { answer, reason } = before;
   const { waiting } = before;
   if (waiting?.reason === now.reason && waiting.release < release) {

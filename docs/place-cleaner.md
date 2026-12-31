@@ -155,10 +155,11 @@ The old list and the memory then stay as they were.
 
 ## From one month to the next
 
-- **A worse answer waits.** A place gets one only when a later release of Overture says so too, for the same reason. So a place that starts to look like someone's home also stays one release more.
+- **A worse answer waits.** A place gets one only when a later release of Overture says so too, for the same reason.
 - **These don't wait:**
   - Overture or the place's own website says that it has closed for good.
   - It was joined to another place.
+  - It may be someone's home, and is removed for that. A bakery that only gets a doubt does wait.
   - Overture left it out. That has its own count, below.
   - We corrected it by hand.
 - **A better answer** counts at once.
