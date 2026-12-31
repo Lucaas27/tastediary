@@ -77,6 +77,12 @@ export const words: Record<string, Words> = {
       "phone repairs?",
       "vapes?",
       "cash ?(?:machine|point)",
+      "podcasts?",
+      "newsagents?",
+      "mini ?market",
+      // Chains of shops for frozen food.
+      "(?<!of )iceland",
+      "farmfoods",
     ),
     food: whole(
       "restaurants?",

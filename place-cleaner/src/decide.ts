@@ -1,5 +1,5 @@
 import type { Joined } from "./join.ts";
-import { coreName, plainName } from "./names.ts";
+import { coreName, doorOf, plainName } from "./names.ts";
 import type { Answer, Decision, Evidence, Reason, Tidied } from "./types.ts";
 import { words } from "./words.ts";
 
@@ -22,6 +22,17 @@ const servesFood = (one: One) => isPublic(one) || one.evidence.menu !== undefine
 const isCakeShop = ({ place }: One) => place.categories.at(-1) === "patisserie_cake_shop";
 const works = ({ evidence }: One) => evidence.website === "works";
 const isDeadOrNone = ({ evidence: { website } }: One) => website === "dead" || website === "none";
+const isLow = ({ place }: One) => place.confidence < 0.6;
+/** Overture gives this score to all that only Foursquare has, open or not, so it says nothing. */
+const hasNoScore = ({ place }: One) => Math.abs(place.confidence - 0.77) < 1e-6;
+/**
+ * The register has a place that sells food, so not finding it says something if we know where to look. Without
+ * a number and street we often miss it. It still proves nothing alone.
+ */
+const isMissed = ({ place, evidence }: One) =>
+  evidence.register === "never" && doorOf(place.street) !== undefined;
+/** Its website still speaks for it, and isn't just a page that nobody took down. */
+const isOnItsWebsite = (one: One) => works(one) && one.evidence.isAboutPlace;
 
 /**
  * The first that fits decides. Removing needs proof, and without it a doubtful place stays in the search. The
@@ -31,7 +42,12 @@ const rules: Rule[] = [
   ["removed", "overture-closed", ({ place }) => place.status === "permanently_closed"],
   ["removed", "website-closed", ({ evidence }) => evidence.saysClosed],
   ["removed", "left-register", (one) => one.evidence.register === "lost" && isDeadOrNone(one)],
-  ["removed", "replaced-at-door", (one) => one.evidence.isReplacedAtDoor && isDeadOrNone(one)],
+  // A high score speaks for it: two can share a door.
+  [
+    "removed",
+    "replaced-at-door",
+    (one) => one.evidence.isReplacedAtDoor && isDeadOrNone(one) && one.place.confidence < 0.8,
+  ],
   [
     "removed",
     "gone-from-overture",
@@ -74,13 +90,16 @@ const rules: Rule[] = [
     (one) => one.says.notFood === true && !one.says.food && one.isOnlyWide && !servesFood(one),
   ],
   ["search", "closed-for-now", ({ place }) => place.status === "temporarily_closed"],
-  // Nobody could tell whether its website works.
-  ["search", "maybe-closed", (one) => one.evidence.isReplacedAtDoor && !works(one)],
+  // Many a closed place left its website behind, or it is now the new one's.
+  ["search", "maybe-closed", (one) => one.evidence.isReplacedAtDoor && !isOnItsWebsite(one)],
   ["search", "maybe-closed", (one) => one.evidence.register === "lost" && works(one)],
   [
     "search",
     "maybe-closed",
-    (one) => one.evidence.website === "dead" && one.place.confidence < 0.6 && !isPublic(one),
+    (one) =>
+      one.evidence.website === "dead" &&
+      !isPublic(one) &&
+      (isLow(one) || (one.place.sources <= 1 && isMissed(one))),
   ],
   // Also after six, when something still speaks for it.
   ["search", "gone-from-overture", ({ evidence }) => evidence.missing >= 2],
@@ -99,7 +118,7 @@ const rules: Rule[] = [
     "one-weak-source",
     (one) =>
       one.place.sources <= 1 &&
-      one.place.confidence < 0.6 &&
+      (isLow(one) || (hasNoScore(one) && isMissed(one))) &&
       one.evidence.website === "none" &&
       !one.place.hasSocial &&
       !isPublic(one),

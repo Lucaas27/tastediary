@@ -2,6 +2,7 @@ import type { Joined } from "./join.ts";
 import { coreName, metresBetween, plainName } from "./names.ts";
 import type { matcher, Registered } from "./register.ts";
 import type { Evidence, Tidied } from "./types.ts";
+import { words } from "./words.ts";
 
 /**
  * What we learned about websites, by their address in Overture. The first four are what `websites.json` has.
@@ -99,7 +100,19 @@ function isReplaced(place: Tidied, register: Matcher, { language, places }: Know
   // The old one can be its restaurant or bar.
   if (/hotel/i.test(`${only.type} ${only.name}`)) return false;
   const [old, now] = [coreName(place.name, language), coreName(only.name, language)];
-  return old !== "" && !hasWords(old, now) && !hasWords(now, old);
+  return (
+    old !== "" && !hasWords(old, now) && !hasWords(now, old) && !startsAlike(old, now, language)
+  );
+}
+
+/**
+ * Such as "Example London" and "Example Pizzeria", which is one place under two names. Only the first word,
+ * because the last is often the town, and not one like "pizza", which any two can have.
+ */
+function startsAlike(one: string, other: string, language: string) {
+  const [word = "", first] = [one.split(" ")[0], other.split(" ")[0]];
+  const list = words[language];
+  return word === first && word.length > 3 && !list?.food.test(word) && !list?.trade.test(word);
 }
 
 const hasWords = (long: string, short: string) => ` ${long} `.includes(` ${short} `);

@@ -127,6 +127,13 @@ test("is replaced only by another business at its door that Overture has too", (
   // Several names in one, as shared kitchens have.
   const shared = { name: "Example Noodles / Test Café / Example Tacos" };
   assert.ok(!isReplaced([registered(shared)], [shared]));
+  // One place under two names starts with the same word, if that isn't about food.
+  const renamed = { name: "Quuxo Pizzeria" };
+  assert.ok(!isReplaced([registered(renamed)], [renamed], { name: "Quuxo London" }));
+  const other = { name: "Example Café House" };
+  assert.ok(isReplaced([registered(other)], [other], { name: "Quuxo Café House" }));
+  const pizza = { name: "Pizza Example" };
+  assert.ok(isReplaced([registered(pizza)], [pizza], { name: "Pizza Quuxo" }));
   // Next door, or in another unit.
   assert.ok(!isReplaced([registered({ ...next, street: "3 Example Street" })], [noodles]));
   assert.ok(!isReplaced([registered({ ...next, street: "Unit 2, 1 Example Street" })], [noodles]));
