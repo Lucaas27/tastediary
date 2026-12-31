@@ -37,17 +37,17 @@ The job can also build the files from the lists that `place-cleaner/` makes on t
 | `--same-lists` | Publish the last lists once more, with `place-cleaner/corrections.json` as it is now. Needs the bucket. |
 | `--only GB` | With `--lists`: take a new list for this country only. The others keep their last one. |
 | `--accept-drop` | Also let through the first list of a country, and places gone, hidden or joined. |
-| `--accept-changes` | With `--lists`: publish although many names or links are others than last time. |
+| `--accept-changes` | With `--lists`: publish although many places are new, or many names or links are others than last time. |
 | `--again` | Publish a list that is already live. It must still be at most seven days old. |
-| `--dry-run --out FOLDER` | Build and check only. Without the bucket a list is compared with nothing, but it must still be fresh and well formed. |
+| `--dry-run --out FOLDER` | Build and check only. The folder is emptied first, so it can't hold the lists. Without the bucket a list is compared with nothing, but it must still be fresh and well formed. |
 
-From the Actions tab, the same are `same_lists`, `only`, `accept_drop`, `accept_changes` and `again`. There is no box for `--lists`: the variable does that, and also skips the job that opens websites.
+From the Actions tab, the same are `same_lists`, `only`, `accept_drop`, `accept_changes` and `again`. `only` and `accept_changes` need the variable: without it the run stops and says so. There is no box for `--lists`: the variable does that, and also skips the job that opens websites.
 
 `npm run compare-builds -- OLD NEW` compares the files of two dry runs, place by place.
 
 ### What stops a list
 
-A list is read strictly, and one wrong line refuses all of it. It is also refused when it is missing, or was made more than seven days ago. The other checks of step 4 above count for each country by itself, and so do these, against the last list that went out:
+A list is read strictly, and one wrong line refuses all of it. It is also refused when it is missing, was made more than seven days ago, or was made before the one that is live. The other checks of step 4 above count for each country by itself, and so do these, against the last list that went out:
 
 | Refused when | Let through by |
 |---|---|
@@ -55,12 +55,14 @@ A list is read strictly, and one wrong line refuses all of it. It is also refuse
 | More than 3% of shown places are gone | `--accept-drop` |
 | More than 5% changed between shown and search only | `--accept-drop` |
 | More than 1% of places were newly joined | `--accept-drop` |
+| More than 5% of places weren't in the last list, so nobody can compare where their links lead | `--accept-changes` |
 | More than 5% of names changed | `--accept-changes` |
 | More than 5% of places with links lead to another site | `--accept-changes` |
 | A place in `place-cleaner/test/well-known.json` is missing | Nothing. Mend the list, or that file |
 
-- **A country with a problem keeps its last list,** and the others get their new one. The run then fails, so that an issue opens. It says `Kept its last list: GB` when it is a new issue.
-- **Nothing is published** if a country has a problem and no last list, if no country has a new list, or if something is wrong with the whole version, such as one ID twice.
+- **A country with a problem keeps its last list,** and the others get their new one. The run then fails, so that an issue opens. It says `New list not published: GB` when it is a new issue.
+- **A country that phones never had** is left out until its first list is good. It holds back nobody else.
+- **Nothing is published** if the first clean list of all has a problem, if a copy is gone, if no country has a new list, or if something is wrong with the whole version, such as one ID twice.
 - **Copies.** Each list that goes out is kept in the `places` bucket, as `lists/GB/VERSION.ndjson` (compressed) and `lists/GB/VERSION.about.json`. The next list is compared with it, and it goes out again when the next one is bad. `current.json` says under `countries` which copy each country uses.
 
 In a row, a place that is only found by searching has the score 0.4, and a shown one at least 0.5. A place that replaced double entries has an eleventh value, `[[old ID, longitude, latitude], ...]`, so that a phone which saved an old one can find it. It is left out when there is none. Owners' wishes in `owners-wishes.ts` still count.

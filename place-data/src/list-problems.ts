@@ -6,7 +6,7 @@ import { siteOf } from "./links.ts";
 export type Accept = {
   /** Far fewer places than before, or many that were joined or hidden. Also the first list. */
   drop: boolean;
-  /** Many other names, or links to other sites. */
+  /** Many other names, links to other sites, or places that nobody could compare. */
   changes: boolean;
 };
 
@@ -59,7 +59,7 @@ function drops(
 ): string[] {
   const shown = before.filter(({ answer }) => answer === "shown");
   const gone = shown.filter(({ id }) => !ids.has(id) && !replaced.has(id));
-  const both = inBoth(list, before);
+  const both = inBoth(list, new Map(before.map((place) => [place.id, place])));
   const turned = both.filter(([now, last]) => now.answer !== last.answer);
   // Doubles are found again each month, so only new ones count.
   const known = new Set(oldIds(before));
@@ -73,7 +73,16 @@ function drops(
 
 /** A machine that was taken over could keep every place and change only where people are sent. */
 function changes(list: CleanPlace[], before: CleanPlace[]): string[] {
-  const both = inBoth(list, before);
+  // An entry that was replaced and is back is compared with the place that replaced it.
+  const known = new Map(
+    before.flatMap((place) => [
+      ...place.replaces.map(({ id }) => [id, place] as const),
+      [place.id, place] as const,
+    ]),
+  );
+  const both = inBoth(list, known);
+  // Nothing says where their links should lead, so many of them could hide what the others can't.
+  const added = list.length - both.length;
   const renamed = both.filter(([now, last]) => now.name !== last.name);
   const linked = both.filter(([now]) => sitesOf(now).some(Boolean));
   const moved = linked.filter(([now, last]) => {
@@ -82,14 +91,14 @@ function changes(list: CleanPlace[], before: CleanPlace[]): string[] {
     return sitesOf(now).some((site, index) => site && site !== old[index]);
   });
   return [
+    ...tooMany(added, list.length, 0.05, "places weren't in the last list"),
     ...tooMany(renamed.length, both.length, 0.05, "places have another name"),
     ...tooMany(moved.length, linked.length, 0.05, "places with links lead to another site"),
   ];
 }
 
 /** Each place that is in both lists: as it is now, and as it was. */
-function inBoth(list: CleanPlace[], before: CleanPlace[]) {
-  const last = new Map(before.map((place) => [place.id, place]));
+function inBoth(list: CleanPlace[], last: Map<string, CleanPlace>) {
   return list.flatMap((now): [now: CleanPlace, last: CleanPlace][] => {
     const old = last.get(now.id);
     return old ? [[now, old]] : [];

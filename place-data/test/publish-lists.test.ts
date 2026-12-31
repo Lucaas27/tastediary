@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { foods, type Food, type PlaceRow } from "../../app/src/squares.ts";
 import type { Bucket } from "../src/bucket.ts";
@@ -461,6 +462,70 @@ test("a copy that is gone or damaged stops everything", async () => {
   }
 });
 
+test("a country that phones never had is left out when its first list is bad or not wanted", async () => {
+  const { bucket } = fakeBucket();
+  const now = soonAfter(december);
+  await publishLists(
+    wantedOf({
+      bucket,
+      countries: [aa],
+      inbox: inboxOf({ AA: offered("AA", inAa, december) }),
+      accept: accepted,
+      now,
+    }),
+  );
+  const current = await currentVersion(bucket);
+  const news = { AA: offered("AA", inAa, january) };
+  const missing = wantedOf({ bucket, current, inbox: inboxOf(news) });
+  const first = await publishLists(missing);
+  assert.deepEqual([first.published, first.held], [true, ["BB: There is no new list."]]);
+  assert.match(missing.lines.join("\n"), /BB: left out/);
+  assert.deepEqual(Object.keys(first.built!.about.countries!), ["AA"]);
+
+  // Nobody expected a new list of it, so it isn't named.
+  for (const [minute, changes] of [
+    { sameLists: true },
+    { inbox: inboxOf(news), only: "AA" },
+  ].entries()) {
+    const at = new Date(soonAfter(january).getTime() + (minute + 1) * 60_000);
+    const { published, held, built } = await publishLists(
+      wantedOf({ bucket, current, now: at, ...changes }),
+    );
+    assert.deepEqual([published, held], [true, []]);
+    assert.equal(built!.about.places, 200);
+  }
+});
+
+test("never publishes a version without any country", async () => {
+  const { bucket, current, written } = await afterDecember();
+  const cc = country("CC", -100);
+  for (const changes of [{ sameLists: true }, { again: true, inbox: inboxOf({}) }]) {
+    const { published } = await publishLists(
+      wantedOf({ bucket, current, countries: [cc], ...changes }),
+    );
+    assert.equal(published, false);
+  }
+  assert.deepEqual(written, []);
+});
+
+test("a list from before the one that is live is a problem, also with again", async () => {
+  for (const again of [false, true]) {
+    const { bucket, current } = await afterDecember();
+    const { published, held } = await publishLists(
+      wantedOf({
+        bucket,
+        current,
+        countries: [aa],
+        inbox: inboxOf({ AA: offered("AA", inAa, "2026-12-27T04:00:00.000Z") }),
+        now: new Date("2026-12-28T06:00:00Z"),
+        again,
+      }),
+    );
+    assert.deepEqual(held, ["AA: The list was made before the one that is live."]);
+    assert.equal(published, again);
+  }
+});
+
 test("a broken corrections file stops everything", async () => {
   const { bucket, current, written } = await afterDecember();
   const inbox = inboxOf({ AA: offered("AA", inAa, january), BB: offered("BB", inBb, january) });
@@ -532,6 +597,10 @@ test("refuses options that don't go together, and none of those from before", ()
     { only: "GB" },
     { "accept-changes": true },
     { out: "x" },
+    // The folder of a dry run is emptied first.
+    { lists: "x/lists", out: "x", "dry-run": true },
+    { lists: "x", out: "./x/", "dry-run": true },
+    { lists: fileURLToPath(new URL("../out/lists", import.meta.url)), "dry-run": true },
   ];
   for (const options of wrong) {
     assert.equal(typeof wrongOptions(options), "string", JSON.stringify(options));
@@ -542,6 +611,8 @@ test("refuses options that don't go together, and none of those from before", ()
     { "dry-run": true, websites: "y", out: "x" },
     { lists: "x", only: "GB", "accept-changes": true, "accept-drop": true },
     { lists: "x", "dry-run": true, out: "y" },
+    { lists: "x/lists", out: "x/new", "dry-run": true },
+    { lists: "x-lists", out: "x", "dry-run": true },
     { "same-lists": true },
   ];
   for (const options of right) assert.equal(wrongOptions(options), undefined);

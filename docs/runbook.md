@@ -56,7 +56,15 @@ This works once a version from [clean lists](place-data.md#from-clean-lists) is 
 
 With clean lists off, the job takes Overture's places as before, and `corrections.json` no longer counts. To publish that way at once, run **UK places** with `again`.
 
-If you went back to a version from before clean lists, there is no copy to compare with: `same_lists` can't run, and the next clean list counts as the first and needs `accept_drop`.
+If you went back to a version from before clean lists, there is no copy to compare with: `same_lists` can't run, so remove or mend a place's links in `place-data/src/owners-wishes.ts` until a clean list is out again. That needs clean lists off and a run with `again` and `skip_websites`. The next clean list counts as the first and needs `accept_drop`: see below.
+
+## The first clean list
+
+It needs `accept_drop`, which also skips every comparison with what phones have now. So read the comparison before you use it:
+
+1. Run **UK places** without `accept_drop`. It publishes nothing, and its log says how many places the list has and what fell.
+2. Make a dry run each way and compare them with `npm run compare-builds`: see [From clean lists](place-data.md#from-clean-lists).
+3. Only run it with `accept_drop` when every difference is one that the cleaning meant to make.
 
 ## A key leaked
 

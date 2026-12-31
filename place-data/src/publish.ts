@@ -1,5 +1,4 @@
 import { appendFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { placesBucket, type Bucket } from "./bucket.ts";
@@ -11,7 +10,7 @@ import { linksOf } from "./links.ts";
 import { latestRelease, ukFoodAndDrink } from "./overture.ts";
 import { problems } from "./problems.ts";
 import type { OverturePlace } from "./place.ts";
-import { publishLists, wrongOptions } from "./publish-lists.ts";
+import { outFolder, publishLists, wrongOptions } from "./publish-lists.ts";
 import { currentVersion, pointAt, release } from "./release.ts";
 import {
   emptyMemory,
@@ -113,9 +112,7 @@ async function main() {
 
 /** What a dry run made. */
 async function writeFiles(built: Build) {
-  const out = options.out
-    ? pathToFileURL(`${resolve(options.out)}/`)
-    : new URL("../out/", import.meta.url);
+  const out = pathToFileURL(`${outFolder(options.out)}/`);
   // Everything in it goes, so a folder that someone named must be one of ours.
   const inside = options.out ? await readdir(out).catch(() => []) : [];
   if (inside.length > 0 && !inside.includes("links-index")) {
@@ -155,7 +152,7 @@ async function publishCleanLists(bucket?: Bucket) {
   const codes = held.map((one) => one.split(":")[0]).join(", ");
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `held=${codes}\n`);
   // Only now: the other countries went out.
-  throw new Error(`Some countries kept their last list:\n- ${held.join("\n- ")}`);
+  throw new Error(`The new list of some countries did not go out:\n- ${held.join("\n- ")}`);
 }
 
 /** What we know about the websites of these places, or undefined in a dry run that hasn't been told. */

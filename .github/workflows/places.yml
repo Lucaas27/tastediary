@@ -30,11 +30,11 @@ on:
         type: boolean
         default: false
       accept_changes:
-        description: Publish even if many names or websites in a clean list are others than before
+        description: Publish even if a clean list has many new places, or other names or websites. Only while CLEAN_LISTS is on
         type: boolean
         default: false
       only:
-        description: Take a new clean list for this country only, like GB
+        description: Take a new clean list for this country only, like GB. Only while CLEAN_LISTS is on
         type: string
         default: ""
 
@@ -49,8 +49,8 @@ concurrency:
 jobs:
   # Reads pages that strangers wrote, so it is a job of its own, on a machine that never sees a key.
   websites:
-    # The cleaner has checked the websites in a clean list already.
-    if: github.ref == 'refs/heads/main' && !inputs.use && !inputs.skip_websites && vars.CLEAN_LISTS != 'yes' && !inputs.same_lists
+    # The cleaner has checked the websites in a clean list already. The last three are only for those lists.
+    if: github.ref == 'refs/heads/main' && !inputs.use && !inputs.skip_websites && vars.CLEAN_LISTS != 'yes' && !inputs.same_lists && !inputs.accept_changes && !inputs.only
     runs-on: ubuntu-latest
     # It stops by itself after about 200 minutes, with what it has.
     timeout-minutes: 240
@@ -86,7 +86,7 @@ jobs:
     # Its key is only for main, and only opens the places bucket.
     environment: places
     outputs:
-      # The countries that kept their last clean list, like "GB".
+      # The countries whose new clean list didn't go out, like "GB".
       held: ${{ steps.publish.outputs.held }}
     defaults:
       run:
@@ -154,5 +154,5 @@ jobs:
               "Phones keep getting the last good places, so nobody loses anything. See $RUN" "" \
               "If only the websites failed, the places are new and their links are the last good ones." \
               "The run says why, and docs/place-data.md has the ways to run it again. This closes itself after one that works." \
-              ${HELD:+"Kept its last list: $HELD"})"
+              ${HELD:+"New list not published: $HELD"})"
           fi

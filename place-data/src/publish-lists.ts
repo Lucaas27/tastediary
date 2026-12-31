@@ -1,3 +1,5 @@
+import { resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { PlaceRow } from "../../app/src/squares.ts";
 import type { Bucket } from "./bucket.ts";
 import { buildRows, versionName, type Build, type Version } from "./build.ts";
@@ -51,8 +53,8 @@ type Offer = { ready: Ready } | { problems: string[] } | "already live";
 
 /**
  * Publishes one version from the clean list of each country. A country whose new list has a problem goes out
- * with its last one, and the others with their new one. Throws, with nothing published, when a country has
- * neither. `built` is there in a dry run too. `held` names each country whose new list didn't go out, and why.
+ * with its last one, and the others with their new one. One that phones never had is left out until its first
+ * list is good. Throws, with nothing published, when we have no copy of what phones have now. `built` is there in a dry run too. `held` names each country whose new list didn't go out, and why.
  */
 export async function publishLists(
   wanted: Wanted,
@@ -86,6 +88,11 @@ export async function publishLists(
     if (offer === "already live") log(`${code}: this list is already live.`);
     const wrong = typeof offer === "object" ? offer.problems : [];
     for (const problem of wrong) log(`${code}: ${problem}`);
+    if (!last && bucket && current?.countries && !current.countries[code]) {
+      log(`${code}: left out, because phones never had it.`);
+      if (wrong.length > 0) held.push(`${code}: ${inShort(wrong)}`);
+      continue;
+    }
     if (!last) {
       const why = wrong.length > 0 ? wrong : ["There is no copy of a last list."];
       stuck.push(...why.map((problem) => `${code}: ${problem}`));
@@ -99,7 +106,8 @@ export async function publishLists(
   }
   stopIf(stuck);
 
-  if (!chosen.some(({ file }) => file) && !wanted.sameLists && !wanted.again) {
+  const isWanted = chosen.some(({ file }) => file) || wanted.sameLists || wanted.again;
+  if (chosen.length === 0 || !isWanted) {
     log("There is no new list to publish.");
     return { published: false, held };
   }
@@ -157,6 +165,10 @@ async function newReady(
     const old = tooOld(made, now);
     if (old) return { problems: [old] };
     if (last && !again && made === last.list.made) return "already live";
+    // Nobody makes an older one on purpose, and it would bring back what has changed since.
+    if (last && Date.parse(made) < Date.parse(last.list.made)) {
+      return { problems: ["The list was made before the one that is live."] };
+    }
     list = readCleanList(openList(file.list), file.about, country);
   } catch (error) {
     return { problems: [error instanceof Error ? error.message : String(error)] };
@@ -261,6 +273,10 @@ function wholeProblems({ rows, files, links }: Build): string[] {
   return found;
 }
 
+/** Where a dry run puts its files, after emptying it. */
+export const outFolder = (out?: string) =>
+  out ? resolve(out) : fileURLToPath(new URL("../out", import.meta.url));
+
 /** The options of `publish.ts` that this file brought, and those that they don't go with. */
 type Options = {
   lists?: string;
@@ -288,5 +304,11 @@ export function wrongOptions(options: Options): string | undefined {
   if (only !== undefined && !Object.hasOwn(published, only))
     return "--only needs one of our countries";
   if (out !== undefined && !options["dry-run"]) return "--out is for a dry run";
+  if (lists !== undefined && options["dry-run"]) {
+    const emptied = outFolder(out);
+    if (`${resolve(lists)}${sep}`.startsWith(`${emptied}${sep}`)) {
+      return "--lists is in the folder that a dry run empties. Name another one with --out";
+    }
+  }
   return undefined;
 }

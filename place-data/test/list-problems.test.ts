@@ -120,6 +120,38 @@ test("a link where there was none counts, and one that went away or moved within
   assert.deepEqual(check(moved), []);
 });
 
+test("stops when more than 5% are places that weren't there before", () => {
+  const list = (count: number) => [
+    ...before.slice(count),
+    ...before.slice(0, count).map(() => clean()),
+  ];
+  // Those that went are a problem of their own.
+  assert.deepEqual(check(list(50), drop), []);
+  assert.match(check(list(51), drop).join(), /^51 of 1000 places weren't in the last list/);
+  assert.deepEqual(check(list(51), { drop: true, changes: true }), []);
+});
+
+test("another site under a new ID isn't let through by accepting a drop", () => {
+  const website = "https://other.example/";
+  const renumbered = changed(995, (place) => ({ ...place, id: clean().id, website }));
+  assert.match(check(renumbered, drop).join(), /^995 of 1000 places weren't in the last list/);
+  const more = [...before, ...Array.from({ length: 3000 }, () => clean({ website }))];
+  const found = check(more);
+  assert.equal(found.length, 1);
+  assert.match(found[0]!, /^3000 of 4000 places weren't in the last list/);
+  assert.deepEqual(check(more, drop), found);
+  assert.deepEqual(check(more, changes), []);
+});
+
+test("an entry that was replaced last time and is back is compared with its place", () => {
+  const old = before.map(() => ({ id: clean().id, longitude: -2.2375, latitude: 53.481 }));
+  const last = before.map((place, index) => ({ ...place, replaces: [old[index]!] }));
+  const back = before.map((place, index) => ({ ...place, id: old[index]!.id }));
+  assert.deepEqual(check(back, drop, [], last), []);
+  const moved = back.map((place) => ({ ...place, website: "https://other.example/" }));
+  assert.match(check(moved, drop, [], last).join(), /^1000 of 1000 places with links lead/);
+});
+
 test("a well-known place must be there or be replaced, whatever was accepted", () => {
   const [gone, joined, there] = [clean(), clean(), before[0]!];
   const list = before.with(1, {
