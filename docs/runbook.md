@@ -41,6 +41,23 @@ gunzip copy.sql.gz && sqlite3 copy.db < copy.sql
 
 Read what is missing from `copy.db`, and put back only that. It holds people's diaries: keep it on one computer, and delete it afterwards.
 
+## Take a place away at once
+
+This works once a version from [clean lists](place-data.md#from-clean-lists) is out. None is yet. Until then only a place's links can be removed or mended, in `place-data/src/owners-wishes.ts`, followed by **UK places** with `again` and `skip_websites`. The whole place can't be taken away without changing code.
+
+1. In a pull request, add the place's ID to `place-cleaner/corrections.json`, with `"answer": "removed"` and a `why`. The file is public, so never write who asked.
+2. Merge it, then run `gh workflow run places.yml -f same_lists=true`. Phones follow as for any new version.
+3. Look at the run. A run of this kind that fails opens no issue.
+
+## Bad places went out
+
+1. Go back: run **UK places** with `use` set to an older version. This also brings back places that were taken away since. If that version came from clean lists, then run it with `same_lists` to take them away again.
+2. If a clean list was the cause, stop the next run from publishing it again. To switch clean lists off, set the repository variable `CLEAN_LISTS` to `no` (`gh variable set CLEAN_LISTS --body no`).
+
+With clean lists off, the job takes Overture's places as before, and `corrections.json` no longer counts. To publish that way at once, run **UK places** with `again`.
+
+If you went back to a version from before clean lists, there is no copy to compare with: `same_lists` can't run, and the next clean list counts as the first and needs `accept_drop`.
+
 ## A key leaked
 
 Make the new key first, save it, check that it works, then delete the old one.
