@@ -1,4 +1,6 @@
 import type { Links } from "../../app/src/link-format.ts";
+import { chainMenu } from "./chain-menus.ts";
+import type { CleanPlace } from "./clean-list.ts";
 import { ownersWishes, type Wish } from "./owners-wishes.ts";
 import type { OverturePlace } from "./place.ts";
 
@@ -66,6 +68,22 @@ export function linksOf(
   const website = (typeof wish === "object" && wish.website) || listed;
   const instagram = [...(place.socials ?? []), ...websites].map(instagramPage).find(Boolean);
   return { ...(website && { website }), ...(instagram && { instagram }) };
+}
+
+/**
+ * What a clean list says, unless the website's owner asked for something else. The cleaner has looked
+ * already whether the website works. A menu without a website isn't shown.
+ */
+export function cleanLinks(place: CleanPlace, wishes = ownersWishes): Links {
+  const links = linksOf(
+    { websites: [place.website ?? null], socials: [place.instagram ?? null] },
+    wishes,
+  );
+  if (!place.website || !links.website) return links;
+  const wish = wishFor(place.website, wishes);
+  const wished = typeof wish === "object" ? wish.menu : undefined;
+  const menu = wished ?? place.menu ?? chainMenu(links.website);
+  return { ...links, ...(menu && { menu }) };
 }
 
 export const isSocial = (address: string) =>

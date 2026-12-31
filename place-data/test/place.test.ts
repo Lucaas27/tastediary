@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kinds, oldKindOf, toAddress, toFood, toKind, toRow } from "../src/place.ts";
-import { place } from "./fixtures.ts";
+import { cleanRow, kinds, oldKindOf, toAddress, toFood, toKind, toRow } from "../src/place.ts";
+import { clean, place } from "./fixtures.ts";
 
 const cases: [string, string][] = [
   ["non_alcoholic_beverage_venue coffee_shop", "Coffee"],
@@ -137,4 +137,42 @@ test("keeps the ID and shortens the numbers", () => {
     53.4809,
     0.99,
   ]);
+});
+
+const oldId = "00000000-0000-4000-9000-000000000001";
+
+test("a joined place has its old entries last, longitude first, with null for what is missing", () => {
+  const replaces = [{ id: oldId, longitude: -2.2374444, latitude: 53.4809999 }];
+  const row = cleanRow(clean({ replaces }), {});
+  assert.deepEqual(row.slice(7), [null, null, null, [[oldId, -2.23744, 53.481]]]);
+  const full = cleanRow(clean({ replaces, food: "breakfast" }), { website: "https://a.example/" });
+  assert.deepEqual(full.slice(7), ["breakfast", null, ["a.example"], [[oldId, -2.23744, 53.481]]]);
+});
+
+test("a clean place without anything extra has seven values", () => {
+  const cafe = clean({ longitude: -2.23741234567 });
+  const address = "1 Example Street, Manchester";
+  assert.deepEqual(cleanRow(cafe, {}), [
+    cafe.id,
+    "Test Café",
+    "Coffee",
+    address,
+    -2.23741,
+    53.4809,
+    0.9,
+  ]);
+});
+
+test("search only is 0.4, and shown is what the list says, to two places", () => {
+  assert.equal(cleanRow(clean({ answer: "search", sure: 0.4 }), {})[6], 0.4);
+  assert.equal(cleanRow(clean({ sure: 0.98765 }), {})[6], 0.99);
+  assert.equal(cleanRow(clean({ sure: 0.5 }), {})[6], 0.5);
+});
+
+test("a clean sweet shop is a Bakery with its exact kind, as from Overture", () => {
+  const sweets = clean({ kind: "Sweets and desserts", food: "ice_cream" });
+  const categories = ["food_and_drink", "casual_eatery", "dessert_shop", "gelato_shop"];
+  const row = cleanRow(sweets, {});
+  assert.deepEqual(row, toRow(place({ id: sweets.id, categories })));
+  assert.deepEqual([row[2], row[8]], ["Bakery", "Sweets and desserts"]);
 });

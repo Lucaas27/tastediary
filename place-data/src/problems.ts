@@ -1,37 +1,39 @@
 import { foods, squaresAround } from "../../app/src/squares.ts";
 import type { Build, Version } from "./build.ts";
+import { countries } from "./countries.ts";
 import type { Links } from "../../app/src/link-format.ts";
 import { sameLinks } from "./links-file.ts";
 import { kinds } from "./place.ts";
-import { towns, uk } from "./uk.ts";
 
 const megabyte = 1024 * 1024;
 const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0);
 
 /**
  * Everything that makes a build unsafe to publish. Empty means it can go out. In a dry run whose websites
- * nobody checked, `isChecked` is false: then nobody has looked for menus either.
+ * nobody checked, `isChecked` is false: then nobody has looked for menus either. The build must have the
+ * places of one country only.
  */
 export function problems(
   { about, rows, files, links: linksFile }: Build,
   current?: Version,
   acceptDrop = false,
   isChecked = true,
+  { name, box, towns, fewest, expected } = countries.GB!,
 ) {
   const found: string[] = [];
   const all = [...rows.values()].flat();
 
-  if (about.places < 300_000) found.push(`Only ${about.places} places. Expected about 390,000.`);
+  if (about.places < fewest) found.push(`Only ${about.places} places. Expected ${expected}.`);
   if (new Set(all.map(([id]) => id)).size !== all.length) found.push("Some places appear twice.");
 
   const outside = all.filter(
     ([, , , , longitude, latitude]) =>
-      !(longitude >= uk.west && longitude <= uk.east) ||
-      !(latitude >= uk.south && latitude <= uk.north),
+      !(longitude >= box.west && longitude <= box.east) ||
+      !(latitude >= box.south && latitude <= box.north),
   );
-  if (outside.length > 0) found.push(`${outside.length} places are outside the UK.`);
+  if (outside.length > 0) found.push(`${outside.length} places are outside ${name}.`);
 
-  const unnamed = all.filter(([id, name]) => !id || !name).length;
+  const unnamed = all.filter(([id, called]) => !id || !called).length;
   if (unnamed > 0) found.push(`${unnamed} places have no name or ID.`);
 
   const bare = all.filter(([, , , address]) => !address).length;
