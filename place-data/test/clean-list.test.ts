@@ -94,6 +94,7 @@ const wrong: Record<string, [file: File, error: string]> = {
   "an ID in capitals": [second({ id: anotherId.replace("4000", "4ABC") }), "Line 2: id"],
   "an ID twice": [twoOf(anotherId), "Line 2: id, which is there twice"],
   "an empty name": [second({ name: " " }), "Line 2: name"],
+  "a name that nobody can see": [second({ name: "\u200b" }), "Line 2: name"],
   "no name": [second({ name: undefined }), "Line 2: name"],
   "a very long name": [second({ name: "a".repeat(501) }), "Line 2: name"],
   "a control character in a name": [second({ name: "Caf\u0007" }), "Line 2: name"],
@@ -148,6 +149,15 @@ const wrong: Record<string, [file: File, error: string]> = {
     "Line 2: replaces, with an ID that is there twice",
   ],
 };
+// Node itself stops at these, inside `webAddress`, and nothing can catch that.
+for (const site of ["a.example.\u00e9xn--caf-dma", "a.example.%C3%A9xn--caf-dma"]) {
+  for (const field of ["website", "menu", "instagram"]) {
+    wrong[`${field === "instagram" ? "an" : "a"} ${field} on ${site}`] = [
+      second({ [field]: `https://${site}/` }),
+      `Line 2: ${field}`,
+    ];
+  }
+}
 for (const [what, [{ text, about }, message]] of Object.entries(wrong)) {
   test(`refuses a list with ${what}`, () => {
     assert.throws(() => readCleanList(text, about, uk), { name: "Error", message });

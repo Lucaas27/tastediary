@@ -118,6 +118,10 @@ test("refuses an unknown field or answer, a missing why, and a website that isn'
     [{ website: "https://m.facebook.com/cafe", why: "x" }, /"website"/],
     [{ website: "https://www.instagram.com/cafe", why: "x" }, /"website"/],
     [{ menu: 5, why: "x" }, /"menu"/],
+    [{ name: "\u200b", why: "x" }, /"name"/],
+    // Node itself stops at these, inside `webAddress`, and nothing can catch that.
+    [{ website: "https://a.example.\u00e9xn--caf-dma/", why: "x" }, /"website"/],
+    [{ menu: "https://a.example.%C3%A9xn--caf-dma/", why: "x" }, /"menu"/],
     ["remove", /an object/],
     [null, /an object/],
     [[], /an object/],

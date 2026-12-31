@@ -1,4 +1,4 @@
-import { isId, type CleanPlace } from "./clean-list.ts";
+import { isId, isPlainAddress, isVisible, type CleanPlace } from "./clean-list.ts";
 import { isSocial, webAddress } from "./links.ts";
 
 // What we changed by hand, from `place-cleaner/corrections.json`. The cleaner puts it on each new list,
@@ -17,12 +17,12 @@ export type Correction = {
 
 const isText = (value: unknown) => typeof value === "string" && value.trim() !== "";
 const isLink = (value: unknown) =>
-  value === null || (typeof value === "string" && webAddress(value) !== undefined);
+  value === null || (isPlainAddress(value) && webAddress(value) !== undefined);
 
 /** What each field may hold. */
 const fields: Record<keyof Correction, (value: unknown) => boolean> = {
   answer: (value) => value === "shown" || value === "search" || value === "removed",
-  name: isText,
+  name: (value) => isText(value) && isVisible(value as string),
   website: (value) => isLink(value) && !(value && isSocial(webAddress(value as string)!)),
   menu: isLink,
   why: isText,

@@ -77,8 +77,16 @@ const isTime = (value: unknown) =>
   typeof value === "string" &&
   !Number.isNaN(Date.parse(value)) &&
   new Date(value).toISOString() === value;
+/** Whether anybody would see something, rather than only spaces of no width. */
+export const isVisible = (text: string) => /[\p{L}\p{N}\p{S}\p{P}]/u.test(text);
+/**
+ * Ask this before `webAddress` or `instagramPage`. Node 24 crashes on some names of sites with other letters,
+ * also when they are written with "%", and nothing can catch that.
+ */
+export const isPlainAddress = (value: unknown): value is string =>
+  typeof value === "string" && /^https?:\/\/[a-z\d._-]+([/?#][\x21-\x7e]*)?$/i.test(value);
 /** A link must come out as it went in. */
-const isLink = (value: unknown) => typeof value === "string" && webAddress(value) === value;
+const isLink = (value: unknown) => isPlainAddress(value) && webAddress(value) === value;
 const orNone =
   (check: Check): Check =>
   (value, all) =>
@@ -96,7 +104,7 @@ const inDescription = ({ code }: PublishedCountry): Record<string, Check> => ({
 /** What each field of a line must be. */
 const inLine = ({ box }: PublishedCountry): Record<string, Check> => ({
   id: isId,
-  name: (value) => isText(value) && value.trim() !== "",
+  name: (value) => isText(value) && isVisible(value),
   kind: (value) => typeof value === "string" && kinds.includes(value),
   food: orNone((value) => typeof value === "string" && Object.hasOwn(foods, value)),
   address: isText,
@@ -104,7 +112,7 @@ const inLine = ({ box }: PublishedCountry): Record<string, Check> => ({
   latitude: (value) => isBetween(value, box.south, box.north),
   website: orNone((value) => isLink(value) && !isSocial(value as string)),
   menu: orNone(isLink),
-  instagram: orNone((value) => typeof value === "string" && instagramPage(value) === value),
+  instagram: orNone((value) => isPlainAddress(value) && instagramPage(value) === value),
   answer: (value) => value === "shown" || value === "search",
   reason: (value) => typeof value === "string" && reasons.has(value),
   sure: (value, { answer }) => (answer === "shown" ? isBetween(value, 0.5, 1) : value === 0.4),
