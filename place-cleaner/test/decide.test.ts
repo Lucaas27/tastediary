@@ -84,12 +84,16 @@ test("removes what may be someone cooking at home", () => {
   }
 });
 
-test("removes a bakery without a register entry or a website", () => {
-  assert.equal(said(baker, { website: "none" }), "removed maybe-home");
-  assert.equal(said(baker, { website: "dead" }), "removed maybe-home");
+test("keeps a bakery without a register entry or a website in the search", () => {
+  assert.equal(said(baker, { website: "none" }), "search maybe-home");
+  assert.equal(said(baker, { website: "dead" }), "search maybe-home");
   assert.equal(said(baker, { website: "unknown" }), "shown fine");
   assert.equal(said(baker, { website: "works" }), "shown fine");
   assert.equal(said({}, { website: "none" }), "shown fine");
+  // With a real sign of a home it goes.
+  assert.equal(said(baker, { register: "home", website: "none" }), "removed maybe-home");
+  const named = { ...baker, name: "Test Home Bakers" };
+  assert.equal(said(named, { website: "none" }), "removed maybe-home");
 });
 
 test("a register that couldn't be read is not the same as never", () => {

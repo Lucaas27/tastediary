@@ -60,15 +60,6 @@ const rules: Rule[] = [
   ],
   [
     "removed",
-    "maybe-home",
-    (one) =>
-      one.place.kind === "Bakery" &&
-      one.evidence.register === "never" &&
-      isDeadOrNone(one) &&
-      !one.evidence.isChain,
-  ],
-  [
-    "removed",
     "not-food",
     (one) =>
       one.hasWords &&
@@ -93,6 +84,16 @@ const rules: Rule[] = [
   ],
   // Also after six, when something still speaks for it.
   ["search", "gone-from-overture", ({ evidence }) => evidence.missing >= 2],
+  // Of 50 that we looked up, 12 were ordinary shops. So this alone is no sign of a home, only a doubt.
+  [
+    "search",
+    "maybe-home",
+    (one) =>
+      one.place.kind === "Bakery" &&
+      one.evidence.register === "never" &&
+      isDeadOrNone(one) &&
+      !one.evidence.isChain,
+  ],
   [
     "search",
     "one-weak-source",
