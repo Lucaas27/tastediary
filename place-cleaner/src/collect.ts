@@ -6,7 +6,11 @@ import type { Found } from "./types.ts";
 
 // The categories of `also-food.ts` in place-data. Takeaways and cake shops that Overture files
 // outside food and drink. Only the last category counts.
-export const takeaways = ["pizza_delivery_service", "food_delivery_service", "patisserie_cake_shop"];
+export const takeaways = [
+  "pizza_delivery_service",
+  "food_delivery_service",
+  "patisserie_cake_shop",
+];
 
 /** The name of Overture's newest release, like 2026-12-16.0. */
 export async function latestRelease() {

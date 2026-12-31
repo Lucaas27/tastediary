@@ -1,30 +1,27 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm } from "node:fs/promises";
-import { join as pathOf, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import {
-  count,
-  problems,
-  toListed,
-  writeAbout,
-  writeList,
-  type About,
-  type Listed,
-} from "./clean-list.ts";
-import { collect, latestRelease, takeaways } from "./collect.ts";
-import { correct, readCorrections, type Correction } from "./corrections.ts";
+import { decideOne, keptOnly, withAnswers } from "./answers.ts";
+import { count, problems, writeAbout, writeList, type About } from "./clean-list.ts";
+import { collect, latestRelease } from "./collect.ts";
+import { readCorrections } from "./corrections.ts";
 import { countries, type Country } from "./countries.ts";
-import { decide, isLetIn } from "./decide.ts";
-import { chainsIn, evidenceFor, placesIn, type WebsiteMemory } from "./evidence.ts";
-import { join, type Joined } from "./join.ts";
-import { openMemory, settle, type Memory, type Remembered } from "./memory.ts";
-import { coreName, metresBetween, plainName } from "./names.ts";
-import { download, matcher } from "./register.ts";
+import { countEvidence, gather, leftOut, missingIn } from "./gather.ts";
+import {
+  fetchRegister,
+  hashFiles,
+  readRegister,
+  readWebsites,
+  type RegisterOptions,
+} from "./inputs.ts";
+import { openMemory, type Memory, type Remembered } from "./memory.ts";
 import { runKey, saved, stage, type Run } from "./stages.ts";
 import { tidy } from "./tidy.ts";
-import type { Cleaned, Decision, Reason, Tidied } from "./types.ts";
+import { asToday } from "./today.ts";
+import { alone, together } from "./together.ts";
 
 // The command. Each stage reads only the one before it and things that stay the same during a run: the
 // memory, the register's files, what we know about websites and the corrections. All of those are in the
@@ -53,55 +50,17 @@ export type Options = {
   now?: Date;
   /** For the tests: a Parquet file in the place of Overture, and where the register comes from. */
   source?: string;
-  register?: Parameters<typeof download>[1];
+  register?: RegisterOptions;
   log?: (line: string) => void;
 };
 
-type Seen = ReturnType<typeof evidenceFor>;
-
-/** One entry of Overture, or one that it left out and that we remembered. */
-type Known = {
-  place: Tidied;
-  evidence: Seen;
-  /** The website to show, if somebody looked at it and it isn't dead. */
-  link?: string;
-};
-
-type Together = Omit<Known, "place"> & {
-  place: Joined;
-  /** By itself, not through an entry that it replaces, which may be gone next month. */
-  isInRegister: boolean;
-  /** Another place replaces it. */
-  isDouble?: true;
-};
-
-type Decided = {
-  remember: Remembered;
-  /** With the corrections. A place that is only kept in the memory has none. */
-  decision?: Decision;
-  listed?: Listed;
-};
-
-/** After this many releases without it, a removed place is forgotten. Otherwise the memory never stops growing. */
-const forgottenAfter = 12;
-
 const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
-
-/** One hash for all files of ours in a folder, by their names and contents. */
-async function hashFiles(folder: string, names: string[]) {
-  const hash = createHash("sha256");
-  for (const name of names.toSorted()) {
-    const file = await readFile(pathOf(folder, name));
-    hash.update(`${name} ${file.length}\n`).update(file);
-  }
-  return hash.digest("hex");
-}
 
 /** Of what is really there, because the container has no git, and what isn't committed counts too. */
 async function codeHash() {
   const top = fileURLToPath(new URL("../", import.meta.url));
-  const src = await readdir(pathOf(top, "src"), { recursive: true });
-  const code = src.filter((name) => name.endsWith(".ts")).map((name) => pathOf("src", name));
+  const src = await readdir(join(top, "src"), { recursive: true });
+  const code = src.filter((name) => name.endsWith(".ts")).map((name) => join("src", name));
   return hashFiles(top, [...code, "package-lock.json"]);
 }
 
@@ -110,7 +69,7 @@ async function codeHash() {
  * however that happens. A file with a process number wouldn't: each container starts counting at 1.
  */
 function lock(folder: string) {
-  const database = new DatabaseSync(pathOf(folder, "lock.db"), { timeout: 0 });
+  const database = new DatabaseSync(join(folder, "lock.db"), { timeout: 0 });
   try {
     database.exec("BEGIN EXCLUSIVE");
   } catch (error) {
@@ -124,10 +83,10 @@ function lock(folder: string) {
 export async function clean(options: Options): Promise<About> {
   const { country, out, rules } = options;
   // Beside the clean list and not in its place.
-  const folder = pathOf(out, country.code, ...(rules === "today" ? ["today"] : []));
+  const folder = join(out, country.code, ...(rules === "today" ? ["today"] : []));
   await mkdir(folder, { recursive: true });
   const unlock = lock(folder);
-  const memory = rules === "today" ? undefined : openMemory(pathOf(out, "memory.db"));
+  const memory = rules === "today" ? undefined : openMemory(join(out, "memory.db"));
   try {
     return await cleanInto(folder, memory, options);
   } finally {
@@ -145,7 +104,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
   const remembered = () => memory?.all(code) ?? new Map<string, Remembered>();
 
   // A new folder for each month, because `download` keeps what it has.
-  const registerFolder = pathOf(options.out, "register", now.toISOString().slice(0, 7));
+  const registerFolder = join(options.out, "register", now.toISOString().slice(0, 7));
   const register =
     country.hasRegister && memory
       ? await fetchRegister(registerFolder, options.register, log)
@@ -166,8 +125,8 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
   };
   if (options.againFrom) {
     for (const name of stages.slice(stages.indexOf(options.againFrom))) {
-      await rm(pathOf(folder, `${name}.json`), { force: true });
-      await rm(pathOf(folder, `${name}.ndjson.gz`), { force: true });
+      await rm(join(folder, `${name}.json`), { force: true });
+      await rm(join(folder, `${name}.ndjson.gz`), { force: true });
     }
   }
 
@@ -284,7 +243,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
         accept,
       });
       if (found.length > 0) {
-        await writeList(pathOf(folder, "list.refused.ndjson.gz"), made);
+        await writeList(join(folder, "list.refused.ndjson.gz"), made);
         throw new Error(`Nothing was handed over:\n- ${found.join("\n- ")}`);
       }
       return made;
@@ -304,10 +263,10 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
     reasons,
     joined: reasons.double,
   };
-  await writeList(pathOf(folder, "list.ndjson.gz"), list);
+  await writeList(join(folder, "list.ndjson.gz"), list);
   await writeAbout(folder, about);
-  await rm(pathOf(folder, "list.refused.ndjson.gz"), { force: true });
-  log(`list: ${pathOf(folder, "list.ndjson.gz")}`);
+  await rm(join(folder, "list.refused.ndjson.gz"), { force: true });
+  log(`list: ${join(folder, "list.ndjson.gz")}`);
 
   // Last of all, so that a run that failed never counts as a month.
   if (memory) {
@@ -316,331 +275,6 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
     log(`memory: ${all.length} places`);
   }
   return about;
-}
-
-/** Downloads what is missing of the register. Returns a hash of its files, or nothing if it can't be read. */
-async function fetchRegister(
-  folder: string,
-  options: Options["register"],
-  log: (line: string) => void,
-) {
-  try {
-    const { entries, councils, failed, names, reasons } = await download(folder, options);
-    log(`register: ${entries.length} businesses of ${councils.length} councils`);
-    for (const council of failed) {
-      log(`register: ${names.get(council)} can't be read: ${reasons.get(council)}`);
-    }
-  } catch (error) {
-    log(`${error instanceof Error ? error.message : String(error)}. Going on without it.`);
-    return undefined;
-  }
-  const files = (await readdir(folder)).filter((name) => /^(\d+\.xml|open-data\.html)$/.test(name));
-  return hashFiles(folder, files);
-}
-
-/** The register as `fetchRegister` left it. It never asks the site, or it could differ from the run's key. */
-async function readRegister(
-  folder: string,
-  options: Options["register"],
-  before: Map<string, Remembered>,
-) {
-  const { entries, councils, failed } = await download(folder, {
-    ...options,
-    get: () => Promise.reject(new Error("It isn't in the folder")),
-    wait: async () => {},
-  });
-  return { entries, councils, failed: [...failed, ...vanished(councils, failed, before)] };
-}
-
-/** Councils that had places of ours and that the agency no longer lists. They count as failed. */
-function vanished(councils: string[], failed: string[], before: Map<string, Remembered>) {
-  const listed = new Set([...councils, ...failed]);
-  const ours = new Set([...before.values()].flatMap(({ council }) => council ?? []));
-  return [...ours].filter((council) => !listed.has(council));
-}
-
-function readWebsites(text: string) {
-  const websites: unknown = JSON.parse(text);
-  if (typeof websites !== "object" || websites === null || Array.isArray(websites)) {
-    throw new Error("Websites: the file must be an object of addresses");
-  }
-  return websites as WebsiteMemory;
-}
-
-/** What we changed by hand is no surprise, so the answers from before get it too. */
-function withAnswers(before: Map<string, Remembered>, corrections: Map<string, Correction>) {
-  for (const [id, { answer }] of corrections) {
-    const old = before.get(id);
-    if (old && answer) before.set(id, { ...old, answer });
-  }
-  return before;
-}
-
-/**
- * The places that Overture has no more, as they were. Not what was removed, unless a correction wants it.
- */
-function leftOut(
-  places: Tidied[],
-  before: Map<string, Remembered>,
-  corrections: Map<string, Correction>,
-) {
-  const here = new Set(places.map(({ id }) => id));
-  return [...before.values()]
-    .filter(({ id, answer }) => {
-      const wanted = corrections.get(id)?.answer ?? answer;
-      return !here.has(id) && (answer !== "removed" || wanted !== "removed");
-    })
-    .map(({ place }) => place);
-}
-
-/** Overture's releases in a row without a place, this one included. The same release counts once. */
-function missingIn(places: Tidied[], isNewRelease: boolean) {
-  const here = new Set(places.map(({ id }) => id));
-  return ({ id, missing }: Remembered) => (here.has(id) ? 0 : missing + Number(isNewRelease));
-}
-
-type Sources = {
-  language: string;
-  before: Map<string, Remembered>;
-  missing: (place: Remembered) => number;
-  websites?: WebsiteMemory;
-  register?: { entries: Parameters<typeof matcher>[0]; failed: string[]; councils: string[] };
-};
-
-/** What we know about each entry by itself. */
-function gather(places: Tidied[], { language, before, missing, websites, register }: Sources) {
-  const matched =
-    register && matcher(register.entries, language, register.failed, register.councils);
-  const has = matched ? placesIn(places, matched) : () => false;
-  return places.map((place): Known => {
-    const old = before.get(place.id);
-    const evidence = evidenceFor(
-      { ...place, replaces: [], isMaybeDouble: false },
-      {
-        language,
-        register: matched,
-        websites,
-        before: old && { ...old, missing: missing(old) },
-        // Only known after joining, because double entries would make a chain of one shop.
-        chains: new Set(),
-        places: has,
-      },
-    );
-    const link = websites ? shownLink(place.website, websites) : place.website;
-    return { place, evidence, ...(link && { link }) };
-  });
-}
-
-/** As place-data does: only a website that somebody looked at and that isn't dead. */
-function shownLink(website: string | undefined, websites: WebsiteMemory) {
-  if (!website || !Object.hasOwn(websites, website)) return undefined;
-  const site = websites[website]!;
-  return site.isDead ? undefined : (site.to ?? website);
-}
-
-function countEvidence(rows: Known[]) {
-  const counts = new Map<string, number>();
-  const add = (what: string) => counts.set(what, (counts.get(what) ?? 0) + 1);
-  for (const { place, evidence, link } of rows) {
-    add(`register ${evidence.register}`);
-    add(`website ${evidence.website}`);
-    if (evidence.missing > 0) add("left out by Overture");
-    if (place.website && !link && evidence.website === "unknown")
-      add("with a website that nobody opened");
-  }
-  const each = [...counts].toSorted(([a], [b]) => (a < b ? -1 : 1));
-  return [`${rows.length} entries`, ...each.map(([what, many]) => `${many} ${what}`)].join(", ");
-}
-
-const isIn = ({ register }: Seen) => register === "public" || register === "home";
-
-const alone = ({ place, ...rest }: Known): Together => ({
-  ...rest,
-  place: { ...place, replaces: [], isMaybeDouble: false },
-  isInRegister: isIn(rest.evidence),
-});
-
-/** The places after joining, and behind them the entries that went into another. */
-function together(rows: Known[], before: Map<string, Remembered>, language: string): Together[] {
-  const byId = new Map(rows.map((row) => [row.place.id, row]));
-  const old = new Map(
-    [...before].map(([id, { answer, replaces }]) => [
-      id,
-      { answer, replaces, missing: byId.get(id)?.evidence.missing },
-    ]),
-  );
-  const places = join(
-    rows.map(({ place }) => place),
-    old,
-    language,
-  );
-  const chains = chainsIn(places, language);
-  const kept = new Set(places.map(({ id }) => id));
-  return [
-    ...places.map((place): Together => {
-      const own = byId.get(place.id)!;
-      // The other IDs in `replaces` are from earlier months and no longer here.
-      const doubles = place.replaces.flatMap(({ id }) => byId.get(id) ?? []);
-      const { evidence, link } = combined(own, doubles);
-      const isChain = chains.has(coreName(place.name, language));
-      return {
-        place,
-        evidence: { ...evidence, isChain },
-        ...(link && { link }),
-        isInRegister: isIn(own.evidence),
-      };
-    }),
-    ...rows
-      .filter(({ place }) => !kept.has(place.id))
-      .map((row): Together => ({ ...alone(row), isDouble: true })),
-  ];
-}
-
-/** What we know about a place and its doubles together. `join` took its website and address in the same way. */
-function combined(own: Known, doubles: Known[]): Omit<Known, "place"> {
-  const all = [own, ...doubles];
-  const site = all.find(({ place }) => place.website) ?? own;
-  const door = all.find(({ place }) => place.street) ?? own;
-  const match =
-    all.find(({ evidence }) => evidence.register === "public") ??
-    all.find(({ evidence }) => evidence.register === "home") ??
-    own;
-  const { website, saysClosed, saysShop, isAboutPlace, menu } = site.evidence;
-  return {
-    link: site.link,
-    evidence: {
-      ...own.evidence,
-      register: match.evidence.register,
-      isReplacedAtDoor: !isIn(match.evidence) && door.evidence.isReplacedAtDoor,
-      website,
-      saysClosed,
-      saysShop,
-      isAboutPlace,
-      menu,
-    },
-  };
-}
-
-const removed = (reason: Reason): Decision => ({ answer: "removed", reason, sure: 0 });
-
-/** The rules, then what last month allows, then what we changed by hand. The memory doesn't keep the last. */
-function decideOne(
-  { place: joined, evidence, link, isInRegister, isDouble }: Together,
-  before: Remembered | undefined,
-  correction: Correction | undefined,
-  { language, release, isFirst }: { language: string; release: string; isFirst: boolean },
-): Decided {
-  const { isMaybeDouble: _, replaces, ...place } = joined;
-  const now = isDouble ? removed("double") : decide(joined, evidence, language);
-  const { decision, waiting } = isDouble
-    ? { decision: now, waiting: undefined }
-    : before && evidence.missing === 1
-      ? asItWas(before, now)
-      : settle(now, before, release, isFirst);
-
-  const remember: Remembered = {
-    id: place.id,
-    answer: decision.answer,
-    reason: decision.reason,
-    ...(waiting && { waiting }),
-    // Also after the register lost it, or a second release couldn't say so again.
-    wasInRegister: isInRegister || (before?.wasInRegister ?? false),
-    ...(evidence.register === "home" && { wasHome: true }),
-    ...(evidence.council && { council: evidence.council }),
-    missing: evidence.missing,
-    firstRelease: before?.firstRelease ?? release,
-    lastRelease: before && evidence.missing > 0 ? before.lastRelease : release,
-    place,
-    replaces,
-  };
-  if (isDouble) return { remember, decision };
-
-  const { website: _website, ...rest } = place;
-  const { menu } = evidence;
-  const cleaned: Cleaned = {
-    ...rest,
-    ...(link && { website: link }),
-    ...(menu && { menu }),
-    replaces,
-    ...decision,
-  };
-  const corrected = correct(cleaned, correction);
-  const { answer, reason, sure } = corrected;
-  return {
-    remember,
-    decision: { answer, reason, sure },
-    ...(answer !== "removed" && { listed: toListed(corrected) }),
-  };
-}
-
-/**
- * Missing from one release changes nothing. An answer that waits goes on waiting: a release without the
- * place can't say it again.
- */
-function asItWas({ answer, reason, waiting }: Remembered, now: Decision) {
-  const least = reason === "good-evidence" ? 0.9 : 0.5;
-  const sure = { shown: Math.max(least, now.sure), search: 0.4, removed: 0 }[answer];
-  return { decision: { answer, reason, sure }, waiting };
-}
-
-/** Removed places that Overture left out. They stay in the memory for a while, in case they come back. */
-function keptOnly(rows: Together[], before: Map<string, Remembered>, isNewRelease: boolean) {
-  const here = new Set(rows.map(({ place }) => place.id));
-  return [...before.values()]
-    .filter(({ id }) => !here.has(id))
-    .map((old): Decided => ({
-      remember: { ...old, missing: old.missing + Number(isNewRelease) },
-    }))
-    .filter(({ remember }) => remember.missing <= forgottenAfter);
-}
-
-/** What place-data's `withoutJunk` lets through, all of it "fine". The others say why they aren't in. */
-function asToday(rows: Together[], release: string): Decided[] {
-  const isAdded = ({ categories }: Tidied) => takeaways.includes(categories.at(-1) ?? "");
-  const sameName = new Map<string, Tidied[]>();
-  const note = (place: Tidied) => {
-    const name = plainName(place.name);
-    const others = sameName.get(name);
-    if (others) others.push(place);
-    else sameName.set(name, [place]);
-  };
-  const whyNot = (place: Tidied): Reason | undefined => {
-    if (place.status === "permanently_closed") return "overture-closed";
-    if (place.confidence < 0.5) return "low-score";
-    return isLetIn(place) ? undefined : "not-food";
-  };
-  // Takeaways that were added give way to all others with their name, wherever those are in the list.
-  for (const { place } of rows) if (!whyNot(place) && !isAdded(place)) note(place);
-  return rows.map(({ place: joined, evidence, link }) => {
-    const { isMaybeDouble: _, ...place } = joined;
-    let reason = whyNot(place);
-    if (!reason && isAdded(place)) {
-      const others = sameName.get(plainName(place.name)) ?? [];
-      if (others.some((other) => metresBetween(place, other) <= 100)) reason = "double";
-      else note(place);
-    }
-    const decision: Decision = reason
-      ? removed(reason)
-      : { answer: "shown", reason: "fine", sure: place.confidence };
-    const { menu } = evidence;
-    const cleaned = { ...place, ...decision, website: link, ...(menu && { menu }) };
-    return {
-      // Nobody saves this one.
-      remember: {
-        id: place.id,
-        answer: decision.answer,
-        reason: decision.reason,
-        wasInRegister: false,
-        missing: 0,
-        firstRelease: release,
-        lastRelease: release,
-        place,
-        replaces: [],
-      },
-      decision,
-      ...(!reason && { listed: toListed(cleaned) }),
-    };
-  });
 }
 
 const usage = `usage: npm run clean -- COUNTRY [--again-from STAGE] [--rules today] [--websites FILE] [--first] [--accept]
@@ -673,13 +307,13 @@ async function main() {
   await clean({
     country: countries[code]!,
     release: await latestRelease(),
-    out: pathOf(top, "out"),
+    out: join(top, "out"),
     ...(values.rules === "today" && { rules: "today" as const }),
     isFirst: values.first,
     accept: values.accept,
     againFrom,
     ...(values.websites && { websites: await readFile(resolve(from, values.websites), "utf8") }),
-    corrections: await readFile(pathOf(top, "corrections.json"), "utf8"),
+    corrections: await readFile(join(top, "corrections.json"), "utf8"),
     ...(process.env.PLACES_COMMIT && { commit: process.env.PLACES_COMMIT }),
   });
 }
