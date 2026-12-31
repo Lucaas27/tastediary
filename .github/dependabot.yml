@@ -12,6 +12,14 @@ updates:
     commit-message:
       prefix: build
 
+  - package-ecosystem: pip
+    directory: /place-cleaner/dagster
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: build
+
   # GitHub names no security problems for actions that are pinned to a commit, so these get every new
   # version, together and once a month. They wait for Lucas.
   - package-ecosystem: github-actions

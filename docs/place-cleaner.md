@@ -57,7 +57,7 @@ ssh -L 3070:127.0.0.1:3070 vps
 Leave that open, and go to `http://localhost:3070`. Close it when you are done: whoever can open the page can start runs.
 
 - **Run a country:** Jobs, `clean_country`, Materialize, and choose `GB`.
-- **The first list of a country, or one that changed a lot:** open the Launchpad instead, and set `first` or `accept` to `true` under `resources`, `options`, `config`. That counts for all stages of the run.
+- **The first list of a country, or one that changed a lot:** open the Launchpad instead, and set `first` or `accept` to `true` under `resources`, `options`, `config`. That counts for all stages of the run. A country's first month needs `first` again when you repeat it.
 - **Go on after a failure:** open the run and choose "Re-execute from failure". If the code, the options or Overture's release changed since then, it says that a stage has no saved result. Start the whole run again then.
 - **A list with problems** fails the check `is_safe` on `hand_over`, which lists them. Nothing that comes after it starts.
 - **Websites:** it uses `out/websites.json` if that is there.
@@ -75,7 +75,7 @@ COPYFILE_DISABLE=1 tar -c .nvmrc place-cleaner/vps place-cleaner/dagster/require
     tar -x -C "$d"; sudo bash "$d/place-cleaner/vps/set-up.sh" --dagster'
 ```
 
-Running it again changes nothing, unless its files changed. Then it makes the container again.
+Running it again changes nothing, unless its files changed. Then it makes the container again, which cuts off a run that is busy.
 
 | To | Do this on the VPS |
 |---|---|
@@ -92,7 +92,7 @@ After a restart of the VPS, Docker starts it again. A run that was cut off then 
 
 - **Files:** only `/data/places`, as the user `places`. No Docker controls and no extra rights.
 - **Memory:** 4 GB for Dagster and 3 GB for `on-vps.sh`, so 7 GB together. `set-up.sh` stops if that wouldn't leave 1.5 GB for the other programs.
-- **Processor:** 0.75 of a core each, so 1.5 of the two cores together.
+- **Processor:** 0.75 of a core each, so 1.5 of the two cores together. A full run of the UK then takes about 9 minutes, and at most 2.8 GB of memory.
 - **Its makers hear nothing** about how we use it: that is off in `dagster.yaml`.
 
 ### The code that it runs
