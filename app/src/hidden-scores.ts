@@ -6,6 +6,7 @@ import { mealsNow, refreshMeals } from "./meals";
 import type { Entry } from "./places";
 import { readSharing, sharesMeals, useAverages } from "./sharing";
 import { useTopThree } from "./top-three";
+import { arrivalsNow, idsOnPhone, useArrivals } from "./uk-places";
 import { type Around, useAround, wholeMeal } from "./whole-meal";
 
 // Someone tagged you in a visit. What the others gave it stays hidden until you say how it was for you.
@@ -27,24 +28,38 @@ export function hiddenIn(around: Around): AllHidden {
   for (const meal of around.meals) {
     const whole = wholeMeal(meal, around);
     if (!whole?.isHidden) continue;
+    // Someone at the meal may have the place under another of its IDs.
+    const ids = idsOnPhone(whole.place);
     for (const part of whole.parts) {
       visits.set(entryKey(part), entryKey(whole));
       // Their average there could be this one score.
-      if (whole.place.overtureId) places.add(atPlace(part.personId, whole.place.overtureId));
+      for (const id of ids) places.add(atPlace(part.personId, id));
     }
   }
   return { visits, places };
 }
 
 /** Several parts of a screen ask, and each meal is looked for in the whole diary. */
-let last: { meals: Around["meals"]; entries: Entry[]; me?: string; found: AllHidden } | undefined;
+let last:
+  | { meals: Around["meals"]; entries: Entry[]; me?: string; arrived: number; found: AllHidden }
+  | undefined;
 function hiddenOnce(around: Around) {
   const { meals, entries, me } = around;
-  if (last?.meals !== meals || last.entries !== entries || last.me !== me)
-    last = { meals, entries, me, found: hiddenIn(around) };
+  // More squares can tell that two IDs are one place.
+  const arrived = arrivalsNow();
+  if (
+    last?.meals !== meals ||
+    last.entries !== entries ||
+    last.me !== me ||
+    last.arrived !== arrived
+  )
+    last = { meals, entries, me, arrived, found: hiddenIn(around) };
   return last.found;
 }
-const useAllHidden = () => hiddenOnce(useAround());
+function useAllHidden() {
+  useArrivals();
+  return hiddenOnce(useAround());
+}
 
 /** Whether someone's average for a real place is hidden from you. */
 export type IsHidden = (personId: string, overtureId: string) => boolean;
