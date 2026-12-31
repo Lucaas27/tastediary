@@ -227,6 +227,7 @@ const whole = [
   line(8, "Maybe Café", "maybe-double", {
     ...{ address: "Side Road, Manchester", longitude: nearly(7) },
   }),
+  line(11, "Old Example Diner", "replaced-at-door"),
   line(12, "New Example Noodles", "good-evidence", {
     ...{ address: "11 Example Street, Manchester", longitude: nearly(11) },
   }),
@@ -256,8 +257,8 @@ test("says beside the list what was decided", async () => {
   const { reasons, ...rest } = about;
   assert.deepEqual(rest, {
     ...{ format: 1, country: "GB", release: december, made: "2026-12-26T12:00:00.000Z" },
-    ...{ commit: "abc1234", places: 24, joined: 1 },
-    answers: { shown: 19, search: 5, removed: 6 },
+    ...{ commit: "abc1234", places: 25, joined: 1 },
+    answers: { shown: 19, search: 6, removed: 5 },
   });
   assert.deepEqual(Object.fromEntries(Object.entries(reasons).filter(([, many]) => many > 0)), {
     ...{ fine: 9, "good-evidence": 10, "overture-closed": 1, "replaced-at-door": 1 },
@@ -276,7 +277,6 @@ test("removed places are in the memory with their reason, never in the list", as
       [6, "double"],
       [9, "maybe-home"],
       [10, "not-food"],
-      [11, "replaced-at-door"],
     ],
   );
   const inList = new Set((await listIn(first)).map((one) => one.id));
@@ -894,11 +894,11 @@ test("a list with a problem is never handed over", async () => {
   const few = { isFirst: false, source: await overture(everyone.slice(0, 5)) };
   const strict = { ...country, fewest: 1000 };
   await assert.rejects(run(out, { ...few, country: strict, accept: true }), {
-    message: "Nothing was handed over:\n- Only 24 places. Expected at least 1000.",
+    message: "Nothing was handed over:\n- Only 25 places. Expected at least 1000.",
   });
   assert.deepEqual(await listIn(out), whole);
   assert.equal(memoryIn(out).state, state);
-  assert.equal((await listIn(out, join(out, "GB", "list.refused.ndjson.gz"))).length, 24);
+  assert.equal((await listIn(out, join(out, "GB", "list.refused.ndjson.gz"))).length, 25);
 });
 
 test("--rules today gives what place-data lets through", async () => {

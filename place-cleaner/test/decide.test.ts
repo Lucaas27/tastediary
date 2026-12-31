@@ -47,11 +47,11 @@ test("removes what left the register, unless its website may still work", () => 
   assert.equal(said({}, { register: "lost", website: "refused" }), "shown fine");
 });
 
-test("removes what was replaced at its door only with a dead website and without a high score", () => {
+test("another business at its door takes a place off the map, and never removes it", () => {
   const isReplacedAtDoor = true;
   const old = { confidence: 0.79 };
-  assert.equal(said(old, { isReplacedAtDoor, website: "dead" }), "removed replaced-at-door");
-  // Two can share a door, so another name there is no proof alone.
+  assert.equal(said(old, { isReplacedAtDoor, website: "dead" }), "search replaced-at-door");
+  // Two can share a door, so even with a dead website it is no proof.
   assert.equal(said(old, { isReplacedAtDoor, website: "none" }), "search maybe-closed");
   assert.equal(said({}, { isReplacedAtDoor, website: "dead" }), "search maybe-closed");
 });
@@ -321,7 +321,10 @@ test("lets in a delivery service only when its name says what it cooks", () => {
   assert.ok(!letIn("Example Veg Box", delivery));
   assert.ok(letIn("Example's", pizza));
   assert.equal(said({ name: "Example Tandoori", categories: delivery }), "shown fine");
-  assert.equal(said({ name: "Example Veg Box", categories: delivery }), "removed not-food");
+  // Most of these are takeaways, but the name doesn't say so.
+  assert.equal(said({ name: "Example Kitchen", categories: delivery }), "search maybe-not-food");
+  assert.equal(said({ name: "Evri ParcelShop", categories: delivery }), "removed not-food");
+  assert.equal(said({ name: "Example Couriers", categories: delivery }), "removed not-food");
 });
 
 test("lets in cake shops that are chains, never someone who may bake at home", () => {
