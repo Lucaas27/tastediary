@@ -3,7 +3,8 @@
 ARG NODE_VERSION
 FROM node:${NODE_VERSION}-trixie-slim
 
-# DuckDB reads Overture over https, and the slim image has no certificates for that.
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
+# DuckDB reads Overture over https, and the slim image has no certificates for that. They come from Node and
+# not from apt-get, because Docker's builds on the VPS can't look up names, though its containers can.
+RUN mkdir -p /etc/ssl/certs \
+  && node -e 'console.log(tls.rootCertificates.join("\n"))' > /etc/ssl/certs/ca-certificates.crt \
+  && grep -q CERTIFICATE /etc/ssl/certs/ca-certificates.crt
