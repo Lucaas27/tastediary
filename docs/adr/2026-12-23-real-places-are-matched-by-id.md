@@ -15,9 +15,11 @@ Overture sometimes lists one place twice, or gives it a new ID. From 2027 our pl
 - The phone then treats a place saved under an old ID as the place that replaced it. It shows once in the search and on the map, with your score, and a new visit goes to the saved one.
 - What was saved never changes for it, its ID included. The phone reads the old IDs from the files each time and keeps no list of them.
 - Two entries that someone saved are never joined. Each keeps its visits and its pin, and a new visit goes to the one with the exact ID.
-- "Where should I eat?" puts scores for the old and the new ID together. A score that waits for yours stays hidden under both.
+- “Where should I eat?” shows them as one place. Others' scores for different IDs are never added up: those for the new ID count, or else those for the first old ID that has any. Yours always counts. A score that waits for yours stays hidden under both.
 - The phone only knows this while the files around that place are on it. "Try next" under a dish and the scores on a place's page still compare exact IDs. They can miss a friend's score, or suggest a place that you saved under its other ID.
 - Versions of the app from before this change ignore the old IDs. There, a joined place looks like a new one beside the saved one.
+- The phone adds the old IDs only while squares are on it, and `replaces` is never in the diary or the account. A draft on this phone may hold it.
+- A known limit: when a visit starts from a friend's meal, a shared list or a plan, and the phone doesn't have this month's square around the place yet, it still becomes a second place.
 
 ## Why
 
