@@ -8,7 +8,7 @@ export type Remembered = {
   answer: Answer;
   reason: Reason;
   /** A worse answer that was said once, and counts when a later release says it again. */
-  waiting?: { reason: Reason; release: string };
+  waiting?: { answer: Answer; reason: Reason; release: string };
   wasInRegister: boolean;
   /** Its last match in the register was a home. */
   wasHome?: boolean;
@@ -64,7 +64,8 @@ export function openMemory(file: string): Memory {
         setRelease.run(country, release);
         database.exec("COMMIT");
       } catch (error) {
-        database.exec("ROLLBACK");
+        // Some errors have ended the transaction already.
+        if (database.isTransaction) database.exec("ROLLBACK");
         throw error;
       }
     },
@@ -87,7 +88,9 @@ const atOnce = new Set<Reason>([
 
 /**
  * The answer that goes out. A worse one than last time waits until a later release of Overture says it
- * with the same reason, so that one bad month can't empty a town. Running a release again changes nothing.
+ * with the same reason, so that one bad month can't empty a town. Only what both releases said counts:
+ * after a wait for search only, removed confirms search only and waits again. Running a release again
+ * changes nothing.
  */
 export function settle(
   now: Decision,
@@ -97,9 +100,21 @@ export function settle(
 ): { decision: Decision; waiting?: Remembered["waiting"] } {
   const isWorse = before && rank[now.answer] < rank[before.answer];
   if (isFirst || !isWorse || atOnce.has(now.reason)) return { decision: now };
-  const { answer, reason, waiting } = before;
-  if (waiting?.reason === now.reason && waiting.release < release) return { decision: now };
-  // Its score has to fit the answer that it keeps.
-  const sure = answer === "shown" ? Math.max(0.5, now.sure) : 0.4;
-  return { decision: { answer, reason, sure }, waiting: { reason: now.reason, release } };
+  let { answer, reason } = before;
+  const { waiting } = before;
+  if (waiting?.reason === now.reason && waiting.release < release) {
+    if (rank[waiting.answer] <= rank[now.answer]) return { decision: now };
+    // It waited for less than this: that much is now true.
+    ({ answer, reason } = waiting);
+  }
+  return {
+    decision: { answer, reason, sure: keptSureness(answer, reason, now.sure) },
+    waiting: { answer: now.answer, reason: now.reason, release },
+  };
+}
+
+/** The score has to fit the answer that a waiting place has. */
+function keptSureness(answer: Answer, reason: Reason, sure: number) {
+  if (answer !== "shown") return 0.4;
+  return Math.max(sure, reason === "good-evidence" ? 0.9 : 0.5);
 }

@@ -93,6 +93,31 @@ test("refuses an ID that isn't Overture's, and a file that isn't an object", () 
   for (const text of ["[]", "null", "not JSON"]) assert.throws(() => readCorrections(text));
 });
 
+test("refuses an ID that is there twice", () => {
+  const one = `"${id}": { "why": "x" }`;
+  assert.throws(() => readCorrections(`{ ${one}, ${one} }`), new RegExp(`${id}.*twice`));
+  // The same ID written another way.
+  const escaped = one.replace("0", "\\u0030");
+  assert.throws(() => readCorrections(`{ ${one}, ${escaped} }`), /twice/);
+  // What only looks like it, inside a text, is fine.
+  const other = id.replace(/1$/, "2");
+  readCorrections(JSON.stringify({ [id]: { why: `{"${other}": 1}` }, [other]: { why: id } }));
+});
+
+test("refuses Instagram and Facebook as a website", () => {
+  for (const website of [
+    "https://www.instagram.com/cafe",
+    "https://facebook.com/cafe",
+    "https://m.facebook.com/cafe",
+    "https://fb.me/cafe",
+  ]) {
+    assert.throws(
+      () => readCorrections(file({ website, why: "x" })),
+      new RegExp(`${id}.*Instagram or Facebook`),
+    );
+  }
+});
+
 test("the file of corrections reads", async () => {
   readCorrections(await readFile(new URL("../corrections.json", import.meta.url), "utf8"));
 });

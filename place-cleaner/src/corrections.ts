@@ -1,4 +1,4 @@
-import { webAddress } from "./tidy.ts";
+import { isSocial, webAddress } from "./tidy.ts";
 import type { Answer, Cleaned } from "./types.ts";
 
 /**
@@ -37,9 +37,30 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export function readCorrections(text: string): Map<string, Correction> {
   const file: unknown = JSON.parse(text);
   if (!isObject(file)) throw new Error("Corrections: the file must be an object of IDs");
+  const twice = repeated(text);
+  if (twice !== undefined) throw new Error(`Correction of ${twice}: it is there twice`);
   return new Map(
     Object.entries(file).map(([id, correction]) => [id, toCorrection(id, correction)]),
   );
+}
+
+/**
+ * An ID that the file has twice. `JSON.parse` keeps only the last, so this looks in the text, which must
+ * already have parsed.
+ */
+function repeated(text: string) {
+  const seen = new Set<string>();
+  let depth = 0;
+  // A text, with the colon that makes it a name, or a bracket outside every text.
+  for (const [part, colon] of text.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[{}[\]]/g)) {
+    if (part === "{" || part === "[") depth++;
+    else if (part === "}" || part === "]") depth--;
+    else if (colon && depth === 1) {
+      const id = JSON.parse(part.slice(0, -colon.length)) as string;
+      if (seen.has(id)) return id;
+      seen.add(id);
+    }
+  }
 }
 
 function toCorrection(id: string, value: unknown): Correction {
@@ -53,6 +74,9 @@ function toCorrection(id: string, value: unknown): Correction {
   if (!("why" in value)) throw wrong(`"why" is missing`);
   const read = { ...value } as Correction;
   if (read.website) read.website = webAddress(read.website)!;
+  if (read.website && isSocial(read.website)) {
+    throw wrong(`"website" can't be a page on Instagram or Facebook`);
+  }
   if (read.menu) read.menu = webAddress(read.menu)!;
   return read;
 }

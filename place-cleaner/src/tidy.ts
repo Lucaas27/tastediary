@@ -127,5 +127,5 @@ export function instagramPage(text: string | null | undefined) {
   return `https://www.instagram.com/${name.toLowerCase()}`;
 }
 
-const isSocial = (address: string) =>
+export const isSocial = (address: string) =>
   ["instagram.com", "facebook.com", "fb.com", "fb.me"].some((site) => isOn(address, site));

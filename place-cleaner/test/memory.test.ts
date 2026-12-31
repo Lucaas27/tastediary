@@ -44,9 +44,15 @@ const kept = (
 
 test("a worse answer waits for a second release", () => {
   assert.deepEqual(settle(worse, shown, july!, false), {
-    decision: said("shown", "good-evidence", 0.5),
-    waiting: { reason: "low-score", release: july },
+    decision: said("shown", "good-evidence", 0.9),
+    waiting: { answer: "search", reason: "low-score", release: july },
   });
+});
+
+test("a place that waits keeps the score of its old reason", () => {
+  const fine = remembered({ answer: "shown", reason: "fine" });
+  assert.equal(settle(worse, fine, july!, false).decision.sure, 0.5);
+  assert.equal(settle(worse, shown, july!, false).decision.sure, 0.9);
 });
 
 test("while it waits, search only stays search only", () => {
@@ -56,8 +62,8 @@ test("while it waits, search only stays search only", () => {
 });
 
 test("a place that waits keeps the score that it has now if that is higher", () => {
-  const { decision } = settle(said("search", "maybe-home", 0.8), shown, july!, false);
-  assert.equal(decision.sure, 0.8);
+  const { decision } = settle(said("search", "maybe-home", 0.95), shown, july!, false);
+  assert.equal(decision.sure, 0.95);
 });
 
 test("the same release twice counts once", () => {
@@ -80,7 +86,27 @@ test("another reason starts the wait again", () => {
   const first = settle(worse, shown, july!, false);
   const second = settle(said("search", "maybe-closed"), kept(shown, first), august!, false);
   assert.equal(second.decision.answer, "shown");
-  assert.deepEqual(second.waiting, { reason: "maybe-closed", release: august });
+  assert.deepEqual(second.waiting, { answer: "search", reason: "maybe-closed", release: august });
+});
+
+test("a wait for search only never confirms removed", () => {
+  const first = settle(said("search", "not-food"), shown, july!, false);
+  const gone = said("removed", "not-food", 0);
+  const second = settle(gone, kept(shown, first), august!, false);
+  // Search only was said twice, removed only once.
+  assert.deepEqual(second, {
+    decision: said("search", "not-food", 0.4),
+    waiting: { answer: "removed", reason: "not-food", release: august },
+  });
+  assert.deepEqual(settle(gone, kept(shown, second), august!, false), second);
+  const third = settle(gone, kept(shown, second), "2026-09-16.0", false);
+  assert.deepEqual(third, { decision: gone });
+});
+
+test("a wait for removed confirms search only", () => {
+  const first = settle(said("removed", "not-food", 0), shown, july!, false);
+  const search = said("search", "not-food");
+  assert.deepEqual(settle(search, kept(shown, first), august!, false), { decision: search });
 });
 
 test("proof doesn't wait", () => {
@@ -106,7 +132,7 @@ test("a better answer comes at once, and nothing waits any more", () => {
   const before = remembered({
     answer: "search",
     reason: "low-score",
-    waiting: { reason: "not-food", release: june! },
+    waiting: { answer: "removed", reason: "not-food", release: june! },
   });
   const better = said("shown", "fine", 0.7);
   assert.deepEqual(settle(better, before, july!, false), { decision: better });
@@ -122,7 +148,7 @@ test("a new place and the first run don't wait", () => {
 test("reads back what it saved, after closing", () => {
   const file = newFile();
   const full = remembered({
-    waiting: { reason: "low-score", release: june! },
+    waiting: { answer: "search", reason: "low-score", release: june! },
     wasInRegister: true,
     wasHome: true,
     council: "Manchester",
