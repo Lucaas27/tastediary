@@ -11,7 +11,7 @@ import type { CleanPlace } from "../src/clean-list.ts";
 import type { PublishedCountry } from "../src/countries.ts";
 import { folderInbox, openList, type Inbox } from "../src/inbox.ts";
 import { kinds } from "../src/place.ts";
-import { publishLists, type Wanted } from "../src/publish-lists.ts";
+import { publishLists, wrongOptions, type Wanted } from "../src/publish-lists.ts";
 import { currentVersion, release } from "../src/release.ts";
 import { clean, fakeBucket, listFile, place } from "./fixtures.ts";
 
@@ -519,4 +519,30 @@ test("opens a list, but not one that isn't compressed or isn't text", () => {
   for (const wrong of [Buffer.from("plain"), gzipSync(Buffer.from([0xff, 0xfe]))]) {
     assert.throws(() => openList(wrong), /^Error: The list can't be opened/);
   }
+});
+
+test("refuses options that don't go together, and none of those from before", () => {
+  const wrong = [
+    { lists: "x", websites: "y" },
+    { lists: "x", "same-lists": true },
+    { "same-lists": true, "dry-run": true },
+    { lists: "x", only: "ZZ" },
+    { lists: "x", only: "constructor" },
+    { "same-lists": true, only: "GB" },
+    { only: "GB" },
+    { "accept-changes": true },
+    { out: "x" },
+  ];
+  for (const options of wrong) {
+    assert.equal(typeof wrongOptions(options), "string", JSON.stringify(options));
+  }
+  const right = [
+    {},
+    { websites: "y", again: true, "accept-drop": true },
+    { "dry-run": true, websites: "y", out: "x" },
+    { lists: "x", only: "GB", "accept-changes": true, "accept-drop": true },
+    { lists: "x", "dry-run": true, out: "y" },
+    { "same-lists": true },
+  ];
+  for (const options of right) assert.equal(wrongOptions(options), undefined);
 });

@@ -3,7 +3,7 @@ import type { Bucket } from "./bucket.ts";
 import { buildRows, versionName, type Build, type Version } from "./build.ts";
 import { tooOld, readCleanList, type CleanList, type CleanPlace } from "./clean-list.ts";
 import { applyCorrections, readCorrections, type Correction } from "./corrections.ts";
-import type { PublishedCountry } from "./countries.ts";
+import { countries as published, type PublishedCountry } from "./countries.ts";
 import { creditsFor } from "./credits.ts";
 import { keepCopy, openList, readCopy, type Inbox, type ListFile } from "./inbox.ts";
 import { sameLinks } from "./links-file.ts";
@@ -259,4 +259,34 @@ function wholeProblems({ rows, files, links }: Build): string[] {
     found.push("The links for the server differ from those in the squares.");
   }
   return found;
+}
+
+/** The options of `publish.ts` that this file brought, and those that they don't go with. */
+type Options = {
+  lists?: string;
+  "same-lists"?: boolean;
+  only?: string;
+  "accept-changes"?: boolean;
+  out?: string;
+  websites?: string;
+  "dry-run"?: boolean;
+};
+
+/** Why these options can't be used together, or undefined. */
+export function wrongOptions(options: Options): string | undefined {
+  const { lists, only, out, websites } = options;
+  if (lists !== undefined && websites !== undefined) {
+    return "--lists doesn't go with --websites: the websites in a clean list were checked already";
+  }
+  if (options["same-lists"]) {
+    if (lists !== undefined) return "--same-lists takes no new lists, so it can't go with --lists";
+    if (options["dry-run"]) return "--same-lists reads the bucket, so it can't be a dry run";
+    if (only !== undefined) return "--same-lists is for every country, so it can't go with --only";
+  } else if (lists === undefined && (only !== undefined || options["accept-changes"])) {
+    return "--only and --accept-changes are for clean lists, so they need --lists";
+  }
+  if (only !== undefined && !Object.hasOwn(published, only))
+    return "--only needs one of our countries";
+  if (out !== undefined && !options["dry-run"]) return "--out is for a dry run";
+  return undefined;
 }

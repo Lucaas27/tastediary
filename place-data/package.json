@@ -5,6 +5,7 @@
   "scripts": {
     "publish-places": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/publish.ts",
     "check-websites": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/check-websites.ts",
+    "compare-builds": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/compare-builds.ts",
     "format": "oxfmt",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.ts",
     "check": "oxfmt --check && oxlint --deny-warnings && tsc && npm test"
