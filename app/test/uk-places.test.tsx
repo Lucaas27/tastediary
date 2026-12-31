@@ -287,6 +287,44 @@ describe("ranking", () => {
     ).toEqual(["Real café", "Awards company"]);
   });
 
+  it("suggests no doubtful place before anyone types, and finds it by its name", async () => {
+    await search("", row("Doubtful", here, 0.4), row("Real café", north(5), 0.5));
+    expect(names("")).toEqual(["Real café"]);
+    expect(names("doubtful")).toEqual(["Doubtful"]);
+    expect(phone.ukPlacesToSay(here, 40).map(({ name }) => name)).toEqual([
+      "Doubtful",
+      "Real café",
+    ]);
+    expect(phone.ukPlacesToSay(here, 1)).toHaveLength(1);
+  });
+
+  it("puts shown places first among names that fit equally well, however far", async () => {
+    await search("chain", row("Chain", here, 0.4, "Near"), row("Chain", north(20), 0.5, "Far"));
+    expect(phone.searchUkPlaces("chain", here).map(({ address }) => address)).toEqual([
+      "Far",
+      "Near",
+    ]);
+  });
+
+  it("still puts a doubtful place with the exact name before a shown one that only has the word", async () => {
+    expect(
+      await search("anchor", row("Anchor", here, 0.4), row("The Old Anchor", here, 0.9)),
+    ).toEqual(["Anchor", "The Old Anchor"]);
+  });
+
+  it("cuts the list only after shown places have come first", async () => {
+    await search("chain", row("Chain", here, 0.4, "Near"), row("Chain", north(20), 0.5, "Far"));
+    expect(phone.searchUkPlaces("chain", here, 1).map(({ address }) => address)).toEqual(["Far"]);
+  });
+
+  it("lists every place near a spot, or only the shown ones", async () => {
+    await search("", row("Doubtful", here, 0.4), row("Real café", north(1), 0.5));
+    const near = (onlyShown?: boolean) =>
+      phone.ukPlacesNear(here, 300, onlyShown).map(({ name }) => name);
+    expect(near()).toEqual(["Doubtful", "Real café"]);
+    expect(near(true)).toEqual(["Real café"]);
+  });
+
   it.each([
     ["cafe", "Le Café"],
     ["nandos", "Nando's"],

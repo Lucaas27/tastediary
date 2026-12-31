@@ -72,14 +72,14 @@ let voiceOn: () => Response;
 /** Answers what is asked about a visit. */
 let read: () => Response | Promise<Response>;
 
-const row = (name: string, metres: number): PlaceRow => [
+const row = (name: string, metres: number, confidence = 0.9): PlaceRow => [
   `made-up-${name}-${metres}`,
   name,
   "Restaurant",
   `${metres} Example St`,
   here.longitude,
   here.latitude + metres / 111_195,
-  0.9,
+  confidence,
 ];
 const sent = () => asked.filter(({ path, method }) => path === "/voice" && method === "POST");
 
@@ -313,6 +313,17 @@ describe("saying where you went", () => {
 
     await press("Save visit");
     expect(readRecords().visits).toEqual([expect.objectContaining({ score: 9, pricePence: 3150 })]);
+  });
+
+  it("finds a doubtful place by its name, although it isn't suggested", async () => {
+    near = [row("Kiln House", 40), row("Momo Shack", 80, 0.4)];
+    read = () => Response.json({ ...answer, place: "Momo Shack", score: 9 });
+    await openLog();
+    await screen.findByText("Kiln House");
+    expect(screen.queryByText("Momo Shack")).toBeNull();
+    await speak("Momo Shack, a nine", "Say it instead");
+    expect(await button("Save visit")).toBeOnTheScreen();
+    expect(screen.getByText("Momo Shack")).toBeOnTheScreen();
   });
 
   it("asks which place when it isn't sure", async () => {

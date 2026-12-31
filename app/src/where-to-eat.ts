@@ -19,7 +19,7 @@ import { neverFinder } from "./never";
 import { wantKey } from "./outbox";
 import { type Kind, kinds, type Place, type PlaceInfo, type Want } from "./places";
 import type { Food, PlaceRow, Position } from "./squares";
-import { doorOf, metresBetween, placeOf } from "./uk-places";
+import { doorOf, isShown, metresBetween, placeOf } from "./uk-places";
 
 // "Where should I eat?" Works out the ideas and their order from the diary, the lists that this phone
 // keeps, the scores that people share and the files of UK places. It asks nobody and draws nothing. The
@@ -33,8 +33,6 @@ export const ideasAtOnce = 10;
 const oneNewIn = 3;
 /** Places that nobody has scored, at most. After so many, nobody is still looking. */
 const mostUnscored = 60;
-/** Less sure ones are too often closed. The map leaves them out too. */
-const sureEnough = 0.5;
 /** Two entries with the same name, number and street are one place, unless they are further apart. */
 const sameDoor = 1000;
 
@@ -524,7 +522,7 @@ function unscored(
   const byLike = new Map<string, Idea[]>();
   const nearby: { idea: Idea; sure: number }[] = [];
   for (const row of rows) {
-    if (row[6] < sureEnough) continue;
+    if (!isShown(row)) continue;
     const place = placeOf(row, here);
     if (place.metresAway > reach || known.has(wantKey(place))) continue;
     const food = foodAt(place, inFiles);
@@ -626,7 +624,7 @@ export function fanciesHere({
   const seen = new Set<string>();
   for (const row of rows) {
     const position = { longitude: row[4], latitude: row[5] };
-    if (row[6] < sureEnough || metresBetween(here, position) > metres) continue;
+    if (!isShown(row) || metresBetween(here, position) > metres) continue;
     seen.add(row[0]);
     note(isFood(row[7]) ? row[7] : foodsOf(row[1])[0]);
   }

@@ -22,7 +22,7 @@ const around = 300;
 type Reading = Position & { accuracy: number };
 type Seen = {
   place?: PlaceInfo;
-  /** The names of all places close by. */
+  /** The names of all places close by, also of doubtful ones, which are never guessed. */
   near: string[];
 };
 const nothing: Seen = { near: [] };
@@ -38,10 +38,10 @@ const nearest = (places: PlaceInfo[], here: Reading) =>
 function lookAround(own: PlaceInfo[], here: Reading): Seen {
   const reach = Math.min(furthest, Math.max(closeBy, here.accuracy + building));
   const mine = nearest(own, here);
-  const real = ukPlacesNear(here, around);
-  const near = [...mine.map(({ place }) => place.name), ...real.map(({ name }) => name)];
+  const names = ukPlacesNear(here, around).map(({ name }) => name);
+  const near = [...mine.map(({ place }) => place.name), ...names];
   const [first] = mine;
-  const [found] = real;
+  const [found] = ukPlacesNear(here, around, true);
   // One of their own is likelier than whatever else the reading can't tell it from.
   const isAsClose =
     first && (!found || first.metres <= found.metresAway + Math.max(closeBy, here.accuracy));

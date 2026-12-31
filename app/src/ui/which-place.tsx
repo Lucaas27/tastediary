@@ -8,7 +8,7 @@ import { type Area, manchester, type OnArea } from "../search-area";
 import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
-import { metresBetween, searchUkPlaces } from "../uk-places";
+import { metresBetween, ukPlacesToSay } from "../uk-places";
 import { Button, RoundButton } from "./button";
 import { type PlaceChoice, PlacePicker, type useChosenPlace } from "./place-picker";
 import { FromPhotosButton, StartPhotos } from "./start-from-photos";
@@ -24,13 +24,13 @@ const nearest = 40;
 /** How far away a place of your own can be and still be what you said, in metres. */
 const notFar = 5000;
 
-/** The places someone could mean: those that the search shows, and their own around there. */
+/** The places someone could mean: public ones, also those that aren't suggested, and their own around there. */
 function placesToSay(
   saved: (Place | Want)[],
   area: Position | undefined,
   isElsewhere: boolean,
 ): Candidate[] {
-  const near = area ? searchUkPlaces("", area, nearest) : [];
+  const near = area ? ukPlacesToSay(area, nearest) : [];
   const metresTo = (place: Place | Want) =>
     area && place.position && metresBetween(area, place.position);
   const mine = saved.filter(

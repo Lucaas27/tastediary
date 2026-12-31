@@ -736,6 +736,45 @@ describe("guessing the place", () => {
     expect(await screen.findByText("Small Bistro")).toBeOnTheScreen();
   });
 
+  it("passes over a doubtful place for a shown one further away", async () => {
+    nearby = { "Closed Bistro": 5, "Real Bistro": 30 };
+    sureness = { "Closed Bistro": 0.4 };
+    permission({ granted: true });
+    readAt(10);
+    await open();
+    expect(await screen.findByText("Real Bistro")).toBeOnTheScreen();
+    expect(screen.queryByText("Closed Bistro")).toBeNull();
+  });
+
+  it("never guesses a doubtful place, but keeps its name out of what is sent", async () => {
+    nearby = { "Test Curry House": 5 };
+    sureness = { "Test Curry House": 0.4 };
+    permission({ granted: true });
+    readAt(10);
+    await open();
+    expect(await screen.findByText(eachTimeWords.choosePlace)).toBeOnTheScreen();
+    expect(screen.queryByText(eachTimeWords.here)).toBeNull();
+    await press(eachTimeWords.library);
+    await screen.findByText(answerWords.title);
+    expect(orders()[0]!.text).not.toMatch(/test curry/i);
+  });
+
+  it("guesses a place of their own, also when the public list doubts it", async () => {
+    saveWant({
+      name: "Real Bistro",
+      kind: "Restaurant",
+      overtureId: "uk-Real Bistro",
+      position: north(10),
+    });
+    nearby = { "Real Bistro": 10 };
+    sureness = { "Real Bistro": 0.4 };
+    permission({ granted: true });
+    readAt(10);
+    await open();
+    expect(await screen.findByText("Real Bistro")).toBeOnTheScreen();
+    expect(screen.getByText(eachTimeWords.here)).toBeOnTheScreen();
+  });
+
   it("looks further when the reading is poor", async () => {
     nearby = { "Real Bistro": 100 };
     permission({ granted: true });

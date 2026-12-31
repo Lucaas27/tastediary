@@ -375,35 +375,72 @@ export function metresBetween(a: Position, b: Position) {
 }
 
 /**
- * Searches the copies on the phone around a position, best first. Without any text, it
- * suggests what's nearby. The name counts most, then the distance, then how sure Overture
- * is that the place exists, which keeps its junk down the list.
+ * Whether a place may be put forward unasked. Less sure ones are too often closed, or not places at all:
+ * those are only found by their name.
  */
-export function searchUkPlaces(text: string, near: Position, limit = 20): UkPlace[] {
-  const wanted = plain(text);
-  const matches: { place: UkPlace; rank: number }[] = [];
+export const isShown = (row: PlaceRow) => row[6] >= 0.5;
+
+type Match = { place: UkPlace; match: number; isShown: boolean; rank: number };
+
+/** The name counts most, then the distance, then how sure we are that the place exists. */
+function matchesAround(wanted: string, near: Position): Match[] {
+  const matches: Match[] = [];
   for (const candidate of openSquares(squaresAround(near))) {
     const match = wanted ? nameMatch(candidate, wanted) : 0;
     if (wanted && match === 0) continue;
     const place = placeOf(candidate.row, near);
-    const confidence = candidate.row[6];
     matches.push({
       place,
-      rank: match * 2 + 1 / (1 + place.metresAway / 1000) + confidence * 0.4,
+      match,
+      isShown: isShown(candidate.row),
+      rank: match * 2 + 1 / (1 + place.metresAway / 1000) + candidate.row[6] * 0.4,
     });
   }
-  return matches
-    .sort((a, b) => b.rank - a.rank)
-    .slice(0, limit)
-    .map(({ place }) => place);
+  return matches.sort((a, b) => b.rank - a.rank);
 }
 
 /**
- * Every place on the phone within so many metres, the nearest first. `searchUkPlaces` won't do for that:
- * there, a well-known place further away can come before the one they are at.
+ * The first few. Among names that fit equally well, the shown ones come first, and each group of those
+ * keeps the spots that it has in the list.
  */
-export const ukPlacesNear = (here: Position, metres: number): UkPlace[] =>
+function shownFirst(sorted: Match[], limit: number) {
+  const groups = new Map<number, Match[]>();
+  for (const isTurn of [true, false]) {
+    for (const one of sorted) {
+      if (one.isShown !== isTurn) continue;
+      const group = groups.get(one.match);
+      if (group) group.push(one);
+      else groups.set(one.match, [one]);
+    }
+  }
+  return sorted.slice(0, limit).map(({ match }) => groups.get(match)!.shift()!);
+}
+
+/**
+ * Searches the copies on the phone around a position, best first. Without any text, it suggests what's
+ * nearby, and leaves out what isn't shown.
+ */
+export function searchUkPlaces(text: string, near: Position, limit = 20): UkPlace[] {
+  const wanted = plain(text);
+  const matches = matchesAround(wanted, near);
+  const found = wanted ? matches : matches.filter((one) => one.isShown);
+  return shownFirst(found, limit).map(({ place }) => place);
+}
+
+/** The places that someone could name aloud around a position: also those that aren't suggested. */
+export const ukPlacesToSay = (near: Position, limit: number): UkPlace[] =>
+  matchesAround("", near)
+    .slice(0, limit)
+    .map(({ place }) => place);
+
+/**
+ * Every place on the phone within so many metres, or only the shown ones, the nearest first.
+ * `searchUkPlaces` won't do for that: there, a well-known place further away can come before the one they
+ * are at.
+ */
+export const ukPlacesNear = (here: Position, metres: number, onlyShown = false): UkPlace[] =>
   openSquares(squaresAround(here))
+    .filter(({ row }) => !onlyShown || isShown(row))
     .map(({ row }) => placeOf(row, here))
     .filter(({ metresAway }) => metresAway <= metres)
     .sort((a, b) => a.metresAway - b.metresAway);
@@ -446,9 +483,6 @@ const numbersIn = (address = ""): string[] => address.match(/\d+/g) ?? [];
 /** West, south, east and north. */
 export type Bounds = [west: number, south: number, east: number, north: number];
 
-/** Less sure ones are too often closed, or not places at all, to put on a map unasked. */
-const sureEnough = 0.5;
-
 /**
  * The places on the phone inside these bounds, the surest first. It looks no further than the
  * squares around the middle, which is more than a screen when names are readable.
@@ -464,11 +498,11 @@ export function ukPlacesWithin(
   const middle = { longitude: (west + east) / 2, latitude: (south + north) / 2 };
   return openSquares(squaresAround(middle))
     .filter(({ row }) => {
-      const [, , , , longitude, latitude, confidence] = row;
+      const [, , , , longitude, latitude] = row;
       const isInside =
         longitude >= west && longitude <= east && latitude >= south && latitude <= north;
       const isWanted = kind === undefined || kindOf(row) === kind;
-      return isInside && isWanted && confidence >= sureEnough;
+      return isInside && isWanted && isShown(row);
     })
     .sort((a, b) => b.row[6] - a.row[6])
     .slice(0, limit)
