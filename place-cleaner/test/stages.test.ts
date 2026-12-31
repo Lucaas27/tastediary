@@ -193,6 +193,8 @@ test("makes a run's key from everything that changes a result", () => {
     country: "GB",
     register: "2026-12-30",
     websites: "2026-12-29",
+    options: "all rules",
+    memory: "empty",
   };
   assert.match(runKey(parts), /^[0-9a-f]{16}$/);
   const reversed = Object.fromEntries(Object.entries(parts).reverse()) as typeof parts;

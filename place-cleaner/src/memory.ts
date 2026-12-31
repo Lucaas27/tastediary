@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 import type { Answer, Decision, Old, Reason, Tidied } from "./types.ts";
@@ -24,6 +25,10 @@ export type Remembered = {
 
 export type Memory = {
   all(country: string): Map<string, Remembered>;
+  /** Only the IDs, because all of it takes much room. */
+  ids(country: string): Set<string>;
+  /** Changes when anything that it holds of the country does. */
+  fingerprint(country: string): string;
   /** The release that was saved last, so that running it again doesn't count twice. */
   lastRelease(country: string): string | undefined;
   /** Puts these in the place of everything it has of the country, all at once or not at all. */
@@ -41,6 +46,8 @@ export function openMemory(file: string): Memory {
     CREATE TABLE IF NOT EXISTS releases (country TEXT PRIMARY KEY, release TEXT NOT NULL);
   `);
   const select = database.prepare("SELECT place FROM places WHERE country = ?");
+  const selectIds = database.prepare("SELECT id FROM places WHERE country = ?");
+  const selectInOrder = database.prepare("SELECT place FROM places WHERE country = ? ORDER BY id");
   const selectRelease = database.prepare("SELECT release FROM releases WHERE country = ?");
   const clear = database.prepare("DELETE FROM places WHERE country = ?");
   const insert = database.prepare("INSERT INTO places VALUES (?, ?, ?)");
@@ -54,6 +61,16 @@ export function openMemory(file: string): Memory {
         places.set(place.id, place);
       }
       return places;
+    },
+    ids(country) {
+      const ids = new Set<string>();
+      for (const { id } of selectIds.iterate(country)) ids.add(id as string);
+      return ids;
+    },
+    fingerprint(country) {
+      const hash = createHash("sha256").update(`${this.lastRelease(country)}\n`);
+      for (const { place } of selectInOrder.iterate(country)) hash.update(`${place as string}\n`);
+      return hash.digest("hex");
     },
     lastRelease: (country) => selectRelease.get(country)?.release as string | undefined,
     save(country, release, places) {

@@ -1,0 +1,467 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { gunzipSync } from "node:zlib";
+import type { About, Listed } from "../src/clean-list.ts";
+import { clean, stages, type Options, type Stage } from "../src/clean.ts";
+import { countries } from "../src/countries.ts";
+import { openMemory, type Remembered } from "../src/memory.ts";
+import type { Found } from "../src/types.ts";
+import { found, writeParquet } from "./fixtures.ts";
+
+const top = await mkdtemp(join(tmpdir(), "clean-"));
+after(() => rm(top, { recursive: true }));
+
+let folders = 0;
+const newFolder = async () => {
+  const folder = join(top, String(++folders));
+  await mkdir(folder);
+  return folder;
+};
+
+const country = { ...countries.GB!, fewest: 15 };
+const [october, november, december, january] = [
+  "2026-10-21.0",
+  "2026-11-18.0",
+  "2026-12-16.0",
+  "2027-01-20.0",
+];
+
+/** The IDs of made-up places, in the order of their numbers. */
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const numbers = (list: { id: string }[]) => list.map((one) => Number(one.id.slice(-12)));
+
+/** Each is about 650 m from the next, in a street, postcode and with a phone number of its own. */
+const place = (n: number, name = `Café ${n}`, changes: Partial<Found> = {}): Found =>
+  found({
+    id: id(n),
+    name,
+    street: `${n} Example Street`,
+    postcode: `M${n} 1AA`,
+    longitude: Number((-2.24 + n * 0.01).toFixed(2)),
+    latitude: 53.48,
+    websites: [],
+    phones: [`+44161000${1000 + n}`],
+    ...changes,
+  });
+
+const bakery = ["food_and_drink", "casual_eatery", "bakery"];
+const delivery = ["services_and_business", "food_service", "food_delivery_service"];
+const nearly = (n: number) => Number((-2.24 + n * 0.01 + 0.0003).toFixed(4));
+
+const everyone: Found[] = [
+  place(1, "Fine Café", { websites: ["https://dead.example/"] }),
+  place(2, "Plain Grill"),
+  place(3, "Closed Café", { status: "permanently_closed" }),
+  place(4, "Resting Café", { status: "temporarily_closed" }),
+  // One place, twice. The second knows the website, and the first the street.
+  place(5, "Twice Café", { categories: ["food_and_drink", "restaurant", "pizza_restaurant"] }),
+  place(6, "The Twice Cafe", {
+    ...{ longitude: nearly(5), street: null, postcode: null, phones: ["0161 000 1005"] },
+    websites: ["https://twice.example/"],
+  }),
+  // Perhaps one place.
+  place(7, "Maybe Café", { phones: [], confidence: 0.95 }),
+  place(8, "Maybe Café", { longitude: nearly(7), street: "Side Road", phones: [] }),
+  place(9, "Nina's Test Bakes", { categories: bakery, postcode: "M1 9ZZ" }),
+  place(10, "Example ParcelShop", { categories: delivery }),
+  // Another business has its door now.
+  place(11, "Old Example Diner"),
+  place(12, "New Example Noodles", {
+    ...{ longitude: nearly(11), street: "11 Example Street", postcode: "M11 1AA" },
+  }),
+  place(13, "Quiet Café", { confidence: 0.55, websites: ["https://gone.example/"] }),
+  place(14, "Doubtful Café", { confidence: 0.55, sources: ["meta"] }),
+  place(15, "Unseen Café", { websites: ["https://unseen.example/"] }),
+  place(16, "Menu Café", { websites: ["http://menu.example/"] }),
+  place(17, "Unwanted Café"),
+  place(18, "Wrong Name Café"),
+  place(19, "Example Holdings Ltd", { categories: ["food_and_drink", "restaurant"] }),
+  place(20, "Pictures Café", { socials: ["https://instagram.com/Pictures.Cafe/"] }),
+  place(21, "Shaky Café", { websites: ["https://shaky.example/"] }),
+  ...[22, 23, 24, 25, 26, 27, 28, 29, 30].map((n) => place(n)),
+];
+
+const websites = JSON.stringify({
+  "https://dead.example/": { isDead: true, menu: "https://dead.example/menu" },
+  "https://twice.example/": { isAbout: ["Twice Café"] },
+  "https://gone.example/": { isDead: true },
+  "http://menu.example/": { to: "https://menu.example/", menu: "https://menu.example/menu" },
+  "https://shaky.example/": { failed: "2026-12-28" },
+});
+
+const corrections = JSON.stringify({
+  [id(17)]: { answer: "removed", why: "It asked us to" },
+  [id(18)]: { name: "Right Name Café", menu: "https://right.example/menu", why: "Renamed" },
+});
+
+const registered = (n: number, name: string, isHome = false) => `<EstablishmentDetail>
+  <FHRSID>${n}</FHRSID><BusinessName>${name}</BusinessName>
+  <BusinessType>Restaurant/Cafe/Canteen</BusinessType><LocalAuthorityCode>901</LocalAuthorityCode>
+  ${
+    isHome
+      ? ""
+      : `<AddressLine1>${n} Example Street</AddressLine1><PostCode>M${n} 1AA</PostCode>
+  <Geocode><Longitude>${-2.24 + n * 0.01}</Longitude><Latitude>53.48</Latitude></Geocode>`
+  }
+</EstablishmentDetail>`;
+
+const inRegister = [
+  registered(1, "Fine Café"),
+  registered(9, "Nina's Test Bakes", true),
+  registered(11, "New Example Noodles"),
+  ...[22, 23, 24, 25, 26, 27, 28].map((n) => registered(n, `Café ${n}`)),
+];
+
+/** The agency's site, with one council. */
+const site = (entries: string[]) => async (url: string) =>
+  new Response(
+    url.endsWith("/open-data")
+      ? `<a href="/api/open-data-files/FHRS901en-GB.xml">Exampleton (English language)</a>`
+      : `<FHRSEstablishment><Header><ItemCount>${entries.length}</ItemCount></Header>
+         <EstablishmentCollection>${entries.join("")}</EstablishmentCollection></FHRSEstablishment>`,
+  );
+
+const register = (entries = inRegister) => ({
+  get: site(entries),
+  wait: async () => {},
+  fewest: 1,
+});
+
+let parquets = 0;
+async function overture(places: Found[]) {
+  const path = join(top, `${++parquets}.parquet`);
+  await writeParquet(path, places);
+  return path;
+}
+const all = await overture(everyone);
+
+/** Runs the command in a folder, by default the first run for all the places. It returns what it said. */
+async function run(out: string, changes: Partial<Options> = {}) {
+  const lines: string[] = [];
+  const { log = () => {}, ...others } = changes;
+  await clean({
+    ...{ country, release: december!, out, isFirst: true, websites, corrections, source: all },
+    ...{ register: register(), now: new Date("2026-12-26T12:00:00Z"), commit: "abc1234" },
+    log: (line) => {
+      lines.push(line);
+      log(line);
+    },
+    ...others,
+  });
+  return lines;
+}
+
+const listFile = (out: string) => join(out, "GB", "list.ndjson.gz");
+const listIn = async (out: string, file = listFile(out)) =>
+  gunzipSync(await readFile(file))
+    .toString()
+    .trimEnd()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Listed);
+
+const listed = async (out: string, n: number) =>
+  (await listIn(out)).find((one) => one.id === id(n));
+
+/** What the memory has of a country, and its fingerprint. */
+function memoryIn(out: string) {
+  const memory = openMemory(join(out, "memory.db"));
+  const places = memory.all("GB");
+  const state = memory.fingerprint("GB");
+  memory.close();
+  return { state, places, of: (n: number): Remembered | undefined => places.get(id(n)) };
+}
+
+const line = (n: number, name: string, answer: string, changes: object = {}) => ({
+  id: id(n),
+  name,
+  kind: "Coffee",
+  address: `${n} Example Street, Manchester`,
+  longitude: Number((-2.24 + n * 0.01).toFixed(2)),
+  latitude: 53.48,
+  answer: answer === "fine" || answer === "good-evidence" ? "shown" : "search",
+  reason: answer,
+  sure: answer === "good-evidence" ? 0.9 : answer === "fine" ? 0.9 : 0.4,
+  ...changes,
+});
+
+const whole = [
+  line(1, "Fine Café", "good-evidence"),
+  line(2, "Plain Grill", "fine"),
+  line(4, "Resting Café", "closed-for-now"),
+  line(5, "Twice Café", "good-evidence", {
+    ...{ kind: "Restaurant", food: "pizza", website: "https://twice.example/" },
+    replaces: [{ id: id(6), longitude: nearly(5), latitude: 53.48 }],
+  }),
+  line(7, "Maybe Café", "fine", { sure: 0.95 }),
+  line(8, "Maybe Café", "maybe-double", {
+    ...{ address: "Side Road, Manchester", longitude: nearly(7) },
+  }),
+  line(12, "New Example Noodles", "good-evidence", {
+    ...{ address: "11 Example Street, Manchester", longitude: nearly(11) },
+  }),
+  line(13, "Quiet Café", "maybe-closed"),
+  line(14, "Doubtful Café", "one-weak-source"),
+  line(15, "Unseen Café", "fine"),
+  line(16, "Menu Café", "fine", {
+    ...{ website: "https://menu.example/", menu: "https://menu.example/menu" },
+  }),
+  line(18, "Right Name Café", "fine", { menu: "https://right.example/menu" }),
+  line(19, "Example Holdings Ltd", "maybe-not-food", { kind: "Restaurant" }),
+  line(20, "Pictures Café", "fine", { instagram: "https://www.instagram.com/pictures.cafe" }),
+  line(21, "Shaky Café", "fine", { website: "https://shaky.example/" }),
+  ...[22, 23, 24, 25, 26, 27, 28].map((n) => line(n, `Café ${n}`, "good-evidence")),
+  ...[29, 30].map((n) => line(n, `Café ${n}`, "fine")),
+];
+
+const first = await newFolder();
+const firstLines = await run(first);
+
+test("makes the whole list", async () => {
+  assert.deepEqual(await listIn(first), whole);
+});
+
+test("says beside the list what was decided", async () => {
+  const about = JSON.parse(await readFile(join(first, "GB", "about.json"), "utf8")) as About;
+  const { reasons, ...rest } = about;
+  assert.deepEqual(rest, {
+    ...{ format: 1, country: "GB", release: december, made: "2026-12-26T12:00:00.000Z" },
+    ...{ commit: "abc1234", places: 24, joined: 1 },
+    answers: { shown: 19, search: 5, removed: 6 },
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(reasons).filter(([, many]) => many > 0)), {
+    ...{ fine: 9, "good-evidence": 10, "overture-closed": 1, "replaced-at-door": 1 },
+    ...{ "closed-for-now": 1, "maybe-closed": 1, "one-weak-source": 1, "not-food": 1 },
+    ...{ "maybe-not-food": 1, "maybe-home": 1, double: 1, "maybe-double": 1, "by-hand": 1 },
+  });
+});
+
+test("removed places are in the memory with their reason, never in the list", async () => {
+  const memory = memoryIn(first);
+  const removed = [...memory.places.values()].filter(({ answer }) => answer === "removed");
+  assert.deepEqual(
+    removed.map(({ id: one, reason }) => [Number(one.slice(-12)), reason]),
+    [
+      [3, "overture-closed"],
+      [6, "double"],
+      [9, "maybe-home"],
+      [10, "not-food"],
+      [11, "replaced-at-door"],
+    ],
+  );
+  const inList = new Set((await listIn(first)).map((one) => one.id));
+  assert.ok(removed.every((one) => !inList.has(one.id)));
+  assert.equal(memory.places.size, everyone.length);
+});
+
+test("the memory keeps what the rules said, and not a correction", () => {
+  const { of } = memoryIn(first);
+  assert.deepEqual([of(17)?.answer, of(17)?.reason], ["shown", "fine"]);
+  assert.equal(of(18)?.place.name, "Wrong Name Café");
+});
+
+test("every stage says what it did in one line", () => {
+  for (const name of stages) {
+    assert.equal(firstLines.filter((said) => said.startsWith(`${name}: `)).length, 1, name);
+  }
+  assert.match(firstLines.join("\n"), /1 with a website that nobody opened/);
+});
+
+for (const name of stages) {
+  test(`a run stopped after ${name} goes on to the same list`, async () => {
+    const out = await newFolder();
+    const stop = (said: string) => {
+      if (said.startsWith(`${name}: `)) throw new Error("Stopped");
+    };
+    await assert.rejects(run(out, { log: stop }), /^Error: Stopped$/);
+    assert.equal(memoryIn(out).places.size, 0);
+    const lines = await run(out);
+    assert.ok(
+      lines.some((said) => said.startsWith(`${name}: `) && said.endsWith("(saved before)")),
+    );
+    assert.deepEqual(await listIn(out), whole);
+    assert.equal(memoryIn(out).state, memoryIn(first).state);
+  });
+}
+
+test("running a finished month again changes nothing", async () => {
+  const out = await newFolder();
+  await run(out);
+  const { state } = memoryIn(out);
+  for (const isFirst of [false, true, false]) {
+    await run(out, { isFirst });
+    assert.deepEqual(await listIn(out), whole);
+    assert.equal(memoryIn(out).state, state);
+  }
+});
+
+test("a stage can be done again, with those after it", async () => {
+  const out = await newFolder();
+  const stop = (said: string) => {
+    if (said.startsWith("decide: ")) throw new Error("Stopped");
+  };
+  await assert.rejects(run(out, { log: stop }));
+  const lines = await run(out, { againFrom: "join" });
+  const saved = (name: Stage) =>
+    lines.find((said) => said.startsWith(`${name}: `))?.endsWith("(saved before)");
+  assert.deepEqual(stages.map(saved), [undefined, undefined, true, false, false, false]);
+  assert.deepEqual(await listIn(out), whole);
+});
+
+test("another correction starts again from the beginning", async () => {
+  const out = await newFolder();
+  const stop = (said: string) => {
+    if (said.startsWith("decide: ")) throw new Error("Stopped");
+  };
+  await assert.rejects(run(out, { log: stop }));
+  const lines = await run(out, { corrections: "{}" });
+  assert.ok(!lines.some((said) => said.endsWith("(saved before)")));
+  assert.equal((await listed(out, 17))?.reason, "fine");
+});
+
+/** The next runs, after the first one, each with what changes in Overture. A small country changes a lot. */
+const next = { isFirst: false, accept: true };
+const without = (...left: number[]) => everyone.filter((one) => !left.includes(numbers([one])[0]!));
+
+test("a place that Overture left out goes on from the memory", async () => {
+  const out = await newFolder();
+  await run(out, { release: october });
+
+  // Left out once: it stays as it was, however often that release is run.
+  const once = await overture(without(1, 2, 30));
+  for (const _ of [1, 2]) {
+    await run(out, { ...next, release: november, source: once });
+    assert.deepEqual(await listIn(out), whole);
+    const { missing, firstRelease, lastRelease } = memoryIn(out).of(2)!;
+    assert.deepEqual([missing, firstRelease, lastRelease], [1, october, october]);
+  }
+
+  // Left out twice: a new entry of the same place replaces it. Without one it is only in the search.
+  const again = place(31, "Plain Grill", { ...everyone[1], id: id(31) });
+  const twice = await overture([...without(1, 2, 30), again]);
+  for (const _ of [1, 2]) {
+    await run(out, { ...next, release: december, source: twice });
+    const replacing = await listed(out, 31);
+    assert.deepEqual(replacing?.replaces, [{ id: id(2), longitude: -2.22, latitude: 53.48 }]);
+    assert.equal(await listed(out, 2), undefined);
+    const { answer, reason, sure } = (await listed(out, 30))!;
+    assert.deepEqual([answer, reason, sure], ["search", "gone-from-overture", 0.4]);
+    assert.equal(memoryIn(out).of(2)?.reason, "double");
+  }
+
+  // A month later, what it replaced is still known, and one that came back is as before.
+  await run(out, { ...next, release: january, source: await overture([...without(1, 2), again]) });
+  assert.deepEqual(numbers((await listed(out, 31))?.replaces ?? []), [2]);
+  assert.equal((await listed(out, 30))?.reason, "fine");
+  assert.equal(memoryIn(out).of(30)?.missing, 0);
+});
+
+test("a release without the place doesn't confirm an answer that waits", async () => {
+  const out = await newFolder();
+  const low = await overture([...without(2), place(2, "Plain Grill", { confidence: 0.3 })]);
+  await run(out, { release: october });
+  await run(out, { ...next, release: november, source: low });
+  const waiting = { answer: "search", reason: "low-score", release: november };
+  assert.deepEqual(memoryIn(out).of(2)?.waiting, waiting);
+  await run(out, { ...next, release: december, source: await overture(without(2)) });
+  assert.equal((await listed(out, 2))?.answer, "shown");
+  assert.deepEqual(memoryIn(out).of(2)?.waiting, waiting);
+  await run(out, { ...next, release: january, source: low });
+  assert.equal((await listed(out, 2))?.reason, "low-score");
+});
+
+test("a place that the register lost in two releases is removed", async () => {
+  const out = await newFolder();
+  const lost = register(inRegister.filter((entry) => !entry.includes("Café 22")));
+  await run(out, { release: october, now: new Date("2026-10-26") });
+  await run(out, { ...next, release: november, now: new Date("2026-11-26"), register: lost });
+  assert.equal((await listed(out, 22))?.reason, "good-evidence");
+  assert.equal(memoryIn(out).of(22)?.wasInRegister, true);
+  await run(out, { ...next, release: december, now: new Date("2026-12-26"), register: lost });
+  assert.equal(await listed(out, 22), undefined);
+  assert.equal(memoryIn(out).of(22)?.reason, "left-register");
+});
+
+test("a removed place that Overture left out is forgotten in the end, unless we want it", async () => {
+  const out = await newFolder();
+  await run(out, { release: "2025-01-15.0" });
+  const source = await overture(without(3, 10));
+  const wanted = JSON.stringify({ [id(10)]: { answer: "shown", why: "A real shop" } });
+  for (let month = 1; month <= 13; month++) {
+    const release = `2026-${String(month).padStart(2, "0")}-15.0`;
+    await run(out, { ...next, release, source, corrections: wanted });
+    assert.equal(memoryIn(out).of(3)?.missing, month > 12 ? undefined : month);
+    assert.equal((await listed(out, 10))?.reason, "by-hand");
+  }
+});
+
+test("goes on without the register when it can't be read", async () => {
+  const out = await newFolder();
+  const down = { ...register(), get: () => Promise.reject(new Error("no answer")) };
+  const lines = await run(out, { register: down });
+  assert.match(lines[0]!, /can't be read: no answer\. Going on without it\.$/);
+  assert.equal((await listed(out, 1))?.reason, "fine");
+  assert.equal((await listed(out, 11))?.reason, "fine");
+});
+
+test("the memory is saved last", async () => {
+  const out = await newFolder();
+  // Something in the place of the list, so that it can't be put there.
+  await mkdir(listFile(out), { recursive: true });
+  await assert.rejects(run(out));
+  assert.equal(memoryIn(out).places.size, 0);
+  await rm(listFile(out), { recursive: true });
+  await run(out);
+  assert.deepEqual(await listIn(out), whole);
+});
+
+test("a list with a problem is never handed over", async () => {
+  const out = await newFolder();
+  await run(out, { release: november });
+  const { state } = memoryIn(out);
+  const few = { isFirst: false, source: await overture(everyone.slice(0, 5)) };
+  const strict = { ...country, fewest: 1000 };
+  await assert.rejects(run(out, { ...few, country: strict, accept: true }), {
+    message: "Nothing was handed over:\n- Only 24 places. Expected at least 1000.",
+  });
+  assert.deepEqual(await listIn(out), whole);
+  assert.equal(memoryIn(out).state, state);
+  assert.equal((await listIn(out, join(out, "GB", "list.refused.ndjson.gz"))).length, 24);
+});
+
+test("--rules today gives what place-data lets through", async () => {
+  const out = await newFolder();
+  const more = [
+    // The same name at the same spot as another, so place-data drops it.
+    place(41, "Plain Grill", { categories: delivery, longitude: -2.22 }),
+    place(42, "Test Tandoori", { categories: delivery }),
+    place(43, "Too Doubtful", { confidence: 0.4 }),
+  ];
+  const source = await overture([...everyone, ...more]);
+  await run(out, { rules: "today", isFirst: false, source });
+  const list = await listIn(out, join(out, "GB", "today", "list.ndjson.gz"));
+  const gone = [3, 10, 41, 43];
+  const expected = [...everyone, ...more].filter((one) => !gone.includes(numbers([one])[0]!));
+  assert.deepEqual(numbers(list), numbers(expected));
+  assert.ok(
+    list.every(
+      ({ answer, reason, replaces }) => `${answer} ${reason}` === "shown fine" && !replaces,
+    ),
+  );
+  assert.equal(list.find((one) => one.id === id(13))?.sure, 0.55);
+  assert.equal(list.find((one) => one.id === id(13))?.website, undefined);
+  assert.equal(existsSync(join(out, "memory.db")), false);
+  assert.equal(existsSync(listFile(out)), false);
+});
+
+test("two runs never share a country's folder", async () => {
+  const out = await newFolder();
+  const results = await Promise.allSettled([run(out), run(out)]);
+  const failed = results.filter((result) => result.status === "rejected");
+  assert.equal(failed.length, 1);
+  assert.match(String(failed[0]!.reason), /Another run is busy in /);
+  assert.deepEqual(await listIn(out), whole);
+});

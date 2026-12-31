@@ -25,11 +25,19 @@ type Parts = {
   country: string;
   register: string;
   websites: string;
+  /** What else changes the results, such as today's rules only. */
+  options: string;
+  /** What the memory held before the run. */
+  memory: string;
 };
 
 /** A saved result is used again only while none of these changed. */
-export function runKey({ release, code, corrections, country, register, websites }: Parts) {
-  const all = JSON.stringify([release, code, corrections, country, register, websites]);
+export function runKey(parts: Parts) {
+  const { release, code, corrections, country, register, websites, options, memory } = parts;
+  const all = JSON.stringify([
+    ...[release, code, corrections, country],
+    ...[register, websites, options, memory],
+  ]);
   return createHash("sha256").update(all).digest("hex").slice(0, 16);
 }
 

@@ -212,3 +212,21 @@ test("a save that fails halfway changes nothing", () => {
   assert.deepEqual([...memory.all("gb").keys()], [twice.id]);
   memory.close();
 });
+
+test("gives the IDs alone, and a fingerprint that changes with what is saved", () => {
+  const memory = openMemory(newFile());
+  const [a, b] = [tidied({ id: "a" }), tidied({ id: "b" })].map((place) => remembered({ place }));
+  const states = [memory.fingerprint("GB")];
+  memory.save("GB", june!, [a!, b!]);
+  states.push(memory.fingerprint("GB"));
+  memory.save("GB", july!, [b!, a!]);
+  states.push(memory.fingerprint("GB"));
+  memory.save("GB", july!, [a!, { ...b!, missing: 1 }]);
+  states.push(memory.fingerprint("GB"));
+  assert.equal(new Set(states).size, 4);
+  // Another country's month is none of its business.
+  memory.save("SE", july!, [a!]);
+  assert.equal(memory.fingerprint("GB"), states.at(-1));
+  assert.deepEqual(memory.ids("GB"), new Set(["a", "b"]));
+  memory.close();
+});
