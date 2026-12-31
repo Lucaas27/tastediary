@@ -19,6 +19,12 @@ export async function hashFiles(folder: string, names: string[]) {
   return hash.digest("hex");
 }
 
+/** For a register that is read as it is in its folder. */
+export const offline: RegisterOptions = {
+  get: () => Promise.reject(new Error("It isn't in the folder")),
+  wait: async () => {},
+};
+
 /** Downloads what is missing of the register. Returns a hash of its files, or nothing if it can't be read. */
 export async function fetchRegister(
   folder: string,
@@ -48,8 +54,7 @@ export async function readRegister(
 ) {
   const { entries, councils, failed } = await download(folder, {
     ...options,
-    get: () => Promise.reject(new Error("It isn't in the folder")),
-    wait: async () => {},
+    ...offline,
   });
   // Not as failed, or one merger of councils would hide all homes for ever. Its places aren't lost either,
   // because it wasn't read.

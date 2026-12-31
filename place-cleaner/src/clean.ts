@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { decideOne, keptOnly, withAnswers } from "./answers.ts";
+import { decideOne, keptOnly, withAnswers, type Decided } from "./answers.ts";
 import { count, problems, writeAbout, writeList, type About } from "./clean-list.ts";
 import { collect, latestRelease } from "./collect.ts";
 import { readCorrections } from "./corrections.ts";
@@ -14,6 +14,7 @@ import {
   fetchRegister,
   forgetOldRegisters,
   hashFiles,
+  offline,
   readRegister,
   readWebsites,
   type RegisterOptions,
@@ -43,6 +44,8 @@ export type Options = {
   /** Hand over although a lot changed. */
   accept?: boolean;
   againFrom?: Stage;
+  /** Do this stage alone, on the saved result of the one before it. Dagster starts each one like this. */
+  only?: Stage;
   /** The text of `websites.json`. Without it the websites are as Overture has them. */
   websites?: string;
   /** The text of `corrections.json`. */
@@ -80,8 +83,11 @@ function lock(folder: string) {
   return () => database.close();
 }
 
-/** Cleans one country and hands over its list. It throws, and changes nothing, if the list isn't safe. */
-export async function clean(options: Options): Promise<About> {
+/**
+ * Cleans one country and hands over its list. It throws, and changes nothing, if the list isn't safe.
+ * With `only` a stage before the last one, there is no list yet, and it returns nothing.
+ */
+export async function clean(options: Options): Promise<About | undefined> {
   const { country, out, rules } = options;
   // Beside the clean list and not in its place.
   const folder = join(out, country.code, ...(rules === "today" ? ["today"] : []));
@@ -116,7 +122,7 @@ function checkMemory(memory: Memory, { country, release, isFirst }: Options) {
 }
 
 async function cleanInto(folder: string, memory: Memory | undefined, options: Options) {
-  const { country, release, rules, isFirst = false, accept = false, source } = options;
+  const { country, release, rules, isFirst = false, accept = false, source, only } = options;
   const { log = console.log, now = new Date(), websites: websitesText } = options;
   const { code, language } = country;
   const corrections = rules === "today" ? new Map() : readCorrections(options.corrections);
@@ -128,10 +134,10 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
   // A new folder for each month, because `download` keeps what it has.
   const registers = join(options.out, "register");
   const registerFolder = join(registers, now.toISOString().slice(0, 7));
+  // A later stage alone never asks the site: a file that comes in only now would change the run's key.
+  const site = only && only !== "collect" ? { ...options.register, ...offline } : options.register;
   const register =
-    country.hasRegister && memory
-      ? await fetchRegister(registerFolder, options.register, log)
-      : undefined;
+    country.hasRegister && memory ? await fetchRegister(registerFolder, site, log) : undefined;
 
   const run: Run = {
     folder,
@@ -159,15 +165,22 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
     before: () => Promise<From>,
     work: (rows: From) => To[] | Promise<To[]>,
     counts: (rows: To[]) => string,
+    numbers?: (rows: To[]) => Record<string, number>,
   ): Promise<To[]> {
     const old = await saved<To>(run, name);
     if (old) {
       log(`${name}: ${counts(old)} (saved before)`);
       return old;
     }
+    if (only && name !== only) {
+      throw new Error(
+        `${only} can't start: ${name} has no saved result of the same release, code, options and memory. ` +
+          "Start again from collect.",
+      );
+    }
     const from = await before();
     const start = performance.now();
-    const rows = await stage(run, name, async () => work(from));
+    const rows = await stage(run, name, async () => work(from), numbers);
     const seconds = (performance.now() - start) / 1000;
     log(`${name}: ${counts(rows)} (${seconds.toFixed(1)} s)`);
     return rows;
@@ -222,23 +235,36 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
       },
     );
 
-  const decided = await step(
-    "decide",
-    joined,
-    (rows) => {
-      if (rules === "today") return asToday(rows, release);
-      const before = remembered();
-      const isNewRelease = memory?.lastRelease(code) !== release;
-      return [
-        ...rows.map((row) => decideOne(row, before, corrections, { language, release, isFirst })),
-        ...keptOnly(rows, before, isNewRelease),
-      ];
-    },
-    (rows) => {
-      const { answers } = count(rows.flatMap(({ decision }) => decision ?? []));
-      return `${answers.shown} shown, ${answers.search} search only, ${answers.removed} removed`;
-    },
-  );
+  const countAnswers = (rows: Decided[]) => count(rows.flatMap(({ decision }) => decision ?? []));
+  const answered = () =>
+    step(
+      "decide",
+      joined,
+      (rows) => {
+        if (rules === "today") return asToday(rows, release);
+        const before = remembered();
+        const isNewRelease = memory?.lastRelease(code) !== release;
+        return [
+          ...rows.map((row) => decideOne(row, before, corrections, { language, release, isFirst })),
+          ...keptOnly(rows, before, isNewRelease),
+        ];
+      },
+      (rows) => {
+        const { answers } = countAnswers(rows);
+        return `${answers.shown} shown, ${answers.search} search only, ${answers.removed} removed`;
+      },
+      (rows) => {
+        const { answers, reasons } = countAnswers(rows);
+        return { ...answers, ...reasons };
+      },
+    );
+
+  const early = { collect: collected, tidy: tidied, evidence: known, join: joined };
+  if (only && only !== "decide" && only !== "hand_over") {
+    await early[only]();
+    return;
+  }
+  const decided = await answered();
   const corrected = new Set(
     decided.flatMap(({ remember: { id, replaces }, decision }) =>
       decision ? [id, ...replaces.map((old) => old.id)] : [],
@@ -247,6 +273,8 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
   for (const id of corrections.keys()) {
     if (!corrected.has(id)) log(`corrections: ${id} changed nothing, because it is no place now`);
   }
+
+  if (only === "decide") return;
 
   const list = await step(
     "hand_over",
@@ -266,8 +294,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
     },
     (rows) => `${rows.length} places are in the list`,
   );
-  const decisions = decided.flatMap(({ decision }) => decision ?? []);
-  const { answers, reasons } = count(decisions);
+  const { answers, reasons } = countAnswers(decided);
   const about: About = {
     format: 1,
     country: code,
@@ -294,7 +321,7 @@ async function cleanInto(folder: string, memory: Memory | undefined, options: Op
   return about;
 }
 
-const usage = `usage: npm run clean -- COUNTRY [--again-from STAGE] [--rules today] [--websites FILE] [--first] [--accept]
+const usage = `usage: npm run clean -- COUNTRY [--again-from STAGE | --only STAGE] [--rules today] [--websites FILE] [--first] [--accept]
   COUNTRY: ${Object.keys(countries).join(", ")}
   STAGE: ${stages.join(", ")}`;
 
@@ -303,6 +330,7 @@ async function main() {
     allowPositionals: true,
     options: {
       "again-from": { type: "string" },
+      only: { type: "string" },
       rules: { type: "string" },
       websites: { type: "string" },
       first: { type: "boolean", default: false },
@@ -311,10 +339,12 @@ async function main() {
   });
   const [code = "", ...more] = positionals;
   const againFrom = stages.find((name) => name === values["again-from"]);
+  const only = stages.find((name) => name === values.only);
   const isWrong =
     !Object.hasOwn(countries, code) ||
     more.length > 0 ||
     (values["again-from"] !== undefined && !againFrom) ||
+    (values.only !== undefined && (!only || againFrom !== undefined)) ||
     (values.rules !== undefined && values.rules !== "today");
   if (isWrong) throw new Error(usage);
 
@@ -329,6 +359,7 @@ async function main() {
     isFirst: values.first,
     accept: values.accept,
     againFrom,
+    only,
     ...(values.websites && { websites: await readFile(resolve(from, values.websites), "utf8") }),
     corrections: await readFile(join(top, "corrections.json"), "utf8"),
     ...(process.env.PLACES_COMMIT && { commit: process.env.PLACES_COMMIT }),

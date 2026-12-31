@@ -359,6 +359,65 @@ test("a stage can be done again, with those after it", async () => {
   assert.deepEqual(await listIn(out), whole);
 });
 
+test("the stages one by one make the same list", async () => {
+  const out = await newFolder();
+  for (const only of stages) {
+    assert.equal(existsSync(listFile(out)), false);
+    assert.equal(memoryIn(out).places.size, 0);
+    const lines = await run(out, { only });
+    // It reads only the one before it, and does nothing of that again.
+    const did = lines.filter((said) => stages.some((name) => said.startsWith(`${name}: `)));
+    const [before] = stages.slice(stages.indexOf(only) - 1);
+    assert.deepEqual(
+      did.map((said) => [said.split(":")[0], said.endsWith("(saved before)")]),
+      [...(only === "collect" ? [] : [[before, true]]), [only, false]],
+    );
+  }
+  assert.deepEqual(await listIn(out), whole);
+  assert.equal(memoryIn(out).state, memoryIn(first).state);
+});
+
+test("a stage alone needs the saved result of the one before it", async () => {
+  const out = await newFolder();
+  await assert.rejects(
+    run(out, { only: "tidy" }),
+    /^Error: tidy can't start: collect has no saved/,
+  );
+  await run(out, { only: "collect" });
+  await assert.rejects(
+    run(out, { only: "join" }),
+    /^Error: join can't start: evidence has no saved/,
+  );
+  // Made with other corrections, so it doesn't count.
+  const other = { only: "tidy", corrections: "{}" } as const;
+  await assert.rejects(run(out, other), /collect has no saved result/);
+  await run(out, { only: "tidy" });
+  // Again changes nothing.
+  assert.match((await run(out, { only: "tidy" })).join("\n"), /^tidy: .*\(saved before\)$/m);
+});
+
+test("a later stage alone never asks for the register", async () => {
+  const out = await newFolder();
+  // One council can't be read at first. If it came in between two stages, they wouldn't fit together.
+  const two = [...inRegister, registered(29, "Café 29", false, 902)];
+  const get = site(two);
+  const broken = async (url: string) =>
+    url.includes("FHRS902") ? Promise.reject(new Error("no answer")) : get(url);
+  await run(out, { only: "collect", register: { ...register(), get: broken } });
+  let asked = 0;
+  const counting = (url: string) => (asked++, get(url));
+  await run(out, { only: "tidy", register: { ...register(), get: counting } });
+  assert.equal(asked, 0);
+});
+
+test("the answers stand beside their saved result", async () => {
+  const about = JSON.parse(await readFile(join(first, "GB", "about.json"), "utf8")) as About;
+  const decide = JSON.parse(await readFile(join(first, "GB", "decide.json"), "utf8")) as {
+    counts: Record<string, number>;
+  };
+  assert.deepEqual(decide.counts, { ...about.answers, ...about.reasons });
+});
+
 test("another correction starts again from the beginning", async () => {
   const out = await newFolder();
   const stop = (said: string) => {

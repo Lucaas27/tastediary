@@ -16,7 +16,15 @@ export type Run = { folder: string; key: string; last?: Stamp };
 type Stamp = { name: string; id: string };
 
 /** What `<name>.json` says. `after` is the result that this one was made from. */
-type About = { key: string; rows: number; seconds: number; id: string; after?: Stamp };
+type About = {
+  key: string;
+  rows: number;
+  seconds: number;
+  id: string;
+  after?: Stamp;
+  /** More numbers about the rows, for whoever shows them, such as Dagster. */
+  counts?: Record<string, number>;
+};
 
 type Parts = {
   release: string;
@@ -113,7 +121,12 @@ function* asLines(rows: unknown[]) {
  * Uses the stage's saved result, or does the work and saves it. It is used again only if it was made from
  * the stage that the run went through before this one. The rows come back as they were saved.
  */
-export async function stage<T>(run: Run, name: string, work: () => Promise<T[]>): Promise<T[]> {
+export async function stage<T>(
+  run: Run,
+  name: string,
+  work: () => Promise<T[]>,
+  counts?: (rows: T[]) => Record<string, number>,
+): Promise<T[]> {
   const after = run.last;
   if ((await aboutSaved(run, name))?.after?.id === after?.id) {
     const rows = await saved<T>(run, name);
@@ -129,7 +142,10 @@ export async function stage<T>(run: Run, name: string, work: () => Promise<T[]>)
     pipeline(Readable.from(asLines(made)), createGzip(), createWriteStream(temporary)),
   );
   const seconds = Math.round(performance.now() - start) / 1000;
-  const about: About = { key: run.key, rows: made.length, seconds, id: randomUUID(), after };
+  const about: About = {
+    ...{ key: run.key, rows: made.length, seconds, id: randomUUID(), after },
+    ...(counts && { counts: counts(made) }),
+  };
   await replace(aboutFile(run, name), (temporary) => writeFile(temporary, JSON.stringify(about)));
 
   const rows = await read<T>(rowsFile(run, name), about.rows);
