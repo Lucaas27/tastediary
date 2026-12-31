@@ -1,3 +1,5 @@
+import { gunzipSync } from "node:zlib";
+import { md5, type Bucket } from "../src/bucket.ts";
 import type { CleanPlace } from "../src/clean-list.ts";
 import type { OverturePlace } from "../src/place.ts";
 
@@ -52,4 +54,26 @@ export function listFile(places: CleanPlace[], changes: object = {}) {
     ...changes,
   };
   return { text: lines.map((line) => `${line}\n`).join(""), about: JSON.stringify(about) };
+}
+
+/** A bucket in memory. As with the real one, reading opens what was stored compressed. */
+export function fakeBucket() {
+  const files = new Map<string, Buffer>();
+  const compressed = new Set<string>();
+  const written: string[] = [];
+  const bucket: Bucket = {
+    read: async (key) => {
+      const file = files.get(key);
+      return (file && compressed.has(key) ? gunzipSync(file) : file)?.toString();
+    },
+    write: async (key, body, isCompressed) => {
+      written.push(key);
+      files.set(key, body);
+      if (isCompressed) compressed.add(key);
+      else compressed.delete(key);
+    },
+    list: async (prefix) =>
+      new Map([...files].filter(([key]) => key.startsWith(prefix)).map(([k, v]) => [k, md5(v)])),
+  };
+  return { bucket, files, written };
 }

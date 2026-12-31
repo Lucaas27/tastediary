@@ -44,11 +44,7 @@ export function problems(
     if (near < 20) found.push(`Only ${near} places in and around ${town}.`);
   }
 
-  const sizes = [...files.values()].map((file) => file.length);
-  const total = sum(sizes);
-  const largest = sizes.reduce((most, size) => Math.max(most, size), 0);
-  if (total > 60 * megabyte) found.push(`${Math.round(total / megabyte)} MB in all is too much.`);
-  if (largest > megabyte) found.push("The largest square is over 1 MB, too slow on poor signal.");
+  found.push(...tooLarge(files));
 
   if (!sameLinks(linksFile, rows)) {
     found.push("The links for the server differ from those in the squares.");
@@ -99,5 +95,16 @@ export function problems(
       }
     }
   }
+  return found;
+}
+
+/** What is too much for a phone to download. */
+export function tooLarge(files: Build["files"]) {
+  const found: string[] = [];
+  const sizes = [...files.values()].map((file) => file.length);
+  const total = sum(sizes);
+  const largest = sizes.reduce((most, size) => Math.max(most, size), 0);
+  if (total > 60 * megabyte) found.push(`${Math.round(total / megabyte)} MB in all is too much.`);
+  if (largest > megabyte) found.push("The largest square is over 1 MB, too slow on poor signal.");
   return found;
 }
