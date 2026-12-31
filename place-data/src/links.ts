@@ -68,5 +68,5 @@ export function linksOf(
   return { ...(website && { website }), ...(instagram && { instagram }) };
 }
 
-const isSocial = (address: string) =>
+export const isSocial = (address: string) =>
   ["instagram.com", "facebook.com", "fb.com", "fb.me"].some((site) => isOn(address, site));
