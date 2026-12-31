@@ -124,10 +124,12 @@ test("knows a company by the name that it trades as", () => {
 test("matches a home only by a name that one entry in the register has", () => {
   const place = tidied({ name: "Tasty Bakes" });
   const baker = home({ name: "Tasty Bakes Ltd" });
-  assert.equal(matcher([baker], "en").find(place), baker);
-  assert.equal(matcher([baker, home({ name: "Tasty Bakes" })], "en").find(place), undefined);
+  const cafe = entry();
+  assert.equal(matcher([baker, cafe], "en").find(place), baker);
+  const two = [baker, home({ name: "Tasty Bakes" }), cafe];
+  assert.equal(matcher(two, "en").find(place), undefined);
   const shopElsewhere = entry({ name: "Tasty Bakes", postcode: "LS1 1AA", position: north(9000) });
-  assert.equal(matcher([baker, shopElsewhere], "en").find(place), undefined);
+  assert.equal(matcher([baker, cafe, shopElsewhere], "en").find(place), undefined);
 });
 
 test("doesn't match a home of a council that has nothing near the place", () => {
@@ -137,6 +139,19 @@ test("doesn't match a home of a council that has nothing near the place", () => 
   assert.equal(matcher([baker, here], "en").find(place), undefined);
   const theirs = entry({ postcode: "M1 3CC", position: north(900), council: "902" });
   assert.equal(matcher([baker, here, theirs], "en").find(place), baker);
+});
+
+test("matches a home only of a council that is known to be around the place", () => {
+  const far = home({ name: "Tasty Bakes", council: "902" });
+  const cafe = entry();
+  for (const postcode of ["", "M1", "ZE1 1AA"]) {
+    const place = tidied({ name: "Tasty Bakes", postcode });
+    assert.equal(matcher([far, cafe], "en").find(place), undefined);
+    // Nobody is around, so nothing says whose council it is.
+    assert.equal(matcher([far], "en").find(place), undefined);
+    const own = home({ name: "Tasty Bakes" });
+    assert.equal(matcher([own, cafe], "en").find(place), own);
+  }
 });
 
 test("prefers a public entry to a home with the same name", () => {
@@ -191,10 +206,25 @@ test("counts a place as read only when no failed council could have it", () => {
   assert.equal(matcher([], "en").isRead(nobody), false);
 });
 
-test("doesn't take a home for the only one while a council is missing", () => {
-  const baker = home({ name: "Tasty Bakes" });
+test("matches no home while a council is missing, and says that it wasn't read", () => {
   const place = tidied({ name: "Tasty Bakes" });
-  assert.equal(matcher([baker], "en", ["902"]).find(place), undefined);
+  const all = [home({ name: "Tasty Bakes" }), entry()];
+  // The café has the same postcode, so without the home this place would count as read.
+  assert.equal(matcher(all, "en").isRead(place), true);
+  const register = matcher(all, "en", ["902"]);
+  assert.equal(register.find(place), undefined);
+  assert.equal(register.isRead(place), false);
+  assert.equal(register.isRead(tidied({ name: "Nobody's" })), true);
+  // A shop with that name is found all the same.
+  const shop = entry({ name: "Tasty Bakes" });
+  assert.equal(matcher([...all, shop], "en", ["902"]).isRead(place), true);
+});
+
+test("says whether a council was read, also one that is no longer listed", () => {
+  const register = matcher([entry()], "en", ["902"], ["901"]);
+  assert.equal(register.hasRead("901"), true);
+  assert.equal(register.hasRead("902"), false);
+  assert.equal(register.hasRead("903"), false);
 });
 
 // The agency's site, made up.
@@ -242,6 +272,7 @@ test("says which councils failed", async (t) => {
   assert.deepEqual(register.councils, ["901", "903"]);
   assert.deepEqual(register.failed, ["902"]);
   assert.equal(register.names.get("902"), "Salt & Made-up");
+  assert.deepEqual([...register.reasons], [["902", `${fileOf("902")} answered 500`]]);
   assert.equal(register.entries.length, 6);
   // Only the English files on the agency's own site, each once, and a second try for what failed.
   const files = [fileOf("901"), fileOf("902"), fileOf("902"), fileOf("903")];
@@ -278,10 +309,18 @@ test("reads a folder that has the files, and asks only for the ones it lacks", a
 
 test("says that the register can't be read when too few councils could", async (t) => {
   const down = await pretend(t, {});
-  await assert.rejects(download(down.folder, down.options), /register can't be read/);
+  await assert.rejects(
+    download(down.folder, down.options),
+    /can't be read: .*open-data answered 404/,
+  );
   const { folder, options } = await pretend(t, allThree());
   const few = { ...options, fewest: 4 };
-  await assert.rejects(download(folder, few), /register can't be read/);
+  await assert.rejects(download(folder, few), /can't be read: its page lists 3 councils/);
+  const files = await pretend(t, { [`${site}/open-data`]: () => new Response(page) });
+  await assert.rejects(
+    download(files.folder, files.options),
+    /can't be read: 0 of 3 councils.*FHRS901en-GB.xml answered 404/,
+  );
 });
 
 test("stops at a file that is too large", async (t) => {

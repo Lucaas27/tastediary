@@ -29,6 +29,8 @@ export type Register = {
   failed: string[];
   /** The council's name for each code, failed or not. */
   names: Map<string, string>;
+  /** Why each failed one did. */
+  reasons: Map<string, string>;
 };
 
 const spaced = (text = "") => text.replace(/\s+/g, " ").trim();
@@ -151,34 +153,47 @@ export async function download(folder: string, options: Partial<Options> = {}): 
     });
   }
 
-  const tooFew = (count: number, cause?: unknown) =>
-    new Error(`The register can't be read: only ${count} councils`, { cause });
+  const unreadable = (why: string) => new Error(`The register can't be read: ${why}`);
   const names = await fetched("open-data.html", `${site}/open-data`, (html) => {
     const found = councilsIn(html);
-    if (found.size < fewest) throw tooFew(found.size);
+    if (found.size < fewest) throw new Error(`its page lists ${found.size} councils`);
     return found;
   }).catch((error: unknown) => {
-    throw tooFew(0, error);
+    throw unreadable(whyOf(error));
   });
 
   const codes = [...names.keys()];
   const read = new Map<string, Registered[]>();
+  const reasons = new Map<string, string>();
   const left = codes.values();
   await Promise.all(
     Array.from({ length: 4 }, async () => {
       for (const code of left) {
-        const entries = await fetched(`${code}.xml`, fileOf(code), readCouncil).catch(() => []);
-        if (entries.length) read.set(code, entries);
+        try {
+          read.set(code, await fetched(`${code}.xml`, fileOf(code), readCouncil));
+        } catch (error) {
+          reasons.set(code, whyOf(error));
+        }
       }
     }),
   );
-  if (read.size < fewest) throw tooFew(read.size);
+  if (read.size < fewest) {
+    const [why = "no reason"] = reasons.values();
+    throw unreadable(`${read.size} of ${codes.length} councils could be read. One failed: ${why}`);
+  }
   return {
     entries: codes.flatMap((code) => read.get(code) ?? []),
     councils: codes.filter((code) => read.has(code)),
     failed: codes.filter((code) => !read.has(code)),
     names,
+    reasons,
   };
+}
+
+/** `fetch` itself only says "fetch failed", with the reason inside. */
+function whyOf(error: unknown) {
+  if (!(error instanceof Error)) return String(error);
+  return error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message;
 }
 
 async function getText(url: string, get: Options["get"], largest: number) {
@@ -258,8 +273,17 @@ class Lists<Key, One> extends Map<Key, One[]> {
 
 type Named = { entry: Registered; names: string[]; cores: string[] };
 
-/** Finds places in the register. `failed` has the councils that couldn't be read this time. */
-export function matcher(entries: Registered[], language: string, failed: string[] = []) {
+/**
+ * Finds places in the register. `failed` and `councils` are those of `download`: the councils that
+ * couldn't be read this time, and those that were.
+ */
+export function matcher(
+  entries: Registered[],
+  language: string,
+  failed: string[] = [],
+  councils: string[] = entries.map(({ council }) => council),
+) {
+  const readCouncils = new Set(councils);
   const bySquare = new Lists<number, Named>();
   const byPostcode = new Lists<string, Named>();
   const byDoor = new Lists<string, Registered>();
@@ -312,18 +336,19 @@ export function matcher(entries: Registered[], language: string, failed: string[
     return isLike ? 1 : 0;
   }
 
-  /** Whether the councils with something in this very postcode were read, or none failed. */
-  const isAreaRead = (place: Tidied) =>
-    entries.length > 0 && (!failed.length || byPostcode.has(wholeOf(place.postcode)));
+  /** Who is in the first half of its postcode, or else within about 150 m. */
+  const neighboursOf = (place: Tidied) =>
+    byOutward.get(outwardOf(toPostcode(place.postcode)) ?? "") ??
+    around(place).map(({ entry }) => entry);
 
-  /** The only entry with this name, if it is a home and its council can be the place's. */
+  /**
+   * The only entry with this name, if it is a home and its council has others around the place. None
+   * while a council is missing, because that one may have the same name.
+   */
   function homeOf(place: Tidied, core: string) {
     const [only, ...others] = byName.get(core) ?? [];
-    if (!only?.isHome || others.length || !isAreaRead(place)) return undefined;
-    const neighbours = byOutward.get(outwardOf(toPostcode(place.postcode)) ?? "");
-    return !neighbours || neighbours.some(({ council }) => council === only.council)
-      ? only
-      : undefined;
+    if (!only?.isHome || others.length || failed.length) return undefined;
+    return neighboursOf(place).some(({ council }) => council === only.council) ? only : undefined;
   }
 
   function find(place: Tidied): Registered | undefined {
@@ -351,26 +376,32 @@ export function matcher(entries: Registered[], language: string, failed: string[
     );
   }
 
-  /** The council of the nearest entry in the first half of its postcode, or else within about 150 m. */
+  /** The council of the nearest of its neighbours. */
   function councilNear(place: Tidied): string | undefined {
-    const neighbours =
-      byOutward.get(outwardOf(toPostcode(place.postcode)) ?? "") ??
-      around(place).map(({ entry }) => entry);
     let best: { council: string; metres: number } | undefined;
-    for (const entry of neighbours) {
+    for (const entry of neighboursOf(place)) {
       const metres = metresTo(place, entry);
       if (!best || metres < best.metres) best = { council: entry.council, metres };
     }
     return best?.council;
   }
 
-  /**
-   * Whether the register could have said something about this place. When a council failed, we don't know
-   * where it begins. So it takes the place itself, or a neighbour with the very same postcode.
-   */
-  const isRead = (place: Tidied) => isAreaRead(place) || find(place) !== undefined;
+  /** Whether this council was read. Not if it failed, nor if the agency no longer lists it. */
+  const hasRead = (council: string) => readCouncils.has(council);
 
-  return { find, atDoor, councilNear, isRead };
+  /**
+   * Whether we would know if this place were in the register. When a council failed, we don't know where
+   * it begins. So it takes the place itself, or a neighbour with the very same postcode. A home with its
+   * name then leaves it open too, because we can't tell whose it is.
+   */
+  function isRead(place: Tidied) {
+    if (!failed.length) return entries.length > 0;
+    if (find(place)) return true;
+    const sameName = byName.get(coreName(place.name, language)) ?? [];
+    return byPostcode.has(wholeOf(place.postcode)) && !sameName.some(({ isHome }) => isHome);
+  }
+
+  return { find, atDoor, councilNear, hasRead, isRead };
 }
 
 function doorKey(street: string) {
@@ -387,8 +418,9 @@ function isMore(one: number[], other: number[]) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const folder = process.argv[2];
   if (!folder) throw new Error("Say which folder: node src/register.ts out/register");
-  const { entries, councils, failed, names } = await download(folder);
+  const { entries, councils, failed, names, reasons } = await download(folder);
   const homes = entries.filter(({ isHome }) => isHome).length;
   console.log(`${councils.length} councils, ${entries.length} entries, ${homes} of them homes`);
-  console.log(`Failed: ${failed.map((code) => `${code} ${names.get(code)}`).join(", ") || "none"}`);
+  console.log(`${failed.length} failed`);
+  for (const code of failed) console.log(`${code} ${names.get(code)}: ${reasons.get(code)}`);
 }
