@@ -6,6 +6,8 @@ type Words = {
   notFood: RegExp;
   /** Speaks for food. */
   food: RegExp;
+  /** The whole of these is so common in names that it never stands for a street or town. */
+  trade: RegExp;
   /** For the text of a website as it is, because the end of a sentence counts. */
   closed: RegExp;
   /** Someone who may cook or bake at home. */
@@ -26,8 +28,8 @@ const itself = String.raw`(?:this|the|our) (?:restaurant|caf[eé]|coffee shop|pu
 
 export const words: Record<string, Words> = {
   en: {
-    // Only what the law asks for. "Pizza Company" and "Restaurant Group" are parts of a name.
-    company: /(?:(?: and)? (?:co|company)| uk| gb)*(?: (?:ltd|limited|plc|llp|cic))+$/,
+    // Only what the law asks for. "Pizza Company" and "Restaurant Group" are parts of a name, "& Co" isn't.
+    company: /(?: and (?:co|company)| uk| gb)*(?: (?:ltd|limited|plc|llp|cic))+$/,
     // Without words that are also names of bars, such as "garage", "pharmacy" and "laundry".
     notFood: whole(
       "(?<!old )post office",
@@ -168,6 +170,8 @@ export const words: Record<string, Words> = {
       "cantonese",
       "peking",
     ),
+    trade:
+      /^(?:express|house|lounge|corner|garden|palace|dragon|lotus|star|crown|royal|market|village|court|station)$/,
     closed: new RegExp(
       String.raw`\b(?:we(?:['’]ve| have|['’]re| are)|${itself} (?:has|is)) (?:(?:now|sadly) )*${forGood}${sentenceEnd}`,
       "i",

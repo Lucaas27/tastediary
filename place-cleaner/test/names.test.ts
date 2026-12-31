@@ -12,7 +12,8 @@ test("knows one name written in two ways", () => {
     ["The Café & Bar", "cafe and bar"],
     ["Example Grill Ltd", "Example Grill"],
     ["Example Grill Limited", "EXAMPLE GRILL LTD."],
-    ["Example Grill (UK) Co. Ltd", "Example Grill"],
+    ["Example Grill (UK) Ltd", "Example Grill"],
+    ["Example & Co. Ltd", "Example"],
   ] as const) {
     assert.ok(isSame(a, b), `${a} / ${b}`);
   }
@@ -23,6 +24,8 @@ test("takes away only a company's ending", () => {
   assert.equal(coreName("The Example Grill Ltd", "en"), "example grill");
   assert.equal(coreName("Limited", "en"), "limited");
   assert.equal(coreName("Example Pizza Company", "en"), "example pizza company");
+  assert.equal(coreName("Example Pizza Company Ltd", "en"), "example pizza company");
+  assert.equal(coreName("Example Pizza Co. Ltd", "en"), "example pizza co");
   assert.equal(coreName("Example Grill Ltd", "a language without a list"), "example grill ltd");
 });
 
@@ -46,13 +49,46 @@ test("doesn't take other words for a street or town", () => {
   assert.ok(!isSame("Example Pizza Leeds", "Example Pizza Mill Street"));
 });
 
+test("takes only a whole street, town or building for an added one", () => {
+  assert.ok(!isSame("Golden", "Golden Dragon", "5 Hatton Dragon Street, Leeds"));
+  assert.ok(!isSame("The Coffee", "Coffee House", "Tower House, 1 Mill Street, Leeds"));
+  assert.ok(!isSame("Example", "Example Express", "1 Express Way Lane, Leeds"));
+  assert.ok(!isSame("Example Pizza", "Example Pizza Mill", "1 Old Mill Street, Leeds"));
+  assert.ok(isSame("Example Pizza", "Example Pizza Old Mill", "Unit 3, 1 Old Mill Street, Leeds"));
+  assert.ok(isSame("Example Pizza", "Example Pizza Tower House", "Tower House, 1 Mill Street"));
+});
+
+test("doesn't take a common word for the street that is called so", () => {
+  assert.ok(!isSame("Golden", "Golden Dragon", "5 Dragon Street, Leeds"));
+  assert.ok(!isSame("Example", "Example Express", "1 Express Road, Leeds"));
+  assert.ok(!isSame("Example", "Example Grill", "1 Grill Lane, Leeds"));
+  assert.ok(!isSame("Example", "Example Fish Bar", "Fish Bar, 1 Mill Street, Leeds"));
+  assert.ok(isSame("Golden", "Golden Dragon Street", "5 Dragon Street, Leeds"));
+});
+
+test("drops accents, but no marks that make another letter", () => {
+  assert.ok(isSame("Café", "Cafe"));
+  assert.ok(isSame("Cafe\u0301", "Café"));
+  for (const [a, b] of [
+    ["パパ", "ハハ"],
+    ["กา", "ก่า"],
+    ["কি", "কু"],
+    ["की", "के"],
+  ] as const) {
+    assert.ok(!isSame(a, b), `${a} / ${b}`);
+    assert.ok(isSame(a, a), a);
+  }
+});
+
 test("never calls two empty names the same", () => {
   assert.ok(!isSame("🍜", "🍕"));
   assert.ok(!isSame("🍜", "🍜"));
   assert.ok(!isSame("🍜", "Leeds"));
   assert.ok(isSame("寿司", "寿司"));
   assert.ok(!isSame("寿司", "拉面"));
-  assert.equal(plainName("🍜"), "");
+  // The second has an invisible mark after it.
+  for (const signs of ["🍜", "❤\uFE0F", "🍜 & 🍣", "&", "!?"]) assert.equal(plainName(signs), "");
+  assert.ok(!isSame("🍜 & 🍣", "🍕 & 🍔"));
 });
 
 test("reads the door", () => {

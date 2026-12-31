@@ -1,17 +1,23 @@
 import type { Position, Tidied } from "./types.ts";
 import { words } from "./words.ts";
 
-/** "The Café & Bar" and "cafe and bar" are the same name. Nothing is left of one that is only an emoji. */
+// An accent on a Latin or Greek letter, or a mark on no letter at all, as many emoji have. In other
+// alphabets a mark makes another letter: "パ" isn't "ハ".
+const looseMark = /\p{M}(?<=[\p{Script=Latin}\p{Script=Greek}]\p{M}+)|\p{M}(?<!\p{L}\p{M}+)/gu;
+
+/** "The Café & Bar" and "cafe and bar" are the same name. Nothing is left of one that is only signs. */
 export const plainName = (name: string) =>
   name
     .normalize("NFD")
-    .replace(/\p{M}/gu, "")
+    .replace(looseMark, "")
+    .normalize("NFC")
     .toLowerCase()
     .replace(/['’]/g, "")
     .replace(/&/g, " and ")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .trim()
-    .replace(/^the (?=.)/, "");
+    .replace(/^the (?=.)/, "")
+    .replace(/^and(?: and)*$/, "");
 
 /** The plain name without "Ltd" and the like. */
 export const coreName = (name: string, language: string) => {
@@ -34,8 +40,14 @@ export function isSameName(a: Tidied, b: Tidied, language: string) {
   const added = shortStreet(long.slice(short.length + 1).replace(/^the (?=.)/, ""));
   // "Mill" and "Mill Street" are two names, and so are "Example Pizza" and "Example Pizza 2".
   if (/\d/.test(added) || streetTypes.has(added)) return false;
+  // On Dragon Road, "Golden Dragon" still isn't "Golden". "Golden Dragon Road" does name the road.
+  const list = words[language];
+  if (!typeAtEnd.test(added) && (list?.food.test(added) || list?.trade.test(added))) return false;
   return [a, b].some(({ address }) =>
-    address.split(",").some((part) => ` ${shortStreet(plainName(part))} `.includes(` ${added} `)),
+    partsOf(address).some((part) => {
+      const { rest } = readPart(part);
+      return added === rest || added === rest.replace(typeAtEnd, "");
+    }),
   );
 }
 
@@ -49,6 +61,7 @@ const shortened = new Map([
   ["place", "pl"],
 ]);
 const streetTypes = new Set(shortened.values());
+const typeAtEnd = new RegExp(` (?:${[...streetTypes].join("|")})$`);
 
 const shortStreet = (plain: string) =>
   plain
@@ -63,27 +76,27 @@ const unitAtStart =
 const numbersAtStart = /^(\d+[a-z]?(?:[-/ ]\d+[a-z]?)*) (?=\p{L}{2})/u;
 const postcodeAtEnd = / [a-z]{1,2}\d[a-z\d]? ?\d[a-z]{2}$/;
 
+const partsOf = (address: string) =>
+  address.toLowerCase().replace(/['’]/g, "").replace(between, "$1-").split(",");
+
+/** One part of an address: its unit, its number, and the street, town or building that is left. */
+function readPart(text: string) {
+  const part = text.trim();
+  const [unitText = "", unit] = unitAtStart.exec(part) ?? [];
+  const afterUnit = part.slice(unitText.length);
+  const [numberText = "", numbers] = numbersAtStart.exec(afterUnit) ?? [];
+  const rest = plainName(afterUnit.slice(numberText.length)).replace(postcodeAtEnd, "");
+  return { unit, numbers: numbers?.replace(/[/ ]/g, "-"), rest: shortStreet(rest) };
+}
+
 /** The number, street and unit in an address, each written in one way. Undefined without a number. */
 export function doorOf(
   street: string,
 ): { numbers: string; street: string; unit?: string } | undefined {
-  let unit: string | undefined;
-  let door: { numbers: string; street: string } | undefined;
-  for (const text of street.toLowerCase().replace(/['’]/g, "").replace(between, "$1-").split(",")) {
-    let part = text.trim();
-    const inUnit = unitAtStart.exec(part);
-    if (inUnit) {
-      unit ??= inUnit[1]!;
-      part = part.slice(inUnit[0].length);
-    }
-    const numbers = numbersAtStart.exec(part);
-    if (!numbers || door) continue;
-    door = {
-      numbers: numbers[1]!.replace(/[/ ]/g, "-"),
-      street: shortStreet(plainName(part.slice(numbers[0].length)).replace(postcodeAtEnd, "")),
-    };
-  }
-  return door && { ...door, ...(unit && { unit }) };
+  const parts = partsOf(street).map(readPart);
+  const door = parts.find(({ numbers }) => numbers);
+  const unit = parts.find((part) => part.unit)?.unit;
+  return door && { numbers: door.numbers!, street: door.rest, ...(unit && { unit }) };
 }
 
 /** Close enough over a few kilometres. */
