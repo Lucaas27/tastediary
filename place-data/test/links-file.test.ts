@@ -3,7 +3,8 @@ import { test } from "node:test";
 import type { Links } from "../../app/src/link-format.ts";
 import { squareAt } from "../../app/src/squares.ts";
 import { build, buildRows } from "../src/build.ts";
-import { linksFile, sameLinks, squareNumber } from "../src/links-file.ts";
+import { linksFile, squareNumber } from "../src/links-file.ts";
+import { sameLinks } from "../src/same-links.ts";
 import { cleanRow } from "../src/place.ts";
 import { clean, place } from "./fixtures.ts";
 

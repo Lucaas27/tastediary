@@ -8,7 +8,7 @@ import { applyCorrections, readCorrections, type Correction } from "./correction
 import { countries as published, type PublishedCountry } from "./countries.ts";
 import { creditsFor } from "./credits.ts";
 import { keepCopy, openList, readCopy, type Inbox, type ListFile } from "./inbox.ts";
-import { sameLinks } from "./links-file.ts";
+import { sameLinks } from "./same-links.ts";
 import { cleanLinks } from "./links.ts";
 import { listProblems, type Accept } from "./list-problems.ts";
 import { cleanRow } from "./place.ts";

@@ -1,7 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { squareAt, type PlaceRow, type SquareFile } from "../../app/src/squares.ts";
 import { credits as fromOverture, type Credits } from "./credits.ts";
-import { linksFile, type LinksFile } from "./links-file.ts";
+import { linksFile, type LinksFile, type OldEntry } from "./links-file.ts";
 import { readLinks, type Links } from "../../app/src/link-format.ts";
 import { exactKind, toRow, type OverturePlace } from "./place.ts";
 
@@ -94,5 +94,17 @@ export function buildRows(
     credits,
     ...(countries && { countries }),
   };
-  return { about, rows, files, links: linksFile(rows) };
+  return { about, rows, files, links: linksFile(rows, oldEntries(rows)) };
 }
+
+/** The entries that places with links replaced, each in the square where it was. */
+const oldEntries = (rows: Map<string, PlaceRow[]>): OldEntry[] =>
+  [...rows.values()].flat().flatMap(([, , , , , , , , , links, replaces]) =>
+    links
+      ? (replaces ?? []).map(([id, longitude, latitude]) => ({
+          square: squareAt({ longitude, latitude }),
+          id,
+          links,
+        }))
+      : [],
+  );

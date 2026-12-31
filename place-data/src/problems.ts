@@ -2,7 +2,7 @@ import { foods, squaresAround } from "../../app/src/squares.ts";
 import type { Build, Version } from "./build.ts";
 import { countries } from "./countries.ts";
 import type { Links } from "../../app/src/link-format.ts";
-import { sameLinks } from "./links-file.ts";
+import { sameLinks } from "./same-links.ts";
 import { kinds } from "./place.ts";
 
 const megabyte = 1024 * 1024;
