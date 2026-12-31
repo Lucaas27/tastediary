@@ -14,6 +14,7 @@ import {
   startOf,
   type SurprisePlace,
 } from "./surprises";
+import { useArrivals, withOtherIds } from "./uk-places";
 import { daysAfter, daysBetween, ukToday } from "./uk-time";
 
 // Visits that someone plans. A plan is not a visit: it has no score, and nothing that counts visits may
@@ -132,17 +133,22 @@ export const plansUnsent = () =>
 /** Whether the diary has the visit that this was a plan for. */
 export const isDone = ({ place, on }: Plan, entries: Entry[]) => {
   const last = daysAfter(on, asksFor);
-  return entries.some(
-    ({ visit, place: other }) =>
-      visit.visitedOn >= on && visit.visitedOn <= last && samePlace(placeOf(place), other),
-  );
+  const since = entries.filter(({ visit }) => visit.visitedOn >= on && visit.visitedOn <= last);
+  if (since.length === 0) return false;
+  const planned = withOtherIds(placeOf(place));
+  return since.some(({ place: other }) => samePlace(planned, other));
 };
 
 /** Every plan that has no visit yet, the soonest first. */
 export function useOpenPlans(): Plan[] {
   const plans = useSyncExternalStore(watchPlans, readPlans);
   const entries = useEntries();
-  return useMemo(() => plans.filter((plan) => !isDone(plan, entries)), [plans, entries]);
+  // More squares can tell that a visit was to the place of a plan, under another ID.
+  const arrived = useArrivals();
+  return useMemo(
+    () => (arrived >= 0 ? plans.filter((plan) => !isDone(plan, entries)) : []),
+    [plans, entries, arrived],
+  );
 }
 
 /** Still to come, asked about in the diary, or only in the calendar. */

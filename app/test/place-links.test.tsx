@@ -389,3 +389,22 @@ describe("a place that someone else wrote down, or that the app suggests", () =>
     expect(shown()).toEqual([...all, "Maps"]);
   });
 });
+
+it("gives a saved place its buttons back when another entry replaced it", async () => {
+  const now = `joined${++version}`;
+  jest.spyOn(Date, "now").mockReturnValue(Date.now() + 2 * 24 * 60 * 60 * 1000 * version);
+  const joined = [
+    ...row("new-id", everything),
+    [["old-id", position.longitude, position.latitude]],
+  ];
+  jest.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    const isHere = String(url).endsWith(`/${squareAt(position)}`);
+    const answer = String(url).endsWith("/current")
+      ? { version: now }
+      : { places: isHere ? [row("another", ["elsewhere.example"]), joined] : [] };
+    return { ok: true, json: async () => JSON.parse(JSON.stringify(answer)) } as Response;
+  });
+  await savePlacesAround(position);
+  expect(placeLinks({ overtureId: "old-id", position })).toHaveLength(3);
+  expect(placeLinks({ overtureId: "old", position })).toEqual([]);
+});

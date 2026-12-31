@@ -54,4 +54,4 @@ We tried it on 28 December 2026 with the files of a dry run, in Cloudflare's own
 
 We didn't write one file of links for each square. That would double the uploads of each version, from about 15,000 to 30,000, instead of adding two.
 
-A new version of the files reaches a phone within about two hours of use, as `docs/place-data.md` says. Until then links can be missing or old.
+A new version of the files reaches a phone within about a day of use, as `docs/place-data.md` says. Until then links can be missing or old.

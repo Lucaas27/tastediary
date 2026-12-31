@@ -41,6 +41,9 @@ export function Credits({ onClose }: { onClose: () => void }) {
           Includes data from Foursquare: Copyright 2024 Foursquare Labs, Inc. All rights reserved.
         </Text>
         <Text>
+          Contains public sector information licensed under the Open Government Licence v3.0.
+        </Text>
+        <Text>
           TasteDiary changed this data: it kept only UK food and drink places, shortened their
           addresses, sorted them into its own kinds, left out websites that no longer work and added
           links to menus.
@@ -58,6 +61,10 @@ export function Credits({ onClose }: { onClose: () => void }) {
         <CreditLink
           label="CC0 1.0, for AllThePlaces"
           url="https://creativecommons.org/publicdomain/zero/1.0/"
+        />
+        <CreditLink
+          label="Open Government Licence 3.0, for food hygiene data"
+          url="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
         />
       </Section>
 

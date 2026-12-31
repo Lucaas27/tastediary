@@ -66,9 +66,15 @@ export const isSameDish = (a: string, b: string) => plain(a) === plain(b);
  * food or a heading, such as "Fried Chicken", says nothing about where, and is often a dish. When the
  * phone knows no place at all, the name stays in, as any other line does.
  */
-export function withoutPlace(menu: Line[], place?: string, near: string[] = []): Line[] {
+export function withoutPlace(
+  menu: Line[],
+  place?: string,
+  near: string[] = [],
+  /** What the public list calls it now, which a saved place that was joined with another may not. */
+  publicName?: string,
+): Line[] {
   const telling = near.filter((name) => !headings.has(plain(name)) && !foodsKnown(name));
-  const names = new Set([place ?? "", ...telling].map(plain).filter(Boolean));
+  const names = new Set([place ?? "", publicName ?? "", ...telling].map(plain).filter(Boolean));
   const phrases = [...names].filter((name) => name.includes(" ")).map((name) => ` ${name} `);
   return menu.filter(({ name: line, pence }) => {
     if (pence !== undefined) return true;

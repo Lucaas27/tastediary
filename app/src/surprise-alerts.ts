@@ -19,6 +19,7 @@ import {
   type SurprisePlace,
   watchPlanned,
 } from "./surprises";
+import { withOtherIds } from "./uk-places";
 import { daysAfter, ukMoment } from "./uk-time";
 
 // Alerts about surprise dinners. This phone sets them for itself, so our server hears nothing of them.
@@ -34,11 +35,12 @@ export const areAlertsOn = () => readSetting("surprise-alerts") !== "off";
 
 type Dinner = { on: string; at: string; place?: SurprisePlace };
 /** Whether a visit there is in the diary since. Without the place, nobody can tell. */
-export const isScored = ({ on, place }: Dinner, entries: Entry[]) =>
-  place !== undefined &&
-  entries.some(
-    ({ visit, place: other }) => visit.visitedOn >= on && samePlace(placeOf(place), other),
-  );
+export function isScored({ on, place }: Dinner, entries: Entry[]) {
+  const since = entries.filter(({ visit }) => visit.visitedOn >= on);
+  if (!place || since.length === 0) return false;
+  const dinner = withOtherIds(placeOf(place));
+  return since.some(({ place: other }) => samePlace(dinner, other));
+}
 
 /** At 11.00 the morning after. */
 const after = (dinner: Dinner, entries: Entry[], data: Tapped): Alert[] => {

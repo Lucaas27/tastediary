@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import {
   addressToTellApart,
+  findSaved,
   type Place,
   type PlaceInfo,
   samePlace,
@@ -82,20 +83,20 @@ function options(
 ): { options: Option[]; anyFound: boolean; hasMore: boolean } {
   const typed = text.trim() !== "";
   // One extra, to know whether there are more.
-  const all = area
-    ? searchUkPlaces(text, area.position, limit + 1 + above.length).filter(
-        (place) => !above.some((other) => samePlace(other, place)),
-      )
-    : [];
+  const all = (area ? searchUkPlaces(text, area.position, limit + 1 + above.length) : [])
+    .map(({ metresAway, ...place }) => ({ place, metresAway, known: findSaved(saved, place) }))
+    .filter(({ known }) => !known || !above.some(({ id }) => id === known.id));
   const found = all.slice(0, limit);
   const mine = typed ? saved.filter((place) => finds(text, place)).slice(0, 4) : [];
   const near = found
-    .map(({ metresAway, ...place }): Option => {
-      const known = saved.find((other) => samePlace(other, place));
-      return { saved: known, place: known ?? place, metresAway };
-    })
+    .map(({ place, metresAway, known }): Option => ({
+      saved: known,
+      place: known ?? place,
+      metresAway,
+    }))
     .filter(({ saved: known }) => !known || !mine.includes(known));
-  const metresTo = (place: PlaceInfo) => found.find((other) => samePlace(other, place))?.metresAway;
+  const metresTo = (place: PlaceInfo) =>
+    found.find((other) => samePlace(other.place, place))?.metresAway;
   const shown = [
     ...mine.map((place): Option => ({ saved: place, place, metresAway: metresTo(place) })),
     ...near,

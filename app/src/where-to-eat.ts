@@ -12,6 +12,7 @@ import {
   widerThan,
 } from "./food-kinds";
 import { type Hidden, withoutHidden } from "./list-places";
+import type { IsHidden } from "./hidden-scores";
 import type { Audience, Member, SharedEntry, SharedList } from "./lists";
 import type { MyTaste } from "./my-taste";
 import { plainName } from "./names";
@@ -19,7 +20,7 @@ import { neverFinder } from "./never";
 import { wantKey } from "./outbox";
 import { type Kind, kinds, type Place, type PlaceInfo, type Want } from "./places";
 import type { Food, PlaceRow, Position } from "./squares";
-import { doorOf, metresBetween, placeOf } from "./uk-places";
+import { doorOf, isShown, metresBetween, placeOf, replacedIn } from "./uk-places";
 
 // "Where should I eat?" Works out the ideas and their order from the diary, the lists that this phone
 // keeps, the scores that people share and the files of UK places. It asks nobody and draws nothing. The
@@ -33,8 +34,6 @@ export const ideasAtOnce = 10;
 const oneNewIn = 3;
 /** Places that nobody has scored, at most. After so many, nobody is still looking. */
 const mostUnscored = 60;
-/** Less sure ones are too often closed. The map leaves them out too. */
-const sureEnough = 0.5;
 /** Two entries with the same name, number and street are one place, unless they are further apart. */
 const sameDoor = 1000;
 
@@ -152,6 +151,8 @@ export type Asked = {
   shared: Shared[];
   /** From everyone who shares scores, eating or not. */
   averages?: Average[];
+  /** Whether what someone gave a place on average is hidden, for a place that has other IDs too. */
+  isHidden?: IsHidden;
   /** The others who are eating. */
   eating: string[];
   /** Every name in the diary of each person who shares scores, by their ID. */
@@ -302,22 +303,24 @@ const isPoor = (place: Place) =>
 export function findIdeas(asked: Asked): Idea[] {
   const { here, metres: reach, places, wants, shared, eating, rows } = asked;
   const inFiles = filesFood(rows);
+  const joined = joinedPlaces(asked);
   const clashes = clashFinder(asked.taste?.neverEats ?? []);
   const awayOf = ({ position }: PlaceInfo) => (position ? metresBetween(here, position) : Infinity);
   const isHere = (place: PlaceInfo) => awayOf(place) <= reach;
 
   const found = new Map<string, Found>();
   const at = (place: PlaceInfo) => {
-    const key = wantKey(place);
-    const one = found.get(key) ?? { place, shared: [], averages: [] };
+    const key = joined.keyOf(place);
+    const one = found.get(key) ?? { place: joined.shownFor(place), shared: [], averages: [] };
     found.set(key, one);
     return one;
   };
   for (const place of places) if (isHere(place)) at(place).mine = place;
   for (const want of wants) if (isHere(want)) at(want).want = want;
-  for (const entry of shared) if (isHere(entry.place)) at(entry.place).shared.push(entry);
-  for (const average of averagesInFiles(asked))
-    if (isHere(average.place)) at(average.place).averages.push(average);
+  for (const entry of shared)
+    if (isHere(joined.shownFor(entry.place))) at(entry.place).shared.push(entry);
+  for (const average of averagesInFiles(asked, joined))
+    if (isHere(joined.shownFor(average.place))) at(average.place).averages.push(average);
 
   const fancyOf = (place: PlaceInfo): Fancy => {
     const food = foodAt(place, inFiles);
@@ -344,17 +347,14 @@ export function findIdeas(asked: Asked): Idea[] {
     const { place, mine, want } = one;
     const fancy = fancyOf(place);
     if (!isFancied(one, fancy) || clashes(fancy) || (mine && isPoor(mine))) continue;
-    const byPerson = new Map<string, number[]>();
-    for (const { personId, visit } of one.shared)
-      if (visit?.score !== undefined) add(byPerson, personId, visit.score);
-    // It counts every visit of theirs, so it goes before the ones that happen to be in a list.
-    for (const { personId, score } of one.averages)
-      if (score !== undefined) byPerson.set(personId, [score]);
-    const others = [...byPerson].map(([who, scores]) => ({ who, score: mean(scores) }));
-    const eaters = others.filter(({ who }) => eating.includes(who));
+    const byId = givenAt(one, joined);
+    // Scores for different IDs are never put together: only those for the first one count.
+    const [others = []] = byId;
+    const isEating = ({ who }: { who: string }) => eating.includes(who);
+    const eatersBefore = byId.flat().filter(isEating);
     // One of them wouldn't want to go back, however good the average.
-    if (eaters.some(({ score }) => score < goodEnough)) continue;
-    const score = scoreOf(mine, eaters, others);
+    if (eatersBefore.some(({ score }) => score < goodEnough)) continue;
+    const score = scoreOf(mine, others.filter(isEating), others);
     if (score && score.value < goodEnough) continue;
 
     const withYou = new Set(mine?.visits.flatMap(({ people }) => people.map(plainName)));
@@ -366,7 +366,7 @@ export function findIdeas(asked: Asked): Idea[] {
       one.averages.some(({ personId, score: given }) => personId === who && given === undefined);
     const been = new Set<Who>([
       ...(mine ? ["you"] : []),
-      ...eaters.map(({ who }) => who),
+      ...eatersBefore.map(({ who }) => who),
       ...eating.filter((who) => wasWithYou(who) || isHiddenFrom(who)),
     ]);
     const everyone: Who[] = ["you", ...eating];
@@ -402,36 +402,124 @@ export function findIdeas(asked: Asked): Idea[] {
       a.key.localeCompare(b.key),
   );
   wanted.sort((a, b) => b.wantedBy.length - a.wantedBy.length || a.metres - b.metres);
-  return withSomewhereNew([...scored, ...wanted, ...unscored(asked, inFiles, found, clashes)]);
+  return withSomewhereNew([
+    ...scored,
+    ...wanted,
+    ...unscored(asked, inFiles, joined, found, clashes),
+  ]);
+}
+
+// One place can have several IDs: the files say which entries it replaced.
+
+/**
+ * The new ID for each old one in the files. Someone who saved two or more entries of a place keeps them
+ * apart, so those of that place are left out.
+ */
+export function replacementsIn(rows: PlaceRow[], saved: PlaceInfo[]): Map<string, string> {
+  const mine = new Set(saved.map(({ overtureId }) => overtureId));
+  const newIds = new Map<string, string>();
+  for (const { row, oldIds } of readFiles(rows).joined) {
+    if ([row[0], ...oldIds].filter((id) => mine.has(id)).length > 1) continue;
+    for (const old of oldIds) newIds.set(old, row[0]);
+  }
+  return newIds;
+}
+
+type Joined = ReturnType<typeof joinedPlaces>;
+/** What is gathered under one ID, for everything that is known about a place. */
+function joinedPlaces({ rows, places, wants, here, isHidden }: Asked) {
+  const { joined } = readFiles(rows);
+  const saved = [...wants, ...places];
+  const newIds = replacementsIn(rows, saved);
+  const idOf = (id: string) => newIds.get(id) ?? id;
+  const keyOfPlace = ({ name, overtureId }: PlaceInfo) =>
+    wantKey({ name, overtureId: overtureId && idOf(overtureId) });
+
+  const shown = new Map<string, PlaceInfo>();
+  for (const { row, oldIds } of joined) {
+    const place = placeOf(row, here);
+    if (oldIds.some((id) => newIds.has(id))) shown.set(keyOfPlace(place), place);
+  }
+  for (const place of saved) if (place.position) shown.set(keyOfPlace(place), place);
+
+  /** Every ID of a place, by each of them, also of one whose entries stay apart. */
+  const allIds = new Map<string, string[]>();
+  for (const { row, oldIds } of joined) {
+    const ids = [row[0], ...oldIds];
+    for (const id of ids) allIds.set(id, ids);
+  }
+  const order = new Map([...newIds.keys()].map((id, index) => [id, index]));
+  return {
+    idOf,
+    keyOf: keyOfPlace,
+    /** Yours goes before the one in the files, which goes before what someone else wrote. */
+    shownFor: (place: PlaceInfo) => shown.get(keyOfPlace(place)) ?? place,
+    /** The new ID first, and then the old ones as the files have them. */
+    orderOf: (id: string) => order.get(id) ?? -1,
+    /** A meal and what someone gave it can be under different IDs of the place. */
+    isHidden: (personId: string, id: string) =>
+      isHidden !== undefined && (allIds.get(id) ?? [id]).some((one) => isHidden(personId, one)),
+    /** Those of a place that you saved under any of its IDs, near or far. */
+    yours: new Set(
+      saved.flatMap(({ overtureId }) => overtureId && (allIds.get(overtureId) ?? overtureId)),
+    ),
+  };
+}
+
+/** What each person gave a place, apart for each of its IDs, in their order. Without any, it is empty. */
+function givenAt({ shared, averages }: Found, { orderOf }: Joined): Score["by"][] {
+  const byId = new Map<string, Map<string, number[]>>();
+  const peopleAt = (id = "") => {
+    const people = byId.get(id) ?? new Map<string, number[]>();
+    byId.set(id, people);
+    return people;
+  };
+  for (const { personId, place, visit } of shared)
+    if (visit?.score !== undefined) add(peopleAt(place.overtureId), personId, visit.score);
+  // It counts every visit of theirs, so it goes before the ones that happen to be in a list.
+  for (const { personId, overtureId, score } of averages)
+    if (score !== undefined) peopleAt(overtureId).set(personId, [score]);
+  return [...byId]
+    .sort(([a], [b]) => orderOf(a) - orderOf(b))
+    .map(([, people]) => [...people].map(([who, scores]) => ({ who, score: mean(scores) })));
 }
 
 /**
  * With the place itself, from the diary, the lists or the place files. The server sends only its ID. One that
  * this phone doesn't know, or doesn't have yet, can't be shown.
  */
-function averagesInFiles({ averages = [], places, wants, shared, rows, here }: Asked) {
+function averagesInFiles(
+  { averages = [], places, wants, shared, rows, here }: Asked,
+  { idOf, isHidden }: Joined,
+) {
   if (averages.length === 0) return [];
-  const ids = new Set(averages.map(({ overtureId }) => overtureId));
+  const ids = new Set(averages.map(({ overtureId }) => idOf(overtureId)));
   const known = new Map<string, PlaceInfo>();
   const note = (place: PlaceInfo) => {
-    if (place.overtureId && ids.has(place.overtureId)) known.set(place.overtureId, place);
+    const id = place.overtureId && idOf(place.overtureId);
+    if (id && ids.has(id)) known.set(id, place);
   };
   for (const row of rows) if (ids.has(row[0])) note(placeOf(row, here));
   for (const { place } of shared) note(place);
   for (const want of wants) note(want);
   for (const place of places) note(place);
   return averages.flatMap((average) => {
-    const place = known.get(average.overtureId);
-    return place ? [{ ...average, place }] : [];
+    const { personId, overtureId } = average;
+    const place = known.get(idOf(overtureId));
+    if (!place) return [];
+    const score = isHidden(personId, overtureId) ? undefined : average.score;
+    return [{ ...average, score, place }];
   });
 }
 
-const infoOf = ({ name, kind, overtureId, address, position }: PlaceInfo): PlaceInfo => ({
+const infoOf = ({ name, kind, overtureId, address, position, replaces }: PlaceInfo): PlaceInfo => ({
   name,
   kind,
   overtureId,
   address,
   position,
+  // A visit that starts from the idea then finds the entry that is saved.
+  ...(replaces && { replaces }),
 });
 
 /** Theirs who are eating, else that of the others who share with them. */
@@ -467,26 +555,42 @@ function bestPhoto({ visits }: Place) {
   return best?.photos[0];
 }
 
-let lastFiles: { rows: PlaceRow[]; food: Map<string, Food> } | undefined;
-/** The kind of food of each place that has one, read once for each area. */
-export function filesFood(rows: PlaceRow[]) {
-  if (lastFiles?.rows !== rows) {
-    const food = new Map<string, Food>();
-    for (const row of rows) if (isFood(row[7])) food.set(row[0], row[7]);
-    lastFiles = { rows, food };
+type Files = {
+  rows: PlaceRow[];
+  food: Map<string, Food>;
+  /** The places that replaced others, with the IDs of those. */
+  joined: { row: PlaceRow; oldIds: string[] }[];
+};
+let lastFiles: Files | undefined;
+/** Read once for each area. */
+function readFiles(rows: PlaceRow[]): Files {
+  if (lastFiles?.rows === rows) return lastFiles;
+  const food = new Map<string, Food>();
+  const joined: Files["joined"] = [];
+  // One that still has a row is a place of its own, and no two places can have replaced the same one.
+  const taken = new Set(rows.map(([id]) => id));
+  for (const row of rows) {
+    const oldIds = [...new Set(replacedIn(row))].filter((id) => !taken.has(id));
+    for (const id of oldIds) taken.add(id);
+    if (oldIds.length > 0) joined.push({ row, oldIds });
+    if (isFood(row[7])) for (const id of [row[0], ...oldIds]) food.set(id, row[7]);
   }
-  return lastFiles.food;
+  lastFiles = { rows, food, joined };
+  return lastFiles;
 }
+/** The kind of food of each place that has one, also under the IDs that it replaced. */
+export const filesFood = (rows: PlaceRow[]) => readFiles(rows).food;
 
 /** Places nearby of a kind that someone likes, or that they picked, a few of each kind in turn. */
 function unscored(
   asked: Asked,
   inFiles: Map<string, Food>,
+  joined: Joined,
   known: Map<string, Found>,
   clashes: (fancy: Fancy) => boolean,
 ): Idea[] {
   const { here, metres: reach, places, shared, eating, rows, taste, fancy: picked } = asked;
-  const averages = eating.length > 0 ? averagesInFiles(asked) : [];
+  const averages = eating.length > 0 ? averagesInFiles(asked, joined) : [];
   const liked = new Map<string, Liked & { who: Who[] }>();
   const note = (who: Who, likes: ReturnType<typeof likedIn>) => {
     for (const [key, { fancy, isLove, words }] of likes) {
@@ -505,9 +609,9 @@ function unscored(
         : [],
     );
     // A place in a list says more, because it comes with dishes.
-    const inLists = new Set(visits.map(({ place }) => wantKey(place)));
+    const inLists = new Set(visits.map(({ place }) => joined.keyOf(place)));
     for (const { personId, place, score } of averages) {
-      if (personId === person && score !== undefined && !inLists.has(wantKey(place)))
+      if (personId === person && score !== undefined && !inLists.has(joined.keyOf(place)))
         visits.push({ place, score, dishes: [] });
     }
     note(person, likedIn(visits, inFiles));
@@ -524,9 +628,9 @@ function unscored(
   const byLike = new Map<string, Idea[]>();
   const nearby: { idea: Idea; sure: number }[] = [];
   for (const row of rows) {
-    if (row[6] < sureEnough) continue;
+    if (!isShown(row)) continue;
     const place = placeOf(row, here);
-    if (place.metresAway > reach || known.has(wantKey(place))) continue;
+    if (place.metresAway > reach || known.has(wantKey(place)) || joined.yours.has(row[0])) continue;
     const food = foodAt(place, inFiles);
     const fancy: Fancy = food ? { food } : { kind: place.kind };
     const isPicked =
@@ -624,10 +728,11 @@ export function fanciesHere({
     if (food) count.set(food, (count.get(food) ?? 0) + 1);
   };
   const seen = new Set<string>();
+  const oldIds = new Map(readFiles(rows).joined.map((one) => [one.row[0], one.oldIds]));
   for (const row of rows) {
     const position = { longitude: row[4], latitude: row[5] };
-    if (row[6] < sureEnough || metresBetween(here, position) > metres) continue;
-    seen.add(row[0]);
+    if (!isShown(row) || metresBetween(here, position) > metres) continue;
+    for (const id of [row[0], ...(oldIds.get(row[0]) ?? [])]) seen.add(id);
     note(isFood(row[7]) ? row[7] : foodsOf(row[1])[0]);
   }
   for (const place of [...places, ...wants, ...shared.map((entry) => entry.place)]) {

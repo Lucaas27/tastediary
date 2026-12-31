@@ -396,6 +396,56 @@ describe("places that aren't on your lists", () => {
     await fireEvent.press((await screen.findAllByRole("button", { name: /^(Save|Add)/ })).at(-1)!);
     expect(pin("Good, want to try")).toBeSelected();
   });
+
+  describe("when one replaced an entry that you saved", () => {
+    const old = { ...place("Old"), overtureId: "old-id", position: spot };
+    const joined = [
+      ...row("New"),
+      null,
+      null,
+      null,
+      [["old-id", spot.longitude, spot.latitude]],
+    ] as unknown as PlaceRow;
+    let days = 100;
+    beforeEach(() => {
+      // Newer files than those of the tests before.
+      const now = Date.now() + ++days * 48 * 60 * 60 * 1000;
+      jest.spyOn(Date, "now").mockReturnValue(now);
+      jest.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+        const isHere = String(url).endsWith(`/${squareAt(spot)}`);
+        const answer = String(url).endsWith("/current")
+          ? { version: `joined-${days}` }
+          : { places: isHere ? [joined, row("Crumb")] : [] };
+        return { ok: true, json: async () => answer } as Response;
+      });
+    });
+
+    it("has one pin for it, in the diary and on the map to change the area", async () => {
+      saveVisit({ place: old, score: 8 });
+      await openMap();
+      await zoomIn();
+      expect(others()).toEqual(["Crumb"]);
+      expect(screen.getAllByTestId("pin")).toHaveLength(1);
+      await screen.unmount();
+      await renderRouter("./src/app", { initialUrl: "/log" });
+      await press("Change area");
+      await fireEvent(screen.getByTestId("map"), "onRegionDidChange", {
+        nativeEvent: { bounds: [-2.25, 53.47, -2.23, 53.49], center: [-2.24, 53.48] },
+      });
+      await act(async () => undefined);
+      expect(others()).toEqual(["Crumb"]);
+      expect(screen.getAllByTestId("pin")).toHaveLength(1);
+    });
+
+    it("keeps both pins when both are saved", async () => {
+      saveVisit({ place: old, score: 8 });
+      saveVisit({ place: { ...place("New"), position: spot }, score: 7 });
+      await openMap();
+      await zoomIn();
+      expect(others()).toEqual(["Crumb"]);
+      expect(screen.getAllByTestId("pin")).toHaveLength(2);
+    });
+  });
 });
 
 describe("what a chosen place's own links open", () => {

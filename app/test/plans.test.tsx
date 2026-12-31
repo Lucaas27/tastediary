@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react-native";
 import * as Apple from "expo-apple-authentication";
 import * as Notifications from "expo-notifications";
 import { renderRouter } from "expo-router/testing-library";
@@ -12,6 +12,7 @@ import { onDay, planLine, plannedFor } from "../src/plan-words";
 import {
   addSeenPlan,
   forgetPlans,
+  isDone,
   lastPlanDay,
   type Plan,
   plansUnsent,
@@ -21,10 +22,13 @@ import {
   removePlan,
   savePlan,
   stageOf,
+  useOpenPlans,
 } from "../src/plans";
 import { dayName, monthName, readEntries, reloadPlaces, saveVisit, saveWant } from "../src/places";
 import { recapOf } from "../src/recap";
 import { forgetSetting, readSetting } from "../src/settings";
+import { squareAt } from "../src/squares";
+import { noteOpened, savePlacesAround } from "../src/uk-places";
 import { isAllSaved, signOutAndClear, startSync, sync } from "../src/sync";
 import { daysAfter, ukMoment, ukToday } from "../src/uk-time";
 
@@ -281,6 +285,42 @@ describe("planning one", () => {
     expect(screen.getByText("7.30pm")).toBeOnTheScreen();
   });
 
+  it("goes to the saved place when squares arrive while the form is open", async () => {
+    const position = { longitude: -2.2374, latitude: 55.4809 };
+    const { longitude, latitude } = position;
+    saveVisit({
+      place: { ...place, position, overtureId: "early-id" },
+      score: 8,
+      visitedOn: inDays(-40),
+    });
+    noteOpened({ ...place, position, overtureId: "late-id", name: "Kiln House Leeds" });
+    await open("/plan-visit?overtureId=late-id");
+    expect(await screen.findByText("Kiln House Leeds")).toBeOnTheScreen();
+    await press("When, Choose a day");
+    await press("Tomorrow");
+    jest.mocked(globalThis.fetch).mockImplementation(async (address) => {
+      const path = String(address);
+      if (path.endsWith("/current")) return Response.json({ version: "later" });
+      const row = [
+        "late-id",
+        "Kiln House Leeds",
+        "Restaurant",
+        "",
+        longitude,
+        latitude,
+        0.9,
+        null,
+        null,
+        null,
+        [["early-id", longitude, latitude]],
+      ];
+      return Response.json({ places: path.endsWith(squareAt(position)) ? [row] : [] });
+    });
+    await act(async () => void (await savePlacesAround(position)));
+    await press("Save the plan");
+    expect(readPlans()[0]!.place).toMatchObject({ overtureId: "early-id", name: "Kiln House" });
+  });
+
   it("goes a year ahead and no further", async () => {
     await open(`/plan-visit?on=${daysAfter(lastPlanDay(), 1)}`);
     expect(await button("When, Choose a day")).toBeOnTheScreen();
@@ -376,6 +416,57 @@ describe("the day after", () => {
     await open("/");
     expect(await screen.findByText("How was Little Fern?")).toBeOnTheScreen();
     expect(screen.queryByText("How was Kiln House?")).toBeNull();
+  });
+
+  it("is answered by a visit to a place saved under an ID that another replaced", async () => {
+    // Saved long before the public list joined the two, and then planned from the map.
+    saveVisit({ place: { ...place, overtureId: "old-id" }, score: 8, visitedOn: inDays(-40) });
+    noteOpened({ ...place, name: "Kiln House Leeds", replaces: ["old-id"] });
+    await open(`/plan-visit?overtureId=${place.overtureId}`);
+    expect(await screen.findByText("Kiln House")).toBeOnTheScreen();
+    await press("When, Choose a day");
+    await press("Tomorrow");
+    await press("Save the plan");
+    const [plan] = readPlans();
+    expect(plan!.place).toMatchObject({ overtureId: "old-id", name: "Kiln House" });
+    expect(readSetting("plans")).not.toContain("replaces");
+    expect(isDone(plan!, readEntries())).toBe(false);
+    const newer = { ...place, replaces: ["old-id"] };
+    saveVisit({ place: newer, score: 9, visitedOn: plan!.on });
+    expect(isDone(plan!, readEntries())).toBe(true);
+  });
+
+  it("is answered under the new ID when the place was only planned, before the two were joined", async () => {
+    const { longitude, latitude } = place.position;
+    planned(-1, { place: { ...place, overtureId: "gone-id" } });
+    const visited = { ...place, overtureId: "joined-id" };
+    saveVisit({ place: visited, score: 8, visitedOn: inDays(-1) });
+    const [plan] = readPlans();
+    expect(isDone(plan!, readEntries())).toBe(false);
+    const list = await renderHook(useOpenPlans);
+    expect(list.result.current).toHaveLength(1);
+    jest.mocked(globalThis.fetch).mockImplementation(async (address) => {
+      const path = String(address);
+      if (path.endsWith("/current")) return Response.json({ version: "joined" });
+      const row = [
+        "joined-id",
+        "Kiln",
+        "Restaurant",
+        "",
+        longitude,
+        latitude,
+        0.9,
+        null,
+        null,
+        null,
+      ];
+      const places = [[...row, [["gone-id", longitude, latitude]]]];
+      return Response.json({ places: path.endsWith(squareAt(place.position)) ? places : [] });
+    });
+    await act(async () => void (await savePlacesAround(place.position)));
+    expect(isDone(plan!, readEntries())).toBe(true);
+    // A screen that was open hears of it too.
+    expect(list.result.current).toEqual([]);
   });
 
   it("isn't answered by a visit from before the plan", async () => {

@@ -24,8 +24,16 @@ export type PlaceRow = [
    * when `kind` says it all. Not in files from before 2027.
    */
   exactKind?: string | null,
-  links?: PackedLinks,
+  links?: PackedLinks | null,
+  /**
+   * The entries for the same place that this one replaced. Left out when there are none. Not in files
+   * from before 2027.
+   */
+  replaces?: Replaced[],
 ];
+
+/** An entry that is gone, and where it was. Someone may have saved the place under this ID. */
+export type Replaced = [id: string, longitude: number, latitude: number];
 
 /**
  * The links of a place, short, because every phone nearby downloads them. "" stands for one that is

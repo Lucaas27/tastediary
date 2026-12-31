@@ -76,6 +76,12 @@ const onPanel = ["starting", "listening", "thinking", "nothing", "cannot-start",
 /** How many places to offer when it isn't clear which one was said. */
 const fewPlaces = 5;
 
+/** One of your own can go by two names, and is still one place to choose. */
+const isSameOne = (a: Candidate, b: Candidate) =>
+  a === b || (a.saved !== undefined && a.saved === b.saved);
+const eachOnce = (candidates: Candidate[]) =>
+  candidates.filter((one, at) => candidates.findIndex((other) => isSameOne(other, one)) === at);
+
 const names = (candidates: Candidate[]) => [...new Set(candidates.map(({ place }) => place.name))];
 
 /**
@@ -313,7 +319,9 @@ export function useVoice({
     if (name && fits.length === 1) {
       const short = shortName(name, there?.town);
       // "Rosa's" says which one only when there is no other.
-      const isClear = names(could).every((one) => one === name || shortName(one) !== short);
+      const isClear = could.every(
+        (one) => isSameOne(one, fits[0]!) || shortName(one.place.name) !== short,
+      );
       const spelled = there ? [short] : [plainWords(name), ...(isClear ? [short] : [])];
       const isHeard = heard.some((version) =>
         spelled.some((one) => ` ${plainWords(version)} `.includes(` ${one} `)),
@@ -322,9 +330,9 @@ export function useVoice({
       now.current.onPlace(fits[0]!);
       return;
     }
-    const closest = closestPlaces(heard, names(could), isTownName).slice(0, fewPlaces);
+    const closest = closestPlaces(heard, names(could), isTownName);
     // Two branches of a chain share a name.
-    const few = name ? fits : closest.flatMap((one) => could.filter(isNamed(one.name)));
+    const few = eachOnce(name ? fits : closest.flatMap((one) => could.filter(isNamed(one.name))));
     if (!isAnswer || few.length === 0) setProblem((one) => one ?? placeWords.choose);
     if (few.length > 0) setStep({ at: "which-place", could: few.slice(0, fewPlaces) });
   };

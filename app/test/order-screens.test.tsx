@@ -26,6 +26,7 @@ import { readRecords } from "../src/records";
 import { forgetSetting, readSetting, saveSetting } from "../src/settings";
 import { squareAt } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
+import { savePlacesAround } from "../src/uk-places";
 import { downloadWords } from "../src/voice-words";
 
 const { orderFrom } = jest.requireActual<{
@@ -91,6 +92,8 @@ let isOn: boolean;
 let nearby: Record<string, number>;
 /** How sure we are that each exists. */
 let sureness: Record<string, number>;
+/** The IDs of the entries that a place nearby replaced. */
+let replaced: Record<string, string[]>;
 /** Somewhere else in each test, as the phone keeps the places it has. */
 let spot = { longitude: -2.2374, latitude: 53.4809 };
 const north = (metres: number) => ({
@@ -131,6 +134,7 @@ beforeEach(async () => {
   spot = { ...spot, longitude: spot.longitude - 0.2 };
   nearby = {};
   sureness = {};
+  replaced = {};
   suggest = (order) =>
     Response.json({
       picks: [
@@ -187,6 +191,10 @@ beforeEach(async () => {
           longitude,
           latitude,
           sureness[name] ?? 0.9,
+          null,
+          null,
+          null,
+          replaced[name]?.map((id) => [id, longitude, latitude]),
         ];
       });
       return Response.json({
@@ -734,6 +742,81 @@ describe("guessing the place", () => {
     readAt(10);
     await open();
     expect(await screen.findByText("Small Bistro")).toBeOnTheScreen();
+  });
+
+  it("guesses their own when the entry that is nearest replaced it", async () => {
+    saveWant({
+      name: "Old Bistro",
+      kind: "Restaurant",
+      overtureId: "old-id",
+      position: north(95),
+    });
+    nearby = { "New Bistro": 5 };
+    replaced = { "New Bistro": ["old-id"] };
+    permission({ granted: true });
+    readAt(10);
+    await open();
+    expect(await screen.findByText("Old Bistro")).toBeOnTheScreen();
+    expect(screen.queryByText("New Bistro")).toBeNull();
+  });
+
+  it("passes over a doubtful place for a shown one further away", async () => {
+    nearby = { "Closed Bistro": 5, "Real Bistro": 30 };
+    sureness = { "Closed Bistro": 0.4 };
+    permission({ granted: true });
+    readAt(10);
+    await open();
+    expect(await screen.findByText("Real Bistro")).toBeOnTheScreen();
+    expect(screen.queryByText("Closed Bistro")).toBeNull();
+  });
+
+  it("leaves out the new public name of a saved place that was joined", async () => {
+    saveWant({ name: "Old Bistro", kind: "Restaurant", overtureId: "old-id", position: north(5) });
+    nearby = { "New Bistro": 5 };
+    replaced = { "New Bistro": ["old-id"] };
+    await act(async () => void (await savePlacesAround(spot)));
+    mockRead.mockResolvedValue({
+      ...menu,
+      lines: [line("NEW BISTRO", 20), ...menu.lines.slice(1)],
+    });
+    await open();
+    await press("Choose place");
+    await press(/^Old Bistro/);
+    await press(eachTimeWords.next);
+    await press(eachTimeWords.library);
+    await waitFor(() => expect(orders()).toHaveLength(1));
+    const sent = (orders()[0]!.body as Sent).menu.map(({ name }) => name);
+    expect(sent).toContain("Black daal");
+    expect(sent).not.toContain("New bistro");
+  });
+
+  it("never guesses a doubtful place, but keeps its name out of what is sent", async () => {
+    nearby = { "Test Curry House": 5 };
+    sureness = { "Test Curry House": 0.4 };
+    permission({ granted: true });
+    readAt(10);
+    await open();
+    expect(await screen.findByText(eachTimeWords.choosePlace)).toBeOnTheScreen();
+    expect(screen.queryByText(eachTimeWords.here)).toBeNull();
+    await press(eachTimeWords.library);
+    await screen.findByText(answerWords.title);
+    expect(orders()[0]!.text).not.toMatch(/test curry/i);
+  });
+
+  it("guesses a place of their own, also when the public list doubts it", async () => {
+    saveWant({
+      name: "Real Bistro",
+      kind: "Restaurant",
+      overtureId: "uk-Real Bistro",
+      position: north(10),
+    });
+    nearby = { "Real Bistro": 10 };
+    sureness = { "Real Bistro": 0.4 };
+    permission({ granted: true });
+    readAt(10);
+    await open();
+    expect(await screen.findByText("Real Bistro")).toBeOnTheScreen();
+    expect(screen.getByText(eachTimeWords.here)).toBeOnTheScreen();
   });
 
   it("looks further when the reading is poor", async () => {

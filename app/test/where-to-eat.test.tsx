@@ -1,12 +1,13 @@
 import { reasonFor } from "../src/eat-words";
 import { foodsOf } from "../src/food-kinds";
 import type { SharedList } from "../src/lists";
-import type { Kind, Place, Visit, Want } from "../src/places";
-import type { Food, PlaceRow } from "../src/squares";
+import { type Kind, type Place, samePlace, type Visit, type Want } from "../src/places";
+import type { Food, PlaceRow, Replaced } from "../src/squares";
 import {
   type Asked,
   fanciesHere,
   findIdeas,
+  replacementsIn,
   type Shared,
   sharedIn,
   sharersIn,
@@ -655,5 +656,228 @@ describe("a place that the files list twice", () => {
     expect(found(rows, mine(8))).toHaveLength(0);
     expect(ideas({ rows, ...mine(8) }).map(({ savedId }) => savedId)).toEqual(["my-Olive Link"]);
     expect(ideas({ rows, fancy: { kind: "Restaurant" }, ...mine(3) })).toEqual([]);
+  });
+});
+
+describe("a place that replaced another entry in the files", () => {
+  const replacing = (
+    name: string,
+    metres: number,
+    old: string | string[],
+    food?: Food,
+  ): PlaceRow => {
+    const [id, called, kind, address, longitude, latitude, sure] = row(name, metres);
+    const gone = [old].flat().map((one): Replaced => [`uk-${one}`, longitude, latitude]);
+    return [id, called, kind, address, longitude, latitude, sure, food, null, null, gone];
+  };
+  const gave = (personId: string, name: string, score?: number) => ({
+    personId,
+    overtureId: `uk-${name}`,
+    score,
+  });
+  const rows = [replacing("New", 300, "Old")];
+  const scores = (asked: Partial<Asked>) =>
+    ideas({ rows, ...asked }).map(({ place, score }) => [place.name, score?.value, score?.people]);
+
+  it("gets what a friend gave the old ID", () => {
+    expect(scores({ averages: [gave("ana", "Old", 9)] })).toEqual([["New", 9, 1]]);
+    const [idea] = ideas({ rows, shared: [shares("ana", "Old", 300, 9)] });
+    expect(idea).toMatchObject({
+      key: "place:uk-New",
+      place: { name: "New" },
+      score: { value: 9 },
+    });
+    expect(idea!.shared).toHaveLength(1);
+  });
+
+  it("never adds up what people gave different IDs", () => {
+    const both = [gave("ana", "Old", 10), gave("sam", "New", 8)];
+    expect(scores({ averages: both })).toEqual([["New", 8, 1]]);
+    expect(scores({ averages: both, eating: ["ana", "sam"] })).toEqual([["New", 8, 1]]);
+    // What is in a list is no different.
+    expect(
+      scores({ shared: [shares("ana", "Old", 300, 10)], averages: [gave("sam", "New", 8)] }),
+    ).toEqual([["New", 8, 1]]);
+  });
+
+  it("has two people's scores of one ID, and the first old one with any", () => {
+    const three = [replacing("New", 300, ["Older", "Old"])];
+    expect(
+      scores({
+        rows: three,
+        averages: [gave("ana", "Old", 10), gave("sam", "Older", 7), gave("tom", "Older", 8)],
+      }),
+    ).toEqual([["New", 7.5, 2]]);
+    expect(scores({ rows: three, averages: [gave("ana", "Old", 10)] })).toEqual([["New", 10, 1]]);
+  });
+
+  it("takes what one person gave the new ID when they gave two", () => {
+    const two = [gave("ana", "Old", 9), gave("ana", "New", 7)];
+    expect(scores({ averages: two })).toEqual([["New", 7, 1]]);
+    expect(scores({ averages: [...two].reverse() })).toEqual([["New", 7, 1]]);
+  });
+
+  it("always counts yours, whichever ID it is under", () => {
+    expect(
+      scores({
+        places: [been("Old", 300, [visit(8)])],
+        averages: [gave("ana", "New", 9)],
+        eating: ["ana"],
+      }),
+    ).toEqual([["Old", 8.5, 2]]);
+  });
+
+  it("stays away when someone eating disliked it under the old ID", () => {
+    const averages = [gave("ana", "Old", 3), gave("sam", "New", 9)];
+    expect(scores({ averages, eating: ["ana", "sam"] })).toEqual([]);
+    expect(scores({ averages, eating: ["sam"] })).toEqual([["New", 9, 1]]);
+  });
+
+  it("isn't new for someone eating who was there under the old ID", () => {
+    const averages = [gave("ana", "Old", 8), gave("sam", "New", 9)];
+    expect(ideas({ rows, averages, eating: ["ana", "sam"] })[0]!.newFor).toEqual(["you"]);
+  });
+
+  it("is yours once, with your name for it and your visits", () => {
+    const mine = been("Old", 280, [visit(8), visit(9)]);
+    const found = ideas({
+      rows,
+      places: [mine],
+      averages: [gave("ana", "New", 9)],
+      fancy: { kind: "Restaurant" },
+    });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      place: { name: "Old", overtureId: "uk-Old", position: mine.position },
+      savedId: "my-Old",
+      visits: 2,
+      isNew: false,
+      score: { value: 8.5, from: "you" },
+    });
+  });
+
+  it("isn't offered as somewhere new, or as unscored when you want to try it", () => {
+    const fancy = { kind: "Restaurant" as const };
+    const wanted = ideas({ rows, fancy, wants: [want("Old", 300)] });
+    expect(wanted.map(({ savedId, wantedBy }) => [savedId, wantedBy])).toEqual([
+      ["my-Old", ["you"]],
+    ]);
+    expect(ideas({ rows, fancy, places: [been("Old", 300, [visit(3)])] })).toEqual([]);
+    // Yours is just out of reach, and the new one just within it.
+    const edge = [replacing("New", 2990, "Old")];
+    const mine = { places: [been("Old", 3010, [visit(8)])] };
+    const averages = [gave("ana", "New", 9)];
+    expect(ideas({ rows: edge, fancy, averages, ...mine })).toEqual([]);
+  });
+
+  it("still shows what a friend gave it when yours has no pin, as before", () => {
+    const nowhere = { ...been("Old", 300, [visit(8)]), position: undefined };
+    const shared = [shares("ana", "Old", 300, 9)];
+    expect(scores({ places: [nowhere], shared })).toEqual([["New", 9, 1]]);
+    const averages = [gave("ana", "New", 9)];
+    expect(scores({ places: [nowhere], averages })).toEqual([["New", 9, 1]]);
+  });
+
+  it("starts a visit from the idea at the entry that you saved", () => {
+    const [idea] = ideas({ rows, averages: [gave("ana", "Old", 9)] });
+    expect(samePlace(idea!.place, info("Old", 300))).toBe(true);
+  });
+
+  it("leaves two that you saved apart, and gathers nothing for them", () => {
+    const places = [been("Old", 300, [visit(8)]), been("New", 300, [visit(7)])];
+    const averages = [gave("ana", "Old", 10), gave("sam", "New", 9)];
+    const eating = ["ana", "sam"];
+    expect(scores({ places, averages, eating }).sort()).toEqual([
+      ["New", 8, 2],
+      ["Old", 9, 2],
+    ]);
+    expect(replacementsIn(rows, places)).toEqual(new Map());
+    expect(replacementsIn(rows, places.slice(0, 1))).toEqual(new Map([["uk-Old", "uk-New"]]));
+    // Two old ones that you saved, while the new one is nowhere in the diary.
+    const three = [replacing("New", 300, ["Old", "Older"])];
+    const old = [been("Old", 300, [visit(8)]), been("Older", 300, [visit(7)])];
+    expect(
+      ideas({ rows: three, places: old, fancy: { kind: "Restaurant" } }).map(({ key }) => key),
+    ).toEqual(["place:uk-Old", "place:uk-Older"]);
+  });
+
+  describe("keeps a hidden score hidden", () => {
+    const isHiddenAt = (name: string) => (person: string, id: string) =>
+      person === "ana" && id === `uk-${name}`;
+    const averages = [gave("ana", "Old", 9)];
+
+    it("when it moves to the new place", () => {
+      const isHidden = isHiddenAt("New");
+      const asked = { averages, isHidden, eating: ["ana"], wants: [want("New", 300)] };
+      const [idea] = ideas({ rows, ...asked });
+      expect(idea!.score).toBeUndefined();
+      expect(idea!.newFor).toEqual(["you"]);
+      expect(ideas({ rows, averages, isHidden })).toEqual([]);
+    });
+
+    it("whichever of its IDs it is hidden at", () => {
+      const three = [replacing("New", 300, ["Old", "Older"])];
+      for (const name of ["New", "Old", "Older"])
+        for (const under of ["New", "Old", "Older"])
+          expect(
+            ideas({ rows: three, averages: [gave("ana", under, 9)], isHidden: isHiddenAt(name) }),
+          ).toEqual([]);
+    });
+
+    it("when you saved both entries", () => {
+      const places = [been("Old", 300, [visit(8)]), been("New", 300, [visit(8)])];
+      const asked = { rows, places, averages, eating: ["ana"], isHidden: isHiddenAt("New") };
+      expect(ideas(asked).map(({ score }) => score?.value)).toEqual([8, 8]);
+    });
+
+    it("also when a low one would keep the place away, or show what they like", () => {
+      const low = [gave("ana", "Old", 2)];
+      const isHidden = isHiddenAt("New");
+      const mine = [been("New", 300, [visit(8)])];
+      expect(scores({ averages: low, isHidden, eating: ["ana"], places: mine })).toEqual([
+        ["New", 8, 1],
+      ]);
+      const ramen = ["A", "B"].map((name) => replacing(name, 9000, `${name} old`, "ramen"));
+      const liked = {
+        rows: [...ramen, row("Noodle Yard", 100, "ramen")],
+        averages: [gave("ana", "A old", 9), gave("ana", "B old", 9)],
+        eating: ["ana"],
+      };
+      expect(ideas(liked)).toHaveLength(1);
+      expect(ideas({ ...liked, isHidden: isHiddenAt("B") })).toEqual([]);
+    });
+  });
+
+  it("gives its food to a place saved under the old ID, and is counted once", () => {
+    const greek = [replacing("New", 300, "Old", "greek"), row("Plain", 400, "pizza")];
+    const places = [been("Old", 300, [visit(8)])];
+    expect(ideas({ rows: greek, places, fancy: { food: "greek" } })).toMatchObject([
+      { savedId: "my-Old", fancy: { food: "greek" } },
+    ]);
+    // One of each, in the order of the files. Counted twice, greek would come first.
+    const around = { here, metres: 3000, wants: [], shared: [], rows: [...greek].reverse() };
+    const foods = fanciesHere({ ...around, places }).flatMap((one) =>
+      "food" in one ? one.food : [],
+    );
+    expect(foods).toEqual(["pizza", "greek"]);
+  });
+
+  it("changes nothing with short rows, or with nonsense at the end", () => {
+    const short = row("New", 300).slice(0, 7) as unknown as PlaceRow;
+    for (const end of [undefined, null, "Old", 7, {}, [], ["uk-Old"], [[7]], [null]]) {
+      const odd = [...short, null, null, null, end] as unknown as PlaceRow;
+      for (const one of [short, odd]) {
+        expect(scores({ rows: [one], averages: [gave("ana", "New", 9)] })).toEqual([["New", 9, 1]]);
+        expect(scores({ rows: [one], averages: [gave("ana", "Old", 9)] })).toEqual([]);
+      }
+    }
+  });
+
+  it("leaves an old ID that still has a row of its own as it is", () => {
+    const both = [...rows, row("Old", 300)];
+    expect(scores({ rows: both, averages: [gave("ana", "Old", 9)] })).toEqual([["Old", 9, 1]]);
+    expect(replacementsIn(both, [])).toEqual(new Map());
+    // And one that says it replaced itself.
+    expect(replacementsIn([replacing("New", 300, "New")], [])).toEqual(new Map());
   });
 });

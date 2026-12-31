@@ -5,9 +5,9 @@ import { renderRouter } from "expo-router/testing-library";
 import { signIn } from "../src/account";
 import { afterSaving, closeSaved } from "../src/after-saving";
 import { db } from "../src/db";
-import { hiddenIn } from "../src/hidden-scores";
+import { hiddenIn, isHiddenIn } from "../src/hidden-scores";
 import { arrange, cupsOf, groupPlaces, shotsOf } from "../src/list-places";
-import { refreshLists, type SharedEntry } from "../src/lists";
+import { refreshListContent, refreshLists, type SharedEntry } from "../src/lists";
 import { refreshMeals } from "../src/meals";
 import {
   deleteVisit,
@@ -18,7 +18,10 @@ import {
   saveWant,
 } from "../src/places";
 import { refreshSharing } from "../src/sharing";
+import { type PlaceRow, squareAt, squaresAround } from "../src/squares";
 import { signOutAndClear } from "../src/sync";
+import { atTable } from "../src/twin";
+import { savePlacesAround } from "../src/uk-places";
 import { findIdeas } from "../src/where-to-eat";
 import { aroundNow, openedBy } from "../src/whole-meal";
 
@@ -429,5 +432,192 @@ describe("the card after saving", () => {
     ).toBeOnTheScreen();
     expect(screen.getByText("Everyone’s average is 8.2")).toBeOnTheScreen();
     await act(async () => router.push("/settings"));
+  });
+});
+
+describe("a meal at a place that replaced another entry", () => {
+  const { longitude, latitude } = kiln.position;
+  const old = { ...kiln, name: "Old Kiln", overtureId: "old-kiln" };
+  let days = 0;
+  /** Each time newer files, that join the two or don't. */
+  const filesSay = async (isJoined: boolean) => {
+    const version = `v${++days}`;
+    const start = [kiln.overtureId, kiln.name, kiln.kind, "", longitude, latitude, 0.9] as const;
+    const row: PlaceRow = isJoined
+      ? [...start, null, null, null, [[old.overtureId, longitude, latitude]]]
+      : [...start];
+    const usual = jest.mocked(globalThis.fetch).getMockImplementation()!;
+    jest.mocked(globalThis.fetch).mockImplementation(async (address, options) => {
+      const [, path] = String(address).split("/places/");
+      if (!path) return usual(address, options);
+      if (path === "current") return Response.json({ version });
+      return Response.json({ places: path.endsWith(squareAt(kiln.position)) ? [row] : [] });
+    });
+    const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() + days * 48 * 3_600_000);
+    await savePlacesAround(kiln.position);
+    clock.mockRestore();
+  };
+  const scores = (id: string, overtureId: string, score: number) => ({
+    id,
+    places: [{ overtureId, score }],
+  });
+  const saved = () =>
+    db.getAllSync(
+      `SELECT places.overture_id AS id, visits.score FROM places
+       LEFT JOIN visits ON visits.place_id = places.id ORDER BY visits.score`,
+    );
+  beforeEach(async () => filesSay(true));
+
+  it.each([
+    ["the old", kiln, old],
+    ["the new", old, kiln],
+  ])("hides an average for %s ID on the place's page until you rated it", async (_, at, under) => {
+    answers["POST /sharing/scores"] = () =>
+      Response.json({
+        people: [scores("sam", under.overtureId, 7.5), scores("tom", under.overtureId, 6)],
+      });
+    theirs = [meal({ body: said(7.5, { place: at }) })];
+    await act(refreshMeals);
+    await act(async () => void saveWant({ ...under, name: "Kiln House" }));
+    const [want] = db.getAllSync<{ id: string }>("SELECT place_id AS id FROM wants");
+    await open(`/place/${want!.id}`);
+    expect(await screen.findByText("Tom gave it 6")).toBeOnTheScreen();
+    saysNothing();
+    await act(async () => void log({ place: { ...at, overtureId: "elsewhere" }, joins }));
+    expect(screen.getByText("Sam gave it 7.5 and Tom 6")).toBeOnTheScreen();
+  });
+
+  it("hides it as soon as the squares say that the two are one", async () => {
+    await filesSay(false);
+    answers["POST /sharing/scores"] = () =>
+      Response.json({ people: [scores("sam", old.overtureId, 7.5)] });
+    theirs = [meal()];
+    await act(refreshMeals);
+    await act(async () => void saveWant({ ...old, name: "Kiln House" }));
+    const [want] = db.getAllSync<{ id: string }>("SELECT place_id AS id FROM wants");
+    await open(`/place/${want!.id}`);
+    expect(await screen.findByText("Sam gave it 7.5")).toBeOnTheScreen();
+    await act(async () => filesSay(true));
+    expect(screen.queryByText("Sam gave it 7.5")).toBeNull();
+    saysNothing();
+  });
+
+  it("leaves it out of the scores for a taste twin until then", async () => {
+    theirs = [meal()];
+    await act(refreshMeals);
+    const { sharers } = aroundNow();
+    const given = { people: [scores("sam", old.overtureId, 7.5)] } as Parameters<typeof atTable>[1];
+    const known = () => atTable(sharers, given, isHiddenIn(aroundNow()));
+    expect(known()).toEqual([]);
+    log({ joins });
+    expect(known().map((one) => [...one.scores])).toEqual([[["old-kiln", 7.5]]]);
+  });
+
+  it.each([
+    ["old", old, kiln],
+    ["new", kiln, old],
+  ])("adds yours to the %s entry that you saved, and to the meal", async (_, mine, at) => {
+    saveWant(mine);
+    theirs = [meal({ body: said(7.5, { place: at }) })];
+    await act(refreshMeals);
+    await open("/log?meal=sam/one");
+    expect(await screen.findByText(mine.name)).toBeOnTheScreen();
+    expect(screen.getByText(/Everyone who was there will see it/)).toBeOnTheScreen();
+    await press("9");
+    await press("Save visit");
+    expect(saved()).toEqual([{ id: mine.overtureId, score: 9 }]);
+    expect(readEntries()[0]!.visit.joins).toEqual(joins);
+    expect(hiddenIn(aroundNow()).visits.size).toBe(0);
+  });
+
+  it("knows a place in someone’s list as the one that you saved, and adds the visit to that", async () => {
+    const people = [guest("alex", "Alex"), guest("sam", "Sam")].map((one) => ({
+      ...one,
+      joined: true,
+    }));
+    const list = { id: "l1", name: "Leeds", ownerId: "alex", audience: "people", news: 0, people };
+    const theirEntry = { personId: "sam", id: "two", addedAt: 1, kind: "visit", body: said(7.5) };
+    answers["GET /lists"] = () => Response.json({ lists: [list], invitations: [] });
+    answers["GET /lists/l1/entries"] = () =>
+      Response.json({
+        entries: [{ ...theirEntry, comments: [], reactions: [] }],
+        more: false,
+        asOf: 1,
+      });
+    saveVisit({ place: old, score: 6 });
+    answers["GET /public/lists/l2"] = () =>
+      Response.json({
+        name: "Sam’s best",
+        ownerId: "sam",
+        people: [guest("sam", "Sam")],
+        entries: [{ ...theirEntry, comments: [], reactions: [] }],
+        more: false,
+        asOf: 1,
+      });
+    await open("/public/l2/place/place:kiln");
+    expect(await screen.findByText("You’ve been")).toBeOnTheScreen();
+    await screen.unmount();
+    await act(async () => {
+      await refreshLists();
+      await refreshListContent("l1");
+    });
+    await open("/log?listId=l1&from=sam&entry=two");
+    expect(await screen.findByText("Old Kiln")).toBeOnTheScreen();
+    await press("9");
+    await press("Save visit");
+    expect(saved()).toEqual([
+      { id: "old-kiln", score: 6 },
+      { id: "old-kiln", score: 9 },
+    ]);
+  });
+
+  it("is quick with a hundred meals that wait for your score, in the middle of a city", async () => {
+    const version = `v${++days}`;
+    const middle = kiln.position;
+    const around = squaresAround(middle);
+    jest.mocked(globalThis.fetch).mockImplementation(async (address, options) => {
+      const [, path] = String(address).split("/places/");
+      if (!path) {
+        const answer =
+          answers[`${options?.method ?? "GET"} ${String(address).replace(/^https:\/\/[^/]+/, "")}`];
+        if (!answer) throw new Error("no signal");
+        return answer();
+      }
+      if (path === "current") return Response.json({ version });
+      const square = around.indexOf(path.split("/")[1]!);
+      const rows = Array.from({ length: 5000 }, (_, one) => {
+        const row = [`uk-${square}-${one}`, `Example ${one}`, "Coffee", `${one} Example Street`];
+        const replaced = one < 12 ? [[`old-${square}-${one}`, longitude, latitude]] : undefined;
+        return [...row, longitude, latitude, 0.9, null, null, null, replaced];
+      });
+      return Response.json({ places: rows });
+    });
+    const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() + days * 48 * 3_600_000);
+    await savePlacesAround(middle);
+    clock.mockRestore();
+    theirs = Array.from({ length: 100 }, (_, one) =>
+      meal({
+        id: `m${one}`,
+        body: said(7.5, { place: { ...kiln, overtureId: `uk-${one % 9}-${Math.floor(one / 9)}` } }),
+      }),
+    );
+    await act(refreshMeals);
+    const parse = jest.spyOn(JSON, "parse");
+    const from = performance.now();
+    const isHidden = isHiddenIn(aroundNow());
+    const took = performance.now() - from;
+    expect(isHidden("sam", "old-4-3")).toBe(true);
+    expect(isHidden("sam", "old-4-11")).toBe(false);
+    expect(parse.mock.calls.filter(([text]) => text.length > 100_000).length).toBeLessThan(10);
+    // Far more than it takes, so that a busy computer passes too.
+    expect(took).toBeLessThan(200);
+  });
+
+  it("asks whether a visit of yours to the other entry is the same one", async () => {
+    theirs = [meal()];
+    log({ place: old });
+    await open("/meal/sam/one");
+    expect(await screen.findByText("Say if it was the same visit to find out.")).toBeOnTheScreen();
+    saysNothing();
   });
 });

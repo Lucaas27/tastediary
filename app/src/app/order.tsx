@@ -19,8 +19,9 @@ import { turnOrder, useOrderOn } from "../order-choice";
 import { askDiary } from "../diary-ask";
 import { scanWords } from "../order-words";
 import { reasonFor, skipReason } from "../order-reasons";
-import { type Place, type PlaceInfo, samePlace, usePlaces } from "../places";
+import { findSaved, type Place, type PlaceInfo, usePlaces } from "../places";
 import { useSeemHere } from "../seem-here";
+import { rowOnPhone } from "../uk-places";
 import { EachTime, WhichPlace } from "../ui/order-each-time";
 import { useMenuPhoto } from "../ui/menu-photo";
 import {
@@ -98,7 +99,7 @@ function WhatToOrder() {
   );
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/lists"));
-  const inDiary = (at?: PlaceInfo) => at && places.find((other) => samePlace(other, at));
+  const inDiary = (at?: PlaceInfo) => at && findSaved(places, at);
   const summary = ({ lines, place: at }: Menu, myTaste: MyTaste = taste ?? noTaste) =>
     whatIsSent({ menu: lines, taste: myTaste, fancies, places, here: inDiary(at) });
 
@@ -172,7 +173,10 @@ function WhatToOrder() {
     if (!read) return;
     const { place: at, near } = latest.current;
     const lines = read.dishes.map(({ name, pence }) => ({ name, pence }));
-    const next = { lines: withoutPlace(lines, at?.name, near), place: at };
+    const next = {
+      lines: withoutPlace(lines, at?.name, near, at && rowOnPhone(at)?.[1]),
+      place: at,
+    };
     setMenu(next);
     setStep("finding");
     AccessibilityInfo.announceForAccessibility(scanWords.finding);

@@ -17,7 +17,7 @@ import { eatSaid } from "../eat-said";
 import { aboutLine, eatTitle, eatWords, reasonFor, saidWords } from "../eat-words";
 import { type Fancy, isSameFancy, keyOf, labelOf } from "../food-kinds";
 import { openIdea } from "../idea-opened";
-import { useHidden, useShownAverages } from "../hidden-scores";
+import { useHidden, useIsHidden, useShownAverages } from "../hidden-scores";
 import { readListContent, useLists } from "../lists";
 import { useMyTaste } from "../my-taste";
 import { today, useEntries, usePlaces, useWants } from "../places";
@@ -60,6 +60,7 @@ export default function WhereToEatScreen() {
   const { rows, isReady } = useEatPlaces(area);
   const averages = useShownAverages(area?.town);
   const hidden = useHidden();
+  const isHidden = useIsHidden();
   const [picked, setPicked] = useState<string[]>([]);
   const [fancy, setFancy] = useState<Fancy>();
   const [count, setCount] = useState(ideasAtOnce);
@@ -91,11 +92,12 @@ export default function WhereToEatScreen() {
         wants,
         shared,
         averages,
+        isHidden,
         diaryNames: new Map(agreed.map(({ id, names: all }) => [id, all])),
         rows,
         taste,
       },
-    [area, isReady, places, wants, shared, averages, agreed, rows, taste],
+    [area, isReady, places, wants, shared, averages, isHidden, agreed, rows, taste],
   );
   // The tap shows at once, and the ideas follow.
   const lookedFor = useDeferredValue(fancy);

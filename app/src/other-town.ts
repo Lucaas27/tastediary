@@ -7,6 +7,7 @@ import {
   plainWords,
   shortName,
 } from "./phone-match";
+import { sameName } from "./names";
 import { type Place, type PlaceInfo, samePlace, type Want } from "./places";
 import { mapStart } from "./search-area";
 import {
@@ -18,7 +19,7 @@ import {
   townSaid,
 } from "./spoken-town";
 import type { PlaceRow, Position } from "./squares";
-import { allPlacesAround, metresBetween, placeOf } from "./uk-places";
+import { allPlacesAround, metresBetween, placeOf, replacedIn } from "./uk-places";
 
 // Looks for a place in the town that someone said, when that isn't where the search is. The phone
 // compares all of that town's places itself. None of their names may be sent, only the one that is
@@ -105,12 +106,22 @@ async function placesIn(area: SaidArea, saved: (Place | Want)[]) {
   const reach = Math.max(area.reach, 5000);
   const mine = saved
     .filter(({ position }) => !position || metresBetween(area.position, position) <= reach)
-    .map((place): Known => ({ place, saved: place, area }));
+    .map((place) => ({ place, saved: place, area }));
   const ids = new Set(mine.map(({ place }) => place.overtureId).filter(Boolean));
+  // One that another entry replaced goes by both names, its own and the new one.
+  const renamed = rows.flatMap((row) => {
+    const oldIds = ids.has(row[0]) ? [] : replacedIn(row);
+    if (oldIds.length === 0) return [];
+    return mine
+      .filter(({ place }) => place.overtureId && oldIds.includes(place.overtureId))
+      .filter(({ place }) => !sameName(place.name, row[1]))
+      .map((one): Known => ({ ...one, place: { ...one.place, name: row[1] } }));
+  });
   const others = rows
-    .filter(([id]) => !ids.has(id))
+    .filter((row) => ![row[0], ...replacedIn(row)].some((id) => ids.has(id)))
     .map((row): Known => ({ place: { name: row[1], kind: "Restaurant" }, row, area }));
-  return { known: [...mine, ...others], isAll };
+  const known: Known[] = [...mine, ...renamed, ...others];
+  return { known, isAll };
 }
 
 const candidateOf = ({ place, saved, row, area }: Known): Candidate => {
@@ -145,7 +156,9 @@ export async function lookElsewhere(
     for (const place of places) {
       const one = known[place]!;
       const same = all.findIndex(
-        (other) => shortName(other.place.name) === shortName(one.place.name) && isSpot(other, one),
+        (other) =>
+          (one.saved && other.saved === one.saved) ||
+          (shortName(other.place.name) === shortName(one.place.name) && isSpot(other, one)),
       );
       // Of the same place twice, the one that Overture is surer of. Your own come first.
       if (same < 0) all.push(one);

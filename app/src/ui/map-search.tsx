@@ -3,7 +3,7 @@ import { type ReactNode, useDeferredValue, useEffect, useMemo, useState } from "
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type Area, findAreas, loadPostcodes, loadSmallAreas } from "../areas";
-import { type Place, samePlace, usePlaces, useWants, type Want } from "../places";
+import { findSaved, type Place, type PlaceInfo, usePlaces, useWants, type Want } from "../places";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
 import { finder, savePlacesAround, searchable, searchUkPlaces, type UkPlace } from "../uk-places";
@@ -44,29 +44,38 @@ export function MapSearch({
     () => (hasAreas || text ? findAreas(text, middle, postcodes) : []),
     [text, middle, postcodes, hasAreas],
   );
+  // Searched again once more have arrived.
+  const found = useMemo(
+    () =>
+      text && arrived >= 0
+        ? searchUkPlaces(text, middle).map((place) => ({
+            place,
+            saved: findSaved([...places, ...wants], place),
+          }))
+        : [],
+    [text, middle, arrived, places, wants],
+  );
   const mine = useMemo(() => {
     if (!text) return [];
     const match = finder(text);
+    const matches = ({ name, address = "", kind }: PlaceInfo) =>
+      match(searchable(name, `${address} ${kind}`));
+    // The public list may have another name for it by now.
+    const newer = new Map(found.map(({ place, saved }) => [saved, place]));
     return [...places, ...wants]
-      .map((place) => ({
-        place,
-        score: match(searchable(place.name, `${place.address ?? ""} ${place.kind}`)),
-      }))
+      .map((place) => {
+        const other = newer.get(place);
+        return { place, score: Math.max(matches(place), other ? matches(other) : 0) };
+      })
       .filter(({ score }) => score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 5)
       .map(({ place }) => place);
-  }, [text, places, wants]);
-  const others = useMemo(
-    () =>
-      // Searched again once more have arrived.
-      text && arrived >= 0
-        ? searchUkPlaces(text, middle)
-            .filter((other) => ![...places, ...wants].some((one) => samePlace(one, other)))
-            .slice(0, 5)
-        : [],
-    [text, middle, arrived, places, wants],
-  );
+  }, [text, places, wants, found]);
+  const others = found
+    .filter(({ saved }) => !saved)
+    .slice(0, 5)
+    .map(({ place }) => place);
   // Leaves room for the places above the keyboard.
   const areas = allAreas.slice(0, mine.length + others.length > 0 ? 3 : 5);
   const isNothing = areas.length + mine.length + others.length === 0;

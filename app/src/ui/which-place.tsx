@@ -2,13 +2,14 @@ import { X } from "lucide-react-native";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { sameName } from "../names";
 import type { PastMeal, PickedPhoto } from "../past-meals";
-import { type Place, samePlace, usePlaces, useWants, type Want } from "../places";
+import { findSaved, type Place, usePlaces, useWants, type Want } from "../places";
 import { type Area, manchester, type OnArea } from "../search-area";
 import type { SaidArea } from "../spoken-town";
 import type { Position } from "../squares";
 import { useTheme } from "../theme";
-import { metresBetween, searchUkPlaces } from "../uk-places";
+import { metresBetween, ukPlacesToSay } from "../uk-places";
 import { Button, RoundButton } from "./button";
 import { type PlaceChoice, PlacePicker, type useChosenPlace } from "./place-picker";
 import { FromPhotosButton, StartPhotos } from "./start-from-photos";
@@ -24,27 +25,32 @@ const nearest = 40;
 /** How far away a place of your own can be and still be what you said, in metres. */
 const notFar = 5000;
 
-/** The places someone could mean: those that the search shows, and their own around there. */
+/** The places someone could mean: public ones, also those that aren't suggested, and their own around there. */
 function placesToSay(
   saved: (Place | Want)[],
   area: Position | undefined,
   isElsewhere: boolean,
 ): Candidate[] {
-  const near = area ? searchUkPlaces("", area, nearest) : [];
+  const near = (area ? ukPlacesToSay(area, nearest) : []).map(({ metresAway, ...place }) => ({
+    place,
+    saved: findSaved(saved, place),
+    metresAway,
+    // We say that we get the names of places nearby, not of those in a town that was said, in an area
+    // chosen on the map or near photos.
+    isPrivate: isElsewhere,
+  }));
   const metresTo = (place: Place | Want) =>
     area && place.position && metresBetween(area, place.position);
-  const mine = saved.filter(
-    (place) => !near.some((other) => samePlace(other, place)) && (metresTo(place) ?? 0) <= notFar,
-  );
+  // One that another entry replaced goes by both names, its own and the new one.
+  const isNamed = (place: Place | Want) =>
+    near.some(
+      (other) =>
+        other.saved === place &&
+        (other.place.overtureId === place.overtureId || sameName(other.place.name, place.name)),
+    );
+  const mine = saved.filter((place) => !isNamed(place) && (metresTo(place) ?? 0) <= notFar);
   return [
-    ...near.map(({ metresAway, ...place }) => ({
-      place,
-      saved: saved.find((other) => samePlace(other, place)),
-      metresAway,
-      // We say that we get the names of places nearby, not of those in a town that was said, in an area
-      // chosen on the map or near photos.
-      isPrivate: isElsewhere,
-    })),
+    ...near,
     ...mine.map((place) => ({
       place,
       saved: place,

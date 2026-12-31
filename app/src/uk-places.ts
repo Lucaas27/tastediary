@@ -19,7 +19,7 @@ import { noticeTooOld, saysVersion } from "./version";
 export type UkPlace = PlaceInfo & { overtureId: string; position: Position; metresAway: number };
 
 const server = `${placesAddress}/places`;
-const hour = 60 * 60 * 1000;
+const day = 24 * 60 * 60 * 1000;
 /** Enough for a dozen towns, at most a few dozen megabytes. */
 const squaresKept = 100;
 
@@ -66,7 +66,7 @@ function prepare(opened: SQLiteDatabase) {
   if (found?.user_version === layout) return;
   if (found?.user_version === 1) {
     // The same tables, but maybe squares from before places had links. It asks at once whether there
-    // are newer ones, instead of up to an hour later. The old ones stay until those arrive.
+    // are newer ones, instead of up to a day later. The old ones stay until those arrive.
     opened.execSync(`DELETE FROM current; PRAGMA user_version = ${layout};`);
     return;
   }
@@ -113,10 +113,13 @@ async function ask(path: string): Promise<unknown> {
   return response.json();
 }
 
-/** Asks at most once an hour. Without signal, the version we last heard of will do. */
+/**
+ * Asks at most once a day, and again at the next search after a try that failed. Without signal, the
+ * version we last heard of will do.
+ */
 async function currentVersion(): Promise<{ version?: string; noSignal?: boolean }> {
   const [known] = db.getAllSync<{ version: string; checked_at: number }>("SELECT * FROM current");
-  if (known && Math.abs(Date.now() - known.checked_at) < hour) return known;
+  if (known && Math.abs(Date.now() - known.checked_at) < day) return known;
   try {
     const { version } = (await download("current")) as { version?: unknown };
     if (typeof version !== "string") return { version: known?.version };
@@ -133,21 +136,22 @@ async function currentVersion(): Promise<{ version?: string; noSignal?: boolean 
 /** Higher than any square's so far. */
 const newest = "(SELECT coalesce(max(last_used), 0) + 1 FROM squares)";
 
-/** Says whether it failed for want of a signal. */
+/** Says whether it came, or failed for want of a signal. */
 async function saveSquare(name: string, version: string) {
   try {
     const file = (await download(`${version}/${name}`)) as Partial<SquareFile>;
-    if (!Array.isArray(file.places)) return false;
+    if (!Array.isArray(file.places)) return { isSaved: false, noSignal: false };
     db.runSync(
       `INSERT OR REPLACE INTO squares (name, version, places, last_used) VALUES (?, ?, ?, ${newest})`,
       [name, version, JSON.stringify(file.places)],
     );
     opened.delete(name);
+    joined.set(name, joinedIn(file.places));
     correct(file.places);
-    return false;
+    return { isSaved: true, noSignal: false };
   } catch (error) {
     // The copy from before, if there is one, stays.
-    return error instanceof NoSignal;
+    return { isSaved: false, noSignal: error instanceof NoSignal };
   }
 }
 
@@ -201,8 +205,9 @@ export async function savePlacesAround(
   if (version) {
     const saved = versionsOf(names);
     const wanted = names.filter((name) => saved.get(name) !== version);
-    failures.push(...(await Promise.all(wanted.map((name) => saveSquare(name, version)))));
-    if (wanted.length > 0) sayArrived();
+    const tried = await Promise.all(wanted.map((name) => saveSquare(name, version)));
+    failures.push(...tried.map((one) => one.noSignal));
+    if (tried.some(({ isSaved }) => isSaved)) sayArrived();
   }
   db.runSync(`UPDATE squares SET last_used = ${newest} WHERE name IN (${marks(names)})`, names);
   db.runSync(
@@ -225,7 +230,11 @@ const listen = (hear: () => void) => {
 };
 
 /** Another number each time that squares have come to the phone, for a screen to read them again. */
-export const useArrivals = () => useSyncExternalStore(listen, () => arrivals);
+export const useArrivals = () => useSyncExternalStore(listen, arrivalsNow);
+/** The same outside a screen. */
+export function arrivalsNow() {
+  return arrivals;
+}
 
 const marks = (values: unknown[]) => values.map(() => "?").join(", ");
 
@@ -262,7 +271,35 @@ function openSquares(names: string[]) {
     if (places) next.set(name, places);
   }
   opened = next;
-  return [...next.values()].flat();
+  return withoutReplaced([...next.values()].flat(), ({ row }) => row);
+}
+
+/** The IDs of the entries that a place replaced. Anything that makes no sense there is ignored. */
+export function replacedIn(row: PlaceRow): string[] {
+  const replaced: unknown = row[10];
+  if (!Array.isArray(replaced)) return [];
+  return replaced.flatMap((one: unknown) => {
+    const id: unknown = Array.isArray(one) ? one[0] : undefined;
+    return typeof id === "string" && id ? [id] : [];
+  });
+}
+
+/**
+ * Two squares side by side can be from different months. Then one may still have an entry that a place in
+ * the other replaced. Two that say so of each other both stay, or neither would show.
+ */
+function withoutReplaced<One>(all: One[], rowOf: (one: One) => PlaceRow) {
+  const newIds = new Map<string, string>();
+  for (const one of all) {
+    const row = rowOf(one);
+    for (const old of replacedIn(row)) newIds.set(old, row[0]);
+  }
+  if (newIds.size === 0) return all;
+  return all.filter((one) => {
+    const [id] = rowOf(one);
+    const newId = newIds.get(id);
+    return newId === undefined || newIds.get(newId) === id;
+  });
 }
 
 /**
@@ -285,7 +322,10 @@ export async function allPlacesAround(position: Position, patience: number) {
     names,
   );
   return {
-    rows: saved.flatMap(({ places }) => JSON.parse(places) as PlaceRow[]),
+    rows: withoutReplaced(
+      saved.flatMap(({ places }) => JSON.parse(places) as PlaceRow[]),
+      (row) => row,
+    ),
     isAll: saved.length === names.length,
   };
 }
@@ -372,35 +412,72 @@ export function metresBetween(a: Position, b: Position) {
 }
 
 /**
- * Searches the copies on the phone around a position, best first. Without any text, it
- * suggests what's nearby. The name counts most, then the distance, then how sure Overture
- * is that the place exists, which keeps its junk down the list.
+ * Whether a place may be put forward unasked. Less sure ones are too often closed, or not places at all:
+ * those are only found by their name.
  */
-export function searchUkPlaces(text: string, near: Position, limit = 20): UkPlace[] {
-  const wanted = plain(text);
-  const matches: { place: UkPlace; rank: number }[] = [];
+export const isShown = (row: PlaceRow) => row[6] >= 0.5;
+
+type Match = { place: UkPlace; match: number; isShown: boolean; rank: number };
+
+/** The name counts most, then the distance, then how sure we are that the place exists. */
+function matchesAround(wanted: string, near: Position): Match[] {
+  const matches: Match[] = [];
   for (const candidate of openSquares(squaresAround(near))) {
     const match = wanted ? nameMatch(candidate, wanted) : 0;
     if (wanted && match === 0) continue;
     const place = placeOf(candidate.row, near);
-    const confidence = candidate.row[6];
     matches.push({
       place,
-      rank: match * 2 + 1 / (1 + place.metresAway / 1000) + confidence * 0.4,
+      match,
+      isShown: isShown(candidate.row),
+      rank: match * 2 + 1 / (1 + place.metresAway / 1000) + candidate.row[6] * 0.4,
     });
   }
-  return matches
-    .sort((a, b) => b.rank - a.rank)
-    .slice(0, limit)
-    .map(({ place }) => place);
+  return matches.sort((a, b) => b.rank - a.rank);
 }
 
 /**
- * Every place on the phone within so many metres, the nearest first. `searchUkPlaces` won't do for that:
- * there, a well-known place further away can come before the one they are at.
+ * The first few. Among names that fit equally well, the shown ones come first, and each group of those
+ * keeps the spots that it has in the list.
  */
-export const ukPlacesNear = (here: Position, metres: number): UkPlace[] =>
+function shownFirst(sorted: Match[], limit: number) {
+  const groups = new Map<number, Match[]>();
+  for (const isTurn of [true, false]) {
+    for (const one of sorted) {
+      if (one.isShown !== isTurn) continue;
+      const group = groups.get(one.match);
+      if (group) group.push(one);
+      else groups.set(one.match, [one]);
+    }
+  }
+  return sorted.slice(0, limit).map(({ match }) => groups.get(match)!.shift()!);
+}
+
+/**
+ * Searches the copies on the phone around a position, best first. Without any text, it suggests what's
+ * nearby, and leaves out what isn't shown.
+ */
+export function searchUkPlaces(text: string, near: Position, limit = 20): UkPlace[] {
+  const wanted = plain(text);
+  const matches = matchesAround(wanted, near);
+  const found = wanted ? matches : matches.filter((one) => one.isShown);
+  return shownFirst(found, limit).map(({ place }) => place);
+}
+
+/** The places that someone could name aloud around a position: also those that aren't suggested. */
+export const ukPlacesToSay = (near: Position, limit: number): UkPlace[] =>
+  matchesAround("", near)
+    .slice(0, limit)
+    .map(({ place }) => place);
+
+/**
+ * Every place on the phone within so many metres, or only the shown ones, the nearest first.
+ * `searchUkPlaces` won't do for that: there, a well-known place further away can come before the one they
+ * are at.
+ */
+export const ukPlacesNear = (here: Position, metres: number, onlyShown = false): UkPlace[] =>
   openSquares(squaresAround(here))
+    .filter(({ row }) => !onlyShown || isShown(row))
     .map(({ row }) => placeOf(row, here))
     .filter(({ metresAway }) => metresAway <= metres)
     .sort((a, b) => a.metresAway - b.metresAway);
@@ -443,9 +520,6 @@ const numbersIn = (address = ""): string[] => address.match(/\d+/g) ?? [];
 /** West, south, east and north. */
 export type Bounds = [west: number, south: number, east: number, north: number];
 
-/** Less sure ones are too often closed, or not places at all, to put on a map unasked. */
-const sureEnough = 0.5;
-
 /**
  * The places on the phone inside these bounds, the surest first. It looks no further than the
  * squares around the middle, which is more than a screen when names are readable.
@@ -461,11 +535,11 @@ export function ukPlacesWithin(
   const middle = { longitude: (west + east) / 2, latitude: (south + north) / 2 };
   return openSquares(squaresAround(middle))
     .filter(({ row }) => {
-      const [, , , , longitude, latitude, confidence] = row;
+      const [, , , , longitude, latitude] = row;
       const isInside =
         longitude >= west && longitude <= east && latitude >= south && latitude <= north;
       const isWanted = kind === undefined || kindOf(row) === kind;
-      return isInside && isWanted && confidence >= sureEnough;
+      return isInside && isWanted && isShown(row);
     })
     .sort((a, b) => b.row[6] - a.row[6])
     .slice(0, limit)
@@ -485,14 +559,13 @@ export function recentUkPlace(id: string): UkPlace | undefined {
   return place && placeOf(place.row, { longitude: place.row[4], latitude: place.row[5] });
 }
 
+type OnPhone = Pick<PlaceInfo, "overtureId" | "position">;
+
 /**
- * The row of a saved place, from the squares around it that are on the phone. It downloads nothing, so
- * our server never hears that someone opened a place.
+ * The row of a saved place, or of the one that replaced it, from the squares around it that are on the
+ * phone. It downloads nothing, so our server never hears that someone opened a place.
  */
-export function rowOnPhone({
-  overtureId,
-  position,
-}: Pick<PlaceInfo, "overtureId" | "position">): PlaceRow | undefined {
+export function rowOnPhone({ overtureId, position }: OnPhone): PlaceRow | undefined {
   if (!overtureId || !position) return undefined;
   const names = squaresAround(position);
   // SQLite finds the right square, because reading all nine of a city's takes a moment.
@@ -500,14 +573,69 @@ export function rowOnPhone({
     `SELECT places FROM squares WHERE name IN (${marks(names)}) AND instr(places, ?) > 0`,
     [...names, JSON.stringify(overtureId)],
   );
-  return saved
-    .flatMap(({ places }) => JSON.parse(places) as PlaceRow[])
-    .find(([id]) => id === overtureId);
+  const rows = saved.flatMap(({ places }) => JSON.parse(places) as PlaceRow[]);
+  return (
+    rows.find(([id]) => id === overtureId) ??
+    rows.find((row) => replacedIn(row).includes(overtureId))
+  );
+}
+
+/** For each ID of a place that replaced others, all of its IDs, the new one first. */
+type JoinedIds = Map<string, string[]>;
+/** That of each square, read once, because many screens ask about hundreds of places at a time. */
+const joined = new Map<string, JoinedIds>();
+
+function joinedIn(rows: PlaceRow[]): JoinedIds {
+  const found: JoinedIds = new Map();
+  for (const row of rows) {
+    const oldIds = replacedIn(row);
+    if (oldIds.length === 0) continue;
+    const ids = [row[0], ...oldIds];
+    for (const id of ids) found.set(id, [...(found.get(id) ?? []), ...ids]);
+  }
+  return found;
+}
+
+/** Those squares that the app had when it opened. Few have such a place, and only those are read whole. */
+function readJoined(names: string[]) {
+  const missing = names.filter((name) => !joined.has(name));
+  if (missing.length === 0) return;
+  for (const name of missing) joined.set(name, new Map());
+  const saved = db.getAllSync<{ name: string; places: string }>(
+    // Only what a place replaced is a list in a list in a row. In a name, a quotation mark has a \ before it.
+    `SELECT name, places FROM squares WHERE name IN (${marks(missing)}) AND instr(places, ',[["') > 0`,
+    missing,
+  );
+  for (const { name, places } of saved) {
+    joined.set(name, joinedIn(JSON.parse(places) as PlaceRow[]));
+  }
+}
+
+/** Every ID that a real place has in the squares on this phone, its own first. None for one without an ID. */
+export function idsOnPhone({ overtureId, position }: OnPhone): string[] {
+  if (!overtureId) return [];
+  if (!position) return [overtureId];
+  const names = squaresAround(position);
+  readJoined(names);
+  return [
+    ...new Set([overtureId, ...names.flatMap((name) => joined.get(name)?.get(overtureId) ?? [])]),
+  ];
+}
+
+/**
+ * A place that didn't come from the place files, with its other IDs, so that `samePlace` and `findSaved`
+ * know it. Those from our server, a link or a plan have only the ID that someone saved.
+ */
+export function withOtherIds<One extends PlaceInfo>(place: One): One {
+  const others = idsOnPhone(place).filter((id) => id !== place.overtureId);
+  if (others.every((id) => place.replaces?.includes(id))) return place;
+  return { ...place, replaces: [...new Set([...(place.replaces ?? []), ...others])] };
 }
 
 export function placeOf(row: PlaceRow, near: Position): UkPlace {
   const [overtureId, name, , address, longitude, latitude] = row;
   const position = { longitude, latitude };
+  const replaces = replacedIn(row);
   return {
     overtureId,
     name,
@@ -515,6 +643,7 @@ export function placeOf(row: PlaceRow, near: Position): UkPlace {
     address: address || undefined,
     position,
     metresAway: metresBetween(near, position),
+    ...(replaces.length > 0 && { replaces }),
   };
 }
 

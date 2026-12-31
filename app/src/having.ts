@@ -15,6 +15,7 @@ import {
 } from "./places";
 import { isListOf, isRecord } from "./records";
 import { forgetSetting, readSetting, saveSetting } from "./settings";
+import { withOtherIds } from "./uk-places";
 
 // What someone said they are having, after "What should I order?". The diary shows it at once, and it stays
 // on this phone until they log the visit, or say not to ask.
@@ -90,7 +91,7 @@ export function forgetHaving() {
 const isLogged = ({ place, day, dishes, before = [] }: Having, entries: Entry[]) =>
   entries.some(({ visit, place: other }) => {
     if (visit.visitedOn < day || before.includes(visit.id)) return false;
-    if (place) return samePlace(place, other);
+    if (place) return samePlace(withOtherIds(place), other);
     return (
       visit.visitedOn === day ||
       visit.dishes.some((dish) => dishes.some((one) => sameName(one, dish)))

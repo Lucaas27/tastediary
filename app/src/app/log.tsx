@@ -15,6 +15,7 @@ import { whoSees } from "../tagging";
 import { useFreshTable } from "../twin";
 import { joinsFor, mealAt, mealToAdd, namesAt } from "../whole-meal";
 import { choiceFromMap, isTyped, type PlaceChoice, useChosenPlace } from "../ui/place-picker";
+import { withOtherIds } from "../uk-places";
 import { noteSaved } from "../ui/ask-to-notify";
 import { whenNoSheet } from "../ui/sheet";
 import { useAskBeforeClosing, useKeptDraft } from "../ui/unsaved";
@@ -63,9 +64,11 @@ export default function LogVisitScreen() {
   const [meal] = useState(() => (kept ? undefined : mealFrom(start)));
   const { meals } = useMeals();
   const theirs = mealAt(meals, start.meal);
-  // Without it, or at another place, this is a visit like any other.
+  // What they chose, as the one that is saved may have another ID.
+  const at = choice.step === "found" ? choice.place : chosen.place;
+  // Without a meal, or at another place, this is a visit like any other.
   const joins =
-    theirs && chosen.place && samePlace(theirs.place, chosen.place) ? joinsFor(theirs) : undefined;
+    theirs && at && samePlace(withOtherIds(theirs.place), at) ? joinsFor(theirs) : undefined;
   const draft = useVisitDraft(undefined, {
     fromList: start.listId,
     joins,

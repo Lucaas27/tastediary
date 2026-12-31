@@ -103,6 +103,11 @@ export type PlaceInfo = {
   position?: Position;
   /** Someone just picked the kind themselves, so place files must never correct it. */
   isKindChosen?: boolean;
+  /**
+   * From the place files only, never in the diary or the account; a draft on this phone may hold it: the IDs
+   * of the entries that became this place. For a place from elsewhere, all its other IDs. See `withOtherIds`.
+   */
+  replaces?: string[];
 };
 
 type OnList = PlaceInfo & {
@@ -409,14 +414,27 @@ export function usePeople() {
 export const photosOf = (place: Place) =>
   [...place.visits].sort((a, b) => b.score - a.score).flatMap(({ photos }) => photos);
 
+const hasReplaced = ({ replaces }: PlaceInfo, { overtureId }: PlaceInfo) =>
+  overtureId !== undefined && replaces !== undefined && replaces.includes(overtureId);
+
 /**
- * Real places are the same only when their IDs are, because branches of a chain share a name.
- * The name decides only between two places that have no ID.
+ * Real places are the same when their IDs are, or when one replaced the other in the public list. Never by
+ * their name, because branches of a chain share one. It decides only between two places that have no ID.
  */
-export const samePlace = (a: PlaceInfo, b: PlaceInfo) =>
+export const samePlace = (a: PlaceInfo, b: PlaceInfo): boolean =>
   a.overtureId || b.overtureId
-    ? a.overtureId === b.overtureId
+    ? a.overtureId === b.overtureId || hasReplaced(a, b) || hasReplaced(b, a)
     : plainName(a.name) === plainName(b.name);
+
+/**
+ * The one of these that is this place. Someone may have saved two entries before one replaced the other, so
+ * the exact ID goes before one that was replaced.
+ */
+export function findSaved<One extends PlaceInfo>(all: One[], place: PlaceInfo): One | undefined {
+  const { overtureId } = place;
+  const exact = overtureId && all.find((other) => other.overtureId === overtureId);
+  return exact || all.find((other) => samePlace(other, place));
+}
 
 /** The address of a place that could be confused with another on your lists. */
 export const addressToTellApart = (place: Place | Want) =>
@@ -720,16 +738,15 @@ function insertExtras(
 
 function insertVisit(visitId: string, visit: NewVisit, files: string[]) {
   const { place } = visit;
-  const known = [...places, ...wants].find((other) =>
-    "id" in place ? other.id === place.id : samePlace(other, place),
-  );
+  const all = [...places, ...wants];
+  const known = "id" in place ? all.find(({ id }) => id === place.id) : findSaved(all, place);
   if (!known && "id" in place) throw new Error("No longer on the list");
   const placeId = known?.id ?? newId();
   db.withTransactionSync(() => {
     if (!("id" in place)) {
       if (!known) addPlace(placeId, place);
-      else if (!known.position && place.position) {
-        // Somewhere saved with only a name gets its pin the next time.
+      else if (!known.position && place.position && known.overtureId === place.overtureId) {
+        // Somewhere saved with only a name gets its pin the next time. Never that of another entry.
         db.runSync("UPDATE places SET longitude = ?, latitude = ? WHERE id = ?", [
           place.position.longitude,
           place.position.latitude,
