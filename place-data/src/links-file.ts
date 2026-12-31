@@ -1,3 +1,4 @@
+// Only types from the app: the server's test runs this file where the app's packages aren't installed.
 import type { PlaceRow } from "../../app/src/squares.ts";
 
 /**
@@ -5,9 +6,12 @@ import type { PlaceRow } from "../../app/src/squares.ts";
  * a list, and opening the squares themselves takes it too long in the middle of London. Phones never get it.
  *
  * `lines` has one line for each place with links: its ID, then its `PackedLinks` as JSON. The places of a
- * square are together, in the order of their IDs. `index` says where: for each square its number and where
- * its lines start, and last the end of them all. Each is 4 bytes, the smallest first. The squares are in the
- * order of their numbers. `server/src/links-file.ts` reads both.
+ * square are together, in the order of their IDs. An entry that such a place replaced has a line too, with
+ * the same links, in the square where it was: someone's list may still have its ID and position.
+ *
+ * `index` says where: for each square its number and where its lines start, and last the end of them all.
+ * Each is 4 bytes, the smallest first. The squares are in the order of their numbers.
+ * `server/src/links-file.ts` reads both.
  */
 export type LinksFile = { index: Buffer; lines: Buffer };
 
@@ -17,17 +21,31 @@ export function squareNumber(name: string) {
   return row * 8192 + column;
 }
 
-export function linksFile(rows: Map<string, PlaceRow[]>): LinksFile {
-  const squares = [...rows]
-    .map(([name, places]) => ({
-      number: squareNumber(name),
-      text: places
-        .filter((row) => row[9])
-        .toSorted(([a], [b]) => (a < b ? -1 : 1))
-        .map((row) => `${row[0]}${JSON.stringify(row[9])}\n`)
+/** An entry that a place replaced: the square where it was, and the links that the place has now. */
+export type OldEntry = { square: string; id: string; links: NonNullable<PlaceRow[9]> };
+
+export function linksFile(rows: Map<string, PlaceRow[]>, old: OldEntry[] = []): LinksFile {
+  const lines = new Map<number, { id: string; links: string }[]>();
+  const add = (square: string, id: string, links: string) => {
+    const number = squareNumber(square);
+    const others = lines.get(number);
+    if (others) others.push({ id, links });
+    else lines.set(number, [{ id, links }]);
+  };
+  for (const [name, places] of rows) {
+    for (const row of places) {
+      if (row[9]) add(name, row[0], JSON.stringify(row[9]));
+    }
+  }
+  for (const { square, id, links } of old) add(square, id, JSON.stringify(links));
+  const squares = [...lines]
+    .map(([number, own]) => ({
+      number,
+      text: own
+        .toSorted((a, b) => (a.id < b.id ? -1 : 1))
+        .map(({ id, links }) => `${id}${links}\n`)
         .join(""),
     }))
-    .filter(({ text }) => text !== "")
     .toSorted((a, b) => a.number - b.number);
   const index = Buffer.alloc((squares.length + 1) * 8);
   const parts: Buffer[] = [];
@@ -42,29 +60,4 @@ export function linksFile(rows: Map<string, PlaceRow[]>): LinksFile {
   index.writeUInt32LE(0xffffffff, squares.length * 8);
   index.writeUInt32LE(end, squares.length * 8 + 4);
   return { index, lines: Buffer.concat(parts) };
-}
-
-/** Whether it holds the links that are in the squares, each where the server looks for it, and no more. */
-export function sameLinks({ index, lines }: LinksFile, rows: Map<string, PlaceRow[]>) {
-  const places = new Map([...rows].map(([name, all]) => [squareNumber(name), all]));
-  let found = 0;
-  let before = -1;
-  for (let at = 0; at + 8 < index.length; at += 8) {
-    const number = index.readUInt32LE(at);
-    const own = new Map(places.get(number)?.map((row) => [row[0], row[9]]));
-    const text = lines.toString("utf8", index.readUInt32LE(at + 4), index.readUInt32LE(at + 12));
-    if (number <= before || !text.endsWith("\n")) return false;
-    before = number;
-    let last = "";
-    for (const line of text.slice(0, -1).split("\n")) {
-      const split = line.indexOf("[");
-      const id = line.slice(0, split);
-      const links = own.get(id);
-      if (!links || id <= last || JSON.stringify(links) !== line.slice(split)) return false;
-      last = id;
-      found++;
-    }
-  }
-  const all = [...rows.values()].flat().filter((row) => row[9]).length;
-  return found === all && index.readUInt32LE(index.length - 4) === lines.length;
 }

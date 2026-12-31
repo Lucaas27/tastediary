@@ -23,6 +23,20 @@ on:
         description: Go back to this older version instead, like 2026-12-23-1015
         type: string
         default: ""
+      # The rest is for the clean lists of place-cleaner/. They are off until the repository variable
+      # CLEAN_LISTS is "yes".
+      same_lists:
+        description: Publish the last clean lists again, with corrections.json as it is now
+        type: boolean
+        default: false
+      accept_changes:
+        description: Publish even if a clean list has many new places, or other names or websites. Only while CLEAN_LISTS is on
+        type: boolean
+        default: false
+      only:
+        description: Take a new clean list for this country only, like GB. Only while CLEAN_LISTS is on
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -35,7 +49,8 @@ concurrency:
 jobs:
   # Reads pages that strangers wrote, so it is a job of its own, on a machine that never sees a key.
   websites:
-    if: github.ref == 'refs/heads/main' && !inputs.use && !inputs.skip_websites
+    # The cleaner has checked the websites in a clean list already. The last three are only for those lists.
+    if: github.ref == 'refs/heads/main' && !inputs.use && !inputs.skip_websites && vars.CLEAN_LISTS != 'yes' && !inputs.same_lists && !inputs.accept_changes && !inputs.only
     runs-on: ubuntu-latest
     # It stops by itself after about 200 minutes, with what it has.
     timeout-minutes: 240
@@ -70,6 +85,9 @@ jobs:
     timeout-minutes: 30
     # Its key is only for main, and only opens the places bucket.
     environment: places
+    outputs:
+      # The countries whose new clean list didn't go out, like "GB".
+      held: ${{ steps.publish.outputs.held }}
     defaults:
       run:
         working-directory: place-data
@@ -88,20 +106,27 @@ jobs:
         with:
           name: looks
           path: ${{ runner.temp }}/looks
+      # Nothing fetches the clean lists yet. With CLEAN_LISTS on, each would be missing, and nothing
+      # would be published.
       - name: Build, check and publish
-        run: npm run publish-places -- $AGAIN $ACCEPT_DROP $WEBSITES ${USE:+--use "$USE"}
+        id: publish
+        run: npm run publish-places -- $AGAIN $ACCEPT_DROP $WEBSITES ${USE:+--use "$USE"} $LISTS $SAME_LISTS $ACCEPT_CHANGES ${ONLY:+--only "$ONLY"}
         env:
           WEBSITES: ${{ needs.websites.result != 'skipped' && format('--websites={0}/looks/looks.ndjson', runner.temp) || '' }}
           AGAIN: ${{ inputs.again && '--again' || '' }}
           ACCEPT_DROP: ${{ inputs.accept_drop && '--accept-drop' || '' }}
           USE: ${{ inputs.use }}
+          LISTS: ${{ vars.CLEAN_LISTS == 'yes' && !inputs.same_lists && format('--lists={0}/lists', runner.temp) || '' }}
+          SAME_LISTS: ${{ inputs.same_lists && '--same-lists' || '' }}
+          ACCEPT_CHANGES: ${{ inputs.accept_changes && '--accept-changes' || '' }}
+          ONLY: ${{ inputs.only }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-  # One issue at a time. It closes itself after a good run. Going back to an older version is done by
-  # hand and fixes nothing in the job, so it says nothing here.
+  # One issue at a time. It closes itself after a good run. Going back to an older version, or publishing
+  # the last lists again, is done by hand and fixes nothing in the job, so it says nothing here.
   report:
-    if: ${{ !cancelled() && needs.publish.result != 'skipped' && !inputs.use }}
+    if: ${{ !cancelled() && needs.publish.result != 'skipped' && !inputs.use && !inputs.same_lists }}
     needs: [websites, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -114,6 +139,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           TITLE: The monthly update of UK places failed
+          HELD: ${{ needs.publish.outputs.held }}
           # A check of websites that failed while the places went out still needs a look.
           RESULT: ${{ needs.websites.result == 'failure' && 'failure' || needs.publish.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -127,5 +153,6 @@ jobs:
             gh issue create --assignee "$OWNER" --title "$TITLE" --body "$(printf '%s\n' \
               "Phones keep getting the last good places, so nobody loses anything. See $RUN" "" \
               "If only the websites failed, the places are new and their links are the last good ones." \
-              "The run says why, and docs/place-data.md has the ways to run it again. This closes itself after one that works.")"
+              "The run says why, and docs/place-data.md has the ways to run it again. This closes itself after one that works." \
+              ${HELD:+"New list not published: $HELD"})"
           fi

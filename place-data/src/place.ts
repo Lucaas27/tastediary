@@ -1,5 +1,6 @@
-import type { Food, PlaceRow } from "../../app/src/squares.ts";
+import type { Food, PlaceRow, Position, Replaced } from "../../app/src/squares.ts";
 import { packLinks, type Links } from "../../app/src/link-format.ts";
+import type { CleanPlace } from "./clean-list.ts";
 
 /** A food or drink place as Overture describes it. */
 export type OverturePlace = {
@@ -160,23 +161,53 @@ function saysTown(street: string, town: string) {
 
 const round = (value: number, places: number) => Number(value.toFixed(places));
 
-/**
- * Five decimal places is about a metre. Values at the end are left out when there are none, and `null`
- * in the middle.
- */
-export function toRow(place: OverturePlace, links: Links = {}): PlaceRow {
-  const kind = toKind(place.categories);
+export const toRow = (place: OverturePlace, links: Links = {}): PlaceRow =>
+  rowOf(
+    {
+      ...place,
+      kind: toKind(place.categories),
+      food: toFood(place.categories),
+      address: toAddress(place),
+    },
+    links,
+  );
+
+/** The row of a place from a clean list. Search only has one score, which is below that of any shown place. */
+export const cleanRow = (place: CleanPlace, links: Links): PlaceRow =>
+  rowOf(
+    { ...place, confidence: place.answer === "search" ? 0.4 : place.sure },
+    links,
+    place.replaces.map(({ id, ...position }) => [id, ...rounded(position)]),
+  );
+
+/** Five decimal places is about a metre. */
+const rounded = ({ longitude, latitude }: Position) =>
+  [round(longitude, 5), round(latitude, 5)] as const;
+
+type Described = Position & {
+  id: string;
+  name: string;
+  /** The exact one. */
+  kind: string;
+  food?: Food;
+  address: string;
+  confidence: number;
+};
+
+/** Values at the end are left out when there are none, and `null` in the middle. */
+function rowOf(place: Described, links: Links, replaces: Replaced[] = []): PlaceRow {
+  const { id, name, kind, food, address, confidence } = place;
   const oldKind = oldKindOf[kind];
   const row: PlaceRow = [
-    place.id,
-    tidy(place.name),
+    id,
+    tidy(name),
     oldKind ?? kind,
-    toAddress(place),
-    round(place.longitude, 5),
-    round(place.latitude, 5),
-    round(place.confidence, 2),
+    address,
+    ...rounded(place),
+    round(confidence, 2),
   ];
-  const extras = [toFood(place.categories), oldKind && kind, packLinks(links)] as const;
+  const old = replaces.length > 0 ? replaces : undefined;
+  const extras = [food, oldKind && kind, packLinks(links), old] as const;
   const last = extras.findLastIndex(Boolean);
   for (const extra of extras.slice(0, last + 1)) (row as unknown[]).push(extra ?? null);
   return row;

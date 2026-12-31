@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { squareAt } from "../../app/src/squares.ts";
 import { build, type Version } from "../src/build.ts";
+import type { PublishedCountry } from "../src/countries.ts";
 import { foodCategories, toRow } from "../src/place.ts";
 import { problems } from "../src/problems.ts";
 import { towns } from "../src/uk.ts";
@@ -143,4 +144,44 @@ test("asks for no menus in a dry run whose websites nobody checked", () => {
   const built = build(wholeUk, "r", () => others);
   assert.deepEqual(problems(built), ["No places with a menu."]);
   assert.deepEqual(problems(built, good.about, false, false), []);
+});
+
+test("says for the UK what it always said", () => {
+  const found = problems(build([place({ longitude: 2.35, latitude: 48.85 })], "r"));
+  assert.equal(found[0], "Only 1 places. Expected about 390,000.");
+  assert.equal(found[1], "1 places are outside the UK.");
+  assert.equal(found[2], "Only 0 places in and around London.");
+});
+
+test("checks another country by its own box, towns and number of places", () => {
+  const middle = { longitude: 20.5, latitude: 40.5 };
+  const country: PublishedCountry = {
+    code: "ZZ",
+    name: "Exampleland",
+    box: { west: 20, east: 21, south: 40, north: 41 },
+    towns: { Exampleton: middle },
+    fewest: 500,
+    expected: "about 600",
+    hasRegister: false,
+  };
+  const some = (count: number, position: object) =>
+    build(
+      Array.from({ length: count }, (_, index) =>
+        place({
+          ...position,
+          categories: ["food_and_drink", categories[index % categories.length]!],
+        }),
+      ),
+      "r",
+      () => allLinks,
+    );
+  const check = (built: ReturnType<typeof build>) =>
+    problems(built, undefined, false, true, country);
+  assert.deepEqual(check(some(500, middle)), []);
+  assert.deepEqual(check(some(499, middle)), ["Only 499 places. Expected about 600."]);
+  assert.deepEqual(check(some(500, {})), [
+    "500 places are outside Exampleland.",
+    "Only 0 places in and around Exampleton.",
+  ]);
+  assert.ok(problems(some(500, middle)).includes("500 places are outside the UK."));
 });

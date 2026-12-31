@@ -28,6 +28,7 @@ TasteDiary is an iPhone-first app for logging the places you eat and drink. `doc
 - `npm run check` or `npm run format` inside `server/`, `app/` or `place-data/` for one of them.
 - Only the tests for what you changed: `npx jest --findRelatedTests FILE...` in `app/`, `npx vp test run FILE...` in `server/`, `node --test FILE...` in `place-data/` and `release/`.
 - `cd place-data && npm run publish-places -- --dry-run`: build and check the place files without uploading them. Needs no key.
+- `cd place-data && npm run publish-places -- --dry-run --lists FOLDER --out FOLDER`: the same from clean lists. `npm run compare-builds -- OLD NEW` compares two dry runs. See `docs/place-data.md`.
 - `cd app && npm run ios`: build and open on a simulated iPhone. Expo Go can't run it, because the map needs native code.
 - `cd app && npm run test:main-path` or `npm run test:upgrade`: try the real app on a simulated iPhone of its own, on this Mac and through the queue below. See `docs/testflight.md`.
 - `scripts/one-at-a-time.sh COMMAND`: wait for this Mac's one queue for heavy work, then run the command.

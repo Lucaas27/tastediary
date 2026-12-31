@@ -1,24 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { md5, type Bucket } from "../src/bucket.ts";
+import type { Bucket } from "../src/bucket.ts";
 import { build } from "../src/build.ts";
 import { currentVersion, pointAt, release } from "../src/release.ts";
-import { place } from "./fixtures.ts";
-
-function fakeBucket() {
-  const files = new Map<string, Buffer>();
-  const written: string[] = [];
-  const bucket: Bucket = {
-    read: async (key) => files.get(key)?.toString(),
-    write: async (key, body) => {
-      written.push(key);
-      files.set(key, body);
-    },
-    list: async (prefix) =>
-      new Map([...files].filter(([key]) => key.startsWith(prefix)).map(([k, v]) => [k, md5(v)])),
-  };
-  return { bucket, files, written };
-}
+import { fakeBucket, place } from "./fixtures.ts";
 
 const first = build([place()], "r1", undefined, new Date("2026-12-23T10:15:00Z"));
 const second = build(
