@@ -16,7 +16,10 @@ readonly container=places-work
 # Written on the user, so that we never take over or remove one that somebody else made.
 readonly mark="TasteDiary place cleaner"
 readonly shell=/sbin/nologin
-readonly image_limit_mb=1000
+# Not the folder: code in the container can write there, and ssh would trust keys that it left in a home.
+readonly home=/nonexistent
+# These count in MiB. 950 of them are just under 1 GB.
+readonly image_limit_mb=950
 readonly keep_free_mb=5000
 
 stop() {
@@ -26,13 +29,17 @@ stop() {
 
 has_user() { getent passwd "$user" > /dev/null; }
 free_mb() { df --output=avail -BM "$1" | tail -n 1 | tr -dc 0-9; }
-# By label, so that an older image that lost its name is found too, and nobody else's is.
-our_images() { docker image ls --all --no-trunc --filter label=places.recipe --format "$1" | sort -u; }
+# By label, so that an older image that lost its name is found too. An image that somebody built on ours has the label
+# as well, but a name of its own.
+our_images() {
+  docker image ls --all --no-trunc --filter label=places.recipe --format "{{.Repository}} $1" |
+    awk -v name="$image" '$1 == name || $1 == "<none>" { print $2 }' | sort -u
+}
 
 check_user() {
-  local name uid comment home login
-  IFS=: read -r name _ uid _ comment home login < <(getent passwd "$user")
-  if [[ $comment != "$mark" || $home != "$folder" || $login != "$shell" || $uid -eq 0 || $uid -ge 1000 ]]; then
+  local name uid comment their_home login
+  IFS=: read -r name _ uid _ comment their_home login < <(getent passwd "$user")
+  if [[ $comment != "$mark" || $their_home != "$home" || $login != "$shell" || $uid -eq 0 || $uid -ge 1000 ]]; then
     stop "the user $name exists, but this script didn't make it"
   fi
   [[ $(id -Gn "$user") == "$user" ]] || stop "the user $user is in other groups too: $(id -Gn "$user")"
@@ -53,11 +60,12 @@ check_room() {
 }
 
 set_up() {
-  local here version tag recipe size id
+  local here version tag unchecked recipe size id
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   version=$(tr -d '[:space:]' < "$here/../../.nvmrc")
   [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop ".nvmrc has no full version of Node"
   tag="$image:$version"
+  unchecked="$image:unchecked"
   recipe=$(sha256sum "$here/Dockerfile" | cut -d ' ' -f 1)
 
   # Everything that could stop us comes before the first change.
@@ -74,7 +82,7 @@ set_up() {
   if has_user; then
     echo "The user $user is there already"
   else
-    useradd --system --user-group --no-create-home --home-dir "$folder" --shell "$shell" --comment "$mark" "$user"
+    useradd --system --user-group --no-create-home --home-dir "$home" --shell "$shell" --comment "$mark" "$user"
     echo "Made the user $user, without a password or a login"
   fi
 
@@ -90,16 +98,22 @@ set_up() {
     echo "The image $tag is there already"
     return
   fi
+  # It gets its real name only after the checks, so that the next run never takes one that failed them for a good one.
   # The Dockerfile comes in by itself, so no file of this machine can end up in the image.
   docker build --pull --provenance=false --build-arg "NODE_VERSION=$version" --label "places.recipe=$recipe" \
-    --tag "$tag" - < "$here/Dockerfile"
-  size=$(docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
-    "$tag" du -smx --exclude=/proc --exclude=/sys / 2> /dev/null | cut -f 1) || true
+    --tag "$unchecked" - < "$here/Dockerfile"
+  size=$(docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new-privileges \
+    "$unchecked" du -smx --exclude=/proc --exclude=/sys / 2> /dev/null | cut -f 1) || true
   if [[ ! $size =~ ^[0-9]+$ ]] || ((size >= image_limit_mb)); then
-    docker image rm "$tag" > /dev/null
+    docker image rm "$unchecked" > /dev/null
     stop "the image is ${size:-an unknown number of} MB, and must stay below $image_limit_mb. Removed it"
   fi
-  check_room "$keep_free_mb"
+  if ! (check_room "$keep_free_mb"); then
+    docker image rm "$unchecked" > /dev/null
+    stop "the image leaves too little room. Removed it"
+  fi
+  docker tag "$unchecked" "$tag"
+  docker image rm "$unchecked" > /dev/null
   echo "Built the image $tag, $size MB"
 
   # Images of older versions of Node, or of an older Dockerfile.
@@ -111,7 +125,7 @@ set_up() {
 }
 
 remove() {
-  local ids tags
+  local ids tags mounts
   [[ -z $(docker ps --all --quiet --filter "name=^/$container\$") ]] || stop "a command still runs in $container"
   if has_user; then
     check_user
@@ -120,7 +134,8 @@ remove() {
   if [[ -e $folder || -L $folder ]]; then
     has_user || stop "$folder exists, but the user $user doesn't, so it may not be ours"
     check_folder
-    if grep -qE "^$folder(/|\$)" < <(findmnt --raw --noheadings --output TARGET); then
+    mounts=$(findmnt --raw --noheadings --output TARGET) || stop "can't see which disks are attached"
+    if grep -qE "^$folder(/|\$)" <<< "$mounts"; then
       stop "another disk is attached in $folder"
     fi
   fi

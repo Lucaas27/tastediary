@@ -22,13 +22,16 @@ cd "$(dirname "$0")/.."
 readonly host=vps
 readonly folder=/data/places
 readonly container=places-work
-image="places-cleaner:$(tr -d '[:space:]' < .nvmrc)"
-readonly image
+version=$(tr -d '[:space:]' < .nvmrc)
+readonly version image="places-cleaner:$version"
 
 stop() {
   echo "on-vps: $*" >&2
   exit 1
 }
+
+# It becomes part of a command for the shell over there.
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop ".nvmrc has no full version of Node"
 
 # Puts each word in quotes for the shell over there. Not printf %q: this Mac's old bash leaves ~ as it is.
 quoted() {
