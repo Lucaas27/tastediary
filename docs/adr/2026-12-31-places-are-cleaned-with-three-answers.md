@@ -1,6 +1,6 @@
 # Places are cleaned, with three answers
 
-**Status:** built, but the rules wait for Lucas's yes. Until then, a first list goes out with `--rules today`, which changes nothing about which places people see.
+**Status:** accepted. On 31 December 2026 Lucas said yes to these rules for the first cleaned list, knowing that three targets were missed. That list isn't published yet: phones need app version 1.53.0 first, because older ones don't know about joined places.
 
 ## Decision
 
@@ -55,7 +55,3 @@ Lucas left these to us, and can change them:
 - **The bakery rule stays,** although it takes open shops off the map. Without it, Haggerston would lose 1.7 points instead of 2.3.
 - **The 45 restaurants, cafés and pubs** that match a home by name stay search only.
 - **A place on the map that turns out to be a possible home goes at once,** not after a second release.
-
-## Questions for Lucas
-
-1. **Are these rules good enough to publish,** with three targets missed?

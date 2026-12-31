@@ -1,6 +1,6 @@
 # Clean places, ready for the world
 
-**Status:** approved by Lucas on 29 December 2026, with Dagster. Step 1's cleaning is built, waits for Lucas's yes to the rules.
+**Status:** approved by Lucas on 29 December 2026, with Dagster. Step 1's cleaning, publisher and app are built, and Lucas said yes to the rules on 31 December 2026. The rest of the VPS isn't built.
 
 ## Why
 
