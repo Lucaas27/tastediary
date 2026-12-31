@@ -282,7 +282,7 @@ cd app && EXPO_PUBLIC_SERVER=http://localhost:8799 ../scripts/one-at-a-time.sh n
 
 - Trying it with real joined places: none are published before this release is out.
 - The release itself: each TestFlight build needs Lucas's yes.
-- **Left as they are, because the spec only names "Where should I eat?":** a score from friends on the page of a place to try, your taste twin, groups in a shared list and dishes from public lists still compare exact IDs. They lose a match when one person has the old ID and another the new one, and never show anything wrong.
+- **Left as they are, because the spec only names "Where should I eat?":** a score from friends on the page of a place to try, groups in a shared list and dishes from public lists still compare exact IDs. They lose a match when one person has the old ID and another the new one, and can suggest a place that you saved under its other ID. While the squares around a place aren't on the phone, a friend's score that waits for yours can also show under the other ID.
 
 ## Suggested words, for Lucas
 

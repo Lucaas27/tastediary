@@ -8,7 +8,7 @@
 4. It stops, changing nothing, if the result looks wrong: too few places, places outside the UK, an empty town, kind, food or kind of link, files too big, or a sudden drop. GitHub then opens an issue for Lucas, which closes itself after a run that works.
 5. It uploads everything as a new version, named by date and time, and reads the list back to check that every file arrived.
 6. Last, it switches `current.json` to the new version. Older versions stay in the bucket, about 61 MB each, or 28 MB from before the [links for the server](#links-for-the-server).
-7. The phone asks the server which version is current at most once an hour, then downloads the squares around you. It does the same for the part of the map you look at. It never asks for a square it has, or for one already on its way. `app/src/uk-places.ts` keeps and searches them. A new version therefore reaches a phone within about two hours, at the next search or map: the server's answer may be kept for an hour, and the phone asks again after another.
+7. The phone asks the server which version is current at most once a day, then downloads the squares around you. It does the same for the part of the map you look at. It never asks for a square it has, or for one already on its way. `app/src/uk-places.ts` keeps and searches them. A new version therefore reaches a phone at the first search or map about a day later: the phone asks again after 24 hours, and the server's answer may be kept for an hour. Versions of the app from before 2027 still ask once an hour.
 
 To run it from a computer, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, then use `npm run publish-places` in `place-data/`:
 
@@ -18,7 +18,7 @@ To run it from a computer, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID
 | `--websites looks.ndjson` | Use what `npm run check-websites` wrote there. Without it, the links stay as they were last time. In a dry run without it, every website is in, dead ones too. |
 | `--again` | Publish an Overture release that is already live, after changing how files are built. |
 | `--accept-drop` | Publish although there are far fewer places than before, once you know why. |
-| `--use 2026-12-23-1015` | Go back to an older version. Phones follow within about two hours. |
+| `--use 2026-12-23-1015` | Go back to an older version. Phones follow within about a day, so a bad version stays on some of them until then. |
 
 ## Kinds of place
 

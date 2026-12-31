@@ -12,6 +12,13 @@
 
 A failed or bad upload must never reach a phone, and nobody is watching when the monthly job runs. Because a file never changes, phones and caches can keep it for good, and a phone never mixes two months in one square.
 
+## Once a day
+
+- Since 31 December 2026 the phone asks which version is current at most once a day. From 28 December it was once an hour, to see new menus and websites sooner. Versions of the app from before this change still ask once an hour.
+- A try that failed doesn't count: the next search or map asks again.
+- It saves requests, which all of Lucas's apps share. Someone who uses places in two different hours of each day sent 60 of these a month, and now sends at most 30.
+- The cost: a new version, or going back from a bad one, takes about a day to reach everyone who uses the app, instead of two hours. So the checks before publishing matter more: a bad version can't be taken back quickly.
+
 ## Rejected
 
 - **Replacing the files in place.** Fewer files, but a failure halfway leaves a mix of old and new, and there's no way back.
@@ -21,4 +28,4 @@ A failed or bad upload must never reach a phone, and nobody is watching when the
   - The [Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/) is only said to work on a domain of our own, and never saves a request.
   - Memory in the server [may go at any time and isn't shared](https://developers.cloudflare.com/workers/reference/how-workers-works/), so few squares would be found there.
 
-  All of these save only storage reads, which aren't what runs out. The free plan allows [100,000 requests a day](https://developers.cloudflare.com/workers/platform/limits/#daily-requests) and [10 million reads a month](https://developers.cloudflare.com/r2/pricing/#free-tier). A request for a place file reads at most twice, so a whole month at the limit for requests is about 6 million reads. The phone saves requests instead: it keeps the squares it has, and never asks for one that is already on its way. Since 28 December 2026 it asks which version is current once an hour instead of once a day, and only while someone searches or uses a map. That is at most 24 small requests a day for one phone, and squares are still downloaded only when the version changed. Look again if place files move off `workers.dev`, or if cached answers stop counting.
+  All of these save only storage reads, which aren't what runs out. The free plan allows [100,000 requests a day](https://developers.cloudflare.com/workers/platform/limits/#daily-requests) and [10 million reads a month](https://developers.cloudflare.com/r2/pricing/#free-tier). A request for a place file reads at most twice, so a whole month at the limit for requests is about 6 million reads. The phone saves requests instead: it keeps the squares it has, and never asks for one that is already on its way. It asks which version is current [once a day](#once-a-day), and only while someone searches or uses a map. Squares are downloaded only when the version changed. Look again if place files move off `workers.dev`, or if cached answers stop counting.
